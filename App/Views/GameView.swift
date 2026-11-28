@@ -1095,8 +1095,12 @@ enum LetterBurst {
     struct Morph {
         let letters: [Character]
         let shown: [Bool]
-        /// Each letter's width at size 1 (tracking apart), Instrument Serif like the board.
+        /// Each letter's width at size 1 (tracking apart), Instrument Serif like the board; 0 for the space where
+        /// an expression goes to the next line.
         let widths: [CGFloat]
+        /// The line of each letter: an expression goes on two or three lines like the board (WordEngine.lines).
+        let line: [Int]
+        let lineCount: Int
         let startSize: CGFloat, size: CGFloat
         let center: CGPoint
         let timing: Timing
@@ -1105,7 +1109,8 @@ enum LetterBurst {
 
         init(word: [Character], from: String, boardSize: CGFloat, shownWidth: CGFloat, width: CGFloat, center: CGPoint) {
             letters = word
-            let fromLetters = Array(LetterBurst.fold(from).filter { !$0.isWhitespace })
+            // The board's dashes (a word with no consonant) are not letters of the word.
+            let fromLetters = Array(LetterBurst.fold(from).filter { !$0.isWhitespace && !"–—".contains($0) })
             var next = 0, shown: [Bool] = []
             for letter in word {
                 let match = !letter.isWhitespace && next < fromLetters.count && LetterBurst.fold(String(letter)).first == fromLetters[next]
@@ -1113,17 +1118,31 @@ enum LetterBurst {
                 shown.append(letter.isWhitespace || match || !Vowels.contains(letter))
             }
             self.shown = shown
+            // The lines, cut between words like the board; the space ending a line takes no room.
+            let parts = WordEngine.lines(String(word))
+            var ends = Set<Int>(), position = 0
+            for (number, part) in parts.enumerated() where number < parts.count - 1 { position += part.count; ends.insert(position); position += 1 }
+            var lines: [Int] = [], current = 0
+            for index in word.indices { lines.append(current); if ends.contains(index) { current += 1 } }
+            line = lines
+            lineCount = parts.count
             let font = UIFont(name: "InstrumentSerif-Regular", size: 100) ?? .systemFont(ofSize: 100)
-            let measured = word.map { (String($0) as NSString).size(withAttributes: [.font: font]).width / 100 }
+            let measured = word.indices.map { ends.contains($0) ? 0 : (String(word[$0]) as NSString).size(withAttributes: [.font: font]).width / 100 }
             widths = measured
-            func span(_ size: CGFloat, _ only: Bool) -> CGFloat {
-                zip(measured, shown).reduce(0) { total, pair in (only && !pair.1) ? total : total + pair.0 * size + LetterBurst.tracking }
+            // The widest line at size `size` (only the letters the board showed, or all of them).
+            func widest(_ size: CGFloat, _ only: Bool) -> CGFloat {
+                (0..<parts.count).map { number in
+                    word.indices.filter { lines[$0] == number && !ends.contains($0) && (!only || shown[$0]) }
+                        .reduce(0) { $0 + measured[$1] * size + LetterBurst.tracking }
+                }.max() ?? 0
             }
             // The board shrinks its letters when they do not fit: start at the size it really showed.
-            let natural = span(boardSize, true)
-            startSize = shownWidth > 0 && natural > 0 && !word.contains(where: \.isWhitespace) ? min(boardSize, boardSize * shownWidth / natural) : boardSize
-            let full = span(1, false) - CGFloat(word.count) * LetterBurst.tracking
-            size = max(12, min(startSize, (width - CGFloat(word.count) * LetterBurst.tracking) / max(full, 1)))
+            let natural = widest(boardSize, true)
+            startSize = shownWidth > 0 && natural > 0 && parts.count == 1 ? min(boardSize, boardSize * shownWidth / natural) : min(boardSize, parts.count > 1 ? 50 : boardSize)
+            // The full word fits the screen with room for the tension (it grows 8 %) and a landing vowel's bounce.
+            let room = width / 1.12
+            let unit = widest(1, false), tracks = widest(0, false)
+            size = max(12, min(startSize, (room - tracks) / max(unit - tracks, 1)))
             self.center = center
             var order: [Int?] = [], count = 0
             for flag in shown { order.append(flag ? nil : count); if !flag { count += 1 } }
@@ -1145,12 +1164,20 @@ enum LetterBurst {
             let k = LetterBurst.smooth((t - LetterBurst.firstLanding) / max(end - LetterBurst.firstLanding, 0.01))
             return startSize + (size - startSize) * k
         }
-        /// Each letter's centre at time `t`: the gaps open as the vowels grow, the word stays centred.
-        func xs(at t: Double) -> [CGFloat] {
+        /// Each letter's centre at time `t`: the gaps open as the vowels grow, each line stays centred.
+        func points(at t: Double) -> [CGPoint] {
             let s = size(at: t)
-            let spans = letters.indices.map { (widths[$0] * s + LetterBurst.tracking) * grown($0, t) }
-            var x = center.x - spans.reduce(0, +) / 2 + LetterBurst.tracking / 2
-            return spans.map { span in defer { x += span }; return x + span / 2 - LetterBurst.tracking / 2 }
+            let spans = letters.indices.map { widths[$0] == 0 ? 0 : (widths[$0] * s + LetterBurst.tracking) * grown($0, t) }
+            var starts = [CGFloat](repeating: 0, count: lineCount)
+            for number in 0..<lineCount {
+                starts[number] = center.x - letters.indices.filter { line[$0] == number }.reduce(0) { $0 + spans[$1] } / 2
+            }
+            let height = s * 1.12
+            return letters.indices.map { index in
+                let number = line[index], x = starts[number]
+                starts[number] += spans[index]
+                return CGPoint(x: x + spans[index] / 2, y: center.y + (CGFloat(number) - CGFloat(lineCount - 1) / 2) * height)
+            }
         }
     }
 
@@ -1193,12 +1220,12 @@ enum LetterBurst {
     }
 
     static func particles(morph: Morph) -> [Particle] {
-        let letters = morph.letters, xs = morph.xs(at: morph.timing.explode), y = morph.center.y
+        let letters = morph.letters, points = morph.points(at: morph.timing.explode)
         let perLetter = max(4, min(11, 100 / max(letters.count, 1)))
         var all: [Particle] = []
         let shown = letters.filter(drawable)
         for (index, letter) in letters.enumerated() where drawable(letter) {
-            let x = xs[index], dx = x - morph.center.x
+            let x = points[index].x, y = points[index].y, dx = x - morph.center.x
             all.append(Particle(symbol: "w\(index)", x: x, y: y, vx: dx * 2.4 + .random(in: -80...80), vy: .random(in: -520 ... -260),
                                 drag: 0.5, gravity: 1100, spin: 0, turn: .random(in: -5...5), phase: 0, scale: 1, big: true))
             for _ in 0..<perLetter {
@@ -1223,13 +1250,13 @@ enum LetterBurst {
                 glow.fill(Path(CGRect(origin: .zero, size: size)), with: .radialGradient(Gradient(colors: [Palette.accent.opacity(0.22 * tension), .clear]),
                           center: center, startRadius: 0, endRadius: 200))
             }
-            let xs = morph.xs(at: t), ratio = morph.size(at: t) / morph.size, grow = 1 + 0.08 * tension, shake = 2.2 * tension
+            let points = morph.points(at: t), ratio = morph.size(at: t) / morph.size, grow = 1 + 0.08 * tension, shake = 2.2 * tension
             for index in morph.letters.indices {
                 guard let symbol = context.resolveSymbol(id: "w\(index)") else { continue }
                 let scale = ratio * grow * (morph.landing[index] == nil ? 1 : back((t - timing.landings[morph.landing[index]!]) / landGrow))
                 guard scale > 0.01 else { continue }
                 var letter = context
-                letter.translateBy(x: center.x + (xs[index] - center.x) * grow + .random(in: -1...1) * shake, y: center.y + .random(in: -1...1) * shake)
+                letter.translateBy(x: center.x + (points[index].x - center.x) * grow + .random(in: -1...1) * shake, y: center.y + (points[index].y - center.y) * grow + .random(in: -1...1) * shake)
                 letter.scaleBy(x: scale, y: scale)
                 letter.draw(symbol, at: .zero)
             }

@@ -69,6 +69,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.poupoutch.cnsnn.core.DailyStanding
+import com.poupoutch.cnsnn.core.WordEngine
 import com.poupoutch.cnsnn.data.SprintRecord
 import kotlinx.coroutines.delay
 import kotlin.math.PI
@@ -105,7 +106,7 @@ private fun fold(c: Char): Char = java.text.Normalizer.normalize(c.toString(), j
  * (the board's own, shrunk if it was) and at the end (the full word fitting the screen), and where the letters sit.
  * `widths` are each letter's width at size 1 px, `track` the letter spacing in px (it does not scale).
  */
-private class Morph(val letters: List<Char>, from: String, val widths: List<Float>, val track: Float, shownWidth: Float, width: Float, val cx: Float, val cy: Float, fallback: Float) {
+private class Morph(val letters: List<Char>, from: String, measured: List<Float>, val track: Float, shownWidth: Float, width: Float, val cx: Float, val cy: Float, fallback: Float) {
     val landing: List<Int?>
     val vowels: Int
     val landings: List<Float>
@@ -113,8 +114,14 @@ private class Morph(val letters: List<Char>, from: String, val widths: List<Floa
     val duration: Float
     val startSize: Float
     val size: Float
+    /** The line of each letter: an expression goes on two or three lines like the board (WordEngine.lines). */
+    val line: List<Int>
+    val lineCount: Int
+    /** Each letter's width at 1 px, 0 for the space where an expression goes to the next line. */
+    val widths: List<Float>
     init {
-        val fromLetters = from.filter { !it.isWhitespace() }.map(::fold)
+        // The board's dashes (a word with no consonant) are not letters of the word.
+        val fromLetters = from.filter { !it.isWhitespace() && it != '–' && it != '—' }.map(::fold)
         var next = 0
         val shown = letters.map { c ->
             val match = !c.isWhitespace() && next < fromLetters.size && fold(c) == fromLetters[next]
@@ -129,23 +136,39 @@ private class Morph(val letters: List<Char>, from: String, val widths: List<Floa
         landings = (0 until count).map { SOUND_AT + notes[min(it, notes.size - 1)] }
         explode = SOUND_AT + notes.last() + DuelSound.WORD_BOOM
         duration = explode + FALL
-        val fromSpan = letters.indices.filter { shown[it] }.sumOf { widths[it].toDouble() }.toFloat()
-        val n = letters.size
-        val full = widths.sum()
-        val start = if (shownWidth > 0 && fromSpan > 0 && letters.none { it.isWhitespace() })
-            (shownWidth - shown.count { it } * track) / fromSpan else fallback
-        val end = (width - n * track) / max(full, 1f)
-        size = max(12f, min(start, end))
-        startSize = if (letters.any { it.isWhitespace() }) size else start
+        // The lines, cut between words like the board; the space ending a line takes no room.
+        val parts = WordEngine.lines(letters.joinToString(""))
+        val ends = HashSet<Int>(); var position = 0
+        parts.forEachIndexed { number, part -> if (number < parts.size - 1) { position += part.length; ends += position; position += 1 } }
+        var current = 0
+        line = letters.indices.map { i -> val l = current; if (i in ends) current++; l }
+        lineCount = parts.size
+        widths = measured.mapIndexed { i, w -> if (i in ends) 0f else w }
+        // The widest line at `size` px (only the letters the board showed, or all of them).
+        fun widest(size: Float, only: Boolean) = (0 until lineCount).maxOf { number ->
+            letters.indices.filter { line[it] == number && it !in ends && (!only || shown[it]) }.sumOf { (widths[it] * size + track).toDouble() }.toFloat()
+        }
+        // The board shrinks its letters when they do not fit: start at the size it really showed.
+        val fromSpan = widest(1f, true) - widest(0f, true)
+        val start = if (shownWidth > 0 && fromSpan > 0 && lineCount == 1) (shownWidth - widest(0f, true)) / fromSpan else fallback
+        // The full word fits the screen with room for the tension (it grows 8 %) and a landing vowel's bounce.
+        val room = width / 1.12f
+        val unit = widest(1f, false) - widest(0f, false)
+        size = max(12f, min(start, (room - widest(0f, false)) / max(unit, 1f)))
+        startSize = if (lineCount > 1) size else start
     }
     fun grown(i: Int, t: Float): Float = landing[i]?.let { smooth((t - landings[it]) / LAND_GROW) } ?: 1f
     fun sizeAt(t: Float): Float = startSize + (size - startSize) * smooth((t - FIRST_LANDING) / max(explode - TENSE - FIRST_LANDING, 0.01f))
-    /** Each letter's centre at time `t`: the gaps open as the vowels grow, the word stays centred. */
-    fun xs(t: Float): List<Float> {
+    /** Each letter's centre at time `t`: the gaps open as the vowels grow, each line stays centred. */
+    fun points(t: Float): List<Offset> {
         val s = sizeAt(t)
-        val spans = letters.indices.map { (widths[it] * s + track) * grown(it, t) }
-        var x = cx - spans.sum() / 2
-        return spans.map { span -> val c = x + span / 2; x += span; c }
+        val spans = letters.indices.map { if (widths[it] == 0f) 0f else (widths[it] * s + track) * grown(it, t) }
+        val starts = FloatArray(lineCount) { number -> cx - letters.indices.filter { line[it] == number }.sumOf { spans[it].toDouble() }.toFloat() / 2 }
+        val height = s * 1.12f
+        return letters.indices.map { i ->
+            val number = line[i]; val x = starts[number]; starts[number] += spans[i]
+            Offset(x + spans[i] / 2, cy + (number - (lineCount - 1) / 2f) * height)
+        }
     }
 }
 
@@ -233,18 +256,18 @@ fun WordCelebration(word: String, from: String, origin: androidx.compose.ui.geom
             }
             map
         }
-        val particles = remember(morph) { burstParticles(letters, morph.xs(morph.explode), morph.cx, morph.cy) }
+        val particles = remember(morph) { burstParticles(letters, morph.points(morph.explode), morph.cx) }
         Canvas(Modifier.fillMaxSize()) {
             if (t < morph.explode) {
                 // The vowels land, then the word tenses: a golden glow, it grows a little and trembles.
                 val tension = ((t - (morph.explode - TENSE)) / TENSE).coerceIn(0f, 1f)
                 if (tension > 0f) drawRect(Brush.radialGradient(listOf(Palette.accent.copy(alpha = 0.22f * tension), Color.Transparent), Offset(morph.cx, morph.cy), 200.dp.toPx()))
-                val xs = morph.xs(t); val ratio = morph.sizeAt(t) / morph.size; val grow = 1 + 0.08f * tension; val shake = 2.2f * tension
+                val points = morph.points(t); val ratio = morph.sizeAt(t) / morph.size; val grow = 1 + 0.08f * tension; val shake = 2.2f * tension
                 letters.indices.forEach { i ->
                     val layout = symbols["w$i"] ?: return@forEach
                     val scale = ratio * grow * (morph.landing[i]?.let { back((t - morph.landings[it]) / LAND_GROW) } ?: 1f)
                     if (scale < 0.01f) return@forEach
-                    translate(morph.cx + (xs[i] - morph.cx) * grow + (Random.nextFloat() * 2 - 1) * shake, morph.cy + (Random.nextFloat() * 2 - 1) * shake) {
+                    translate(morph.cx + (points[i].x - morph.cx) * grow + (Random.nextFloat() * 2 - 1) * shake, morph.cy + (points[i].y - morph.cy) * grow + (Random.nextFloat() * 2 - 1) * shake) {
                         scale(scale, scale, Offset.Zero) { drawText(layout, topLeft = Offset(-layout.size.width / 2f, -layout.size.height / 2f)) }
                     }
                 }
@@ -285,7 +308,7 @@ internal fun rankSteps(players: Int, rank: Int): List<Int> {
     return values
 }
 
-private fun burstParticles(letters: List<Char>, xs: List<Float>, middle: Float, y: Float): List<BurstParticle> {
+private fun burstParticles(letters: List<Char>, points: List<Offset>, middle: Float): List<BurstParticle> {
     val shown = letters.filter { !it.isWhitespace() }
     if (shown.isEmpty()) return emptyList()
     val perLetter = (100 / letters.size).coerceIn(4, 11)
@@ -293,7 +316,7 @@ private fun burstParticles(letters: List<Char>, xs: List<Float>, middle: Float, 
     fun r(a: Float, b: Float) = a + Random.nextFloat() * (b - a)
     letters.forEachIndexed { i, c ->
         if (c.isWhitespace()) return@forEachIndexed
-        val x = xs[i]
+        val x = points[i].x; val y = points[i].y
         all += BurstParticle("w$i", x, y, (x - middle) * 2.4f + r(-80f, 80f), r(-520f, -260f), 0.5f, 1100f, 0f, r(-5f, 5f), 0f, 1f, true)
         repeat(perLetter) {
             val angle = r(0f, 2 * PI.toFloat()); val speed = r(160f, 580f)
