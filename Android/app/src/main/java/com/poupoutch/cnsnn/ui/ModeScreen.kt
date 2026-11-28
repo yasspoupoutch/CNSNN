@@ -136,6 +136,11 @@ fun ModeScreen(state: AppViewModel, mode: PlayMode, close: () -> Unit) {
         LaunchedEffect(game.mistakeTick) { if (game.mistakeTick > 0 && game.answerWrong) SprintSound.miss(sound) }
     }
     var rainTick by remember { mutableIntStateOf(0) }
+    // Sprint, a beaten record: « Nouveau record » first, then the results.
+    val reduce = rememberReduceMotion()
+    val recordShow = mode == PlayMode.SPRINT && !reduce && game.improved(ModeStat.WORDS)
+    var revealDone by remember { mutableStateOf(false) }
+    val revealing = game.over && recordShow && !revealDone
 
     Box(Modifier.fillMaxSize()) {
         AmbientBackground(dimmed = !game.over)
@@ -151,9 +156,11 @@ fun ModeScreen(state: AppViewModel, mode: PlayMode, close: () -> Unit) {
         AnimatedVisibility(game.over, enter = fadeIn(), exit = fadeOut()) {
             Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.42f)))
         }
-        AnimatedVisibility(game.over, Modifier.align(Alignment.BottomCenter),
+        if (revealing) SprintRecordReveal((game.foundWord ?: "").uppercase(), game.sprint?.found ?: 0, game.previous.best(ModeStat.WORDS),
+            rain = { rainTick++ }, done = { revealDone = true })
+        AnimatedVisibility(game.over && !revealing, Modifier.align(Alignment.BottomCenter),
             enter = slideInVertically(spring(dampingRatio = 0.85f, stiffness = Spring.StiffnessMediumLow)) { it }, exit = slideOutVertically { it }) {
-            ModeResult(state, game, replay = { haptics.selection(); rainTick = 0; game.begin(state) }, close = close, rain = { rainTick++ })
+            ModeResult(state, game, replay = { haptics.selection(); rainTick = 0; revealDone = false; game.begin(state) }, close = close, rain = { rainTick++ }, revealed = recordShow)
         }
         if (rainTick > 0) androidx.compose.runtime.key(rainTick) { VowelRain() }
     }
@@ -462,7 +469,7 @@ private fun Stat(value: String, label: String, modifier: Modifier, highlight: Bo
 // ---- Results
 
 @Composable
-private fun ModeResult(state: AppViewModel, game: ModeViewModel, replay: () -> Unit, close: () -> Unit, rain: () -> Unit = {}) {
+private fun ModeResult(state: AppViewModel, game: ModeViewModel, replay: () -> Unit, close: () -> Unit, rain: () -> Unit = {}, revealed: Boolean = false) {
     val mode = game.mode
     val haptics = rememberHaptics()
     val reduce = rememberReduceMotion()
@@ -491,9 +498,10 @@ private fun ModeResult(state: AppViewModel, game: ModeViewModel, replay: () -> U
             counted = value
             SprintSound.note(sound, min(value, SprintSound.steps)); haptics.key()
             if (improved && value == personalBefore + 1) {
-                gold = true; SprintSound.record(sound); haptics.success(); rain()
+                gold = true
                 launch { celebrate.animateTo(1f, spring(dampingRatio = 0.5f, stiffness = 300f)) }
-                delay(700)
+                // « Nouveau record » already played the record notes and the rain.
+                if (!revealed) { SprintSound.record(sound); haptics.success(); rain(); delay(700) }
             }
             delay(if (value < total - 3) 110 else 220)
         }
