@@ -39,7 +39,8 @@ import CNSNNCore
     var deadline: Date? { TournamentRules.deadlineMs(week: nextWeek).map { Date(timeIntervalSince1970: Double($0) / 1000) } }
 
     /// The light look: next week's sign-ups and whether I play this week.
-    func refresh(state: AppState, force: Bool = false) async {
+    /// `quiet`: a look from the home screen, whose failure (often the network waking up) is not shown here.
+    func refresh(state: AppState, force: Bool = false, quiet: Bool = false) async {
         if ScreenshotDemo.duelActive { if demoUID == nil { showDemo(me: ScreenshotDemo.uid, name: state.progress.username) }; return }
         guard let cloud = state.cloud, let uid = state.uid else { return }
         let now = nowMs
@@ -55,13 +56,14 @@ import CNSNNCore
             nextCount = try await cloud.tournamentCount(week: next)
             if !currentLoaded { currentMine = try await cloud.isSignedUp(week: week, uid: uid) }
             readAt = Date()
-            if currentMine || currentLoaded { await loadBracket(state: state, force: force) }
-        } catch { message = CloudError.message(error) }
+            message = nil
+            if currentMine || currentLoaded { await loadBracket(state: state, force: force, quiet: quiet) }
+        } catch { if !quiet { message = CloudError.message(error) } }
         TournamentAlarms.update(self)
     }
 
     /// The week under way: its players (once: they no longer change) and the runs still moving.
-    func loadBracket(state: AppState, force: Bool = false) async {
+    func loadBracket(state: AppState, force: Bool = false, quiet: Bool = false) async {
         if demoUID != nil { return }
         guard let cloud = state.cloud else { return }
         if !force, let runsReadAt, Date().timeIntervalSince(runsReadAt) < 60 { return }
@@ -79,9 +81,10 @@ import CNSNNCore
             let fresh = try await cloud.tournamentRuns(week: currentWeek, fromRound: from)
             runs = runs.filter { $0.round < from } + fresh
             runsReadAt = Date()
+            message = nil
             settled = max(settled, (1...total).last { (TournamentRules.roundEndMs(week: currentWeek, round: $0) ?? .max) <= now } ?? 0)
             TournamentAlarms.update(self)
-        } catch { message = CloudError.message(error) }
+        } catch { if !quiet { message = CloudError.message(error) } }
     }
 
     func signUp(state: AppState) async {

@@ -58,7 +58,8 @@ class TournamentStore {
     fun bracket(): TournamentBracket = TournamentBracket(currentWeek, current, runs, nowMs)
 
     /** The light look: next week's sign-ups and whether I play this week. */
-    suspend fun refresh(state: AppViewModel, force: Boolean = false) {
+    /** [quiet]: a look from the home screen, whose failure (often the network waking up) is not shown here. */
+    suspend fun refresh(state: AppViewModel, force: Boolean = false, quiet: Boolean = false) {
         if (demo) return
         val me = state.uid ?: return
         val now = nowMs
@@ -78,15 +79,16 @@ class TournamentStore {
             nextWeek = next; nextMine = mine; nextCount = count
             if (!currentLoaded) currentMine = playing
             readAt = now
-            if (currentMine || currentLoaded) loadBracket(state, force)
+            message = null
+            if (currentMine || currentLoaded) loadBracket(state, force, quiet)
         } catch (e: Exception) {
-            message = CloudError.message(e)
+            if (!quiet) message = CloudError.message(e)
         } finally { loading = false }
         changed()
     }
 
     /** The week under way: its players (once: they no longer change) and the runs still moving. */
-    suspend fun loadBracket(state: AppViewModel, force: Boolean = false) {
+    suspend fun loadBracket(state: AppViewModel, force: Boolean = false, quiet: Boolean = false) {
         if (demo) return
         if (!force && nowMs - runsReadAt < 60_000) return
         try {
@@ -107,10 +109,11 @@ class TournamentStore {
             if (demo) return
             runs = runs.filter { it.round < from } + fresh
             runsReadAt = now
+            message = null
             settled = maxOf(settled, (1..total).lastOrNull { (TournamentRules.roundEndMs(currentWeek, it) ?: Long.MAX_VALUE) <= now } ?: 0)
             changed()
         } catch (e: Exception) {
-            message = CloudError.message(e)
+            if (!quiet) message = CloudError.message(e)
         }
     }
 

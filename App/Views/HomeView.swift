@@ -88,14 +88,14 @@ struct HomeView: View {
             await state.refreshChallenges()
             await state.refreshSprintLeader()
             await state.refreshChampions()
-            await state.tournament.refresh(state: state)
+            await state.tournament.refresh(state: state, quiet: true)
         }
         .onChange(of: scenePhase) { _, phase in
             guard phase == .active else { return }
             todayKey = DailySchedule.key()
             Task {
                 await state.refreshChallenges(); await state.refreshSprintLeader()
-                await state.refreshChampions(); await state.tournament.refresh(state: state)
+                await state.refreshChampions(); await state.tournament.refresh(state: state, quiet: true)
             }
         }
         .task(id: todayKey) {

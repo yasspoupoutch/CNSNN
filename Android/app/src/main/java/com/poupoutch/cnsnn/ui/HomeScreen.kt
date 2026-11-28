@@ -112,7 +112,7 @@ fun HomeScreen(state: AppViewModel, play: (GameMode, Category?, Difficulty?) -> 
     LaunchedEffect(state.inviteCode) { if (state.inviteCode != null) challenges = true }
     LaunchedEffect(state.uid) {
         state.refreshChallenges(); state.refreshSprintLeader(); state.refreshChampions()
-        state.tournament.refresh(state)
+        state.tournament.refresh(state, quiet = true)
     }
     val homeScope = rememberCoroutineScope()
     // The day on screen, moved on at midnight and whenever the app comes back (a notification tap
@@ -126,7 +126,7 @@ fun HomeScreen(state: AppViewModel, play: (GameMode, Category?, Difficulty?) -> 
     androidx.compose.runtime.DisposableEffect(lifecycle) {
         val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
             if (event == androidx.lifecycle.Lifecycle.Event.ON_RESUME) { today = DailySchedule.key(); state.refreshChallengesSoon(); state.refreshSprintLeaderSoon()
-                homeScope.launch { state.refreshChampions(); state.tournament.refresh(state) } }
+                homeScope.launch { state.refreshChampions(); state.tournament.refresh(state, quiet = true) } }
         }
         lifecycle.addObserver(observer); onDispose { lifecycle.removeObserver(observer) }
     }
