@@ -364,12 +364,9 @@ data class ModeRecords(
 
 fun Progress.records(mode: PlayMode): ModeRecords = modes?.get(mode.key) ?: ModeRecords()
 
-/**
- * A first word played to its result (Mot du jour, Classique), found or not, or a first game finished
- * (Sprint, Survie, Double sens).
- */
+/** A first word found (Mot du jour, Classique), or a first game finished (Sprint, Survie, Double sens), found words or not. */
 val Progress.hasPlayedAFirstGame: Boolean
-    get() = attempts.isNotEmpty() || (modes ?: emptyMap()).values.any { it.total(ModeStat.GAMES) > 0 }
+    get() = correctAnswers > 0 || (modes ?: emptyMap()).values.any { it.total(ModeStat.GAMES) > 0 }
 
 /**
  * The player still has the automatic pseudo and is back from a first word or game: the one moment

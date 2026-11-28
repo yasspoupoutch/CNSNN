@@ -84,6 +84,9 @@ struct MainShell: View {
     /// "À vous de jouer" at the end of the tutorial: the real daily game opens once it has closed.
     @State private var dailyAfterTutorial = false
     @State private var askReminder = false
+    /// Offered once, back from a first word found or a first game: choose a pseudo instead of "Joueur4821".
+    @AppStorage(PseudoOfferSheet.offeredKey) private var pseudoOffered = false
+    @State private var offerPseudo = false
     var body: some View {
         ZStack(alignment: .bottom) {
             // Every page stays alive so it keeps its state, as with a native tab view.
@@ -118,6 +121,9 @@ struct MainShell: View {
         }
         .onChange(of: state.tutorialRequest) { _, _ in tab = .play; showTutorial = true }
         .onChange(of: state.leaderboardRequest) { _, _ in tab = .stats }
+        .sheet(isPresented: $offerPseudo) {
+            PseudoOfferSheet().presentationDetents([.large]).presentationDragIndicator(.visible)
+        }
         .alert("Un rappel à 12h ?", isPresented: $askReminder) {
             Button("Oui, me le rappeler") { Task { await turnOnReminder() } }
             Button("Non merci", role: .cancel) {}
@@ -164,8 +170,12 @@ struct MainShell: View {
             Task { try? await Task.sleep(for: .seconds(0.3)); game = GameRoute(mode: .daily) }
             return
         }
-        // The pseudo was just offered on the result: the reminder waits for the next game (one question at a time).
-        if state.pseudoJustOffered { state.pseudoJustOffered = false; return }
+        // The pseudo first (the reminder stays pending for the next game).
+        if state.progress.pseudoOfferDue(offered: pseudoOffered) {
+            pseudoOffered = true
+            Task { try? await Task.sleep(for: .seconds(0.6)); offerPseudo = true }
+            return
+        }
         if state.reminderPending { offerReminder() } else { askReviewIfPending() }
     }
     private func offerReminder() {
@@ -330,34 +340,8 @@ struct OnboardingView: View {
     }
 }
 
-/// On the result of a first word (Mot du jour, Classique: found, missed or shown) or of a first game
-/// (Sprint, Survie, Double sens), right over it: the automatic pseudo, ready to change, offered once.
-struct PseudoOfferOnResult: ViewModifier {
-    @Environment(AppState.self) private var state
-    @AppStorage(PseudoOfferSheet.offeredKey) private var offered = false
-    @State private var showing = false
-    /// The result is on screen (after the found word's celebration or the Sprint record).
-    var ready: Bool
-    func body(content: Content) -> some View {
-        content
-            .task(id: ready) {
-                guard ready, state.progress.pseudoOfferDue(offered: offered) else { return }
-                try? await Task.sleep(for: .seconds(0.9))
-                guard !Task.isCancelled, ready, state.progress.pseudoOfferDue(offered: offered) else { return }
-                showing = true
-            }
-            .sheet(isPresented: $showing) {
-                PseudoOfferSheet().presentationDetents([.large]).presentationDragIndicator(.visible)
-                    // Counted once it is on screen: a presentation that did not happen is tried on the next result.
-                    .onAppear { offered = true; state.pseudoJustOffered = true }
-            }
-    }
-}
-extension View {
-    func pseudoOfferOnResult(ready: Bool) -> some View { modifier(PseudoOfferOnResult(ready: ready)) }
-}
-
-/// The automatic pseudo, ready to change. Changing it asks to accept the
+/// Offered once, back from a first word found (Mot du jour, Classique) or a first game (Sprint,
+/// Survie, Double sens): the automatic pseudo, ready to change. Changing it asks to accept the
 /// community rules (the pseudo is seen by other players); "Plus tard" keeps "Joueur4821".
 struct PseudoOfferSheet: View {
     static let offeredKey = "cnsnn.pseudoOffered"

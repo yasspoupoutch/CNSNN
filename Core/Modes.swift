@@ -356,10 +356,10 @@ public struct ModeRecords: Codable, Sendable, Equatable {
 extension Progress {
     public func records(_ mode: PlayMode) -> ModeRecords { modes?[mode.rawValue] ?? ModeRecords() }
 
-    /// A first word played to its result (Mot du jour, Classique), found or not, or a first game finished
-    /// (Sprint, Survie, Double sens).
+    /// A first word found (Mot du jour, Classique), or a first game finished (Sprint, Survie, Double sens),
+    /// found words or not.
     public var hasPlayedAFirstGame: Bool {
-        !attempts.isEmpty || (modes ?? [:]).values.contains { $0.total(ModeStat.games) > 0 }
+        correctAnswers > 0 || (modes ?? [:]).values.contains { $0.total(ModeStat.games) > 0 }
     }
     /// The player still has the automatic pseudo and is back from a first word or game: the one moment
     /// CNSNN offers to choose a pseudo (`offered`: already offered on this device).

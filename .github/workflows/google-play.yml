@@ -10,8 +10,6 @@ name: CNSNN - Google Play
 #   - test_ferme : l'AAB signé en version brouillon du test fermé ; Yasin l'envoie en examen depuis la
 #     Play Console.
 #   - production : pareil, mais en version brouillon du canal production (seulement depuis main).
-#   - test_interne : l'AAB publié tout de suite dans le test interne (sans examen) pour que Yasin teste
-#     sur son Android par le Play Store (il doit être dans la liste des testeurs internes).
 # Un push sur une branche claude/** qui touche ces fichiers ne fait que verifier et les captures.
 on:
   push:
@@ -29,10 +27,6 @@ on:
         default: false
       production:
         description: Envoyer l'appli en production (brouillon, depuis main)
-        type: boolean
-        default: false
-      test_interne:
-        description: Publier l'appli dans le test interne (sans examen, pour tester sur son Android)
         type: boolean
         default: false
 
@@ -195,7 +189,7 @@ jobs:
   test-ferme:
     name: Envoyer l'appli (test fermé ou production)
     needs: [verifier, fiche]
-    if: always() && github.event_name == 'workflow_dispatch' && (inputs.test_ferme || inputs.test_interne || (inputs.production && github.ref == 'refs/heads/main')) && needs.verifier.result == 'success' && needs.fiche.result != 'failure'
+    if: always() && github.event_name == 'workflow_dispatch' && (inputs.test_ferme || (inputs.production && github.ref == 'refs/heads/main')) && needs.verifier.result == 'success' && needs.fiche.result != 'failure'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     defaults:
@@ -232,7 +226,7 @@ jobs:
       - name: Envoyer l'AAB (brouillon)
         env:
           FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
-          CANAL: ${{ (inputs.production && github.ref == 'refs/heads/main') && 'production' || (inputs.test_interne && 'test-interne') || 'test-ferme' }}
+          CANAL: ${{ (inputs.production && github.ref == 'refs/heads/main') && 'production' || 'test-ferme' }}
         working-directory: .
         run: |
           set -euo pipefail

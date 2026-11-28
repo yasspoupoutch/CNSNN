@@ -26,15 +26,11 @@ final class NameFilterTests: XCTestCase {
         var progress = Progress()
         progress.username = "Joueur4821"
         XCTAssertFalse(progress.pseudoOfferDue(offered: false), "Nothing played yet")
-        var missed = progress
-        missed.attempts.append(Attempt(cardID: "x", mode: .classic, correct: false, timeMs: 1000, points: 0, date: Date()))
-        XCTAssertTrue(missed.pseudoOfferDue(offered: false), "A first word, even missed")
+        progress.attempts.append(Attempt(cardID: "x", mode: .classic, correct: false, timeMs: 1000, points: 0, date: Date()))
+        XCTAssertFalse(progress.pseudoOfferDue(offered: false), "A missed word is not enough")
         var sprint = progress
         sprint.recordMode(.sprint, best: [ModeStat.words: 0], add: [ModeStat.games: 1], device: "d")
         XCTAssertTrue(sprint.pseudoOfferDue(offered: false), "A first Sprint game, even with no word")
-        var shown = progress
-        shown.attempts.append(Attempt(cardID: "z", mode: .daily, correct: false, timeMs: 1000, points: 0, date: Date(), dailyKey: "2026-11-28"))
-        XCTAssertTrue(shown.pseudoOfferDue(offered: false), "A Mot du jour finished, even shown by the last hint")
         progress.attempts.append(Attempt(cardID: "y", mode: .daily, correct: true, timeMs: 1000, points: 50, date: Date()))
         XCTAssertTrue(progress.pseudoOfferDue(offered: false))
         XCTAssertFalse(progress.pseudoOfferDue(offered: true), "Offered once only")

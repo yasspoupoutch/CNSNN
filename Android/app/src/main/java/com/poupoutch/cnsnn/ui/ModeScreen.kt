@@ -164,7 +164,6 @@ fun ModeScreen(state: AppViewModel, mode: PlayMode, close: () -> Unit) {
             ModeResult(state, game, replay = { haptics.selection(); rainTick = 0; revealDone = false; game.begin(state) }, close = close, rain = { rainTick++ }, revealed = recordShow && game.improved(ModeStat.WORDS))
         }
         if (rainTick > 0) androidx.compose.runtime.key(rainTick) { VowelRain() }
-        PseudoOfferOnResult(state, ready = game.over && !revealing)
     }
 
     if (confirmQuit) AlertDialog({ confirmQuit = false },
