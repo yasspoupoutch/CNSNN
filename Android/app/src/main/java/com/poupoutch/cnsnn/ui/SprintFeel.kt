@@ -358,10 +358,6 @@ object SprintSound {
         play(context, "c$s") { mix(0.7, listOf(0, 4, 7, 12).mapIndexed { i, d -> Triple(freq(s + d - 12), i * 0.035, 0.07) }) }
     }
     fun record(context: Context) = play(context, "r") { mix(0.45, listOf(0, 4, 7, 12).mapIndexed { i, d -> Triple(freq(d + 7), i * 0.09, 0.11) }) }
-    /** A found word bursting: a soft low C and a quick sparkle of high notes, like glitter. */
-    fun burst(context: Context) = play(context, "b") {
-        mix(0.6, listOf(Triple(freq(0), 0.0, 0.09)) + listOf(12, 16, 19, 24, 28).mapIndexed { i, d -> Triple(freq(d), 0.02 + i * 0.03, 0.06) })
-    }
     fun miss(context: Context) = play(context, "m") { mix(0.25, listOf(Triple(150.0, 0.0, 0.18))) }
 
     /** Tones (frequency, start in s, volume), each [length] seconds: a sine with a little octave, 8 ms attack, a falling tail. */

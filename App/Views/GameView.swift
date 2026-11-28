@@ -942,7 +942,7 @@ private struct HintNudge: View {
 
 /// A found word (Classique and Mot du jour), on the board itself: the missing vowels land one by one in gold
 /// between the consonants, the word tenses a breath, then its letters burst and fall as confetti of the word's
-/// own letters (vowels gold, consonants ivory, a few turquoise), each vowel with a rising note and the burst with a sparkle. On the ranked Mot du jour, the place
+/// own letters (vowels gold, consonants ivory, a few turquoise), with a short "reveal" sound. On the ranked Mot du jour, the place
 /// follows in big ("Vous êtes 12e"), then the result sheet comes up. A tap skips to the sheet. Same
 /// timings and colours as Android's WordCelebration.
 struct WordCelebration: View {
@@ -999,13 +999,17 @@ struct WordCelebration: View {
     @MainActor private func run(_ timing: LetterBurst.Timing) async {
         // A light tap as each vowel lands, a heavy one when the word bursts.
         var clock = 0.0
-        // A rising note as each vowel lands (the Sprint's scale), a sparkle when the word bursts.
-        for (index, landing) in timing.landings.enumerated() {
+        // The sound starts so that its last tone lands as the word bursts.
+        let sound = max(0, timing.explode - WordSound.lead)
+        var played = false
+        for landing in timing.landings {
+            if !played, sound <= landing { try? await Task.sleep(for: .seconds(sound - clock)); clock = sound; WordSound.reveal(); played = true }
             try? await Task.sleep(for: .seconds(landing - clock)); clock = landing
-            Haptics.key(); SprintSound.note(index + 1)
+            Haptics.key()
         }
+        if !played { try? await Task.sleep(for: .seconds(sound - clock)); clock = sound; WordSound.reveal() }
         try? await Task.sleep(for: .seconds(timing.explode - clock))
-        Haptics.burst(); SprintSound.burst()
+        Haptics.burst()
         guard showsRank else {
             try? await Task.sleep(for: .seconds(0.5)); up()
             try? await Task.sleep(for: .seconds(timing.duration - timing.explode - 0.5)); ended()

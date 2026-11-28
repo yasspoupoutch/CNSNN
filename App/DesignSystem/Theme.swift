@@ -167,6 +167,22 @@ extension View {
     }
 }
 
+/// The found word's sound (App/Resources/word-found.m4a, the same file as Android's res/raw/word_found.m4a):
+/// Mixkit's "Christmas reveal tones", shortened and softened, its last tone landing as the word bursts.
+/// Ambient: silent with the ring/silent switch, mixed with music.
+@MainActor enum WordSound {
+    /// From the start of the sound to its last tone.
+    static let lead = 0.65
+    private static var player: AVAudioPlayer?
+    static func reveal() {
+        guard let url = Bundle.main.url(forResource: "word-found", withExtension: "m4a") else { return }
+        try? AVAudioSession.sharedInstance().setCategory(.ambient, options: .mixWithOthers)
+        guard let player = try? AVAudioPlayer(contentsOf: url) else { return }
+        player.play()
+        Self.player = player
+    }
+}
+
 /// The Sprint notes, made in code (no sound file; Android's SprintSound makes the same ones): each word
 /// in a row plays a note one step higher on a bright pentatonic scale, a mistake a soft low note, ×5
 /// and ×8 a small chord, a beaten record three rising notes. Ambient: silent with the ring/silent
@@ -184,10 +200,6 @@ extension View {
         play("c\(n)") { [0, 4, 7, 12].enumerated().flatMap { index, step in tone(hz(base + step), at: Double(index) * 0.035, length: 0.7, volume: 0.07) } }
     }
     static func record() { play("r") { [0, 4, 7, 12].enumerated().flatMap { index, step in tone(hz(step + 7), at: Double(index) * 0.09, length: 0.45, volume: 0.11) } } }
-    /// A found word bursting: a soft low C and a quick sparkle of high notes, like glitter.
-    static func burst() {
-        play("b") { tone(hz(0), at: 0, length: 0.6, volume: 0.09) + [12, 16, 19, 24, 28].enumerated().flatMap { index, step in tone(hz(step), at: 0.02 + Double(index) * 0.03, length: 0.45, volume: 0.06) } }
-    }
     static func miss() { play("m") { tone(150, at: 0, length: 0.25, volume: 0.18) } }
 
     private static func pitch(_ n: Int) -> Double { hz(scale[min(max(n, 1), scale.count) - 1]) }
