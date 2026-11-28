@@ -383,6 +383,8 @@ import CNSNNCore
         /// The Sprint record holder alone, for the home page when the ranking was not read.
         var sprintLeader: SprintRecord?
         var myRank: (rank: Int, players: Int)?
+        /// Today's place among the players of the day's ranking: nil before today's word, a nil rank when it was lost.
+        var dayRank: (rank: Int?, players: Int)?
         var friends: [FriendStanding] = []
         var friendCode: String?
         /// Friends in the list when it was last read, to notice one who typed my code since.

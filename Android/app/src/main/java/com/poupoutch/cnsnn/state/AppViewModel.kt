@@ -531,6 +531,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         /** The Sprint record holder alone, for the home page when the ranking was not read. */
         val sprintLeader: com.poupoutch.cnsnn.data.SprintRecord? = null,
         val myRank: Pair<Int, Int>? = null,
+        /** Today's place among the players of the day's ranking: null before today's word, a null place when it was lost. */
+        val dayRank: Pair<Int?, Int>? = null,
         val friends: List<com.poupoutch.cnsnn.core.FriendStanding> = emptyList(),
         val friendCode: String? = null,
         /** Friends in the list when it was last read, to notice one who typed my code since. */
