@@ -199,7 +199,7 @@ final class CNSNNScreenshotTests: XCTestCase {
     @MainActor func testLongExpressions() {
         continueAfterFailure = false
         let app = XCUIApplication()
-        app.launchArguments = ["--uitesting", "--classic-card=seed-questcequonafaitaubondieu", "--mode-seed=7", "--pseudo", "Camille"]
+        app.launchArguments = ["--uitesting", "--classic-card=seed-questcequonafaitaubondieu", "--mode-seed=7"]
         app.launch()
         // One welcome screen since the automatic pseudo: no pseudo to type, no box to tick.
         let start = app.buttons["C’est parti"]
@@ -233,7 +233,7 @@ final class CNSNNScreenshotTests: XCTestCase {
     @MainActor func testScreenFit() {
         continueAfterFailure = false
         let app = XCUIApplication()
-        app.launchArguments = ["--uitesting", "--screenshots", "--mode-seed=7", "--pseudo", "Camille"]
+        app.launchArguments = ["--uitesting", "--screenshots", "--mode-seed=7"]
         app.launch()
         let iPad = UIDevice.current.userInterfaceIdiom == .pad
         if iPad { XCUIDevice.shared.orientation = .portrait }
