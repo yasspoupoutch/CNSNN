@@ -167,19 +167,22 @@ extension View {
     }
 }
 
-/// The found word's sound (App/Resources/word-found.m4a, the same file as Android's res/raw/word_found.m4a):
-/// Mixkit's "Christmas reveal tones", shortened and softened, its last tone landing as the word bursts.
-/// Ambient: silent with the ring/silent switch, mixed with music.
+/// The found word's sounds (App/Resources/word-note1…6.m4a and word-boom.m4a, the same files as Android's
+/// res/raw/word_note1…6 and word_boom): each vowel landing on the board plays one note of Mixkit's
+/// "Christmas reveal tones", a step higher each time (C D E G A C), and the burst a soft boom with the same
+/// sound's sparkle. Soft on purpose. Ambient: silent with the ring/silent switch, mixed with music.
 @MainActor enum WordSound {
-    /// From the start of the sound to its last tone.
-    static let lead = 0.65
-    private static var player: AVAudioPlayer?
-    static func reveal() {
-        guard let url = Bundle.main.url(forResource: "word-found", withExtension: "m4a") else { return }
+    private static var players: [AVAudioPlayer] = []
+    /// The n-th vowel to land (1 for the first; past the 6th, the highest note again).
+    static func note(_ n: Int) { play("word-note\(min(max(n, 1), 6))") }
+    static func boom() { play("word-boom") }
+    private static func play(_ name: String) {
+        guard let url = Bundle.main.url(forResource: name, withExtension: "m4a") else { return }
         try? AVAudioSession.sharedInstance().setCategory(.ambient, options: .mixWithOthers)
         guard let player = try? AVAudioPlayer(contentsOf: url) else { return }
         player.play()
-        Self.player = player
+        players.removeAll { !$0.isPlaying }
+        players.append(player)
     }
 }
 

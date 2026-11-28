@@ -189,17 +189,13 @@ fun WordCelebration(word: String, from: String, origin: androidx.compose.ui.geom
     LaunchedEffect(ready) {
         if (!ready) return@LaunchedEffect
         // A light tap as each vowel lands, a heavy one when the word bursts.
-        // A tap as each vowel lands; the sound starts so that its last tone lands as the word bursts.
-        val sound = max(0f, morph.explode - DuelSound.WORD_LEAD)
+        // A note and a tap as each vowel lands, a boom when the word bursts.
         var clock = 0f
-        var played = false
-        for (landing in morph.landings) {
-            if (!played && sound <= landing) { delay(((sound - clock) * 1000).toLong()); clock = sound; DuelSound.wordFound(context); played = true }
-            delay(((landing - clock) * 1000).toLong()); clock = landing; haptics.key()
+        morph.landings.forEachIndexed { i, landing ->
+            delay(((landing - clock) * 1000).toLong()); clock = landing; haptics.key(); DuelSound.wordNote(context, i + 1)
         }
-        if (!played) { delay(((sound - clock) * 1000).toLong()); clock = sound; DuelSound.wordFound(context) }
         delay(((morph.explode - clock) * 1000).toLong())
-        haptics.burst()
+        haptics.burst(); DuelSound.wordBoom(context)
         if (!showsRank) { delay(500); up(); delay(((morph.duration - morph.explode - 0.5f) * 1000).toLong()); ended(); return@LaunchedEffect }
         var waited = 0
         while (currentStanding()?.rank == null && waited < 3000) { delay(100); waited += 100 }

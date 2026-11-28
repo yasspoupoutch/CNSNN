@@ -15,11 +15,13 @@ object DuelSound {
     fun found(context: Context) = play(context, R.raw.duel_found)
 
     /**
-     * The found word's sound (res/raw/word_found.m4a, the same file as the iPhone's App/Resources/word-found.m4a):
-     * Mixkit's "Christmas reveal tones", shortened and softened; its last tone comes [WORD_LEAD] s after the start.
+     * The found word's sounds (res/raw/word_note1…6 and word_boom, the same files as the iPhone's App/Resources):
+     * each vowel landing on the board plays one note of Mixkit's "Christmas reveal tones", a step higher each time
+     * (C D E G A C; past the 6th, the highest again), and the burst a soft boom with the same sound's sparkle.
      */
-    fun wordFound(context: Context) = play(context, R.raw.word_found)
-    const val WORD_LEAD = 0.65f
+    private val wordNotes = intArrayOf(R.raw.word_note1, R.raw.word_note2, R.raw.word_note3, R.raw.word_note4, R.raw.word_note5, R.raw.word_note6)
+    fun wordNote(context: Context, n: Int) = play(context, wordNotes[(n - 1).coerceIn(0, wordNotes.size - 1)])
+    fun wordBoom(context: Context) = play(context, R.raw.word_boom)
 
     private fun play(context: Context, sound: Int) {
         val audio = context.getSystemService(Context.AUDIO_SERVICE) as? AudioManager ?: return
