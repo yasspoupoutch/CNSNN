@@ -123,6 +123,8 @@ struct MainShell: View {
         .onChange(of: state.leaderboardRequest) { _, _ in tab = .stats }
         .sheet(isPresented: $offerPseudo) {
             PseudoOfferSheet().presentationDetents([.large]).presentationDragIndicator(.visible)
+                // Counted as offered only once it is on screen: a presentation that fails is tried again next time.
+                .onAppear { pseudoOffered = true }
         }
         .alert("Un rappel à 12h ?", isPresented: $askReminder) {
             Button("Oui, me le rappeler") { Task { await turnOnReminder() } }
@@ -172,7 +174,6 @@ struct MainShell: View {
         }
         // The pseudo first (the reminder stays pending for the next game).
         if state.progress.pseudoOfferDue(offered: pseudoOffered) {
-            pseudoOffered = true
             Task { try? await Task.sleep(for: .seconds(0.6)); offerPseudo = true }
             return
         }

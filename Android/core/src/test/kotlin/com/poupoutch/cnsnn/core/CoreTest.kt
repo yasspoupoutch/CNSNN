@@ -51,6 +51,8 @@ class NameFilterTest {
         assertFalse("A missed word is not enough", progress.pseudoOfferDue(false))
         val sprint = progress.recordingMode(PlayMode.SPRINT, mapOf(ModeStat.WORDS to 0), mapOf(ModeStat.GAMES to 1), "d").first
         assertTrue("A first Sprint game, even with no word", sprint.pseudoOfferDue(false))
+        val shown = progress.copy(attempts = progress.attempts + Attempt(cardID = "z", mode = GameMode.DAILY, correct = false, timeMs = 1000, date = Instant.EPOCH, dailyKey = "2026-11-28"))
+        assertTrue("A Mot du jour finished, even shown by the last hint", shown.pseudoOfferDue(false))
         progress = progress.copy(attempts = progress.attempts + Attempt(cardID = "y", mode = GameMode.DAILY, correct = true, timeMs = 1000, date = Instant.EPOCH))
         assertTrue(progress.pseudoOfferDue(false))
         assertFalse("Offered once only", progress.pseudoOfferDue(true))
