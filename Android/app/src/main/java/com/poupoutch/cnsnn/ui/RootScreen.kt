@@ -301,11 +301,11 @@ private fun MainShell(state: AppViewModel, play: (GameMode, Category?, Difficult
 @Composable
 fun PseudoOfferOnResult(state: AppViewModel, ready: Boolean) {
     var showing by rememberSaveable { mutableStateOf(false) }
-    val due = ready && state.progress.pseudoOfferDue(state.local.pseudoOffered)
+    val due = ready && state.progress.pseudoOfferDue(state.local.pseudoOfferedTo == state.progress.username)
     LaunchedEffect(due) {
         if (!due) return@LaunchedEffect
         delay(900)
-        state.local.pseudoOffered = true
+        state.local.pseudoOfferedTo = state.progress.username
         state.pseudoJustOffered = true
         showing = true
     }

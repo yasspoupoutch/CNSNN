@@ -334,8 +334,10 @@ struct OnboardingView: View {
 /// (Sprint, Survie, Double sens), right over it: the automatic pseudo, ready to change, offered once.
 struct PseudoOfferOnResult: ViewModifier {
     @Environment(AppState.self) private var state
-    @AppStorage(PseudoOfferSheet.offeredKey) private var offered = false
+    /// The automatic pseudo it was last offered to: a new account (new "Joueur…") is offered again.
+    @AppStorage(PseudoOfferSheet.offeredKey) private var offeredTo = ""
     @State private var showing = false
+    private var offered: Bool { offeredTo == state.progress.username }
     /// The result is on screen (after the found word's celebration or the Sprint record).
     var ready: Bool
     func body(content: Content) -> some View {
@@ -349,7 +351,7 @@ struct PseudoOfferOnResult: ViewModifier {
             .sheet(isPresented: $showing) {
                 PseudoOfferSheet().presentationDetents([.large]).presentationDragIndicator(.visible)
                     // Counted once it is on screen: a presentation that did not happen is tried on the next result.
-                    .onAppear { offered = true; state.pseudoJustOffered = true }
+                    .onAppear { offeredTo = state.progress.username; state.pseudoJustOffered = true }
             }
     }
 }
@@ -360,7 +362,7 @@ extension View {
 /// The automatic pseudo, ready to change. Changing it asks to accept the
 /// community rules (the pseudo is seen by other players); "Plus tard" keeps "Joueur4821".
 struct PseudoOfferSheet: View {
-    static let offeredKey = "cnsnn.pseudoOffered"
+    static let offeredKey = "cnsnn.pseudoOfferedTo"
     @Environment(AppState.self) private var state
     @Environment(\.dismiss) private var dismiss
     @State private var name = ""
