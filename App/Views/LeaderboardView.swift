@@ -67,9 +67,12 @@ struct LeaderboardView: View {
     @ViewBuilder private var summary: some View {
         if let entry = state.official {
             HStack(spacing: 12) {
+                // Today first, then the week, then the week's days (the streak stays in Mes stats).
+                let day = state.rankings.dayRank
+                stat(day?.rank.map { Format.ordinal($0) } ?? "—",
+                     day.map { $0.rank == nil ? "mot du jour raté" : "du jour sur \(Format.number($0.players))" } ?? "Rang du jour")
                 stat(myRank.map { Format.ordinal($0.rank) } ?? "—", myRank.map { "de la semaine sur \(Format.number($0.players))" } ?? "Rang de la semaine")
                 stat(entry.thisWeek().map { Format.weekDays($0) } ?? "—", entry.thisWeek().map { "en " + Format.clock($0.timeMs) } ?? "cette semaine")
-                stat("\(entry.currentStreak())", "série en cours")
             }
         } else {
             Text("Jouez le Mot du jour pour entrer au classement.")
@@ -236,6 +239,7 @@ struct LeaderboardView: View {
             if summary {
                 await state.refreshOfficial()
                 if let entry = state.official { state.rankings.myRank = try await cloud.weekRank(entry, day: day) }
+                if let uid = state.uid { state.rankings.dayRank = try await cloud.dayRank(uid: uid, day: day) }
                 state.rankings.readAt["summary"] = Date()
             }
             guard stale() else { return }

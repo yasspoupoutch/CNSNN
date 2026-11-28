@@ -1,4 +1,5 @@
 import XCTest
+import UIKit
 
 /// App Store screenshots, run only by the "CNSNN - Captures App Store" workflow
 /// (.github/workflows/ios-screenshots.yml). `--screenshots` fills the app with an invented profile,
@@ -8,20 +9,13 @@ final class CNSNNScreenshotTests: XCTestCase {
     @MainActor func testAppStoreScreenshots() {
         continueAfterFailure = false
         let app = XCUIApplication()
-        app.launchArguments = ["--uitesting", "--screenshots", "--mode-seed=7"]
+        app.launchArguments = ["--uitesting", "--screenshots", "--mode-seed=7", "--pseudo", "Camille"]
         app.launch()
 
         // Onboarding, as in CNSNNUITests.
-        let next = app.buttons["Continuer"]
-        XCTAssertTrue(next.waitForExistence(timeout: 10))
-        next.tap()
-        let field = app.textFields["Pseudo, entre 2 et 20 caractères"]
-        XCTAssertTrue(field.waitForExistence(timeout: 5))
-        let color = app.buttons["Couleur 3"]
-        if color.exists { color.tap() }
-        field.tap(); field.typeText("Camille")
-        app.buttons["accept-rules"].tap()
-        app.buttons["C’est parti"].tap()
+        let start = app.buttons["C’est parti"]
+        XCTAssertTrue(start.waitForExistence(timeout: 10))
+        start.tap()
 
         // 1. Accueil: today's word found, Léa's challenge, the modes and their records.
         let ranking = app.buttons["Classement"]
@@ -87,16 +81,11 @@ final class CNSNNScreenshotTests: XCTestCase {
     @MainActor func testDuelScreenshots() {
         continueAfterFailure = false
         let app = XCUIApplication()
-        app.launchArguments = ["--uitesting", "--screenshots", "--duel-demo", "--mode-seed=7"]
+        app.launchArguments = ["--uitesting", "--screenshots", "--duel-demo", "--mode-seed=7", "--pseudo", "Camille"]
         app.launch()
-        let next = app.buttons["Continuer"]
-        XCTAssertTrue(next.waitForExistence(timeout: 10))
-        next.tap()
-        let field = app.textFields["Pseudo, entre 2 et 20 caractères"]
-        XCTAssertTrue(field.waitForExistence(timeout: 5))
-        field.tap(); field.typeText("Camille")
-        app.buttons["accept-rules"].tap()
-        app.buttons["C’est parti"].tap()
+        let start = app.buttons["C’est parti"]
+        XCTAssertTrue(start.waitForExistence(timeout: 10))
+        start.tap()
         XCTAssertTrue(app.buttons["Classement"].waitForExistence(timeout: 10))
         dismissKeyboardIfNeeded(app)
 
@@ -152,16 +141,11 @@ final class CNSNNScreenshotTests: XCTestCase {
     @MainActor func testAppPreview() {
         continueAfterFailure = false
         let app = XCUIApplication()
-        app.launchArguments = ["--uitesting", "--screenshots", "--mode-seed=7"]
+        app.launchArguments = ["--uitesting", "--screenshots", "--mode-seed=7", "--pseudo", "Camille"]
         app.launch()
-        let next = app.buttons["Continuer"]
-        XCTAssertTrue(next.waitForExistence(timeout: 10))
-        next.tap()
-        let field = app.textFields["Pseudo, entre 2 et 20 caractères"]
-        XCTAssertTrue(field.waitForExistence(timeout: 5))
-        field.tap(); field.typeText("Camille")
-        app.buttons["accept-rules"].tap()
-        app.buttons["C’est parti"].tap()
+        let start = app.buttons["C’est parti"]
+        XCTAssertTrue(start.waitForExistence(timeout: 10))
+        start.tap()
         XCTAssertTrue(app.buttons["Classement"].waitForExistence(timeout: 10))
         dismissKeyboardIfNeeded(app)
         Thread.sleep(forTimeInterval: 1)
@@ -208,6 +192,134 @@ final class CNSNNScreenshotTests: XCTestCase {
         if week.waitForExistence(timeout: 3) { week.tap() }
         Thread.sleep(forTimeInterval: 3)
         print("PREVIEW_END \(Date().timeIntervalSince1970)")
+    }
+
+    /// The longest expression of the game on a small iPhone (mots-longs-ios.yml): the consonants on several
+    /// lines, the vowels placed by the hints, the whole answer typed, then the word revealed. Nothing cut.
+    @MainActor func testLongExpressions() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["--uitesting", "--classic-card=seed-questcequonafaitaubondieu", "--mode-seed=7", "--pseudo", "Camille"]
+        app.launch()
+        // One welcome screen since the automatic pseudo: no pseudo to type, no box to tick.
+        let start = app.buttons["C’est parti"]
+        XCTAssertTrue(start.waitForExistence(timeout: 10))
+        start.tap()
+        XCTAssertTrue(app.buttons["Stats"].waitForExistence(timeout: 10))
+        dismissKeyboardIfNeeded(app)
+
+        let classic = tile(app, "Classique")
+        XCTAssertTrue(classic.waitForExistence(timeout: 10))
+        classic.tap()
+        let launch = app.buttons["Lancer une partie"]
+        XCTAssertTrue(launch.waitForExistence(timeout: 5))
+        launch.tap()
+        XCTAssertTrue(app.buttons["Valider"].waitForExistence(timeout: 10))
+        capture("mots-longs-1-consonnes")
+        let hint = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Indice'")).firstMatch
+        for _ in 0..<2 where hint.exists { hint.tap(); Thread.sleep(forTimeInterval: 1) }
+        let letter = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Lettre'")).firstMatch
+        for _ in 0..<2 where letter.waitForExistence(timeout: 2) { letter.tap(); Thread.sleep(forTimeInterval: 1) }
+        capture("mots-longs-2-lettres")
+        type(app, "QUESTCEQUONAFAITAUBONDIEU")
+        capture("mots-longs-3-reponse")
+        app.buttons["Valider"].tap()
+        capture("mots-longs-4-trouve", settle: 4)
+    }
+
+    /// Every main screen fits the device without scrolling: run by the "CNSNN - Écrans iPhone et iPad"
+    /// workflow (.github/workflows/ios-ecrans.yml) on a small iPhone, a big iPhone and iPads (portrait,
+    /// then landscape). The pictures are kept so a person can look at them.
+    @MainActor func testScreenFit() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["--uitesting", "--screenshots", "--mode-seed=7", "--pseudo", "Camille"]
+        app.launch()
+        let iPad = UIDevice.current.userInterfaceIdiom == .pad
+        if iPad { XCUIDevice.shared.orientation = .portrait }
+
+        // 1. Welcome page: the last line of the rules and both buttons on screen, no scrolling.
+        let start = app.buttons["C’est parti"]
+        XCTAssertTrue(start.waitForExistence(timeout: 10))
+        Thread.sleep(forTimeInterval: 2)
+        assertOnScreen(app, app.staticTexts["Un mot du jour commun, et le mode Classique sans limite"], "dernière règle")
+        assertOnScreen(app, start, "C’est parti")
+        assertOnScreen(app, app.buttons["existing-account"], "J’ai déjà un compte")
+        capture("01-bienvenue")
+        start.tap()
+
+        // 2. Home, the tab bar reachable.
+        XCTAssertTrue(app.buttons["Classement"].waitForExistence(timeout: 10))
+        assertOnScreen(app, app.buttons["Profil"], "barre d’onglets")
+        capture("02-accueil")
+
+        // 3. Classique: clue, letters and the whole keyboard on screen.
+        playClassic(app, name: "03-classique")
+
+        // 4. Sprint.
+        let sprint = tile(app, "Sprint")
+        XCTAssertTrue(sprint.waitForExistence(timeout: 10))
+        sprint.tap()
+        XCTAssertTrue(app.buttons["Valider"].waitForExistence(timeout: 10))
+        assertKeyboardOnScreen(app)
+        capture("04-sprint", settle: 2)
+        app.buttons["Quitter"].tap()
+        let stop = app.buttons["Arrêter le sprint"]
+        XCTAssertTrue(stop.waitForExistence(timeout: 5))
+        stop.tap()
+        let home = app.buttons["Accueil"]
+        XCTAssertTrue(home.waitForExistence(timeout: 10))
+        home.tap()
+
+        // 5. Profil.
+        let profile = app.buttons["Profil"]
+        XCTAssertTrue(profile.waitForExistence(timeout: 10))
+        profile.tap()
+        capture("05-profil")
+
+        // 6. iPad turned sideways: home and a game again.
+        guard iPad else { return }
+        XCUIDevice.shared.orientation = .landscapeLeft
+        app.buttons["Jouer"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["Classement"].waitForExistence(timeout: 10))
+        assertOnScreen(app, app.buttons["Profil"], "barre d’onglets (paysage)")
+        capture("06-accueil-paysage", settle: 2)
+        playClassic(app, name: "07-classique-paysage")
+        XCUIDevice.shared.orientation = .portrait
+    }
+
+    @MainActor private func playClassic(_ app: XCUIApplication, name: String) {
+        let classic = tile(app, "Classique")
+        XCTAssertTrue(classic.waitForExistence(timeout: 10))
+        classic.tap()
+        let launch = app.buttons["Lancer une partie"]
+        XCTAssertTrue(launch.waitForExistence(timeout: 5))
+        launch.tap()
+        let close = app.buttons["Fermer"]
+        XCTAssertTrue(close.waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["Valider"].waitForExistence(timeout: 5))
+        for letter in ["P", "A", "P", "I", "L"] { app.buttons[letter].firstMatch.tap() }
+        assertKeyboardOnScreen(app)
+        assertOnScreen(app, close, "Fermer")
+        capture(name)
+        close.tap()
+    }
+
+    @MainActor private func assertKeyboardOnScreen(_ app: XCUIApplication) {
+        for key in ["A", "P", "W", "Valider", "Effacer"] {
+            assertOnScreen(app, app.buttons[key].firstMatch, "touche \(key)")
+        }
+    }
+
+    /// The element is drawn whole inside the window, so nobody has to scroll to reach it.
+    @MainActor private func assertOnScreen(_ app: XCUIApplication, _ element: XCUIElement, _ what: String,
+                                           file: StaticString = #filePath, line: UInt = #line) {
+        XCTAssertTrue(element.waitForExistence(timeout: 5), "\(what) absent", file: file, line: line)
+        let window = app.windows.firstMatch.frame
+        let frame = element.frame
+        XCTAssertTrue(window.insetBy(dx: -1, dy: -1).contains(frame),
+                      "\(what) dépasse de l’écran : \(frame) hors de \(window)", file: file, line: line)
+        XCTAssertTrue(element.isHittable, "\(what) pas touchable", file: file, line: line)
     }
 
     /// Types a word on the game's own keyboard, at a pace a viewer can follow.

@@ -17,6 +17,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -39,6 +40,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Group
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.BarChart
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.SportsEsports
@@ -111,6 +113,8 @@ import com.poupoutch.cnsnn.core.Difficulty
 import com.poupoutch.cnsnn.core.GameMode
 import com.poupoutch.cnsnn.core.PlayMode
 import com.poupoutch.cnsnn.core.Site
+import com.poupoutch.cnsnn.core.pseudoOfferDue
+import androidx.compose.ui.platform.testTag
 import com.poupoutch.cnsnn.reminders.Reminders
 import com.poupoutch.cnsnn.state.AppViewModel
 import kotlinx.coroutines.delay
@@ -142,7 +146,7 @@ fun RootScreen(state: AppViewModel) {
         }
     }
     // Players from before the community rules accept them once before playing on.
-    if (introDone && !state.isRestoring && CommunityRules.mustAccept(state.progress)) RulesAcceptance(state::acceptRules)
+    if (introDone && !state.isRestoring && CommunityRules.mustAccept(state.progress)) RulesAcceptance(accept = state::acceptRules)
     state.error?.let { message ->
         AlertDialog(onDismissRequest = { state.error = null }, confirmButton = { TextButton({ state.error = null }) { Text("Compris") } },
             title = { Text("CNSNN") }, text = { Text(message) })
@@ -239,6 +243,8 @@ private fun MainShell(state: AppViewModel, play: (GameMode, Category?, Difficult
     // "Proposer un mot" on the daily result: the form lives in Profil.
     var seenPropose by rememberSaveable { mutableStateOf(state.proposeRequest) }
     LaunchedEffect(state.proposeRequest) { if (state.proposeRequest != seenPropose) { seenPropose = state.proposeRequest; tab = Tab.PROFILE } }
+    var seenRename by rememberSaveable { mutableStateOf(state.renameRequest) }
+    LaunchedEffect(state.renameRequest) { if (state.renameRequest != seenRename) { seenRename = state.renameRequest; tab = Tab.PROFILE } }
     // A challenge link opened the app: back to the home page, whose sheet joins it.
     LaunchedEffect(state.inviteCode) { if (state.inviteCode != null) tab = Tab.PLAY }
     val holder = rememberSaveableStateHolder()
@@ -281,8 +287,90 @@ private fun MainShell(state: AppViewModel, play: (GameMode, Category?, Difficult
             TutorialOverlay(targets, play = { tutorial = false; playTutorial() }, skip = { state.local.tutorialSeen = true; tutorial = false })
         }
     }
-    ReminderOffer(state)
+    // Back from a first word found or a first game, the automatic pseudo ("Joueur4821") is offered once,
+    // ready to change. The reminder offer waits for a later return to the home page: one question at a time.
+    var offerPseudo by rememberSaveable { mutableStateOf(false) }
+    var pseudoThisVisit by remember { mutableStateOf(false) }
+    val pseudoDue = state.progress.pseudoOfferDue(state.local.pseudoOffered)
+    LaunchedEffect(pseudoDue) {
+        if (!pseudoDue) return@LaunchedEffect
+        pseudoThisVisit = true
+        delay(600)
+        state.local.pseudoOffered = true
+        offerPseudo = true
+    }
+    if (offerPseudo) PseudoOffer(state) { offerPseudo = false }
+    ReminderOffer(state, paused = pseudoDue || pseudoThisVisit || offerPseudo)
     ReviewOffer(state)
+}
+
+/**
+ * The automatic pseudo, ready to change. Changing it asks to accept the community rules (the pseudo is
+ * seen by other players); "Plus tard" keeps "Joueur4821", still changeable in Profil.
+ */
+@Composable
+private fun PseudoOffer(state: AppViewModel, close: () -> Unit) {
+    var name by rememberSaveable { mutableStateOf(state.progress.username) }
+    var accepted by rememberSaveable { mutableStateOf(false) }
+    var saving by remember { mutableStateOf(false) }
+    var problem by remember { mutableStateOf<String?>(null) }
+    val scope = rememberCoroutineScope()
+    val haptics = rememberHaptics()
+    val links = LocalUriHandler.current
+    val trimmed = name.trim()
+    val changed = trimmed != state.progress.username
+    val rulesOk = accepted || CommunityRules.accepted(state.progress)
+    val canSave = !saving && (!changed || (trimmed.length in 2..20 && rulesOk))
+    fun save() {
+        if (!changed) { close(); return }
+        if (!canSave) return
+        saving = true; problem = null
+        scope.launch {
+            if (!CommunityRules.accepted(state.progress)) state.acceptRules()
+            val failure = state.renaming(trimmed)
+            saving = false
+            // A refused or taken pseudo: said here, the window stays to try another one.
+            if (failure == null) { haptics.success(); close() } else problem = failure
+        }
+    }
+    AlertDialog(onDismissRequest = close,
+        title = { Text("Votre pseudo") },
+        text = {
+            Column {
+                Text("Les autres joueurs vous voient sous ce nom dans les classements et les duels. Vous pouvez le garder ou le changer.",
+                    fontSize = 14.sp, color = Palette.secondary)
+                OutlinedTextField(name, { name = it.take(20); problem = null }, Modifier.fillMaxWidth().padding(top = 14.dp).testTag("pseudo-offer.field"),
+                    label = { Text("Pseudo") }, singleLine = true,
+                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.None, autoCorrectEnabled = false, imeAction = ImeAction.Done),
+                    keyboardActions = KeyboardActions(onDone = { save() }))
+                problem?.let { Text(it, fontSize = 13.sp, color = Palette.red, modifier = Modifier.padding(top = 6.dp)) }
+                if (changed && !CommunityRules.accepted(state.progress)) {
+                    val linkStyle = TextLinkStyles(SpanStyle(color = Palette.foreground, textDecoration = TextDecoration.Underline))
+                    fun link(url: String) = LinkAnnotation.Url(url, linkStyle) { runCatching { links.openUri(url) } }
+                    Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Box(Modifier.size(48.dp).clip(CircleShape).toggleable(accepted, role = Role.Checkbox) { haptics.selection(); accepted = it }
+                            .semantics { contentDescription = "J’accepte les règles de la communauté et la politique de confidentialité" },
+                            contentAlignment = Alignment.Center) {
+                            Checkbox(accepted, onCheckedChange = null,
+                                colors = CheckboxDefaults.colors(checkedColor = Palette.accent, checkmarkColor = Palette.onAccent, uncheckedColor = Palette.tertiary))
+                        }
+                        Text(buildAnnotatedString {
+                            append("J’accepte les ")
+                            withLink(link(Site.RULES)) { append("règles de la communauté") }
+                            append(" et la ")
+                            withLink(link(Site.PRIVACY)) { append("politique de confidentialité") }
+                            append(".")
+                        }, fontSize = 13.sp, color = Palette.secondary, modifier = Modifier.padding(start = 4.dp))
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton({ save() }, enabled = canSave, modifier = Modifier.testTag("pseudo-offer.save")) {
+                Text(if (saving) "Un instant…" else if (changed) "Enregistrer" else "Garder ce pseudo")
+            }
+        },
+        dismissButton = { TextButton(close) { Text("Plus tard") } })
 }
 
 /**
@@ -291,14 +379,14 @@ private fun MainShell(state: AppViewModel, play: (GameMode, Category?, Difficult
  * Accepted or not, it is never asked again; it stays in Profil.
  */
 @Composable
-private fun ReminderOffer(state: AppViewModel) {
+private fun ReminderOffer(state: AppViewModel, paused: Boolean = false) {
     val context = LocalContext.current
     // Kept across rotation and process death: the question is asked only once.
     var asking by rememberSaveable { mutableStateOf(false) }
     fun turnOn() { state.local.reminderMinutes = Reminders.DEFAULT_MINUTES; state.local.remindersEnabled = true; state.refreshGlance(force = true) }
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted -> if (granted) turnOn() }
-    LaunchedEffect(state.reminderPending) {
-        if (!state.reminderPending) return@LaunchedEffect
+    LaunchedEffect(state.reminderPending, paused) {
+        if (!state.reminderPending || paused) return@LaunchedEffect
         delay(800)
         // Cleared only now: clearing the key before the pause cancelled this effect at once, so the
         // offer never showed (and was marked as made). Leaving the home page during the pause keeps it pending.
@@ -320,13 +408,12 @@ private fun ReminderOffer(state: AppViewModel) {
 
 @Composable
 private fun OnboardingScreen(state: AppViewModel) {
-    var step by rememberSaveable { mutableStateOf(0) }
-    AnimatedContent(step, transitionSpec = {
-        if (targetState > initialState) (slideInHorizontally { it } + fadeIn()) togetherWith (slideOutHorizontally { -it } + fadeOut())
-        else (slideInHorizontally { -it } + fadeIn()) togetherWith (slideOutHorizontally { it } + fadeOut())
-    }, label = "onboarding") { page ->
-        if (page == 0) Rules { step = 1 } else Pseudo(state) { step = 0 }
-    }
+    // One screen, no question: the rules of the game, then straight in under an automatic pseudo
+    // ("Joueur4821"), changed in Profil whenever the player likes.
+    val haptics = rememberHaptics()
+    var signingIn by rememberSaveable { mutableStateOf(false) }
+    Welcome(state.isBusy, start = { if (!state.isBusy) { haptics.success(); state.start() } }, existing = { signingIn = true })
+    if (signingIn) SignInDialog(state) { signingIn = false }
     // New players only, once: may the app tell Meta that its ads brought a player? (ads/AdMeasurement.kt)
     val context = LocalContext.current
     var askAds by rememberSaveable { mutableStateOf(com.poupoutch.cnsnn.ads.AdMeasurement.shouldAsk(context)) }
@@ -340,30 +427,38 @@ private fun OnboardingScreen(state: AppViewModel) {
 }
 
 @Composable
-private fun Rules(next: () -> Unit) {
-    Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(horizontal = 26.dp)) {
-        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), horizontalAlignment = Alignment.CenterHorizontally) {
-            Spacer(Modifier.height(50.dp))
-            VowelWord("CONSONNE", Type.wordmark(52))
-            Text("Retrouvez le mot. Sans ses voyelles.", style = Type.serifItalic(22), color = Palette.secondary, textAlign = TextAlign.Center,
-                modifier = Modifier.padding(top = 14.dp))
-            SectionCard(Modifier.padding(top = 38.dp), padding = 22.dp, radius = 30.dp) {
-                Kicker("Exemple")
-                Text("SRR", style = Type.serif(64), letterSpacing = 3.sp, modifier = Modifier.align(Alignment.CenterHorizontally).padding(top = 12.dp))
-                Text("Indice : « On le voit sur mon visage. »", color = Palette.secondary, textAlign = TextAlign.Center,
-                    modifier = Modifier.fillMaxWidth().padding(top = 14.dp))
-                Box(Modifier.padding(vertical = 18.dp)) { Divider() }
-                VowelWord("SOURIRE", MaterialTheme.typography.headlineLarge.copy(fontWeight = FontWeight.Black, letterSpacing = 2.4.sp),
-                    Modifier.align(Alignment.CenterHorizontally), delayMs = 600)
+private fun Welcome(busy: Boolean, start: () -> Unit, existing: () -> Unit) {
+    // The whole page fits without scrolling: roomy on a tall screen, tighter on a small phone (Galaxy S9)
+    // or a short window; it only scrolls when even that does not fit (very large text).
+    BoxWithConstraints(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
+        val compact = maxHeight < 760.dp
+        Column(Modifier.fillMaxSize().padding(horizontal = 26.dp)) {
+            Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), horizontalAlignment = Alignment.CenterHorizontally) {
+                Spacer(Modifier.height(if (compact) 14.dp else 50.dp))
+                VowelWord("CONSONNE", Type.wordmark(if (compact) 44 else 52))
+                Text("Retrouvez le mot. Sans ses voyelles.", style = Type.serifItalic(if (compact) 20 else 22), color = Palette.secondary, textAlign = TextAlign.Center,
+                    modifier = Modifier.padding(top = if (compact) 8.dp else 14.dp))
+                SectionCard(Modifier.padding(top = if (compact) 20.dp else 38.dp), padding = if (compact) 16.dp else 22.dp, radius = 30.dp) {
+                    Kicker("Exemple")
+                    Text("SRR", style = Type.serif(if (compact) 52 else 64), letterSpacing = 3.sp, modifier = Modifier.align(Alignment.CenterHorizontally).padding(top = if (compact) 6.dp else 12.dp))
+                    Text("Indice : « On le voit sur mon visage. »", color = Palette.secondary, textAlign = TextAlign.Center,
+                        modifier = Modifier.fillMaxWidth().padding(top = if (compact) 8.dp else 14.dp))
+                    Box(Modifier.padding(vertical = if (compact) 12.dp else 18.dp)) { Divider() }
+                    VowelWord("SOURIRE", MaterialTheme.typography.headlineLarge.copy(fontWeight = FontWeight.Black, letterSpacing = 2.4.sp),
+                        Modifier.align(Alignment.CenterHorizontally), delayMs = 600)
+                }
+                Column(Modifier.padding(top = if (compact) 18.dp else 28.dp, start = 6.dp, end = 6.dp), verticalArrangement = Arrangement.spacedBy(if (compact) 10.dp else 14.dp)) {
+                    Bullet("Tapez le mot complet, les accents sont ignorés")
+                    Bullet("Un chrono tourne. Si vous séchez : les voyelles du mot s’allument, puis une phrase (30 s chacun)")
+                    Bullet("Un mot du jour commun, et le mode Classique sans limite")
+                }
+                Spacer(Modifier.height(16.dp))
             }
-            Column(Modifier.padding(top = 28.dp, start = 6.dp, end = 6.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                Bullet("Tapez le mot complet, les accents sont ignorés")
-                Bullet("Un chrono tourne. Si vous séchez : les voyelles du mot s’allument, puis une phrase (30 s chacun)")
-                Bullet("Un mot du jour commun, et le mode Classique sans limite")
+            PrimaryButton(if (busy) "Un instant…" else "C’est parti", enabled = !busy, onClick = start)
+            TextButton(existing, Modifier.align(Alignment.CenterHorizontally).padding(top = 4.dp, bottom = 8.dp)) {
+                Text("J’ai déjà un compte", fontWeight = FontWeight.SemiBold)
             }
-            Spacer(Modifier.height(16.dp))
         }
-        PrimaryButton("Continuer", onClick = next, modifier = Modifier.padding(bottom = 12.dp))
     }
 }
 
@@ -372,86 +467,6 @@ private fun Bullet(text: String) {
     Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
         Box(Modifier.padding(top = 8.dp).size(6.dp).background(Palette.tertiary, CircleShape))
         Text(text, color = Palette.secondary)
-    }
-}
-
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun Pseudo(state: AppViewModel, back: () -> Unit) {
-    var name by rememberSaveable { mutableStateOf("") }
-    var accepted by rememberSaveable { mutableStateOf(false) }
-    var signingIn by rememberSaveable { mutableStateOf(false) }
-    val trimmed = name.trim()
-    val valid = trimmed.length in 2..20
-    val haptics = rememberHaptics()
-    val links = LocalUriHandler.current
-    val start = { if (valid && accepted && !state.isBusy) { haptics.success(); state.start(name) } }
-    // On a small phone with the keyboard up (Galaxy S9), everything that matters stays on screen without
-    // scrolling: the box to tick and the button are pinned at the bottom, and the avatar steps aside while typing.
-    val typing = WindowInsets.isImeVisible
-    val short = LocalConfiguration.current.screenHeightDp < 760
-    Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().imePadding().padding(horizontal = 26.dp)) {
-        Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
-            IconButton(back, Modifier.padding(top = 6.dp)) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Retour") }
-            Text("Choisissez un pseudo", style = MaterialTheme.typography.headlineLarge, modifier = Modifier.padding(top = if (short) 10.dp else 16.dp))
-            AnimatedVisibility(!typing) {
-                Column {
-                    Text("Pas d’inscription, pas d’email. Juste un nom pour jouer.", color = Palette.secondary, modifier = Modifier.padding(top = 8.dp))
-                    Avatar(trimmed.ifEmpty { "?" }, state.avatar, if (short) 92.dp else 104.dp,
-                        Modifier.align(Alignment.CenterHorizontally).padding(top = if (short) 22.dp else 34.dp))
-                    AvatarPicker(state.avatar, state::chooseAvatar, Modifier.align(Alignment.CenterHorizontally).padding(top = if (short) 14.dp else 20.dp))
-                }
-            }
-            OutlinedTextField(name, { name = it.take(20) }, Modifier.fillMaxWidth().padding(top = if (typing || short) 18.dp else 30.dp),
-                placeholder = { Text("ex. voyelle_hunter") }, singleLine = true, shape = RoundedCornerShape(20.dp),
-                label = { Text("Pseudo") }, supportingText = {
-                    when {
-                        trimmed.isEmpty() -> Text("Entre 2 et 20 caractères")
-                        valid -> Text("✓ Parfait", color = Palette.mint)
-                        else -> Text("Entre 2 et 20 caractères")
-                    }
-                },
-                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.None, autoCorrectEnabled = false, imeAction = ImeAction.Go),
-                keyboardActions = KeyboardActions(onGo = { start() }),
-                colors = TextFieldDefaults.colors(focusedContainerColor = Palette.fill1, unfocusedContainerColor = Palette.fill1))
-        }
-        Column(Modifier.padding(top = 8.dp, bottom = 12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            Acceptance(accepted, links) { haptics.selection(); accepted = it }
-            PrimaryButton(if (state.isBusy) "Un instant…" else "C’est parti", Modifier.padding(top = 10.dp), enabled = valid && accepted && !state.isBusy, onClick = start)
-            AnimatedVisibility(!typing) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text("Modifiable à tout moment depuis votre profil.", style = MaterialTheme.typography.bodySmall, color = Palette.tertiary,
-                        modifier = Modifier.padding(top = 12.dp))
-                    TextButton({ signingIn = true }, Modifier.padding(top = 4.dp)) { Text("J’ai déjà un compte", fontWeight = FontWeight.SemiBold) }
-                }
-            }
-        }
-    }
-    if (signingIn) SignInDialog(state) { signingIn = false }
-}
-
-/**
- * Community rules and privacy policy, accepted before the first game, as on the iPhone: the box ticks,
- * the two underlined words open the pages.
- */
-@Composable
-private fun Acceptance(accepted: Boolean, links: androidx.compose.ui.platform.UriHandler, toggle: (Boolean) -> Unit) {
-    val linkStyle = TextLinkStyles(SpanStyle(color = Palette.foreground, textDecoration = TextDecoration.Underline))
-    fun link(url: String) = LinkAnnotation.Url(url, linkStyle) { runCatching { links.openUri(url) } }
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.size(48.dp).clip(CircleShape).toggleable(accepted, role = Role.Checkbox, onValueChange = toggle)
-            .semantics { contentDescription = "J’accepte les règles de la communauté et la politique de confidentialité" },
-            contentAlignment = Alignment.Center) {
-            Checkbox(accepted, onCheckedChange = null,
-                colors = CheckboxDefaults.colors(checkedColor = Palette.accent, checkmarkColor = Palette.onAccent, uncheckedColor = Palette.tertiary))
-        }
-        Text(buildAnnotatedString {
-            append("J’accepte les ")
-            withLink(link(Site.RULES)) { append("règles de la communauté") }
-            append(" et la ")
-            withLink(link(Site.PRIVACY)) { append("politique de confidentialité") }
-            append(".")
-        }, fontSize = 14.sp, color = Palette.secondary, modifier = Modifier.padding(start = 4.dp))
     }
 }
 
@@ -497,17 +512,22 @@ private fun SignInDialog(state: AppViewModel, close: () -> Unit) {
     )
 }
 
-/** Blocking sheet: the rules, and a single way on. */
+/**
+ * The rules to accept. Blocking for a player whose rules changed (a single way on); before choosing a
+ * pseudo or proposing a word (`cancel`), the player may also step back.
+ */
 @Composable
-private fun RulesAcceptance(accept: () -> Unit) {
+fun RulesAcceptance(cancel: (() -> Unit)? = null, accept: () -> Unit) {
     val haptics = rememberHaptics()
-    Dialog({}, DialogProperties(dismissOnBackPress = false, dismissOnClickOutside = false, usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
+    Dialog({ cancel?.invoke() }, DialogProperties(dismissOnBackPress = cancel != null, dismissOnClickOutside = false, usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
         Box(Modifier.fillMaxSize()) {
             AmbientBackground(dimmed = true)
             Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(horizontal = 20.dp)) {
+                if (cancel != null) IconButton(cancel, Modifier.padding(top = 4.dp)) { Icon(Icons.Filled.Close, "Annuler") }
                 Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
-                    Text(CommunityRules.TITLE, style = MaterialTheme.typography.headlineLarge, modifier = Modifier.padding(top = 28.dp))
-                    Text("Pour que CNSNN reste agréable pour tous, merci de lire et d’accepter ces règles.", color = Palette.secondary,
+                    Text(CommunityRules.TITLE, style = MaterialTheme.typography.headlineLarge, modifier = Modifier.padding(top = if (cancel != null) 8.dp else 28.dp))
+                    Text(if (cancel == null) "Pour que CNSNN reste agréable pour tous, merci de lire et d’accepter ces règles."
+                         else "Avant d’écrire quelque chose que les autres joueurs verront, merci de lire et d’accepter ces règles.", color = Palette.secondary,
                         modifier = Modifier.padding(top = 8.dp, bottom = 18.dp))
                     CommunityRulesList()
                     Spacer(Modifier.height(16.dp))

@@ -51,12 +51,39 @@ enum CNSNNTheme {
     static let avatarKey = "cnsnn.avatarIndex"
     /// Widest the content gets: on a wide screen (the unfolded iPhone Duo) it stays phone-shaped, centered.
     static let readableWidth: CGFloat = 560
+    /// On an iPad (or any wide window), the column grows: the game fills more of the screen
+    /// without stretching cards and keys across a 13-inch display.
+    static let wideReadableWidth: CGFloat = 680
 }
 
 extension View {
-    /// Caps the width at `CNSNNTheme.readableWidth` and centers it; no effect on a phone.
-    func readableWidth() -> some View {
-        frame(maxWidth: CNSNNTheme.readableWidth).frame(maxWidth: .infinity)
+    /// Caps the width (560 pt, 680 pt in a wide window such as an iPad's) and centers it; no effect on a phone.
+    func readableWidth() -> some View { modifier(ReadableWidth()) }
+}
+
+private struct ReadableWidth: ViewModifier {
+    @Environment(\.horizontalSizeClass) private var sizeClass
+    func body(content: Content) -> some View {
+        content
+            .frame(maxWidth: sizeClass == .regular ? CNSNNTheme.wideReadableWidth : CNSNNTheme.readableWidth)
+            .frame(maxWidth: .infinity)
+    }
+}
+
+/// iPad: below this window size (Stage Manager, side by side) the board and keyboard stop fitting, so
+/// the window cannot be made smaller. iPhone: nothing happens.
+struct MinimumWindowSize: UIViewRepresentable {
+    static let size = CGSize(width: 375, height: 600)
+    func makeUIView(context: Context) -> Probe { Probe() }
+    func updateUIView(_ view: Probe, context: Context) {}
+    final class Probe: UIView {
+        override init(frame: CGRect) { super.init(frame: frame); isUserInteractionEnabled = false; isAccessibilityElement = false }
+        required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
+        override func didMoveToWindow() {
+            super.didMoveToWindow()
+            guard UIDevice.current.userInterfaceIdiom == .pad, let scene = window?.windowScene else { return }
+            scene.sizeRestrictions?.minimumSize = MinimumWindowSize.size
+        }
     }
 }
 
@@ -121,6 +148,9 @@ extension View {
     static func retry() { softGenerator.impactOccurred(); softGenerator.prepare() }
     /// Letter keys: a very light tap, like the system keyboard.
     static func key() { keyGenerator.impactOccurred(intensity: 0.55); keyGenerator.prepare() }
+    private static let heavyGenerator = UIImpactFeedbackGenerator(style: .heavy)
+    /// The found word bursting into letters.
+    static func burst() { heavyGenerator.impactOccurred(); heavyGenerator.prepare() }
 }
 
 /// The "match found" sound of a live duel (App/Resources/duel-found.m4a, the same file as Android's
@@ -134,6 +164,96 @@ extension View {
         guard let player = try? AVAudioPlayer(contentsOf: url) else { return }
         player.play()
         Self.player = player
+    }
+}
+
+/// The found word's sound (App/Resources/word-found1…8.m4a, the same files as Android's res/raw/word_found1…8):
+/// Mixkit's "Christmas reveal tones" in one version per number of vowels to land (fewer notes for fewer vowels,
+/// lower notes added before for more), with a soft boom (FluidR3 taiko, CC BY 3.0) where the word bursts. The
+/// animation follows the sound: each vowel lands on its note (`landings`), the word bursts on the boom (`boom`).
+/// Soft on purpose. Ambient: silent with the ring/silent switch, mixed with music.
+@MainActor enum WordSound {
+    /// When each note plays in sound n (n vowels, 1…8), from the start of its file.
+    nonisolated static let landings: [[Double]] = [[0.03], [0.03, 0.274], [0.03, 0.157, 0.401], [0.03, 0.113, 0.24, 0.484],
+                                                   [0.03, 0.14, 0.223, 0.35, 0.594], [0.03, 0.14, 0.25, 0.333, 0.46, 0.704],
+                                                   [0.03, 0.14, 0.25, 0.36, 0.443, 0.57, 0.814], [0.03, 0.14, 0.25, 0.36, 0.47, 0.553, 0.68, 0.924]]
+    /// From the last note to the boom.
+    nonisolated static let boom = 0.15
+    nonisolated static func version(_ vowels: Int) -> Int { min(max(vowels, 1), landings.count) }
+    private static var player: AVAudioPlayer?
+    static func play(vowels: Int) {
+        guard let url = Bundle.main.url(forResource: "word-found\(version(vowels))", withExtension: "m4a") else { return }
+        try? AVAudioSession.sharedInstance().setCategory(.ambient, options: .mixWithOthers)
+        guard let player = try? AVAudioPlayer(contentsOf: url) else { return }
+        player.play()
+        Self.player = player
+    }
+}
+
+/// The Sprint notes, made in code (no sound file; Android's SprintSound makes the same ones): each word
+/// in a row plays a note one step higher on a bright pentatonic scale, a mistake a soft low note, ×5
+/// and ×8 a small chord, a beaten record three rising notes. Ambient: silent with the ring/silent
+/// switch, mixed with music.
+@MainActor enum SprintSound {
+    /// Steps of the scale, in semitones above C5.
+    static let scale = [0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24, 26, 28]
+    private static var cache: [String: Data] = [:]
+    private static var players: [AVAudioPlayer] = []
+
+    /// The n-th word in a row (1 for the first).
+    static func note(_ n: Int) { play("n\(n)") { tone(pitch(n), at: 0, length: 0.35, volume: 0.16) } }
+    static func chord(_ n: Int) {
+        let base = scale[min(max(n, 1), scale.count) - 1] - 12
+        play("c\(n)") { [0, 4, 7, 12].enumerated().flatMap { index, step in tone(hz(base + step), at: Double(index) * 0.035, length: 0.7, volume: 0.07) } }
+    }
+    static func record() { play("r") { [0, 4, 7, 12].enumerated().flatMap { index, step in tone(hz(step + 7), at: Double(index) * 0.09, length: 0.45, volume: 0.11) } } }
+    static func miss() { play("m") { tone(150, at: 0, length: 0.25, volume: 0.18) } }
+
+    private static func pitch(_ n: Int) -> Double { hz(scale[min(max(n, 1), scale.count) - 1]) }
+    private static func hz(_ semitones: Int) -> Double { 523.25 * pow(2, Double(semitones) / 12) }
+
+    /// One note: a sine and a soft triangle an octave up, a quick attack and a bell-like fade. The
+    /// result is a list of (sample index, value) pairs mixed by `play`.
+    private static func tone(_ frequency: Double, at offset: Double, length: Double, volume: Double) -> [(Int, Double)] {
+        let rate = 44_100.0, start = Int(offset * rate), count = Int((length + 0.05) * rate)
+        return (0..<count).map { index in
+            let time = Double(index) / rate
+            let envelope = time < 0.008 ? time / 0.008 : max(0, exp(log(0.0001 / 1) * (time - 0.008) / (length - 0.008)))
+            let phase = 2 * frequency * time
+            let triangle = 2 * abs(2 * (phase - floor(phase + 0.5))) - 1
+            return (start + index, volume * envelope * (sin(2 * .pi * frequency * time) + 0.18 * triangle))
+        }
+    }
+
+    private static func play(_ key: String, make: () -> [(Int, Double)]) {
+        let data: Data
+        if let cached = cache[key] {
+            data = cached
+        } else {
+            let samples = make()
+            var mix = [Double](repeating: 0, count: (samples.map(\.0).max() ?? 0) + 1)
+            for (index, value) in samples { mix[index] += value }
+            data = wav(mix.map { Int16(max(-1, min(1, $0)) * 32_767) })
+            cache[key] = data
+        }
+        try? AVAudioSession.sharedInstance().setCategory(.ambient, options: .mixWithOthers)
+        guard let player = try? AVAudioPlayer(data: data) else { return }
+        player.play()
+        players.removeAll { !$0.isPlaying }
+        players.append(player)
+    }
+
+    /// 16-bit mono PCM at 44.1 kHz in a WAV container, which AVAudioPlayer reads from memory.
+    private static func wav(_ samples: [Int16]) -> Data {
+        var data = Data()
+        func put<T>(_ value: T) { withUnsafeBytes(of: value) { data.append(contentsOf: $0) } }
+        let bytes = UInt32(samples.count * 2)
+        data.append(contentsOf: Array("RIFF".utf8)); put(UInt32(36 + bytes).littleEndian); data.append(contentsOf: Array("WAVEfmt ".utf8))
+        put(UInt32(16).littleEndian); put(UInt16(1).littleEndian); put(UInt16(1).littleEndian)
+        put(UInt32(44_100).littleEndian); put(UInt32(88_200).littleEndian); put(UInt16(2).littleEndian); put(UInt16(16).littleEndian)
+        data.append(contentsOf: Array("data".utf8)); put(bytes.littleEndian)
+        for sample in samples { put(sample.littleEndian) }
+        return data
     }
 }
 

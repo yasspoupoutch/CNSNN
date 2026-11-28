@@ -51,6 +51,11 @@ class LocalStore(context: Context) {
     fun befriended(uid: String): Set<String> = prefs.getStringSet("challenge.befriended.$uid", emptySet())!!.toSet()
     fun setBefriended(uid: String, ids: Set<String>) { prefs.edit().putStringSet("challenge.befriended.$uid", ids).apply() }
 
+    /** Sprint: the clock (ms) at each word of this phone's record game, for the ghost on the bar. */
+    var sprintGhost: List<Int>
+        get() = prefs.getString("sprint.ghost", null)?.split(",")?.mapNotNull { it.toIntOrNull() } ?: emptyList()
+        set(value) { prefs.edit().putString("sprint.ghost", value.joinToString(",")).apply() }
+
     var hiddenPlayers: Set<String>
         get() = prefs.getStringSet("hiddenPlayers", emptySet())!!.toSet()
         set(value) { prefs.edit().putStringSet("hiddenPlayers", value).apply() }
@@ -76,6 +81,10 @@ class LocalStore(context: Context) {
     var reminderOffered: Boolean
         get() = prefs.getBoolean("reminders.offered", false)
         set(value) { prefs.edit().putBoolean("reminders.offered", value).apply() }
+    /** The choice of a pseudo was offered once, back from a first word or game (see PseudoOffer). */
+    var pseudoOffered: Boolean
+        get() = prefs.getBoolean("pseudo.offered", false)
+        set(value) { prefs.edit().putBoolean("pseudo.offered", value).apply() }
     /** Offered once to every player without the reminder, new ones and those from before 1.2. */
     val reminderOfferDue: Boolean get() = !remindersEnabled && !reminderOffered
 
@@ -159,7 +168,7 @@ class LocalStore(context: Context) {
     fun recent(mode: PlayMode): List<String> =
         prefs.getString(recentKey(mode), null)?.let { json -> runCatching { ProgressJson.decodeFromString(ListSerializer(String.serializer()), json) }.getOrNull() } ?: emptyList()
     fun remember(ids: List<String>, mode: PlayMode) {
-        val limit = if (mode == PlayMode.DUO) 20 else 1000
+        val limit = if (mode == PlayMode.DUO) 20 else 2000
         val list = (recent(mode).filter { it !in ids } + ids).takeLast(limit)
         prefs.edit().putString(recentKey(mode), ProgressJson.encodeToString(ListSerializer(String.serializer()), list)).apply()
     }

@@ -32,6 +32,8 @@ import CNSNNCore
     var challengeRequest = 0
     /// Asks Profil to open "Proposer un mot" (from the daily result).
     var proposeRequest = 0
+    /// "Choisir mon pseudo" on the home screen: Profil opens the pseudo box.
+    var renameRequest = 0
     /// Shows the first-launch tutorial again (Profil).
     var tutorialRequest = 0
     /// The code of a challenge link the app was opened with, waiting for the challenge sheet to join it.
@@ -98,23 +100,22 @@ import CNSNNCore
 
     // MARK: Session
 
-    func start(username: String) async {
+    /// First launch: no question, the player plays at once under an automatic pseudo ("Joueur4821"),
+    /// which they can change in Profil (the community rules are accepted then).
+    func start() async {
         guard !isBusy else { return }
-        let name = username.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard (2...20).contains(name.count) else { error = "Choisissez un pseudo de 2 à 20 caractères."; return }
-        guard NameFilter.isAllowed(name) else { error = AppState.refusedName; return }
         isBusy = true
         defer { isBusy = false }
+        var name = NameFilter.automatic()
+        if let chosen = RuntimeFlags.testPseudo { name = chosen; progress.rulesVersion = CommunityRules.version }
         if let cloud {
             do {
                 let profile = try await cloud.bootstrap(username: name, rulesVersion: progress.rulesVersion)
                 try activate(profile, preservingGuest: true)
-            } catch let error as CloudError where [.usernameTaken, .usernameInvalid].contains(error) {
-                self.error = CloudError.message(error); return
-            } catch where CloudError.code(error) == .serverFull {
-                // The free quota is used up for today: enter as a guest, the account is made at the next launch.
+            } catch {
+                // Offline, or the free quota used up for today: play as a guest, the account is made at the next launch.
                 note(error)
-            } catch { self.error = "Connexion impossible : " + CloudError.message(error); return }
+            }
         }
         if uid == nil { progress.username = name }
         // Interface tests: today's word already found, the longest one and in hours, to check the home card fits.
@@ -253,10 +254,12 @@ import CNSNNCore
 
     // MARK: Profile and catalogue
 
-    func rename(_ name: String) async {
+    /// `quiet`: the problem is only returned (said by the caller), not shown in the app's alert.
+    @discardableResult func rename(_ name: String, quiet: Bool = false) async -> String? {
         let name = name.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard (2...20).contains(name.count) else { error = "Le pseudo doit contenir 2 à 20 caractères."; return }
-        guard NameFilter.isAllowed(name) else { error = AppState.refusedName; return }
+        func fail(_ message: String) -> String { if !quiet { error = message }; return message }
+        guard (2...20).contains(name.count) else { return fail("Le pseudo doit contenir 2 à 20 caractères.") }
+        guard NameFilter.isAllowed(name) else { return fail(AppState.refusedName) }
         do {
             if let cloud, let uid { try await cloud.rename(uid: uid, username: name) }
             progress.username = name
@@ -265,7 +268,8 @@ import CNSNNCore
             rankings.readAt = [:]
             if let uid { challenges = challenges.map { $0.renaming([uid: name]) } }
             await refreshOfficial()
-        } catch { self.error = CloudError.message(error) }
+            return nil
+        } catch { return fail(CloudError.message(error)) }
     }
     /// Classic plays the built-in cards plus every approved community card. The community cards are kept
     /// on this device and downloaded again only when a moderator changed the catalogue (`meta/cards`),
@@ -295,7 +299,10 @@ import CNSNNCore
     // MARK: Community rules
 
     /// The player has a pseudo but has not accepted the current community rules yet.
-    var needsRulesAcceptance: Bool { !progress.username.isEmpty && (progress.rulesVersion ?? 0) < CommunityRules.version }
+    /// A player with the automatic pseudo has written nothing others can see: they accept the rules
+    /// when they choose a pseudo or propose a word (Profil), not at launch.
+    var needsRulesAcceptance: Bool { !progress.username.isEmpty && !NameFilter.isAutomatic(progress.username) && !rulesAccepted }
+    var rulesAccepted: Bool { (progress.rulesVersion ?? 0) >= CommunityRules.version }
     func acceptRules() {
         progress.rulesVersion = CommunityRules.version
         persist()
@@ -376,6 +383,8 @@ import CNSNNCore
         /// The Sprint record holder alone, for the home page when the ranking was not read.
         var sprintLeader: SprintRecord?
         var myRank: (rank: Int, players: Int)?
+        /// Today's place among the players of the day's ranking: nil before today's word, a nil rank when it was lost.
+        var dayRank: (rank: Int?, players: Int)?
         var friends: [FriendStanding] = []
         var friendCode: String?
         /// Friends in the list when it was last read, to notice one who typed my code since.
@@ -510,20 +519,30 @@ import CNSNNCore
         game.stop()
         recordMode(.sprint, best: game.records.best, add: game.records.add)
     }
+    /// The score of the last Sprint on its way to the ranking. The next game's start waits for it: a
+    /// quick « Rejouer » used to move the game's start on the server before the score got there, and
+    /// the rules then refused the score (it no longer came from the game just started).
+    private var sprintPublishing: Task<Void, Never>?
     /// A Sprint starts: the server notes the time, so the score can go on the Sprint ranking at the end.
     func startSprintRun() {
         guard let cloud, let uid, !isSuspended, !isServerFull else { return }
-        cloud.startSprint(uid: uid)
+        guard let pending = sprintPublishing else { cloud.startSprint(uid: uid); return }
+        Task { await pending.value; cloud.startSprint(uid: uid) }
     }
     /// A Sprint ended on time: a new best goes on the Sprint ranking (the rules check the game).
     /// Best effort: offline, or a game that started offline, simply stays a personal record.
     func publishSprint(found: Int) {
         guard let cloud, let uid, !isSuspended, !isServerFull, found > 0 else { return }
         let name = progress.username.isEmpty ? "Joueur" : progress.username
-        Task {
+        // Also called as the app leaves the screen: iOS gives it a few seconds to reach the server.
+        let background = UIApplication.shared.beginBackgroundTask(withName: "sprint", expirationHandler: nil)
+        let previous = sprintPublishing
+        sprintPublishing = Task {
+            defer { UIApplication.shared.endBackgroundTask(background) }
+            await previous?.value
             guard (try? await cloud.publishSprint(uid: uid, username: name, found: found)) == true else { return }
             rankings.readAt["sprint"] = nil; rankings.readAt["sprintLeader"] = nil
-            await refreshSprintLeader()
+            Task { await refreshSprintLeader() }
         }
     }
 

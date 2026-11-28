@@ -69,6 +69,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     var challenges by mutableStateOf<List<Challenge>>(emptyList()); private set
     /** Asks Profil to open "Proposer un mot" (from the daily result). */
     var proposeRequest by mutableStateOf(0)
+    /** "Choisir mon pseudo" on the home screen: Profil opens the pseudo box. */
+    var renameRequest by mutableStateOf(0)
     /** Asks the home page to open the challenge sheet (from the daily result). */
     var challengeRequest by mutableStateOf(0)
     /** The code of a challenge link the app was opened with, waiting for the challenge sheet to join it. */
@@ -182,23 +184,23 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     fun chooseAvatar(index: Int) { avatar = index; local.avatar = index }
 
-    /** First pseudo: the player accepted the community rules on the same screen. */
-    fun start(username: String) = viewModelScope.launch {
+    /**
+     * First launch: no question, the player plays at once under an automatic pseudo ("Joueur4821"),
+     * which they can change in Profil (the community rules are accepted then).
+     */
+    fun start() = viewModelScope.launch {
         if (isBusy) return@launch
-        val name = username.trim()
-        if (name.length !in 2..20) { error = "Choisissez un pseudo de 2 à 20 caractères."; return@launch }
-        if (!NameFilter.isAllowed(name)) { error = REFUSED_NAME; return@launch }
         isBusy = true
-        try {
+        var name = NameFilter.automatic()
+        testPseudo?.let { chosen ->
+            name = chosen
             progress = progress.copy(rulesVersion = maxOf(progress.rulesVersion ?: 0, CommunityRules.VERSION))
-            activate(cloud.bootstrap(name, CommunityRules.VERSION), preservingGuest = true)
+        }
+        try {
+            activate(cloud.bootstrap(name, progress.rulesVersion), preservingGuest = true)
         } catch (e: Exception) {
-            if (CloudError.code(e) == CloudError.Code.SERVER_FULL) {
-                // The free quota is used up for today: enter as a guest, the account is made at the next launch.
-                note(e); update { it.copy(username = name) }; return@launch
-            }
-            val pseudo = e is CloudError && e.kind in listOf(CloudError.Kind.USERNAME_TAKEN, CloudError.Kind.USERNAME_INVALID)
-            error = (if (pseudo) "" else "Connexion impossible : ") + CloudError.message(e); return@launch
+            // Offline, or the free quota used up for today: play as a guest, the account is made at the next launch.
+            note(e); update { it.copy(username = name) }; return@launch
         } finally { isBusy = false }
         refreshAll()
     }
@@ -327,18 +329,21 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     // ---- Profile and catalogue
 
-    fun rename(name: String) = viewModelScope.launch {
+    fun rename(name: String) = viewModelScope.launch { renaming(name)?.let { error = it } }
+    /** Renames the player; returns the problem (refused, taken, offline…) or null once saved. */
+    suspend fun renaming(name: String): String? {
         val clean = name.trim()
-        if (clean.length !in 2..20) { error = "Le pseudo doit contenir 2 à 20 caractères."; return@launch }
-        if (!NameFilter.isAllowed(clean)) { error = REFUSED_NAME; return@launch }
-        try {
+        if (clean.length !in 2..20) return "Le pseudo doit contenir 2 à 20 caractères."
+        if (!NameFilter.isAllowed(clean)) return REFUSED_NAME
+        return try {
             uid?.let { cloud.rename(it, clean) }
             update { it.copy(username = clean) }
             // The kept rankings still show the old pseudo: read them again.
             forgetRankings()
             uid?.let { me -> challenges = challenges.map { it.renaming(mapOf(me to clean)) } }
             refreshOfficial()
-        } catch (e: Exception) { error = CloudError.message(e) }
+            null
+        } catch (e: Exception) { CloudError.message(e) }
     }
     /**
      * Classique plays the built-in cards plus every approved community card. The catalogue is
@@ -448,11 +453,18 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         game.stop()
         recordMode(PlayMode.SPRINT, game.best, game.add)
     }
+    /**
+     * The score of the last Sprint on its way to the ranking. The next game's start waits for it: a
+     * quick « Rejouer » used to move the game's start on the server before the score got there, and
+     * the rules then refused the score (it no longer came from the game just started).
+     */
+    private var sprintPublishing: Job? = null
     /** A Sprint starts: the server notes the time, so the score can go on the Sprint ranking at the end. */
     fun startSprintRun() {
         val user = uid ?: return
         if (isSuspended || isServerFull) return
-        cloud.startSprint(user)
+        val pending = sprintPublishing?.takeIf { it.isActive } ?: return cloud.startSprint(user)
+        viewModelScope.launch { pending.join(); cloud.startSprint(user) }
     }
     /**
      * A Sprint ended on time: a new best goes on the Sprint ranking (the rules check the game).
@@ -462,10 +474,12 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val user = uid ?: return
         if (isSuspended || isServerFull || found <= 0) return
         val name = progress.username.ifEmpty { "Joueur" }
-        viewModelScope.launch {
+        val previous = sprintPublishing
+        sprintPublishing = viewModelScope.launch {
+            previous?.join()
             if (runCatching { cloud.publishSprint(user, name, found) }.getOrDefault(false)) {
                 rankings = rankings.copy(readAt = rankings.readAt - "sprint" - "sprintLeader")
-                refreshSprintLeader()
+                viewModelScope.launch { refreshSprintLeader() }
             }
         }
     }
@@ -517,6 +531,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         /** The Sprint record holder alone, for the home page when the ranking was not read. */
         val sprintLeader: com.poupoutch.cnsnn.data.SprintRecord? = null,
         val myRank: Pair<Int, Int>? = null,
+        /** Today's place among the players of the day's ranking: null before today's word, a null place when it was lost. */
+        val dayRank: Pair<Int?, Int>? = null,
         val friends: List<com.poupoutch.cnsnn.core.FriendStanding> = emptyList(),
         val friendCode: String? = null,
         /** Friends in the list when it was last read, to notice one who typed my code since. */
@@ -759,6 +775,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         const val RANKING_REFRESH_MS = 30_000L
         const val SPRINT_KEEP_MS = 300_000L
         const val SPRINT_LEADER_KEEP_MS = 900_000L
+        /** Interface tests: plays as a player who chose this pseudo instead of "Joueur4821". */
+        @androidx.annotation.VisibleForTesting var testPseudo: String? = null
         const val REFUSED_NAME = "Ce pseudo n’est pas autorisé. Choisissez-en un autre."
         const val SUSPENDED_TEXT = "Votre compte est suspendu par la modération : le mot du jour classé, les propositions et les signalements ne sont plus disponibles. Contactez le support depuis votre profil."
     }

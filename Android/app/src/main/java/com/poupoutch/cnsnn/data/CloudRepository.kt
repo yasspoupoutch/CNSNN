@@ -26,6 +26,7 @@ import com.poupoutch.cnsnn.core.ChallengeRules
 import com.poupoutch.cnsnn.core.DailySchedule
 import com.poupoutch.cnsnn.core.DailyStanding
 import com.poupoutch.cnsnn.core.Difficulty
+import com.poupoutch.cnsnn.core.NameFilter
 import com.poupoutch.cnsnn.core.FriendCode
 import com.poupoutch.cnsnn.core.FriendStanding
 import com.poupoutch.cnsnn.core.GameMode
@@ -87,7 +88,7 @@ fun reservable(name: String): Boolean {
     return '/' !in key && key != "." && key != ".." && !(key.startsWith("__") && key.endsWith("__"))
 }
 /** The pseudo given to an account that signs in without a profile yet (made on the web, say). */
-fun fallbackName(): String = "Joueur" + (1000..9999).random()
+fun fallbackName(): String = NameFilter.automatic()
 
 class CloudRepository(
     private val auth: FirebaseAuth = com.poupoutch.cnsnn.Cloud.auth,
@@ -105,16 +106,24 @@ class CloudRepository(
         val ref = db.collection("users").document(user.uid)
         // Falls back to the cached profile offline, so a returning player keeps their identity.
         val doc = ref.get().await()
+        var username = username
         if (!doc.exists()) {
             if (doc.metadata.isFromCache) throw CloudError(CloudError.Kind.OFFLINE)
             // A deletion cut off halfway (network, app closed) must finish, never bring the profile back.
             if (db.collection("deletedUsers").document(user.uid).get(Source.SERVER).await().exists()) throw CloudError(CloudError.Kind.DELETION_PENDING)
+            // The pseudo is reserved in the same batch: the server refuses a profile whose pseudo is taken.
+            // An automatic pseudo already taken is simply drawn again.
+            val batch = db.batch()
+            for (attempt in 1..5) {
+                try { reserve(username, user.uid, batch); break }
+                catch (e: CloudError) {
+                    if (e.kind != CloudError.Kind.USERNAME_TAKEN || attempt == 5 || !NameFilter.isAutomatic(username)) throw e
+                    username = NameFilter.automatic()
+                }
+            }
             val data = mutableMapOf<String, Any?>("uid" to user.uid, "username" to username, "createdAt" to FieldValue.serverTimestamp(), "updatedAt" to FieldValue.serverTimestamp(),
                 "score" to 0, "gamesPlayed" to 0, "correctAnswers" to 0, "bestTimeMs" to null, "currentStreak" to 0)
             if (rulesVersion != null) { data["rulesVersion"] = rulesVersion; data["rulesAcceptedAt"] = FieldValue.serverTimestamp() }
-            // The pseudo is reserved in the same batch: the server refuses a profile whose pseudo is taken.
-            val batch = db.batch()
-            reserve(username, user.uid, batch)
             batch.set(ref, data)
             batch.commit().await()
             return CloudProfile(user.uid, user.isAnonymous, username, user.email, rulesVersion)
@@ -448,7 +457,8 @@ class CloudRepository(
         val startedAt = db.collection("sprintRuns").document(uid).get(Source.SERVER).await().getTimestamp("startedAt") ?: return false
         val ref = db.collection("sprintRecords").document(uid)
         val old = ref.get(Source.SERVER).await()
-        if (found <= (old.getLong("best") ?: 0L) || old.getTimestamp("startedAt") == startedAt) return false
+        // The same game may raise its line: its score is saved when the app leaves the screen, then at the end.
+        if (found <= (old.getLong("best") ?: 0L)) return false
         ref.set(mapOf("uid" to uid, "username" to username, "best" to found, "rank" to SprintRecords.rank(found, millis(startedAt)),
             "startedAt" to startedAt, "at" to FieldValue.serverTimestamp())).await()
         return true
@@ -472,6 +482,19 @@ class CloudRepository(
     /** A few more than needed, so the list stays full once suspended players are left out. */
     private suspend fun visible(query: Query, limit: Int): List<DocumentSnapshot> =
         query.limit(limit + 10L).get().await().documents.filter { it.getBoolean("suspended") != true }.take(limit)
+    /**
+     * My place in today's ranking (found words, then the words revealed by the last hint) and how many players
+     * it holds: null before today's word, a null place when it was lost. One read and two counts.
+     */
+    suspend fun dayRank(uid: String, day: String): Pair<Int?, Int>? {
+        val base = DailyScore.dayBase(day) ?: return null
+        val mine = resultRef(uid, day).get().await().getLong("rank") ?: return null
+        val results = db.collection("dailyResults")
+        val players = count(results.whereGreaterThanOrEqualTo("rank", base).whereLessThanOrEqualTo("rank", base + DailyScore.REVEALED_TO))
+        if (mine > base + DailyScore.REVEALED_TO) return null to players
+        val ahead = if (mine > base) count(results.whereGreaterThanOrEqualTo("rank", base).whereLessThan("rank", mine)) else 0
+        return (ahead + 1) to maxOf(players, 1)
+    }
     /** Today's found words, fastest first (the hints included), then the words revealed by the last hint: one range on the single-field `rank`. */
     suspend fun dailyRanking(day: String, limit: Int = 25): List<DailyRank> {
         val base = DailyScore.dayBase(day) ?: return emptyList()

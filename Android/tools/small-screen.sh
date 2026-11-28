@@ -1,11 +1,15 @@
 #!/usr/bin/env bash
 # The app on a small phone, like a Galaxy S9 (1080 × 2220 at 480 dpi = 360 × 740 dp, three-button bar,
 # on-screen keyboard), then SmallScreenTest: the pictures and the margins land in $1.
+# Other screens: $2 = size in pixels, $3 = density, e.g. "1200x1920 320" (7-inch tablet, 600 × 960 dp)
+# or "2560x1600 320" (10-inch tablet sideways, 1280 × 800 dp).
 set -euo pipefail
 out=${1:?dossier de sortie}
+size=${2:-1080x2220}
+density=${3:-480}
 mkdir -p "$out"
-adb shell wm size 1080x2220
-adb shell wm density 480
+adb shell wm size "$size"
+adb shell wm density "$density"
 adb shell cmd overlay enable com.android.internal.systemui.navbar.threebutton || true
 adb shell settings put secure show_ime_with_hard_keyboard 1
 adb shell cmd uimode night yes
@@ -18,9 +22,13 @@ sleep 20
 adb shell pm grant com.poupoutch.cnsnn android.permission.POST_NOTIFICATIONS || true
 adb shell am instrument -w -e class com.poupoutch.cnsnn.SmallScreenTest -e smallScreen true \
   com.poupoutch.cnsnn.test/androidx.test.runner.AndroidJUnitRunner | tee "$out/instrument.log"
+# Then the longest expressions, on the profile SmallScreenTest just made.
+adb shell am instrument -w -e class com.poupoutch.cnsnn.LongWordsTest -e smallScreen true \
+  com.poupoutch.cnsnn.test/androidx.test.runner.AndroidJUnitRunner | tee "$out/instrument-mots-longs.log"
 for name in $(adb shell run-as com.poupoutch.cnsnn ls files/shots 2>/dev/null | tr -d "\r" || true); do
   adb exec-out run-as com.poupoutch.cnsnn cat "files/shots/$name" > "$out/$name"
 done
 ls -l "$out"
 cat "$out/mesures.txt" || true
 grep -q '^OK (1 test)' "$out/instrument.log" || { echo "::error::Un élément est caché sur petit écran (voir instrument.log et zz-echec.png)."; exit 1; }
+grep -q '^OK (1 test)' "$out/instrument-mots-longs.log" || { echo "::error::Une expression longue est coupée sur petit écran (voir instrument-mots-longs.log)."; exit 1; }

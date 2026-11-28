@@ -54,6 +54,8 @@ enum ScreenshotDemo {
         let now = Date()
         let today = DailySchedule.key(now)
         var progress = state.progress
+        // The avatar colour of the screenshots (third colour; there is no picker at first launch any more).
+        UserDefaults.standard.set(2, forKey: CNSNNTheme.avatarKey)
 
         // Classique: 164 cards over the last two weeks, 142 found, the last ones in a row.
         var attempts: [Attempt] = []
@@ -103,6 +105,7 @@ enum ScreenshotDemo {
         state.rankings.players = entries.sorted { $0.weekTally.rank > $1.weekTally.rank }
         state.rankings.fastest = entries.sorted { ($0.bestTimeMs ?? 0) < ($1.bestTimeMs ?? 0) }
         state.rankings.myRank = (rank: 4, players: 1_287)
+        state.rankings.dayRank = (rank: 2, players: 412)
         state.rankings.today = players.map { p in
             DailyRank(uid: p.uid, username: p.uid == uid ? progress.username : p.name, timeMs: p.todayMs, usedHint: p.hint, wrongAnswers: p.wrong)
         }.sorted { $0.scoreMs < $1.scoreMs }

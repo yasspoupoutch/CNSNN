@@ -113,6 +113,12 @@ struct HomeView: View {
             VStack(alignment: .leading, spacing: 0) {
                 Text("Bonjour,").scaledFont(15).foregroundStyle(Palette.secondary)
                 Text(state.progress.username).scaledFont(30, .bold).tracking(-0.6).lineLimit(1).minimumScaleFactor(0.6)
+                // The automatic pseudo ("Joueur4821"): a quiet way to choose one, never a question.
+                if NameFilter.isAutomatic(state.progress.username) {
+                    Button { Haptics.selection(); state.renameRequest += 1 } label: {
+                        Label("Choisir mon pseudo", systemImage: "pencil").scaledFont(13, .semibold).foregroundStyle(Palette.secondary)
+                    }.buttonStyle(PressStyle()).padding(.top, 2).accessibilityIdentifier("home.choose-pseudo")
+                }
             }
             Spacer(minLength: 12)
             let streak = state.official?.currentStreak() ?? state.progress.streak()
@@ -518,7 +524,7 @@ struct ShareCard: View {
             HighlightedWord(word: "CONSONNE", font: Typo.wordmark(30))
             Text(title.uppercased()).font(.system(size: 13, weight: .bold)).tracking(1.6).foregroundStyle(Palette.secondary).padding(.top, 10)
             Spacer(minLength: 16)
-            Text(consonants).font(Typo.serif(72)).tracking(4).foregroundStyle(Palette.foreground).lineLimit(1).minimumScaleFactor(0.3)
+            BoardLetters(text: consonants, size: 72, tracking: 4).foregroundStyle(Palette.foreground)
             Capsule().fill(Palette.accent).frame(width: 44, height: 4).padding(.top, 18)
             Text(outcome).font(.system(size: 21, weight: .semibold)).foregroundStyle(correct ? Palette.mint : Palette.secondary)
                 .multilineTextAlignment(.center).padding(.top, 18)
