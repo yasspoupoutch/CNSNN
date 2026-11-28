@@ -269,7 +269,8 @@ private fun Leaderboard(state: AppViewModel, refreshToken: Int) {
                 state.refreshOfficial()
                 // Read first, then copy: the rankings may change while the server answers (the friend code).
                 val rank = state.official?.let { state.cloud.weekRank(it, day) }
-                state.rankings = state.rankings.copy(myRank = rank)
+                val today = state.uid?.let { state.cloud.dayRank(it, day) }
+                state.rankings = state.rankings.copy(myRank = rank, dayRank = today)
                 state.rankingRead("summary")
             }
             if (stale()) {
@@ -294,9 +295,12 @@ private fun Leaderboard(state: AppViewModel, refreshToken: Int) {
     val entry = state.official
     if (entry != null) Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         val week = entry.thisWeek()
+        // Today first, then the week, then the week's days (the streak stays in Mes stats).
+        val day = state.rankings.dayRank
+        StatTile(day?.first?.let { Format.ordinal(it) } ?: "—",
+            day?.let { if (it.first == null) "mot du jour raté" else "du jour sur ${Format.number(it.second)}" } ?: "Rang du jour", Modifier.weight(1f))
         StatTile(myRank?.let { Format.ordinal(it.first) } ?: "—", myRank?.let { "de la semaine sur ${Format.number(it.second)}" } ?: "Rang de la semaine", Modifier.weight(1f))
         StatTile(week?.let { weekDays(it) } ?: "—", week?.let { "en " + Format.clock(it.timeMs) } ?: "cette semaine", Modifier.weight(1f))
-        StatTile("${entry.currentStreak()}", "série en cours", Modifier.weight(1f))
     } else SectionCard { Text("Jouez le Mot du jour pour entrer au classement.", color = Palette.secondary) }
 
     Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
