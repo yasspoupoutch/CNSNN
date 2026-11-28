@@ -57,6 +57,8 @@ import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextStyle
@@ -78,10 +80,13 @@ import kotlin.math.roundToInt
 import kotlin.math.sin
 import kotlin.random.Random
 
-// ---- Found word: letters bursting into confetti, then the Mot du jour place in big
+// ---- Found word: the vowels land on the board, the word bursts into letter confetti, then the Mot du jour place
 
-private const val EXPLODE_AT = 0.55f
-private const val BURST_DURATION = 3.0f
+private const val FIRST_LANDING = 0.1f
+private const val LAND_STEP = 0.18f
+private const val LAND_GROW = 0.25f
+private const val TENSE = 0.3f
+private const val FALL = 2.5f
 private val burstColors = listOf(Palette.accent, Palette.foreground, Palette.mint)
 
 private class BurstParticle(
@@ -89,16 +94,69 @@ private class BurstParticle(
     val drag: Float, val gravity: Float, val spin: Float, val turn: Float, val phase: Float, val scale: Float, val big: Boolean,
 )
 
+private fun smooth(x: Float): Float { val t = x.coerceIn(0f, 1f); return t * t * (3 - 2 * t) }
+/** A small overshoot as a vowel lands. */
+private fun back(x: Float): Float { val t = x.coerceIn(0f, 1f) - 1; val c = 1.9f; return 1 + (c + 1) * t * t * t + c * t * t }
+private fun fold(c: Char): Char = java.text.Normalizer.normalize(c.toString(), java.text.Normalizer.Form.NFD)[0].uppercaseChar()
+
 /**
- * A found word (Classique and Mot du jour): the word in big, a breath, then its letters burst and fall
- * as confetti (vowels gold, consonants ivory, a few turquoise). On the ranked Mot du jour the place follows
- * in big ("Vous êtes 12e"), then the result sheet comes up. A tap skips to the sheet. Same timings and
- * colours as the iPhone's WordCelebration.
+ * The word on the board: which letters the board already showed, when each missing vowel lands, the size at the start
+ * (the board's own, shrunk if it was) and at the end (the full word fitting the screen), and where the letters sit.
+ * `widths` are each letter's width at size 1 px, `track` the letter spacing in px (it does not scale).
+ */
+private class Morph(val letters: List<Char>, from: String, val widths: List<Float>, val track: Float, shownWidth: Float, width: Float, val cx: Float, val cy: Float, fallback: Float) {
+    val landing: List<Int?>
+    val landings: List<Float>
+    val explode: Float
+    val duration: Float
+    val startSize: Float
+    val size: Float
+    init {
+        val fromLetters = from.filter { !it.isWhitespace() }.map(::fold)
+        var next = 0
+        val shown = letters.map { c ->
+            val match = !c.isWhitespace() && next < fromLetters.size && fold(c) == fromLetters[next]
+            if (match) next++
+            c.isWhitespace() || match || !isVowel(c)
+        }
+        var count = 0
+        landing = shown.map { if (it) null else count++ }
+        val step = min(LAND_STEP, 0.7f / max(count, 1))
+        landings = (0 until count).map { FIRST_LANDING + it * step }
+        explode = (landings.lastOrNull() ?: 0f) + LAND_GROW + TENSE
+        duration = explode + FALL
+        val fromSpan = letters.indices.filter { shown[it] }.sumOf { widths[it].toDouble() }.toFloat()
+        val n = letters.size
+        val full = widths.sum()
+        val start = if (shownWidth > 0 && fromSpan > 0 && letters.none { it.isWhitespace() })
+            (shownWidth - shown.count { it } * track) / fromSpan else fallback
+        val end = (width - n * track) / max(full, 1f)
+        size = max(12f, min(start, end))
+        startSize = if (letters.any { it.isWhitespace() }) size else start
+    }
+    fun grown(i: Int, t: Float): Float = landing[i]?.let { smooth((t - landings[it]) / LAND_GROW) } ?: 1f
+    fun sizeAt(t: Float): Float = startSize + (size - startSize) * smooth((t - FIRST_LANDING) / max(explode - TENSE - FIRST_LANDING, 0.01f))
+    /** Each letter's centre at time `t`: the gaps open as the vowels grow, the word stays centred. */
+    fun xs(t: Float): List<Float> {
+        val s = sizeAt(t)
+        val spans = letters.indices.map { (widths[it] * s + track) * grown(it, t) }
+        var x = cx - spans.sum() / 2
+        return spans.map { span -> val c = x + span / 2; x += span; c }
+    }
+}
+
+/**
+ * A found word (Classique and Mot du jour), on the board itself: the missing vowels land one by one in gold between
+ * the consonants, the word tenses a breath, then its letters burst and fall as confetti of the word's own letters
+ * (vowels gold, consonants ivory, a few turquoise). On the ranked Mot du jour the place follows in big
+ * ("Vous êtes 12e"), then the result sheet comes up. A tap skips to the sheet. Same timings and colours as the
+ * iPhone's WordCelebration. `from` is what the board showed, `origin` where (root coordinates).
  */
 @Composable
-fun WordCelebration(word: String, showsRank: Boolean, standing: () -> DailyStanding?, showSheet: () -> Unit, ended: () -> Unit) {
+fun WordCelebration(word: String, from: String, origin: androidx.compose.ui.geometry.Rect?, showsRank: Boolean, standing: () -> DailyStanding?, showSheet: () -> Unit, ended: () -> Unit) {
     val haptics = rememberHaptics()
     val measurer = rememberTextMeasurer()
+    val density = androidx.compose.ui.platform.LocalDensity.current
     val letters = remember(word) { word.toList() }
     var t by remember { mutableFloatStateOf(0f) }
     var sheetUp by remember { mutableStateOf(false) }
@@ -106,20 +164,40 @@ fun WordCelebration(word: String, showsRank: Boolean, standing: () -> DailyStand
     var pop by remember { mutableStateOf(false) }
     val currentStanding by rememberUpdatedState(standing)
     val up = { if (!sheetUp) { sheetUp = true; place = null; showSheet() } }
-
-    LaunchedEffect(Unit) {
-        val start = withFrameNanos { it }
-        while (t < BURST_DURATION) { t = (withFrameNanos { it } - start) / 1e9f }
+    // Where this overlay sits on screen, to draw the word right on the board (root coordinates).
+    var corner by remember { mutableStateOf<Offset?>(null) }
+    var area by remember { mutableStateOf(androidx.compose.ui.unit.IntSize.Zero) }
+    // Each letter's width at 100 px in the board's serif, measured once.
+    val widths = remember(letters) {
+        val style = TextStyle(fontFamily = Fonts.serif, fontSize = with(density) { 100f.toSp() })
+        letters.map { measurer.measure(it.toString(), style, softWrap = false).size.width / 100f }
     }
-    LaunchedEffect(Unit) {
-        delay((EXPLODE_AT * 1000).toLong())
+    val morph = remember(letters, from, origin, corner, area) {
+        val at = corner ?: Offset.Zero
+        val onBoard = origin != null && origin.width > 0f && corner != null
+        Morph(letters, from, widths, with(density) { 3.sp.toPx() }, if (onBoard) origin!!.width else 0f, area.width - with(density) { 40.dp.toPx() },
+            if (onBoard) origin!!.center.x - at.x else area.width / 2f, if (onBoard) origin!!.center.y - at.y else area.height * 0.3f, with(density) { 64.sp.toPx() })
+    }
+    val ready = area.width > 0
+
+    LaunchedEffect(ready) {
+        if (!ready) return@LaunchedEffect
+        val start = withFrameNanos { it }
+        while (t < morph.duration) { t = (withFrameNanos { it } - start) / 1e9f }
+    }
+    LaunchedEffect(ready) {
+        if (!ready) return@LaunchedEffect
+        // A light tap as each vowel lands, a heavy one when the word bursts.
+        var clock = 0f
+        for (landing in morph.landings) { delay(((landing - clock) * 1000).toLong()); clock = landing; haptics.key() }
+        delay(((morph.explode - clock) * 1000).toLong())
         haptics.burst()
-        if (!showsRank) { delay(250); up(); delay(((BURST_DURATION - EXPLODE_AT - 0.25f) * 1000).toLong()); ended(); return@LaunchedEffect }
+        if (!showsRank) { delay(500); up(); delay(((morph.duration - morph.explode - 0.5f) * 1000).toLong()); ended(); return@LaunchedEffect }
         var waited = 0
         while (currentStanding()?.rank == null && waited < 3000) { delay(100); waited += 100 }
         val found = currentStanding(); val rank = found?.rank
         if (sheetUp || found == null || rank == null) { up(); delay(1500); ended(); return@LaunchedEffect }
-        if (waited < 400) delay((400 - waited).toLong())
+        if (waited < 500) delay((500 - waited).toLong())
         val players = max(found.players, rank)
         place = Triple(players, rank, players)
         for (value in rankSteps(players, rank)) {
@@ -132,45 +210,42 @@ fun WordCelebration(word: String, showsRank: Boolean, standing: () -> DailyStand
         delay(1400); up(); delay(500); ended()
     }
 
-    BoxWithConstraints(Modifier.fillMaxSize()
+    Box(Modifier.fillMaxSize().onGloballyPositioned { corner = it.positionInRoot(); area = it.size }
         .then(if (sheetUp) Modifier else Modifier.clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { up(); ended() })) {
-        val density = androidx.compose.ui.platform.LocalDensity.current
-        val widthPx = with(density) { maxWidth.toPx() }; val heightPx = with(density) { maxHeight.toPx() }
-        val centerY = heightPx * 0.36f
-        val sizePx = min(with(density) { 60.dp.toPx() }, widthPx * 0.86f / (max(letters.size, 1) * 0.68f))
-        val step = sizePx * 0.68f
-        val xs = remember(letters, widthPx) { letters.indices.map { widthPx / 2 + (it - (letters.size - 1) / 2f) * step } }
-        val sizeSp = with(density) { sizePx.toSp() }
-        // Each letter measured once: the word's letters in big, and the small confetti letters per colour.
+        if (!ready) return@Box
+        val sizeSp = with(density) { morph.size.toSp() }
+        // Each letter measured once: the word's letters at their final size, and the small confetti letters per colour.
         val symbols = remember(letters, sizeSp) {
             val map = HashMap<String, TextLayoutResult>()
             letters.forEachIndexed { i, c ->
-                map["w$i"] = measurer.measure(c.toString(), TextStyle(fontSize = sizeSp, fontWeight = FontWeight.Black, color = if (isVowel(c)) Palette.accent else Palette.foreground))
+                if (!c.isWhitespace()) map["w$i"] = measurer.measure(c.toString(), TextStyle(fontFamily = Fonts.serif, fontSize = sizeSp, color = if (isVowel(c)) Palette.accent else Palette.foreground), softWrap = false)
             }
-            letters.map { it.toString() }.toSet().forEach { c ->
-                burstColors.forEachIndexed { ci, color -> map["s$c$ci"] = measurer.measure(c, TextStyle(fontSize = 22.sp, fontWeight = FontWeight.Black, color = color)) }
+            letters.filter { !it.isWhitespace() }.map { it.toString() }.toSet().forEach { c ->
+                burstColors.forEachIndexed { ci, color -> map["s$c$ci"] = measurer.measure(c, TextStyle(fontFamily = Fonts.serif, fontSize = 24.sp, color = color), softWrap = false) }
             }
             map
         }
-        val particles = remember(letters, widthPx) { burstParticles(letters, xs, centerY) }
+        val particles = remember(morph) { burstParticles(letters, morph.xs(morph.explode), morph.cx, morph.cy) }
         Canvas(Modifier.fillMaxSize()) {
-            if (t < EXPLODE_AT) {
-                val tension = max(0f, (t - 0.25f) / (EXPLODE_AT - 0.25f)); val scale = 1 + 0.08f * tension; val shake = 2 * tension
-                drawCircle(Brush.radialGradient(listOf(Palette.accent.copy(alpha = 0.35f * tension), Color.Transparent), Offset(size.width / 2, centerY), 180.dp.toPx()),
-                    radius = 180.dp.toPx(), center = Offset(size.width / 2, centerY))
+            if (t < morph.explode) {
+                // The vowels land, then the word tenses: a golden glow, it grows a little and trembles.
+                val tension = ((t - (morph.explode - TENSE)) / TENSE).coerceIn(0f, 1f)
+                if (tension > 0f) drawRect(Brush.radialGradient(listOf(Palette.accent.copy(alpha = 0.22f * tension), Color.Transparent), Offset(morph.cx, morph.cy), 200.dp.toPx()))
+                val xs = morph.xs(t); val ratio = morph.sizeAt(t) / morph.size; val grow = 1 + 0.08f * tension; val shake = 2.2f * tension
                 letters.indices.forEach { i ->
                     val layout = symbols["w$i"] ?: return@forEach
-                    val x = size.width / 2 + (xs[i] - size.width / 2) * scale + (Random.nextFloat() - 0.5f) * 2 * shake
-                    translate(x, centerY + (Random.nextFloat() - 0.5f) * 2 * shake) {
-                        scale(scale, Offset.Zero) { drawText(layout, topLeft = Offset(-layout.size.width / 2f, -layout.size.height / 2f)) }
+                    val scale = ratio * grow * (morph.landing[i]?.let { back((t - morph.landings[it]) / LAND_GROW) } ?: 1f)
+                    if (scale < 0.01f) return@forEach
+                    translate(morph.cx + (xs[i] - morph.cx) * grow + (Random.nextFloat() * 2 - 1) * shake, morph.cy + (Random.nextFloat() * 2 - 1) * shake) {
+                        scale(scale, scale, Offset.Zero) { drawText(layout, topLeft = Offset(-layout.size.width / 2f, -layout.size.height / 2f)) }
                     }
                 }
                 return@Canvas
             }
-            val s = t - EXPLODE_AT
+            val s = t - morph.explode
             if (s < 0.25f) drawRect(Brush.radialGradient(listOf(Color(0xFFFFF2C4).copy(alpha = 0.7f * (1 - s / 0.25f)), Palette.accent.copy(alpha = 0.35f * (1 - s / 0.25f)), Color.Transparent),
-                Offset(size.width / 2, centerY), 260.dp.toPx()))
-            val fade = ((BURST_DURATION - t) / 0.6f).coerceIn(0f, 1f)
+                Offset(morph.cx, morph.cy), 260.dp.toPx()))
+            val fade = ((morph.duration - t) / 0.6f).coerceIn(0f, 1f)
             for (p in particles) {
                 val layout = symbols[p.symbol] ?: continue
                 val e = exp(-p.drag * s); val travel = (1 - e) / p.drag
@@ -187,7 +262,8 @@ fun WordCelebration(word: String, showsRank: Boolean, standing: () -> DailyStand
             }
         }
         val shown = place
-        AnimatedVisibility(shown != null, Modifier.align(Alignment.TopCenter).offset(y = with(density) { centerY.toDp() } - 110.dp),
+        val rankY = with(density) { max(morph.cy + 40.dp.toPx(), area.height * 0.3f).toDp() }
+        AnimatedVisibility(shown != null, Modifier.align(Alignment.TopCenter).offset(y = rankY - 110.dp),
             enter = fadeIn() + scaleIn(initialScale = 0.85f), exit = fadeOut(tween(250))) {
             shown?.let { RankReveal(it.first, it.third, pop) }
         }
@@ -201,20 +277,21 @@ internal fun rankSteps(players: Int, rank: Int): List<Int> {
     return values
 }
 
-private fun burstParticles(letters: List<Char>, xs: List<Float>, y: Float): List<BurstParticle> {
-    if (letters.isEmpty()) return emptyList()
+private fun burstParticles(letters: List<Char>, xs: List<Float>, middle: Float, y: Float): List<BurstParticle> {
+    val shown = letters.filter { !it.isWhitespace() }
+    if (shown.isEmpty()) return emptyList()
     val perLetter = (100 / letters.size).coerceIn(4, 11)
-    val middle = xs[letters.size / 2]
     val all = mutableListOf<BurstParticle>()
     fun r(a: Float, b: Float) = a + Random.nextFloat() * (b - a)
     letters.forEachIndexed { i, c ->
+        if (c.isWhitespace()) return@forEachIndexed
         val x = xs[i]
         all += BurstParticle("w$i", x, y, (x - middle) * 2.4f + r(-80f, 80f), r(-520f, -260f), 0.5f, 1100f, 0f, r(-5f, 5f), 0f, 1f, true)
         repeat(perLetter) {
             val angle = r(0f, 2 * PI.toFloat()); val speed = r(160f, 580f)
-            val pick = letters.random(); val color = if (Random.nextFloat() < 0.15f) 2 else if (isVowel(pick)) 0 else 1
+            val pick = shown.random(); val color = if (Random.nextFloat() < 0.15f) 2 else if (isVowel(pick)) 0 else 1
             all += BurstParticle("s$pick$color", x + r(-10f, 10f), y + r(-20f, 20f), cos(angle) * speed, sin(angle) * speed - 220f,
-                2.6f, 620f, r(0f, 6f), r(-6f, 6f), r(0f, 6f), r(0.6f, 1.3f), false)
+                2.6f, 620f, r(0f, 6f), r(-6f, 6f), r(0f, 6f), r(0.65f, 1.35f), false)
         }
     }
     return all

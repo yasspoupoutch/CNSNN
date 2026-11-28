@@ -74,6 +74,10 @@ class GameViewModel : ViewModel() {
     var standing by mutableStateOf<DailyStanding?>(null); private set
     /** The word was just found in this game: the screen celebrates it once. */
     var celebrate = false
+    /** The found word is being completed and burst on the board: the board's own letters hide meanwhile. */
+    var bursting by mutableStateOf(false)
+    /** Where the board's letters sit on screen (root coordinates): the celebration draws the word there. */
+    var boardBounds: androidx.compose.ui.geometry.Rect? = null
     /** A guess or the hint is on its way to the server. */
     var checking by mutableStateOf(false); private set
     /** Why the last check could not reach the server, shown under the board. */
