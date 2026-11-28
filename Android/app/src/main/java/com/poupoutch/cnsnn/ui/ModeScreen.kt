@@ -138,7 +138,8 @@ fun ModeScreen(state: AppViewModel, mode: PlayMode, close: () -> Unit) {
     var rainTick by remember { mutableIntStateOf(0) }
     // Sprint, a beaten record: « Nouveau record » first, then the results.
     val reduce = rememberReduceMotion()
-    val recordShow = mode == PlayMode.SPRINT && !reduce && game.improved(ModeStat.WORDS)
+    // The very first game sets a record too (« Premier record »).
+    val recordShow = mode == PlayMode.SPRINT && !reduce && ModeStat.WORDS in game.beaten && (game.sprint?.found ?: 0) > 0
     var revealDone by remember { mutableStateOf(false) }
     val revealing = game.over && recordShow && !revealDone
 
@@ -160,7 +161,7 @@ fun ModeScreen(state: AppViewModel, mode: PlayMode, close: () -> Unit) {
             rain = { rainTick++ }, done = { revealDone = true })
         AnimatedVisibility(game.over && !revealing, Modifier.align(Alignment.BottomCenter),
             enter = slideInVertically(spring(dampingRatio = 0.85f, stiffness = Spring.StiffnessMediumLow)) { it }, exit = slideOutVertically { it }) {
-            ModeResult(state, game, replay = { haptics.selection(); rainTick = 0; revealDone = false; game.begin(state) }, close = close, rain = { rainTick++ }, revealed = recordShow)
+            ModeResult(state, game, replay = { haptics.selection(); rainTick = 0; revealDone = false; game.begin(state) }, close = close, rain = { rainTick++ }, revealed = recordShow && game.improved(ModeStat.WORDS))
         }
         if (rainTick > 0) androidx.compose.runtime.key(rainTick) { VowelRain() }
     }

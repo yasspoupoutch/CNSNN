@@ -39,7 +39,7 @@ struct ModeGameView: View {
                 } else {
                     VStack {
                         Spacer()
-                        ModeResultView(session: session, replay: replay, close: { dismiss() }, rain: { rainTick += 1 }, revealed: recordShow).padding(.horizontal, 8)
+                        ModeResultView(session: session, replay: replay, close: { dismiss() }, rain: { rainTick += 1 }, revealed: recordShow && session.improved(ModeStat.words)).padding(.horizontal, 8)
                     }.readableWidth().transition(.move(edge: .bottom))
                 }
                 if rainTick > 0 { VowelRain().id(rainTick).ignoresSafeArea() }
@@ -81,8 +81,8 @@ struct ModeGameView: View {
         } message: { Text(quitMessage) }
     }
 
-    /// Sprint: the old record is beaten, « Nouveau record » shows before the results.
-    private var recordShow: Bool { mode == .sprint && !reduceMotion && session.improved(ModeStat.words) }
+    /// Sprint: a record set (the very first game too), « Nouveau record » shows before the results.
+    private var recordShow: Bool { mode == .sprint && !reduceMotion && session.beaten.contains(ModeStat.words) && (session.sprint?.found ?? 0) > 0 }
 
     private var quitTitle: String { mode == .sprint ? "Arrêter le sprint ?" : "Quitter la partie ?" }
     private var quitMessage: String {
@@ -574,7 +574,7 @@ private struct NewRecordReveal: View {
     var pop: Bool
     var body: some View {
         VStack(spacing: 0) {
-            Text("Nouveau record").font(Typo.serifItalic(32)).foregroundStyle(Palette.foreground.opacity(0.88))
+            Text(before > 0 ? "Nouveau record" : "Premier record").font(Typo.serifItalic(32)).foregroundStyle(Palette.foreground.opacity(0.88))
             HStack(alignment: .top, spacing: 6) {
                 Text("\(shown)").font(.system(size: 120, weight: .heavy)).monospacedDigit().contentTransition(.numericText(value: Double(shown)))
                 Text(shown > 1 ? "mots" : "mot").font(.system(size: 36, weight: .heavy)).padding(.top, 20)
@@ -583,7 +583,9 @@ private struct NewRecordReveal: View {
             .shadow(color: Palette.accent.opacity(0.45), radius: 24)
             .scaleEffect(pop ? 1.12 : 1)
             .lineLimit(1).minimumScaleFactor(0.5)
-            Text("Ancien record : \(before) mot\(before > 1 ? "s" : "")").font(.system(size: 16)).foregroundStyle(Palette.secondary)
+            if before > 0 {
+                Text("Ancien record : \(before) mot\(before > 1 ? "s" : "")").font(.system(size: 16)).foregroundStyle(Palette.secondary)
+            }
         }
         .fixedSize()
     }

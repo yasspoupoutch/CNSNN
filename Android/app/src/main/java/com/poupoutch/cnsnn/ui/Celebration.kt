@@ -376,12 +376,12 @@ private fun RecordReveal(shown: Int, before: Int, pop: Boolean) {
     val scale by animateFloatAsState(if (pop) 1.12f else 1f, spring(dampingRatio = 0.45f), label = "pop")
     val gold = Brush.verticalGradient(listOf(Color(0xFFFFF0C4), Palette.accent))
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Text("Nouveau record", style = Type.serifItalic(32), color = Palette.foreground.copy(alpha = 0.88f))
+        Text(if (before > 0) "Nouveau record" else "Premier record", style = Type.serifItalic(32), color = Palette.foreground.copy(alpha = 0.88f))
         Row(Modifier.scale(scale), verticalAlignment = Alignment.Top) {
             Text("$shown", style = TextStyle(brush = gold, fontSize = 120.sp, fontWeight = FontWeight.Black, lineHeight = 124.sp, fontFeatureSettings = "tnum"), maxLines = 1)
             Text(if (shown > 1) "mots" else "mot", style = TextStyle(brush = gold, fontSize = 36.sp, fontWeight = FontWeight.Black), modifier = Modifier.padding(start = 6.dp, top = 22.dp))
         }
-        Text("Ancien record : $before mot${if (before > 1) "s" else ""}", color = Palette.foreground.copy(alpha = 0.72f), fontSize = 16.sp)
+        if (before > 0) Text("Ancien record : $before mot${if (before > 1) "s" else ""}", color = Palette.foreground.copy(alpha = 0.72f), fontSize = 16.sp)
     }
 }
 
