@@ -23,6 +23,8 @@ struct ProfileView: View {
             HighlightedWord(word: "CONSONNE", font: Typo.wordmark(20))
             Text("Une application créée par Poupoutch").scaledFont(13, .medium).foregroundStyle(Palette.secondary)
             Text("Version " + (Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "")).scaledFont(12).foregroundStyle(Palette.tertiary)
+            // Credit asked by the licence of the found word's boom (FluidR3 taiko, CC BY 3.0).
+            Text("Sons : FluidR3, Frank Wen (CC BY 3.0)").scaledFont(11).foregroundStyle(Palette.tertiary)
         }
         .frame(maxWidth: .infinity)
         .accessibilityElement(children: .combine)

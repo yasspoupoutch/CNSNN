@@ -22,6 +22,8 @@ import kotlin.math.roundToInt
 import com.poupoutch.cnsnn.core.TypedAnswer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.focusable
 import androidx.compose.ui.focus.FocusRequester
@@ -183,10 +185,12 @@ private fun GameContent(state: AppViewModel, game: GameViewModel, mode: GameMode
     var celebration by remember { mutableStateOf<Long?>(null) }
     var sheetShown by remember { mutableStateOf(true) }
     LaunchedEffect(result?.id) {
-        if (mode == GameMode.DAILY && result?.correct == true && game.celebrate && !reduceMotion && !game.tutorial) {
+        if (result?.correct == true && game.celebrate && !reduceMotion && !game.tutorial) {
             game.celebrate = false; sheetShown = false; celebration = System.nanoTime()
         } else { sheetShown = true; if (result == null) celebration = null }
     }
+    // The board's letters leave while the celebration completes them and bursts them.
+    LaunchedEffect(celebration) { game.bursting = celebration != null }
 
     Box(Modifier.fillMaxSize()) {
         AmbientBackground(dimmed = result == null)
@@ -233,7 +237,7 @@ private fun GameContent(state: AppViewModel, game: GameViewModel, mode: GameMode
         val word = game.card?.wordFull?.uppercase()
         celebration?.let { id ->
             if (word != null) androidx.compose.runtime.key(id) {
-                WordCelebration(word, showsRank = mode == GameMode.DAILY && game.ranked && game.catchUpDay == null,
+                WordCelebration(word, (game.placed ?: game.card?.wordNoVowels ?: "").uppercase(), game.boardBounds, showsRank = mode == GameMode.DAILY && game.ranked && game.catchUpDay == null,
                     standing = { game.standing }, showSheet = { sheetShown = true }, ended = { if (celebration == id) celebration = null })
             }
         }
@@ -304,10 +308,10 @@ private fun androidx.compose.foundation.layout.ColumnScope.Board(state: AppViewM
                 // The hints after the sentence: the word's vowels, in gold, take their places one by one.
                 val placed = game.placed!!
                 BoardLetters(placed, fitConsonants(if (placed.length > 9) 52 else if (placed.length > 5) 64 else 88, available, if (content == 0 || letters == 0) 0 else content - letters, WordEngine.lines(placed).size),
-                    gold = true, modifier = Modifier.padding(top = if (available < 300.dp) 12.dp else 28.dp).onSizeChanged { letters = it.height }.semantics { contentDescription = "Lettres : " + WordEngine.spoken(placed) })
+                    gold = true, modifier = Modifier.padding(top = if (available < 300.dp) 12.dp else 28.dp).onSizeChanged { letters = it.height }.boardSpot(game).semantics { contentDescription = "Lettres : " + WordEngine.spoken(placed) })
             } else {
                 BoardLetters(consonants, fitConsonants(if (consonants.length > 9) 52 else if (consonants.length > 5) 64 else 88, available, if (content == 0 || letters == 0) 0 else content - letters, WordEngine.lines(consonants).size),
-                    modifier = Modifier.padding(top = if (available < 300.dp) 12.dp else 28.dp).onSizeChanged { letters = it.height }.semantics { contentDescription = "Consonnes : " + WordEngine.spoken(consonants) })
+                    modifier = Modifier.padding(top = if (available < 300.dp) 12.dp else 28.dp).onSizeChanged { letters = it.height }.boardSpot(game).semantics { contentDescription = "Consonnes : " + WordEngine.spoken(consonants) })
             }
             Box(Modifier.padding(top = 18.dp).width(36.dp)) { Divider() }
             AnimatedVisibility(game.usedHint, enter = fadeIn() + slideInVertically { it / 3 }) {
@@ -387,6 +391,9 @@ private fun androidx.compose.foundation.layout.ColumnScope.Board(state: AppViewM
     LaunchedEffect(game.mistakeTick) { if (game.mistakeTick > 0) haptics.retry() }
     LaunchedEffect(game.result?.id) { if (game.result?.correct == true) haptics.success() }
 }
+
+/** Where the board's letters are (the celebration completes and bursts the word there), hidden meanwhile. */
+private fun Modifier.boardSpot(game: GameViewModel) = alpha(if (game.bursting) 0f else 1f).onGloballyPositioned { game.boardBounds = it.boundsInRoot() }
 
 @Composable
 private fun AnswerLine(game: GameViewModel) =

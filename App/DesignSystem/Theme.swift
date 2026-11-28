@@ -167,6 +167,29 @@ extension View {
     }
 }
 
+/// The found word's sound (App/Resources/word-found1…8.m4a, the same files as Android's res/raw/word_found1…8):
+/// Mixkit's "Christmas reveal tones" in one version per number of vowels to land (fewer notes for fewer vowels,
+/// lower notes added before for more), with a soft boom (FluidR3 taiko, CC BY 3.0) where the word bursts. The
+/// animation follows the sound: each vowel lands on its note (`landings`), the word bursts on the boom (`boom`).
+/// Soft on purpose. Ambient: silent with the ring/silent switch, mixed with music.
+@MainActor enum WordSound {
+    /// When each note plays in sound n (n vowels, 1…8), from the start of its file.
+    nonisolated static let landings: [[Double]] = [[0.03], [0.03, 0.274], [0.03, 0.157, 0.401], [0.03, 0.113, 0.24, 0.484],
+                                                   [0.03, 0.14, 0.223, 0.35, 0.594], [0.03, 0.14, 0.25, 0.333, 0.46, 0.704],
+                                                   [0.03, 0.14, 0.25, 0.36, 0.443, 0.57, 0.814], [0.03, 0.14, 0.25, 0.36, 0.47, 0.553, 0.68, 0.924]]
+    /// From the last note to the boom.
+    nonisolated static let boom = 0.15
+    nonisolated static func version(_ vowels: Int) -> Int { min(max(vowels, 1), landings.count) }
+    private static var player: AVAudioPlayer?
+    static func play(vowels: Int) {
+        guard let url = Bundle.main.url(forResource: "word-found\(version(vowels))", withExtension: "m4a") else { return }
+        try? AVAudioSession.sharedInstance().setCategory(.ambient, options: .mixWithOthers)
+        guard let player = try? AVAudioPlayer(contentsOf: url) else { return }
+        player.play()
+        Self.player = player
+    }
+}
+
 /// The Sprint notes, made in code (no sound file; Android's SprintSound makes the same ones): each word
 /// in a row plays a note one step higher on a bright pentatonic scale, a mistake a soft low note, ×5
 /// and ×8 a small chord, a beaten record three rising notes. Ambient: silent with the ring/silent
