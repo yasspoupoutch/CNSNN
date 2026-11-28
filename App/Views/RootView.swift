@@ -265,10 +265,25 @@ struct LaunchView: View {
 struct OnboardingView: View {
     @Environment(AppState.self) private var state
     @Environment(\.horizontalSizeClass) private var sizeClass
+    @AppStorage(CNSNNTheme.avatarKey) private var avatar = 0
+    @State private var step = 0
+    @State private var username = ""
+    @State private var accepted = false
     @State private var signingIn = false
-    /// One screen, no question: the rules of the game, then straight in under an automatic pseudo
-    /// ("Joueur4821"), changed in Profil whenever the player likes.
+    @FocusState private var fieldFocused: Bool
+    private var trimmed: String { username.trimmingCharacters(in: .whitespacesAndNewlines) }
+    private var valid: Bool { (2...20).contains(trimmed.count) }
+    /// Two pages, as in 1.4: the rules of the game, then the pseudo with the community rules to accept.
     var body: some View {
+        ZStack {
+            if step == 0 { rules.transition(.asymmetric(insertion: .move(edge: .leading), removal: .move(edge: .leading)).combined(with: .opacity)) }
+            else { pseudo.transition(.move(edge: .trailing).combined(with: .opacity)) }
+        }
+        .animation(CNSNNTheme.ease, value: step)
+        .sheet(isPresented: $signingIn) { SignInSheet() }
+    }
+
+    private var rules: some View {
         VStack(spacing: 0) {
             // The whole page fits without scrolling: roomy on a big screen, tighter on a small
             // phone (iPhone SE) or a short iPad window, and only scrolls when nothing else fits
@@ -279,7 +294,7 @@ struct OnboardingView: View {
                 ScrollView { welcome(compact: true) }.scrollBounceBehavior(.basedOnSize)
             }.frame(maxHeight: .infinity, alignment: sizeClass == .regular ? .center : .top)
             VStack(spacing: 4) {
-                Button(state.isBusy ? "Un instant…" : "C’est parti", action: start)
+                Button(state.isBusy ? "Un instant…" : "C’est parti", action: next)
                     .buttonStyle(PrimaryPillStyle())
                     .disabled(state.isBusy)
                 Button("J’ai déjà un compte") { signingIn = true }
@@ -288,7 +303,67 @@ struct OnboardingView: View {
                     .accessibilityIdentifier("existing-account")
             }.padding(.horizontal, 26).padding(.top, 12).padding(.bottom, 8)
         }
-        .sheet(isPresented: $signingIn) { SignInSheet() }
+    }
+
+    private var pseudo: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 0) {
+                    CircleIconButton(symbol: "chevron.left", label: "Retour") { fieldFocused = false; step = 0 }
+                    Text("Choisissez un pseudo").scaledFont(34, .bold).tracking(-0.6).padding(.top, 22)
+                    Text("Pas d’inscription, pas d’email. Juste un nom pour jouer.")
+                        .scaledFont(16).foregroundStyle(Palette.secondary).padding(.top, 8)
+                    AvatarView(name: trimmed.isEmpty ? "?" : trimmed, colorIndex: avatar, size: 104)
+                        .shadow(color: Palette.glassShadow, radius: 20, y: 16)
+                        .frame(maxWidth: .infinity).padding(.top, 34)
+                    AvatarPicker(selection: $avatar).frame(maxWidth: .infinity).padding(.top, 20)
+                    TextField("", text: $username, prompt: Text("ex. voyelle_hunter").foregroundStyle(Palette.tertiary))
+                        .scaledFont(19, .medium).foregroundStyle(Palette.foreground)
+                        .textContentType(.nickname).autocorrectionDisabled().textInputAutocapitalization(.never)
+                        .submitLabel(.go).onSubmit(start)
+                        .focused($fieldFocused)
+                        .padding(.horizontal, 20).frame(minHeight: 58)
+                        .glassPanel(radius: 20, padding: 0)
+                        .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).strokeBorder(fieldFocused ? Palette.focusRing : .clear, lineWidth: 1))
+                        .padding(.top, 30)
+                        .accessibilityLabel("Pseudo, entre 2 et 20 caractères")
+                        .accessibilityIdentifier("onboarding.pseudo")
+                    Text(message.text).scaledFont(13).foregroundStyle(message.color)
+                        .frame(minHeight: 20).padding(.horizontal, 4).padding(.top, 10)
+                }.padding(.horizontal, 26).padding(.top, 10)
+            }.scrollDismissesKeyboard(.interactively).scrollBounceBehavior(.basedOnSize)
+            VStack(spacing: 12) {
+                acceptance
+                Button(state.isBusy ? "Un instant…" : "Jouer", action: start)
+                    .buttonStyle(PrimaryPillStyle())
+                    .disabled(state.isBusy || !valid || !accepted)
+                    .accessibilityIdentifier("onboarding.start")
+                Text("Modifiable à tout moment depuis votre profil.").scaledFont(12).foregroundStyle(Palette.tertiary)
+            }.padding(.horizontal, 26).padding(.bottom, 12)
+        }
+    }
+
+    /// Community rules and privacy policy, accepted before the first game.
+    private var acceptance: some View {
+        HStack(alignment: .top, spacing: 12) {
+            Button { Haptics.selection(); accepted.toggle() } label: {
+                Image(systemName: accepted ? "checkmark.circle.fill" : "circle")
+                    .font(.system(size: 24, weight: .semibold))
+                    .foregroundStyle(accepted ? Palette.mint : Palette.tertiary)
+                    .frame(width: 44, height: 44)
+            }
+            .accessibilityIdentifier("accept-rules")
+            .accessibilityLabel("J’accepte les règles de la communauté et la politique de confidentialité")
+            .accessibilityAddTraits(accepted ? .isSelected : [])
+            Text("J’accepte les [règles de la communauté](\(Site.rules.absoluteString)) et la [politique de confidentialité](\(Site.privacy.absoluteString)).")
+                .scaledFont(14).foregroundStyle(Palette.secondary).tint(Palette.foreground)
+                .fixedSize(horizontal: false, vertical: true).padding(.top, 11)
+        }
+    }
+
+    private var message: (text: String, color: Color) {
+        if trimmed.isEmpty { return ("", Palette.tertiary) }
+        return valid ? ("✓ Parfait", Palette.mint) : ("Entre 2 et 20 caractères", Palette.tertiary)
     }
 
     private func welcome(compact: Bool) -> some View {
@@ -321,10 +396,18 @@ struct OnboardingView: View {
         }
     }
 
-    private func start() {
+    /// "C’est parti": the pseudo page (interface tests that pass `--pseudo` go straight in).
+    private func next() {
         guard !state.isBusy else { return }
+        if RuntimeFlags.testPseudo != nil { Haptics.success(); Task { await state.start() }; return }
+        Haptics.selection(); step = 1
+    }
+    private func start() {
+        guard valid, accepted, !state.isBusy else { return }
+        fieldFocused = false
         Haptics.success()
-        Task { await state.start() }
+        state.progress.rulesVersion = CommunityRules.version
+        Task { await state.start(username: trimmed) }
     }
 }
 

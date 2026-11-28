@@ -100,18 +100,23 @@ import CNSNNCore
 
     // MARK: Session
 
-    /// First launch: no question, the player plays at once under an automatic pseudo ("Joueur4821"),
-    /// which they can change in Profil (the community rules are accepted then).
-    func start() async {
+    /// First launch: the pseudo the player chose on the onboarding page (community rules accepted there).
+    /// Interface tests pass theirs with `--pseudo` and skip that page.
+    func start(username: String? = nil) async {
         guard !isBusy else { return }
+        var name = (username ?? RuntimeFlags.testPseudo ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        if username == nil, RuntimeFlags.testPseudo != nil { progress.rulesVersion = CommunityRules.version }
+        if name.isEmpty { name = NameFilter.automatic() }
+        guard (2...20).contains(name.count) else { error = "Choisissez un pseudo de 2 à 20 caractères."; return }
+        guard NameFilter.isAllowed(name) else { error = AppState.refusedName; return }
         isBusy = true
         defer { isBusy = false }
-        var name = NameFilter.automatic()
-        if let chosen = RuntimeFlags.testPseudo { name = chosen; progress.rulesVersion = CommunityRules.version }
         if let cloud {
             do {
                 let profile = try await cloud.bootstrap(username: name, rulesVersion: progress.rulesVersion)
                 try activate(profile, preservingGuest: true)
+            } catch let error as CloudError where [.usernameTaken, .usernameInvalid].contains(error) {
+                self.error = CloudError.message(error); return
             } catch {
                 // Offline, or the free quota used up for today: play as a guest, the account is made at the next launch.
                 note(error)
