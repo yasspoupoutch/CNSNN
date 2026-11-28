@@ -15,13 +15,19 @@ object DuelSound {
     fun found(context: Context) = play(context, R.raw.duel_found)
 
     /**
-     * The found word's sounds (res/raw/word_note1…6 and word_boom, the same files as the iPhone's App/Resources):
-     * each vowel landing on the board plays one note of Mixkit's "Christmas reveal tones", a step higher each time
-     * (C D E G A C; past the 6th, the highest again), and the burst a soft boom with the same sound's sparkle.
+     * The found word's sound (res/raw/word_found1…8, the same files as the iPhone's App/Resources/word-found1…8.m4a):
+     * Mixkit's "Christmas reveal tones" in one version per number of vowels to land, with a soft boom (FluidR3 taiko,
+     * CC BY 3.0) where the word bursts. The animation follows it: each vowel lands on its note ([WORD_LANDINGS]), the
+     * word bursts [WORD_BOOM] s after the last one.
      */
-    private val wordNotes = intArrayOf(R.raw.word_note1, R.raw.word_note2, R.raw.word_note3, R.raw.word_note4, R.raw.word_note5, R.raw.word_note6)
-    fun wordNote(context: Context, n: Int) = play(context, wordNotes[(n - 1).coerceIn(0, wordNotes.size - 1)])
-    fun wordBoom(context: Context) = play(context, R.raw.word_boom)
+    private val wordSounds = intArrayOf(R.raw.word_found1, R.raw.word_found2, R.raw.word_found3, R.raw.word_found4,
+        R.raw.word_found5, R.raw.word_found6, R.raw.word_found7, R.raw.word_found8)
+    val WORD_LANDINGS = listOf(listOf(0.03f), listOf(0.03f, 0.274f), listOf(0.03f, 0.157f, 0.401f), listOf(0.03f, 0.113f, 0.24f, 0.484f),
+        listOf(0.03f, 0.14f, 0.223f, 0.35f, 0.594f), listOf(0.03f, 0.14f, 0.25f, 0.333f, 0.46f, 0.704f),
+        listOf(0.03f, 0.14f, 0.25f, 0.36f, 0.443f, 0.57f, 0.814f), listOf(0.03f, 0.14f, 0.25f, 0.36f, 0.47f, 0.553f, 0.68f, 0.924f))
+    const val WORD_BOOM = 0.15f
+    fun wordVersion(vowels: Int) = vowels.coerceIn(1, wordSounds.size)
+    fun wordFound(context: Context, vowels: Int) = play(context, wordSounds[wordVersion(vowels) - 1])
 
     private fun play(context: Context, sound: Int) {
         val audio = context.getSystemService(Context.AUDIO_SERVICE) as? AudioManager ?: return

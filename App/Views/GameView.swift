@@ -999,13 +999,16 @@ struct WordCelebration: View {
     @MainActor private func run(_ timing: LetterBurst.Timing) async {
         // A light tap as each vowel lands, a heavy one when the word bursts.
         var clock = 0.0
-        // A note and a tap as each vowel lands, a boom when the word bursts.
-        for (index, landing) in timing.landings.enumerated() {
+        // One sound, made for this number of vowels: they land on its notes, the word bursts on its boom.
+        try? await Task.sleep(for: .seconds(LetterBurst.soundAt))
+        clock = LetterBurst.soundAt
+        WordSound.play(vowels: timing.vowels)
+        for landing in timing.landings {
             try? await Task.sleep(for: .seconds(landing - clock)); clock = landing
-            Haptics.key(); WordSound.note(index + 1)
+            Haptics.key()
         }
         try? await Task.sleep(for: .seconds(timing.explode - clock))
-        Haptics.burst(); WordSound.boom()
+        Haptics.burst()
         guard showsRank else {
             try? await Task.sleep(for: .seconds(0.5)); up()
             try? await Task.sleep(for: .seconds(timing.duration - timing.explode - 0.5)); ended()
@@ -1083,8 +1086,9 @@ private struct RankReveal: View {
 enum LetterBurst {
     static let tracking: CGFloat = 3
     /// When each missing vowel lands, when the word bursts, when the confetti are gone.
-    struct Timing { let landings: [Double]; let explode: Double; let duration: Double }
-    static let firstLanding = 0.1, landStep = 0.18, landGrow = 0.25, tense = 0.3, fall = 2.5
+    struct Timing { let landings: [Double]; let explode: Double; let duration: Double; let vowels: Int }
+    /// When the sound starts (its first note comes 0.03 s later), how long a vowel takes to land, the tension.
+    static let soundAt = 0.07, firstLanding = 0.1, landGrow = 0.25, tense = 0.15, fall = 2.5
 
     /// The word on the board: the letters the board already showed (`shown`), the vowels still to land, the
     /// size at the start (the board's, shrunk if it was) and at the end (fitting the full word on the screen).
@@ -1124,11 +1128,11 @@ enum LetterBurst {
             var order: [Int?] = [], count = 0
             for flag in shown { order.append(flag ? nil : count); if !flag { count += 1 } }
             landing = order
-            let step = min(LetterBurst.landStep, 0.7 / Double(max(count, 1)))
-            let landings = (0..<count).map { LetterBurst.firstLanding + Double($0) * step }
-            let settled = (landings.last ?? 0) + LetterBurst.landGrow
-            let explode = settled + LetterBurst.tense
-            timing = Timing(landings: landings, explode: explode, duration: explode + LetterBurst.fall)
+            // The vowels land on the notes of the sound made for their number, the word bursts on its boom.
+            let notes = WordSound.landings[WordSound.version(count) - 1]
+            let landings = (0..<count).map { LetterBurst.soundAt + notes[min($0, notes.count - 1)] }
+            let explode = LetterBurst.soundAt + notes[notes.count - 1] + WordSound.boom
+            timing = Timing(landings: landings, explode: explode, duration: explode + LetterBurst.fall, vowels: count)
         }
 
         /// How far a missing vowel has landed (0…1), and the size of the whole word, at time `t`.

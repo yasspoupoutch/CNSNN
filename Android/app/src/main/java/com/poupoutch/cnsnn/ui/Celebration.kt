@@ -82,10 +82,11 @@ import kotlin.random.Random
 
 // ---- Found word: the vowels land on the board, the word bursts into letter confetti, then the Mot du jour place
 
+/** When the sound starts (its first note comes 0.03 s later). */
+private const val SOUND_AT = 0.07f
 private const val FIRST_LANDING = 0.1f
-private const val LAND_STEP = 0.18f
 private const val LAND_GROW = 0.25f
-private const val TENSE = 0.3f
+private const val TENSE = 0.15f
 private const val FALL = 2.5f
 private val burstColors = listOf(Palette.accent, Palette.foreground, Palette.mint)
 
@@ -106,6 +107,7 @@ private fun fold(c: Char): Char = java.text.Normalizer.normalize(c.toString(), j
  */
 private class Morph(val letters: List<Char>, from: String, val widths: List<Float>, val track: Float, shownWidth: Float, width: Float, val cx: Float, val cy: Float, fallback: Float) {
     val landing: List<Int?>
+    val vowels: Int
     val landings: List<Float>
     val explode: Float
     val duration: Float
@@ -121,9 +123,11 @@ private class Morph(val letters: List<Char>, from: String, val widths: List<Floa
         }
         var count = 0
         landing = shown.map { if (it) null else count++ }
-        val step = min(LAND_STEP, 0.7f / max(count, 1))
-        landings = (0 until count).map { FIRST_LANDING + it * step }
-        explode = (landings.lastOrNull() ?: 0f) + LAND_GROW + TENSE
+        vowels = count
+        // The vowels land on the notes of the sound made for their number, the word bursts on its boom.
+        val notes = DuelSound.WORD_LANDINGS[DuelSound.wordVersion(count) - 1]
+        landings = (0 until count).map { SOUND_AT + notes[min(it, notes.size - 1)] }
+        explode = SOUND_AT + notes.last() + DuelSound.WORD_BOOM
         duration = explode + FALL
         val fromSpan = letters.indices.filter { shown[it] }.sumOf { widths[it].toDouble() }.toFloat()
         val n = letters.size
@@ -189,13 +193,13 @@ fun WordCelebration(word: String, from: String, origin: androidx.compose.ui.geom
     LaunchedEffect(ready) {
         if (!ready) return@LaunchedEffect
         // A light tap as each vowel lands, a heavy one when the word bursts.
-        // A note and a tap as each vowel lands, a boom when the word bursts.
-        var clock = 0f
-        morph.landings.forEachIndexed { i, landing ->
-            delay(((landing - clock) * 1000).toLong()); clock = landing; haptics.key(); DuelSound.wordNote(context, i + 1)
-        }
+        // One sound, made for this number of vowels: they land on its notes, the word bursts on its boom.
+        delay((SOUND_AT * 1000).toLong())
+        var clock = SOUND_AT
+        DuelSound.wordFound(context, morph.vowels)
+        for (landing in morph.landings) { delay(((landing - clock) * 1000).toLong()); clock = landing; haptics.key() }
         delay(((morph.explode - clock) * 1000).toLong())
-        haptics.burst(); DuelSound.wordBoom(context)
+        haptics.burst()
         if (!showsRank) { delay(500); up(); delay(((morph.duration - morph.explode - 0.5f) * 1000).toLong()); ended(); return@LaunchedEffect }
         var waited = 0
         while (currentStanding()?.rank == null && waited < 3000) { delay(100); waited += 100 }

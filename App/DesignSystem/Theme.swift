@@ -167,22 +167,26 @@ extension View {
     }
 }
 
-/// The found word's sounds (App/Resources/word-note1…6.m4a and word-boom.m4a, the same files as Android's
-/// res/raw/word_note1…6 and word_boom): each vowel landing on the board plays one note of Mixkit's
-/// "Christmas reveal tones", a step higher each time (C D E G A C), and the burst a soft boom with the same
-/// sound's sparkle. Soft on purpose. Ambient: silent with the ring/silent switch, mixed with music.
+/// The found word's sound (App/Resources/word-found1…8.m4a, the same files as Android's res/raw/word_found1…8):
+/// Mixkit's "Christmas reveal tones" in one version per number of vowels to land (fewer notes for fewer vowels,
+/// lower notes added before for more), with a soft boom (FluidR3 taiko, CC BY 3.0) where the word bursts. The
+/// animation follows the sound: each vowel lands on its note (`landings`), the word bursts on the boom (`boom`).
+/// Soft on purpose. Ambient: silent with the ring/silent switch, mixed with music.
 @MainActor enum WordSound {
-    private static var players: [AVAudioPlayer] = []
-    /// The n-th vowel to land (1 for the first; past the 6th, the highest note again).
-    static func note(_ n: Int) { play("word-note\(min(max(n, 1), 6))") }
-    static func boom() { play("word-boom") }
-    private static func play(_ name: String) {
-        guard let url = Bundle.main.url(forResource: name, withExtension: "m4a") else { return }
+    /// When each note plays in sound n (n vowels, 1…8), from the start of its file.
+    nonisolated static let landings: [[Double]] = [[0.03], [0.03, 0.274], [0.03, 0.157, 0.401], [0.03, 0.113, 0.24, 0.484],
+                                                   [0.03, 0.14, 0.223, 0.35, 0.594], [0.03, 0.14, 0.25, 0.333, 0.46, 0.704],
+                                                   [0.03, 0.14, 0.25, 0.36, 0.443, 0.57, 0.814], [0.03, 0.14, 0.25, 0.36, 0.47, 0.553, 0.68, 0.924]]
+    /// From the last note to the boom.
+    nonisolated static let boom = 0.15
+    nonisolated static func version(_ vowels: Int) -> Int { min(max(vowels, 1), landings.count) }
+    private static var player: AVAudioPlayer?
+    static func play(vowels: Int) {
+        guard let url = Bundle.main.url(forResource: "word-found\(version(vowels))", withExtension: "m4a") else { return }
         try? AVAudioSession.sharedInstance().setCategory(.ambient, options: .mixWithOthers)
         guard let player = try? AVAudioPlayer(contentsOf: url) else { return }
         player.play()
-        players.removeAll { !$0.isPlaying }
-        players.append(player)
+        Self.player = player
     }
 }
 
