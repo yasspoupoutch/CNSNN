@@ -74,7 +74,7 @@ final class CNSNNUITests: XCTestCase {
             go.tap()
         }
         XCTAssertTrue(app.staticTexts["Partie terminée"].waitForExistence(timeout: 5))
-        app.buttons["Accueil"].tap()
+        // Right over the result, not back on the home page.
         XCTAssertTrue(app.staticTexts["Votre pseudo"].waitForExistence(timeout: 5))
         let save = app.buttons["pseudo-offer.save"]
         XCTAssertEqual(save.label, "Garder ce pseudo")
@@ -92,6 +92,9 @@ final class CNSNNUITests: XCTestCase {
         XCTAssertEqual(save.label, "Enregistrer")
         save.tap()
         XCTAssertFalse(app.staticTexts["Votre pseudo"].waitForExistence(timeout: 3))
+        let home = app.buttons["Accueil"]
+        XCTAssertTrue(home.waitForExistence(timeout: 5))
+        home.tap()
         XCTAssertTrue(app.staticTexts["Camille"].firstMatch.waitForExistence(timeout: 5))
     }
 

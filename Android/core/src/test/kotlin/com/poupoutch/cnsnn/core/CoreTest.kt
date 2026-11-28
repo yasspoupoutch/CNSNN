@@ -47,10 +47,12 @@ class NameFilterTest {
     @Test fun pseudoOfferAfterFirstWordOrGame() {
         var progress = Progress(username = "Joueur4821")
         assertFalse("Nothing played yet", progress.pseudoOfferDue(false))
-        progress = progress.copy(attempts = listOf(Attempt(cardID = "x", mode = GameMode.CLASSIC, correct = false, timeMs = 1000, date = Instant.EPOCH)))
-        assertFalse("A missed word is not enough", progress.pseudoOfferDue(false))
+        val missed = progress.copy(attempts = listOf(Attempt(cardID = "x", mode = GameMode.CLASSIC, correct = false, timeMs = 1000, date = Instant.EPOCH)))
+        assertTrue("A first word, even missed", missed.pseudoOfferDue(false))
         val sprint = progress.recordingMode(PlayMode.SPRINT, mapOf(ModeStat.WORDS to 0), mapOf(ModeStat.GAMES to 1), "d").first
         assertTrue("A first Sprint game, even with no word", sprint.pseudoOfferDue(false))
+        val shown = progress.copy(attempts = progress.attempts + Attempt(cardID = "z", mode = GameMode.DAILY, correct = false, timeMs = 1000, date = Instant.EPOCH, dailyKey = "2026-11-28"))
+        assertTrue("A Mot du jour finished, even shown by the last hint", shown.pseudoOfferDue(false))
         progress = progress.copy(attempts = progress.attempts + Attempt(cardID = "y", mode = GameMode.DAILY, correct = true, timeMs = 1000, date = Instant.EPOCH))
         assertTrue(progress.pseudoOfferDue(false))
         assertFalse("Offered once only", progress.pseudoOfferDue(true))

@@ -287,21 +287,29 @@ private fun MainShell(state: AppViewModel, play: (GameMode, Category?, Difficult
             TutorialOverlay(targets, play = { tutorial = false; playTutorial() }, skip = { state.local.tutorialSeen = true; tutorial = false })
         }
     }
-    // Back from a first word found or a first game, the automatic pseudo ("Joueur4821") is offered once,
-    // ready to change. The reminder offer waits for a later return to the home page: one question at a time.
-    var offerPseudo by rememberSaveable { mutableStateOf(false) }
-    var pseudoThisVisit by remember { mutableStateOf(false) }
-    val pseudoDue = state.progress.pseudoOfferDue(state.local.pseudoOffered)
-    LaunchedEffect(pseudoDue) {
-        if (!pseudoDue) return@LaunchedEffect
-        pseudoThisVisit = true
-        delay(600)
-        state.local.pseudoOffered = true
-        offerPseudo = true
-    }
-    if (offerPseudo) PseudoOffer(state) { offerPseudo = false }
-    ReminderOffer(state, paused = pseudoDue || pseudoThisVisit || offerPseudo)
+    // The pseudo was just offered on the game's result: the reminder waits for a later return (one question at a time).
+    val pseudoThisVisit = rememberSaveable { state.pseudoJustOffered.also { state.pseudoJustOffered = false } }
+    ReminderOffer(state, paused = pseudoThisVisit)
     ReviewOffer(state)
+}
+
+/**
+ * On the result of a first word (Mot du jour, Classique: found, missed or shown) or of a first game
+ * (Sprint, Survie, Double sens), right over it: the automatic pseudo ("Joueur4821"), offered once.
+ * `ready`: the result is on screen (after the found word's celebration or the Sprint record).
+ */
+@Composable
+fun PseudoOfferOnResult(state: AppViewModel, ready: Boolean) {
+    var showing by rememberSaveable { mutableStateOf(false) }
+    val due = ready && state.progress.pseudoOfferDue(state.local.pseudoOffered)
+    LaunchedEffect(due) {
+        if (!due) return@LaunchedEffect
+        delay(900)
+        state.local.pseudoOffered = true
+        state.pseudoJustOffered = true
+        showing = true
+    }
+    if (showing) PseudoOffer(state) { showing = false }
 }
 
 /**

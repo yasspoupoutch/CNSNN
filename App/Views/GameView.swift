@@ -73,6 +73,7 @@ struct GameView: View {
                 session.celebrate = false; sheetShown = false; celebration = UUID()
             } else { sheetShown = true; if session.result == nil { celebration = nil } }
         }
+        .pseudoOfferOnResult(ready: tutorial == nil && session.result != nil && sheetShown)
         // The board and keyboard share one screen, so the game caps text growth lower than the rest of the app.
         .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
         .alert("Signaler la carte", isPresented: $reporting) {
