@@ -246,58 +246,142 @@ fun WordCelebration(word: String, from: String, origin: androidx.compose.ui.geom
         if (!ready) return@Box
         val sizeSp = with(density) { morph.size.toSp() }
         // Each letter measured once: the word's letters at their final size, and the small confetti letters per colour.
-        val symbols = remember(letters, sizeSp) {
-            val map = HashMap<String, TextLayoutResult>()
-            letters.forEachIndexed { i, c ->
-                if (!c.isWhitespace()) map["w$i"] = measurer.measure(c.toString(), TextStyle(fontFamily = Fonts.serif, fontSize = sizeSp, color = if (isVowel(c)) Palette.accent else Palette.foreground), softWrap = false)
-            }
-            letters.filter { !it.isWhitespace() }.map { it.toString() }.toSet().forEach { c ->
-                burstColors.forEachIndexed { ci, color -> map["s$c$ci"] = measurer.measure(c, TextStyle(fontFamily = Fonts.serif, fontSize = 24.sp, color = color), softWrap = false) }
-            }
-            map
-        }
+        val symbols = remember(letters, sizeSp) { burstSymbols(measurer, letters, sizeSp) }
         val particles = remember(morph) { burstParticles(letters, morph.points(morph.explode), morph.cx) }
-        Canvas(Modifier.fillMaxSize()) {
-            if (t < morph.explode) {
-                // The vowels land, then the word tenses: a golden glow, it grows a little and trembles.
-                val tension = ((t - (morph.explode - TENSE)) / TENSE).coerceIn(0f, 1f)
-                if (tension > 0f) drawRect(Brush.radialGradient(listOf(Palette.accent.copy(alpha = 0.22f * tension), Color.Transparent), Offset(morph.cx, morph.cy), 200.dp.toPx()))
-                val points = morph.points(t); val ratio = morph.sizeAt(t) / morph.size; val grow = 1 + 0.08f * tension; val shake = 2.2f * tension
-                letters.indices.forEach { i ->
-                    val layout = symbols["w$i"] ?: return@forEach
-                    val scale = ratio * grow * (morph.landing[i]?.let { back((t - morph.landings[it]) / LAND_GROW) } ?: 1f)
-                    if (scale < 0.01f) return@forEach
-                    translate(morph.cx + (points[i].x - morph.cx) * grow + (Random.nextFloat() * 2 - 1) * shake, morph.cy + (points[i].y - morph.cy) * grow + (Random.nextFloat() * 2 - 1) * shake) {
-                        scale(scale, scale, Offset.Zero) { drawText(layout, topLeft = Offset(-layout.size.width / 2f, -layout.size.height / 2f)) }
-                    }
-                }
-                return@Canvas
-            }
-            val s = t - morph.explode
-            if (s < 0.25f) drawRect(Brush.radialGradient(listOf(Color(0xFFFFF2C4).copy(alpha = 0.7f * (1 - s / 0.25f)), Palette.accent.copy(alpha = 0.35f * (1 - s / 0.25f)), Color.Transparent),
-                Offset(morph.cx, morph.cy), 260.dp.toPx()))
-            val fade = ((morph.duration - t) / 0.6f).coerceIn(0f, 1f)
-            for (p in particles) {
-                val layout = symbols[p.symbol] ?: continue
-                val e = exp(-p.drag * s); val travel = (1 - e) / p.drag
-                val x = p.x + p.vx * travel + if (p.big) 0f else sin(s * 4 + p.phase) * 8.dp.toPx() / 2
-                val y = p.y + p.vy * travel + p.gravity / p.drag * (s - travel)
-                if (y > size.height + 60) continue
-                translate(x, y) {
-                    rotate(Math.toDegrees((p.spin + p.turn * s).toDouble()).toFloat(), Offset.Zero) {
-                        scale(p.scale * (if (p.big) 1f else cos(s * 4 + p.phase)), p.scale, Offset.Zero) {
-                            drawText(layout, topLeft = Offset(-layout.size.width / 2f, -layout.size.height / 2f), alpha = fade)
-                        }
-                    }
-                }
-            }
-        }
+        Canvas(Modifier.fillMaxSize()) { drawWordBurst(t, morph, letters, symbols, particles) }
         val shown = place
         val rankY = with(density) { max(morph.cy + 40.dp.toPx(), area.height * 0.3f).toDp() }
         AnimatedVisibility(shown != null, Modifier.align(Alignment.TopCenter).offset(y = rankY - 110.dp),
             enter = fadeIn() + scaleIn(initialScale = 0.85f), exit = fadeOut(tween(250))) {
             shown?.let { RankReveal(it.first, it.third, pop) }
         }
+    }
+}
+
+
+/** Each letter measured once: the word's letters at their final size, and the small confetti letters per colour. */
+private fun burstSymbols(measurer: androidx.compose.ui.text.TextMeasurer, letters: List<Char>, sizeSp: androidx.compose.ui.unit.TextUnit): Map<String, TextLayoutResult> {
+    val map = HashMap<String, TextLayoutResult>()
+    letters.forEachIndexed { i, c ->
+        if (!c.isWhitespace()) map["w$i"] = measurer.measure(c.toString(), TextStyle(fontFamily = Fonts.serif, fontSize = sizeSp, color = if (isVowel(c)) Palette.accent else Palette.foreground), softWrap = false)
+    }
+    letters.filter { !it.isWhitespace() }.map { it.toString() }.toSet().forEach { c ->
+        burstColors.forEachIndexed { ci, color -> map["s$c$ci"] = measurer.measure(c, TextStyle(fontFamily = Fonts.serif, fontSize = 24.sp, color = color), softWrap = false) }
+    }
+    return map
+}
+
+/** The word (vowels landing, then the tension) before `morph.explode`, its letter confetti after. */
+private fun DrawScope.drawWordBurst(t: Float, morph: Morph, letters: List<Char>, symbols: Map<String, TextLayoutResult>, particles: List<BurstParticle>) {
+    if (t < morph.explode) {
+        // The vowels land, then the word tenses: a golden glow, it grows a little and trembles.
+        val tension = ((t - (morph.explode - TENSE)) / TENSE).coerceIn(0f, 1f)
+        if (tension > 0f) drawRect(Brush.radialGradient(listOf(Palette.accent.copy(alpha = 0.22f * tension), Color.Transparent), Offset(morph.cx, morph.cy), 200.dp.toPx()))
+        val points = morph.points(t); val ratio = morph.sizeAt(t) / morph.size; val grow = 1 + 0.08f * tension; val shake = 2.2f * tension
+        letters.indices.forEach { i ->
+            val layout = symbols["w$i"] ?: return@forEach
+            val scale = ratio * grow * (morph.landing[i]?.let { back((t - morph.landings[it]) / LAND_GROW) } ?: 1f)
+            if (scale < 0.01f) return@forEach
+            translate(morph.cx + (points[i].x - morph.cx) * grow + (Random.nextFloat() * 2 - 1) * shake, morph.cy + (points[i].y - morph.cy) * grow + (Random.nextFloat() * 2 - 1) * shake) {
+                scale(scale, scale, Offset.Zero) { drawText(layout, topLeft = Offset(-layout.size.width / 2f, -layout.size.height / 2f)) }
+            }
+        }
+        return
+    }
+    val s = t - morph.explode
+    if (s < 0.25f) drawRect(Brush.radialGradient(listOf(Color(0xFFFFF2C4).copy(alpha = 0.7f * (1 - s / 0.25f)), Palette.accent.copy(alpha = 0.35f * (1 - s / 0.25f)), Color.Transparent),
+        Offset(morph.cx, morph.cy), 260.dp.toPx()))
+    val fade = ((morph.duration - t) / 0.6f).coerceIn(0f, 1f)
+    for (p in particles) {
+        val layout = symbols[p.symbol] ?: continue
+        val e = exp(-p.drag * s); val travel = (1 - e) / p.drag
+        val x = p.x + p.vx * travel + if (p.big) 0f else sin(s * 4 + p.phase) * 8.dp.toPx() / 2
+        val y = p.y + p.vy * travel + p.gravity / p.drag * (s - travel)
+        if (y > size.height + 60) continue
+        translate(x, y) {
+            rotate(Math.toDegrees((p.spin + p.turn * s).toDouble()).toFloat(), Offset.Zero) {
+                scale(p.scale * (if (p.big) 1f else cos(s * 4 + p.phase)), p.scale, Offset.Zero) {
+                    drawText(layout, topLeft = Offset(-layout.size.width / 2f, -layout.size.height / 2f), alpha = fade)
+                }
+            }
+        }
+    }
+}
+
+// ---- Sprint: a beaten record at the end. The last word found bursts into letter confetti, « Nouveau record »
+// counts from 1 up to the score (one note each), then the record notes and the gold vowels; the results come after.
+
+@Composable
+fun SprintRecordReveal(word: String, score: Int, before: Int, rain: () -> Unit, done: () -> Unit) {
+    val haptics = rememberHaptics()
+    val sound = rememberSoundContext()
+    val measurer = rememberTextMeasurer()
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    val letters = remember(word) { word.toList() }
+    var t by remember { mutableFloatStateOf(0f) }
+    var shown by remember { mutableStateOf<Int?>(null) }
+    var pop by remember { mutableStateOf(false) }
+    var finished by remember { mutableStateOf(false) }
+    val finish = { if (!finished) { finished = true; done() } }
+    var area by remember { mutableStateOf(androidx.compose.ui.unit.IntSize.Zero) }
+    val widths = remember(letters) {
+        val style = TextStyle(fontFamily = Fonts.serif, fontSize = with(density) { 100f.toSp() })
+        letters.map { measurer.measure(it.toString(), style, softWrap = false).size.width / 100f }
+    }
+    // The whole word is already there (no vowel to land): it tenses a moment, then bursts.
+    val morph = remember(letters, area) {
+        Morph(letters, word, widths, with(density) { 3.sp.toPx() }, 0f, area.width - with(density) { 40.dp.toPx() },
+            area.width / 2f, area.height * 0.24f, with(density) { 56.sp.toPx() })
+    }
+    val ready = area.width > 0
+    LaunchedEffect(ready) {
+        if (!ready || letters.isEmpty()) return@LaunchedEffect
+        val start = withFrameNanos { it }
+        while (t < morph.duration) { t = (withFrameNanos { it } - start) / 1e9f }
+    }
+    LaunchedEffect(ready) {
+        if (!ready) return@LaunchedEffect
+        delay((morph.explode * 1000).toLong()); haptics.burst()
+        delay(200)
+        for (value in 1..score) {
+            if (finished) return@LaunchedEffect
+            shown = value
+            SprintSound.note(sound, min(value, SprintSound.steps)); haptics.key()
+            delay(if (score - value < 3) 170 else if (score - value < 6) 110 else 70)
+        }
+        if (finished) return@LaunchedEffect
+        SprintSound.record(sound); haptics.success(); rain()
+        pop = true; delay(250); pop = false
+        delay(1400); shown = null; delay(200); finish()
+    }
+    Box(Modifier.fillMaxSize().onGloballyPositioned { area = it.size }
+        .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { finish() }
+        .semantics { contentDescription = "Nouveau record : $score mots" }) {
+        if (!ready) return@Box
+        if (letters.isNotEmpty()) {
+            val sizeSp = with(density) { morph.size.toSp() }
+            val symbols = remember(letters, sizeSp) { burstSymbols(measurer, letters, sizeSp) }
+            val particles = remember(morph) { burstParticles(letters, morph.points(morph.explode), morph.cx) }
+            Canvas(Modifier.fillMaxSize()) { drawWordBurst(t, morph, letters, symbols, particles) }
+        }
+        AnimatedVisibility(shown != null, Modifier.align(Alignment.TopCenter).offset(y = with(density) { (area.height * 0.26f).toDp() }),
+            enter = fadeIn() + scaleIn(initialScale = 0.85f), exit = fadeOut(tween(200))) {
+            RecordReveal(shown ?: score, before, pop)
+        }
+    }
+}
+
+@Composable
+private fun RecordReveal(shown: Int, before: Int, pop: Boolean) {
+    val scale by animateFloatAsState(if (pop) 1.12f else 1f, spring(dampingRatio = 0.45f), label = "pop")
+    val gold = Brush.verticalGradient(listOf(Color(0xFFFFF0C4), Palette.accent))
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(if (before > 0) "Nouveau record" else "Premier record", style = Type.serifItalic(32), color = Palette.foreground.copy(alpha = 0.88f))
+        Row(Modifier.scale(scale), verticalAlignment = Alignment.Top) {
+            Text("$shown", style = TextStyle(brush = gold, fontSize = 120.sp, fontWeight = FontWeight.Black, lineHeight = 124.sp, fontFeatureSettings = "tnum"), maxLines = 1)
+            Text(if (shown > 1) "mots" else "mot", style = TextStyle(brush = gold, fontSize = 36.sp, fontWeight = FontWeight.Black), modifier = Modifier.padding(start = 6.dp, top = 22.dp))
+        }
+        if (before > 0) Text("Ancien record : $before mot${if (before > 1) "s" else ""}", color = Palette.foreground.copy(alpha = 0.72f), fontSize = 16.sp)
     }
 }
 
