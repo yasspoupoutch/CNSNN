@@ -155,6 +155,7 @@ private class Morph(val letters: List<Char>, from: String, val widths: List<Floa
 @Composable
 fun WordCelebration(word: String, from: String, origin: androidx.compose.ui.geometry.Rect?, showsRank: Boolean, standing: () -> DailyStanding?, showSheet: () -> Unit, ended: () -> Unit) {
     val haptics = rememberHaptics()
+    val context = androidx.compose.ui.platform.LocalContext.current
     val measurer = rememberTextMeasurer()
     val density = androidx.compose.ui.platform.LocalDensity.current
     val letters = remember(word) { word.toList() }
@@ -188,10 +189,11 @@ fun WordCelebration(word: String, from: String, origin: androidx.compose.ui.geom
     LaunchedEffect(ready) {
         if (!ready) return@LaunchedEffect
         // A light tap as each vowel lands, a heavy one when the word bursts.
+        // A rising note as each vowel lands (the Sprint's scale), a sparkle when the word bursts.
         var clock = 0f
-        for (landing in morph.landings) { delay(((landing - clock) * 1000).toLong()); clock = landing; haptics.key() }
+        morph.landings.forEachIndexed { i, landing -> delay(((landing - clock) * 1000).toLong()); clock = landing; haptics.key(); SprintSound.note(context, i + 1) }
         delay(((morph.explode - clock) * 1000).toLong())
-        haptics.burst()
+        haptics.burst(); SprintSound.burst(context)
         if (!showsRank) { delay(500); up(); delay(((morph.duration - morph.explode - 0.5f) * 1000).toLong()); ended(); return@LaunchedEffect }
         var waited = 0
         while (currentStanding()?.rank == null && waited < 3000) { delay(100); waited += 100 }
