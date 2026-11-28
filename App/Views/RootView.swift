@@ -79,7 +79,6 @@ struct MainShell: View {
     @State private var game: GameRoute?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.requestReview) private var requestReview
-    @Environment(\.scenePhase) private var scenePhase
     @AppStorage(Tutorial.seenKey) private var tutorialSeen = false
     @State private var showTutorial = false
     /// "À vous de jouer" at the end of the tutorial: the real daily game opens once it has closed.
@@ -122,7 +121,6 @@ struct MainShell: View {
         }
         .onChange(of: state.tutorialRequest) { _, _ in tab = .play; showTutorial = true }
         .onChange(of: state.leaderboardRequest) { _, _ in tab = .stats }
-        .onChange(of: scenePhase) { _, phase in if phase == .active { offerPseudoIfDue() } }
         .sheet(isPresented: $offerPseudo) {
             PseudoOfferSheet().presentationDetents([.large]).presentationDragIndicator(.visible)
                 // Counted as offered only once it is on screen: a presentation that fails is tried again next time.
@@ -178,8 +176,8 @@ struct MainShell: View {
         if offerPseudoIfDue() { return }
         if state.reminderPending { offerReminder() } else { askReviewIfPending() }
     }
-    /// The pseudo window, once it is due and the home page is free (no game, no tutorial). Checked after a
-    /// game closes and again when the app comes back, so a presentation that did not happen is retried.
+    /// The pseudo window, once it is due and the home page is free (no game, no tutorial). Only after a game
+    /// closes (never at launch); one that could not show is tried again after the next game.
     @discardableResult private func offerPseudoIfDue() -> Bool {
         guard state.progress.pseudoOfferDue(offered: pseudoOffered), !offerPseudo, game == nil, !showTutorial else { return false }
         Task {
