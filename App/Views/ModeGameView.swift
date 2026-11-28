@@ -46,6 +46,7 @@ struct ModeGameView: View {
             }
         }
         .animation(reduceMotion ? nil : CNSNNTheme.ease, value: session.over)
+        .pseudoOfferOnResult(ready: session.over && (!recordShow || revealDone))
         .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
         .task {
             if session.sprint == nil && session.survival == nil && session.duo == nil { session.begin(state: state) }

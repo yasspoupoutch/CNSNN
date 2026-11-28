@@ -26,8 +26,9 @@ final class NameFilterTests: XCTestCase {
         var progress = Progress()
         progress.username = "Joueur4821"
         XCTAssertFalse(progress.pseudoOfferDue(offered: false), "Nothing played yet")
-        progress.attempts.append(Attempt(cardID: "x", mode: .classic, correct: false, timeMs: 1000, points: 0, date: Date()))
-        XCTAssertFalse(progress.pseudoOfferDue(offered: false), "A missed word is not enough")
+        var missed = progress
+        missed.attempts.append(Attempt(cardID: "x", mode: .classic, correct: false, timeMs: 1000, points: 0, date: Date()))
+        XCTAssertTrue(missed.pseudoOfferDue(offered: false), "A first word, even missed")
         var sprint = progress
         sprint.recordMode(.sprint, best: [ModeStat.words: 0], add: [ModeStat.games: 1], device: "d")
         XCTAssertTrue(sprint.pseudoOfferDue(offered: false), "A first Sprint game, even with no word")
