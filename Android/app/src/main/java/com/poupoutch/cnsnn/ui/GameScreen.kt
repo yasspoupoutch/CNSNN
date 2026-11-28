@@ -234,7 +234,7 @@ private fun GameContent(state: AppViewModel, game: GameViewModel, mode: GameMode
                     next = { game.next(state) }, close = close)
             }
         }
-        PseudoOfferOnResult(state, ready = tutorial == null && result != null && sheetShown)
+        PseudoOfferOnResult(state, ready = LocalTutorialDemo.current == null && result != null && sheetShown)
         val word = game.card?.wordFull?.uppercase()
         celebration?.let { id ->
             if (word != null) androidx.compose.runtime.key(id) {
