@@ -189,8 +189,10 @@ private fun GameContent(state: AppViewModel, game: GameViewModel, mode: GameMode
             game.celebrate = false; sheetShown = false; celebration = System.nanoTime()
         } else { sheetShown = true; if (result == null) celebration = null }
     }
-    // The board's letters leave while the celebration completes them and bursts them.
-    LaunchedEffect(celebration) { game.bursting = celebration != null }
+    // The board's letters leave once the celebration has drawn its first image (never a moment with no word).
+    LaunchedEffect(celebration) { if (celebration == null) game.bursting = false }
+    val soundContext = androidx.compose.ui.platform.LocalContext.current
+    LaunchedEffect(Unit) { DuelSound.warmWord(soundContext.applicationContext) }
 
     Box(Modifier.fillMaxSize()) {
         AmbientBackground(dimmed = result == null)
@@ -238,7 +240,8 @@ private fun GameContent(state: AppViewModel, game: GameViewModel, mode: GameMode
         celebration?.let { id ->
             if (word != null) androidx.compose.runtime.key(id) {
                 WordCelebration(word, (game.placed ?: game.card?.wordNoVowels ?: "").uppercase(), game.boardBounds, showsRank = mode == GameMode.DAILY && game.ranked && game.catchUpDay == null,
-                    standing = { game.standing }, showSheet = { sheetShown = true }, ended = { if (celebration == id) celebration = null })
+                    standing = { game.standing }, showSheet = { sheetShown = true }, started = { if (celebration == id) game.bursting = true },
+                    ended = { if (celebration == id) celebration = null })
             }
         }
     }

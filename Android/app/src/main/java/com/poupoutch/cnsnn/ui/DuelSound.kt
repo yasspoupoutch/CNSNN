@@ -4,6 +4,7 @@ import android.content.Context
 import android.media.AudioAttributes
 import android.media.AudioManager
 import android.media.MediaPlayer
+import android.media.SoundPool
 import com.poupoutch.cnsnn.R
 
 /**
@@ -27,7 +28,31 @@ object DuelSound {
         listOf(0.03f, 0.14f, 0.25f, 0.36f, 0.443f, 0.57f, 0.814f), listOf(0.03f, 0.14f, 0.25f, 0.36f, 0.47f, 0.553f, 0.68f, 0.924f))
     const val WORD_BOOM = 0.15f
     fun wordVersion(vowels: Int) = vowels.coerceIn(1, wordSounds.size)
-    fun wordFound(context: Context, vowels: Int) = play(context, wordSounds[wordVersion(vowels) - 1])
+    private var pool: SoundPool? = null
+    private val poolIds = IntArray(8)
+    private val loaded = HashSet<Int>()
+
+    /** Loads the 8 sounds once, when a game opens: playing one then starts at once (creating a player at the moment
+     *  the word is found made the animation skip its first images). */
+    fun warmWord(context: Context) {
+        if (pool != null) return
+        val attributes = AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ASSISTANCE_SONIFICATION)
+            .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build()
+        val sounds = SoundPool.Builder().setMaxStreams(2).setAudioAttributes(attributes).build()
+        sounds.setOnLoadCompleteListener { _, id, status -> if (status == 0) synchronized(loaded) { loaded += id } }
+        wordSounds.forEachIndexed { i, res -> poolIds[i] = sounds.load(context.applicationContext, res, 1) }
+        pool = sounds
+    }
+
+    fun wordFound(context: Context, vowels: Int) {
+        val index = wordVersion(vowels) - 1
+        val sounds = pool; val id = poolIds[index]
+        if (sounds != null && synchronized(loaded) { id in loaded }) {
+            val audio = context.getSystemService(Context.AUDIO_SERVICE) as? AudioManager ?: return
+            if (audio.ringerMode != AudioManager.RINGER_MODE_NORMAL) return
+            sounds.play(id, 1f, 1f, 1, 0, 1f)
+        } else play(context, wordSounds[index])
+    }
 
     private fun play(context: Context, sound: Int) {
         val audio = context.getSystemService(Context.AUDIO_SERVICE) as? AudioManager ?: return

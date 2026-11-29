@@ -30,6 +30,8 @@ struct GameView: View {
     @State private var sheetShown = true
     /// Where the board's letters sit on screen: the vowels land there, then the word bursts from there.
     @State private var boardFrame: CGRect = .zero
+    /// The board's letters leave once the celebration has drawn its first image (never a moment with no word).
+    @State private var boardHidden = false
 
     var body: some View {
         ZStack {
@@ -61,6 +63,7 @@ struct GameView: View {
                 WordCelebration(word: card.wordFull.uppercased(), from: from.uppercased(), boardSize: from.count > 5 ? 64 : 88, origin: boardFrame, showsRank: mode == .daily && session.ranked && catchUpDay == nil,
                                 standing: { session.standing },
                                 showSheet: { sheetShown = true },
+                                started: { if self.celebration == celebration { boardHidden = true } },
                                 ended: { if self.celebration == celebration { self.celebration = nil } })
                     .id(celebration)
             }
@@ -70,7 +73,7 @@ struct GameView: View {
         .onChange(of: session.result?.id) { _, _ in
             // A word just found here (not one loaded from earlier, not shown by a hint): it bursts first.
             if session.result?.correct == true, session.celebrate, !reduceMotion, tutorial == nil {
-                session.celebrate = false; sheetShown = false; celebration = UUID()
+                session.celebrate = false; sheetShown = false; boardHidden = false; celebration = UUID()
             } else { sheetShown = true; if session.result == nil { celebration = nil } }
         }
         // The board and keyboard share one screen, so the game caps text growth lower than the rest of the app.
@@ -100,6 +103,7 @@ struct GameView: View {
                 TutorialGameOverlay(anchors: anchors, demo: demo, finish: tutorial)
             }
         }
+        .onAppear { WordSound.warm() }
         .task { if tutorial != nil { session.loadTutorial(Tutorial.card) } else if session.card == nil && session.result == nil { session.load(mode: mode, category: category, difficulty: difficulty, catchUp: catchUpDay, state: state) } }
         // "Un indice ?" 30 s after the start, then again 30 s after each hint, until the word is revealed.
         .task(id: "\(session.card?.id ?? "")-\(session.hintsTaken)-\(session.hintAvailable)") {
@@ -170,13 +174,13 @@ struct GameView: View {
             } else if let placed = session.placed {
                 // The hints after the sentence: the word's vowels, in gold, take their places one by one.
                 BoardLetters(text: placed, size: placed.count > 5 ? 64 : 88, gold: true)
-                    .modifier(BoardSpot(frame: $boardFrame, hidden: celebration != nil))
+                    .modifier(BoardSpot(frame: $boardFrame, hidden: celebration != nil && boardHidden))
                     .padding(.top, 40)
                     .contentTransition(.opacity)
                     .accessibilityLabel("Lettres : " + WordEngine.spoken(placed))
             } else {
                 BoardLetters(text: consonants, size: consonants.count > 5 ? 64 : 88)
-                    .modifier(BoardSpot(frame: $boardFrame, hidden: celebration != nil))
+                    .modifier(BoardSpot(frame: $boardFrame, hidden: celebration != nil && boardHidden))
                     .padding(.top, 40)
                     .accessibilityLabel("Consonnes : " + WordEngine.spoken(consonants))
             }
@@ -957,6 +961,8 @@ struct WordCelebration: View {
     var standing: () -> DailyStanding?
     /// The sheet may come up now; `ended` removes this overlay once the confetti have fallen.
     var showSheet: () -> Void
+    /// The first image is on screen: the board's own letters may leave.
+    var started: () -> Void = {}
     var ended: () -> Void
     @State private var start = Date()
     @State private var burst: [LetterBurst.Particle] = []
@@ -979,7 +985,11 @@ struct WordCelebration: View {
                     LetterBurst.symbols(letters: letters, size: morph.size)
                 }
             }
-            .onAppear { burst = LetterBurst.particles(morph: morph) }
+            .onAppear {
+                burst = LetterBurst.particles(morph: morph)
+                // After this first image, never before: the board keeps the word on screen until then.
+                Task { try? await Task.sleep(for: .milliseconds(50)); started() }
+            }
             .task { await run(morph.timing) }
             if let place {
                 RankReveal(shown: place.shown, rank: place.rank, players: place.players, pop: pop)
