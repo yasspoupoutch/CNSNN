@@ -12,6 +12,8 @@ name: CNSNN - Google Play
 #   - production : pareil, mais en version brouillon du canal production (seulement depuis main).
 #   - test_interne : l'AAB publié tout de suite dans le test interne (sans examen) pour que Yasin teste
 #     sur son Android par le Play Store (il doit être dans la liste des testeurs internes).
+#   - publier_production : envoie à l'examen de Google le brouillon de production déjà créé (comme
+#     « Lancer le déploiement »), sans recompiler. Seulement depuis main, quand Yasin l'a demandé.
 # Un push sur une branche claude/** qui touche ces fichiers ne fait que verifier et les captures.
 on:
   push:
@@ -33,6 +35,10 @@ on:
         default: false
       test_interne:
         description: Publier l'appli dans le test interne (sans examen, pour tester sur son Android)
+        type: boolean
+        default: false
+      publier_production:
+        description: Envoyer le brouillon de production à l'examen de Google (depuis main)
         type: boolean
         default: false
 
@@ -239,3 +245,25 @@ jobs:
           printf '%s' "$FIREBASE_SERVICE_ACCOUNT" > "$RUNNER_TEMP/sa.json"
           trap 'rm -f "$RUNNER_TEMP/sa.json"' EXIT
           GOOGLE_APPLICATION_CREDENTIALS="$RUNNER_TEMP/sa.json" node Store/google-play/play.mjs "$CANAL" Android/app/build/outputs/bundle/release/app-release.aab
+
+  publier:
+    name: Envoyer le brouillon de production à l'examen
+    needs: [verifier]
+    if: github.event_name == 'workflow_dispatch' && inputs.publier_production && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Envoyer à l'examen
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+        run: |
+          set -euo pipefail
+          printf '%s' "$FIREBASE_SERVICE_ACCOUNT" > "$RUNNER_TEMP/sa.json"
+          trap 'rm -f "$RUNNER_TEMP/sa.json"' EXIT
+          GOOGLE_APPLICATION_CREDENTIALS="$RUNNER_TEMP/sa.json" node Store/google-play/play.mjs publier

@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """Shows, then optionally sets, what the version being prepared still needs before review:
-build, age rating and price. Never submits anything to Apple review.
+build, age rating and price. Submits to Apple review only with --submit (Yasin asked for it).
 
-Usage: asc_release.py KEY_ID ISSUER_ID KEY_PATH BUNDLE_ID [--apply]
-Without --apply it only reads and prints the current state.
+Usage: asc_release.py KEY_ID ISSUER_ID KEY_PATH BUNDLE_ID [--apply] [--submit]
+Without --apply it only reads and prints the current state. --submit implies --apply.
 """
 import base64, json, sys, time, urllib.error, urllib.parse, urllib.request
 from cryptography.hazmat.primitives import hashes, serialization
@@ -11,7 +11,8 @@ from cryptography.hazmat.primitives.asymmetric import ec
 from cryptography.hazmat.primitives.asymmetric.utils import decode_dss_signature
 
 key_id, issuer, key_path, bundle = sys.argv[1:5]
-APPLY = '--apply' in sys.argv[5:]
+SUBMIT = '--submit' in sys.argv[5:]
+APPLY = SUBMIT or '--apply' in sys.argv[5:]
 API = 'https://api.appstoreconnect.apple.com'
 EDITABLE = {'PREPARE_FOR_SUBMISSION', 'DEVELOPER_REJECTED', 'REJECTED', 'METADATA_REJECTED'}
 # Age rating: nothing sensitive in CNSNN. Players do create content (usernames shown in rankings,
@@ -133,4 +134,34 @@ if APPLY and not (availability and availability.get('data')):
             'included': items}) is not None:
         print(f'Disponibilité : {len(items)} pays.')
 
-print('Rien n’a été soumis à la revue.')
+if not SUBMIT:
+    print('Rien n’a été soumis à la revue.')
+    sys.exit(0)
+
+# Submission: one review submission holding this version, then submitted (like "Envoyer pour vérification").
+attached = (call('GET', f"/v1/appStoreVersions/{version['id']}/build") or {}).get('data')
+if not attached:
+    sys.exit('::error::Aucune build attachée : rien envoyé.')
+print(f"Envoi de la version {version['attributes']['versionString']} (build {attached['attributes']['version']}) à Apple.")
+open_subs = call('GET', f"/v1/reviewSubmissions?filter[app]={app['id']}&filter[platform]=IOS"
+                        f"&filter[state]=READY_FOR_REVIEW&include=items") or {'data': []}
+sub = open_subs['data'][0] if open_subs['data'] else None
+if sub is None:
+    sub = (call('POST', '/v1/reviewSubmissions', {'data': {
+        'type': 'reviewSubmissions', 'attributes': {'platform': 'IOS'},
+        'relationships': {'app': {'data': {'type': 'apps', 'id': app['id']}}}}}) or {}).get('data')
+    if sub is None:
+        sys.exit('::error::Impossible de créer la soumission.')
+items = (call('GET', f"/v1/reviewSubmissions/{sub['id']}/items?include=appStoreVersion") or {'data': []})['data']
+has_version = any(((i.get('relationships', {}).get('appStoreVersion') or {}).get('data') or {}).get('id') == version['id']
+                  for i in items)
+if not has_version and call('POST', '/v1/reviewSubmissionItems', {'data': {
+        'type': 'reviewSubmissionItems', 'relationships': {
+            'reviewSubmission': {'data': {'type': 'reviewSubmissions', 'id': sub['id']}},
+            'appStoreVersion': {'data': {'type': 'appStoreVersions', 'id': version['id']}}}}}) is None:
+    sys.exit('::error::Impossible d’ajouter la version à la soumission (voir l’avertissement ci-dessus).')
+done = call('PATCH', f"/v1/reviewSubmissions/{sub['id']}", {'data': {
+    'type': 'reviewSubmissions', 'id': sub['id'], 'attributes': {'submitted': True}}})
+if done is None:
+    sys.exit('::error::Apple a refusé l’envoi (voir l’avertissement ci-dessus).')
+print(f"Envoyé à Apple pour vérification : état {done['data']['attributes'].get('state')}.")
