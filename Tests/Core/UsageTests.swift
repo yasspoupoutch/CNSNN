@@ -12,7 +12,7 @@ final class UsageTests: XCTestCase {
         XCTAssertEqual(tally.pending["2026-10-25"], ["newIos": 1, "opensIos": 1, "players": 1, "newPlayers": 1, "weekPlayers": 1, "classic": 2, "daily": 1])
         tally.open(day: "2026-10-26", platform: "Ios", returning: true)
         tally.play("sprint", day: "2026-10-26")
-        XCTAssertEqual(tally.pending["2026-10-26"], ["opensIos": 1, "players": 1, "sprint": 1])
+        XCTAssertEqual(tally.pending["2026-10-26"], ["opensIos": 1, "players": 1, "weekPlayers": 1, "sprint": 1]) // a Monday: new week
     }
 
     func testAPlayerUpdatingTheAppIsNotNew() {

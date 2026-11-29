@@ -13,7 +13,7 @@ class UsageTest {
         tally = tally.play("classic", "2026-10-25").play("classic", "2026-10-25").play("daily", "2026-10-25")
         assertEquals(mapOf("newAndroid" to 1, "opensAndroid" to 1, "players" to 1, "newPlayers" to 1, "weekPlayers" to 1, "classic" to 2, "daily" to 1), tally.pending["2026-10-25"])
         tally = tally.open("2026-10-26", "Android", returning = true).play("sprint", "2026-10-26")
-        assertEquals(mapOf("opensAndroid" to 1, "players" to 1, "sprint" to 1), tally.pending["2026-10-26"])
+        assertEquals(mapOf("opensAndroid" to 1, "players" to 1, "weekPlayers" to 1, "sprint" to 1), tally.pending["2026-10-26"]) // a Monday: new week
     }
 
     @Test fun aPlayerUpdatingTheAppIsNotNew() {
