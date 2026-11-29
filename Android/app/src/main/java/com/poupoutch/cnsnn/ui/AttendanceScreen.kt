@@ -23,6 +23,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.poupoutch.cnsnn.core.DailySchedule
 import com.poupoutch.cnsnn.core.Format
+import com.poupoutch.cnsnn.core.UsageTally
 import com.poupoutch.cnsnn.data.CloudError
 import com.poupoutch.cnsnn.data.DayUsage
 import com.poupoutch.cnsnn.state.AppViewModel
@@ -50,8 +51,11 @@ fun AttendanceContent(state: AppViewModel) {
         message?.let { SectionCard { Text(it) } }
         if (loaded) {
             Summary("Aujourd’hui", days.firstOrNull { it.day == today }?.counts.orEmpty())
-            val week = DailySchedule.shift(today, -6)
-            Summary("7 derniers jours (cumul des jours : un joueur venu 3 jours compte 3 fois)", days.filter { it.day >= week }.flatMap { it.counts.entries }.groupBy({ it.key }, { it.value }).mapValues { it.value.sum() })
+            UsageTally.monday(today)?.let { monday ->
+                Week("Cette semaine (depuis lundi)", days, monday, today)
+                val last = DailySchedule.shift(monday, -7)
+                Week("Semaine dernière", days, last, DailySchedule.shift(last, 6))
+            }
         }
         Kicker("Par jour", modifier = Modifier.padding(top = 10.dp))
         if (days.isEmpty()) Text(if (loaded) "Aucun chiffre pour l’instant." else "Chargement…", color = Palette.secondary)
@@ -65,7 +69,7 @@ fun AttendanceContent(state: AppViewModel) {
                 }
             }
         }
-        Text("Comptés par téléphone, sans nom ni identifiant : un joueur sur deux appareils compte deux fois. Les téléphones sans la dernière version de l’app ne sont pas comptés.",
+        Text("Comptés par téléphone, sans nom ni identifiant : un joueur sur deux appareils compte deux fois. Les téléphones sans la dernière version de l’app ne sont pas comptés. Un jour peut encore monter un peu les 3 jours suivants : un téléphone resté hors connexion envoie ses chiffres plus tard.",
             fontSize = 12.sp, color = Palette.tertiary)
         Spacer(Modifier.height(24.dp))
     }
@@ -77,11 +81,26 @@ private fun Summary(title: String, c: Map<String, Int>) {
     val new = (c["newIos"] ?: 0) + (c["newAndroid"] ?: 0)
     Kicker(title, modifier = Modifier.padding(top = 10.dp))
     SectionCard(radius = 22.dp, padding = 16.dp) {
-        Line("Joueurs", c["players"] ?: 0, "dont ${c["newPlayers"] ?: 0} nouveaux")
+        Line("Joueurs uniques du jour", c["players"] ?: 0, "dont ${c["newPlayers"] ?: 0} nouveaux")
         Line("Ouvertures de l’app", opens, "iPhone ${c["opensIos"] ?: 0} · Android ${c["opensAndroid"] ?: 0}")
         Line("Nouveaux appareils", new, "dont ${maxOf(0, new - (c["newPlayers"] ?: 0))} sans partie")
         Line("Parties", modes.sumOf { c[it.first] ?: 0 }, null)
         modes.forEach { (key, label) -> Line("   $label", c[key] ?: 0, null) }
+    }
+}
+
+/** A week (Monday to Sunday): unique players (`weekPlayers`, each phone once a week), never the sum of the days. */
+@Composable
+private fun Week(title: String, days: List<DayUsage>, start: String, end: String) {
+    val c = days.filter { it.day in start..end }.flatMap { it.counts.entries }.groupBy({ it.key }, { it.value }).mapValues { it.value.sum() }
+    val unique = c["weekPlayers"] ?: 0
+    val counted = unique > 0 || (c["players"] ?: 0) == 0
+    Kicker(title, modifier = Modifier.padding(top = 10.dp))
+    SectionCard(radius = 22.dp, padding = 16.dp) {
+        Line("Joueurs uniques de la semaine", unique, if (counted) "un joueur venu 3 jours compte 1 fois" else "compté à partir de la version 1.6")
+        Line("Nouveaux joueurs", c["newPlayers"] ?: 0, null)
+        Line("Nouveaux appareils", (c["newIos"] ?: 0) + (c["newAndroid"] ?: 0), "iPhone ${c["newIos"] ?: 0} · Android ${c["newAndroid"] ?: 0}")
+        Line("Parties", modes.sumOf { c[it.first] ?: 0 }, null)
     }
 }
 

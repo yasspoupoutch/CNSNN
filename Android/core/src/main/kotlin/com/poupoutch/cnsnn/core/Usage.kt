@@ -1,5 +1,7 @@
 package com.poupoutch.cnsnn.core
 
+import java.time.DayOfWeek
+import java.time.LocalDate
 import kotlinx.serialization.Serializable
 
 /**
@@ -14,6 +16,8 @@ data class UsageTally(
     /** Last day this phone counted itself as opened, and as played. */
     val openedDay: String? = null,
     val playedDay: String? = null,
+    /** Monday (yyyy-MM-dd) of the last week this phone counted itself in `weekPlayers`. */
+    val playedWeek: String? = null,
     /** This phone was counted (or already used the app before the counter existed) and has played once. */
     val known: Boolean = false,
     val played: Boolean = false,
@@ -30,14 +34,16 @@ data class UsageTally(
         if (next.openedDay == day) return next
         return next.copy(openedDay = day).add("opens$platform", day)
     }
-    /** A game finished: `mode` is one of `PLAY_FIELDS` after the first two. */
+    /** A game finished: `mode` is one of `MODES`. */
     fun play(mode: String, day: String): UsageTally {
-        if (mode !in PLAY_FIELDS.drop(2)) return this
+        if (mode !in MODES) return this
         var next = this
         if (playedDay != day) {
             next = next.copy(playedDay = day).add("players", day)
             if (!played) next = next.copy(played = true).add("newPlayers", day)
         }
+        val week = monday(day)
+        if (week != null && next.playedWeek != week) next = next.copy(playedWeek = week).add("weekPlayers", day)
         return next.add(mode, day)
     }
     /**
@@ -66,7 +72,18 @@ data class UsageTally(
         /** Counted without an account (a phone that has not chosen a pseudo yet). */
         val OPEN_FIELDS = listOf("opensIos", "opensAndroid", "newIos", "newAndroid")
         /** Counted once signed in (see Firebase/firestore.rules). */
-        val PLAY_FIELDS = listOf("players", "newPlayers", "daily", "classic", "sprint", "survival", "duo", "challenge")
+        /**
+         * `weekPlayers` counts a phone once per week (Monday to Sunday, on the day it first plays that week),
+         * so the sum over a week's days gives the unique players of that week, not the sum of the days.
+         */
+        val PLAY_FIELDS = listOf("players", "newPlayers", "weekPlayers", "daily", "classic", "sprint", "survival", "duo", "challenge")
+        /** The modes a finished game can count in. */
+        val MODES = listOf("daily", "classic", "sprint", "survival", "duo", "challenge")
+        /** The Monday (yyyy-MM-dd) of the week of `day` (yyyy-MM-dd), null if `day` is not a date. */
+        fun monday(day: String): String? = runCatching {
+            val date = LocalDate.parse(day)
+            date.minusDays((date.dayOfWeek.value - DayOfWeek.MONDAY.value).toLong()).toString()
+        }.getOrNull()
         fun fromJson(json: String?): UsageTally = json?.let { runCatching { ProgressJson.decodeFromString(serializer(), it) }.getOrNull() } ?: UsageTally()
     }
 }
