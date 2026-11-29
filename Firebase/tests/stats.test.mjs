@@ -24,6 +24,9 @@ test('a phone without a pseudo only counts itself as opened',async()=>{
 test('a player adds games and counts once per write',async()=>{
  await assertSucceeds(add(user(),key(),{opensIos:1,players:1,newPlayers:1,daily:1,classic:12,sprint:2,survival:1,duo:1,challenge:1}));
  await assertSucceeds(add(user('bob'),key(),{opensAndroid:1,players:1,classic:3}));
+ await assertSucceeds(add(user('carl'),key(),{players:1,weekPlayers:1,daily:1}));
+ await assertFails(add(user(),key(),{weekPlayers:2}));
+ await assertFails(add(guest(),key(),{weekPlayers:1}));
  await assertFails(add(user(),key(),{players:2}));
  await assertFails(add(user(),key(),{opensIos:5}));
  await assertFails(add(user(),key(),{classic:1000}));

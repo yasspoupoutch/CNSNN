@@ -729,7 +729,7 @@ service cloud.firestore {
    allow delete: if false;
   }
   function usageOpenKeys() { return ['opensIos','opensAndroid','newIos','newAndroid']; }
-  function usagePlayKeys() { return ['players','newPlayers','daily','classic','sprint','survival','duo','challenge']; }
+  function usagePlayKeys() { return ['players','newPlayers','weekPlayers','daily','classic','sprint','survival','duo','challenge']; }
   function grows(old, d, k, most) {
    return !(k in d) || (d[k] is int && d[k] >= old.get(k, 0) && d[k] <= old.get(k, 0) + most);
   }
@@ -741,7 +741,7 @@ service cloud.firestore {
     && request.time < dayDate(day) + duration.value(108, 'h')
     && d.keys().hasAll(old.keys()) && changed.size() > 0 && changed.hasOnly(signedIn() ? usageOpenKeys().concat(usagePlayKeys()) : usageOpenKeys())
     && grows(old, d, 'opensIos', 1) && grows(old, d, 'opensAndroid', 1) && grows(old, d, 'newIos', 1) && grows(old, d, 'newAndroid', 1)
-    && grows(old, d, 'players', 1) && grows(old, d, 'newPlayers', 1)
+    && grows(old, d, 'players', 1) && grows(old, d, 'newPlayers', 1) && grows(old, d, 'weekPlayers', 1)
     && grows(old, d, 'daily', 10) && grows(old, d, 'classic', 500) && grows(old, d, 'sprint', 100)
     && grows(old, d, 'survival', 100) && grows(old, d, 'duo', 100) && grows(old, d, 'challenge', 50);
   }
