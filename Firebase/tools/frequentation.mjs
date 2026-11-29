@@ -93,6 +93,21 @@ for (let i = 21; i >= 0; i--) {
   console.log(`${day}  nouveaux ${pad(c.length, 3)} (pseudo ${pad(c.filter((r) => r.pseudo).length, 3)}, ont joué ${pad(c.filter((r) => r.played).length, 3)})  actifs ${pad(activeOn(day), 3)}`);
 }
 
+console.log('\n=== Joueurs UNIQUES (comptes différents, pas le cumul des jours) : 14 derniers jours');
+for (let i = 13; i >= 0; i--) { const day = shiftDay(today, -i); console.log(`${day}  ${pad(activeOn(day), 4)} joueurs uniques`); }
+console.log('\n=== Joueurs UNIQUES par semaine (lundi -> dimanche, un joueur venu 3 jours compte 1 fois)');
+const thisMonday = monday(today);
+for (let i = 5; i >= 0; i--) {
+  const w = shiftDay(thisMonday, -7 * i), end = shiftDay(w, 6);
+  const uniq = [...activity.values()].filter((s) => [...s].some((d) => d >= w && d <= end)).length;
+  const sumDays = [...Array(7).keys()].reduce((a, k) => a + activeOn(shiftDay(w, k)), 0);
+  console.log(`semaine du ${w}  ${pad(uniq, 4)} joueurs uniques  (cumul des jours ${sumDays})${w === thisMonday ? '  <- en cours' : ''}`);
+}
+for (const n of [7, 30]) {
+  const from = shiftDay(today, -(n - 1));
+  console.log(`${n} derniers jours (${from} -> ${today}) : ${[...activity.values()].filter((s) => [...s].some((d) => d >= from && d <= today)).length} joueurs uniques`);
+}
+
 const dist = rows.reduce((m, r) => { const k = r.activeDays >= 10 ? '10+' : r.activeDays >= 4 ? '4-9' : String(r.activeDays); m[k] = (m[k] ?? 0) + 1; return m; }, {});
 console.log('\n=== Jours de jeu différents par compte : ' + ['0', '1', '2', '3', '4-9', '10+'].map((k) => `${k}: ${dist[k] ?? 0}`).join(', '));
 
