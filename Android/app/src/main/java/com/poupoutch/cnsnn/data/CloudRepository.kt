@@ -482,6 +482,19 @@ class CloudRepository(
     /** A few more than needed, so the list stays full once suspended players are left out. */
     private suspend fun visible(query: Query, limit: Int): List<DocumentSnapshot> =
         query.limit(limit + 10L).get().await().documents.filter { it.getBoolean("suspended") != true }.take(limit)
+    /**
+     * My place in today's ranking (found words, then the words revealed by the last hint) and how many players
+     * it holds: null before today's word, a null place when it was lost. One read and two counts.
+     */
+    suspend fun dayRank(uid: String, day: String): Pair<Int?, Int>? {
+        val base = DailyScore.dayBase(day) ?: return null
+        val mine = resultRef(uid, day).get().await().getLong("rank") ?: return null
+        val results = db.collection("dailyResults")
+        val players = count(results.whereGreaterThanOrEqualTo("rank", base).whereLessThanOrEqualTo("rank", base + DailyScore.REVEALED_TO))
+        if (mine > base + DailyScore.REVEALED_TO) return null to players
+        val ahead = if (mine > base) count(results.whereGreaterThanOrEqualTo("rank", base).whereLessThan("rank", mine)) else 0
+        return (ahead + 1) to maxOf(players, 1)
+    }
     /** Today's found words, fastest first (the hints included), then the words revealed by the last hint: one range on the single-field `rank`. */
     suspend fun dailyRanking(day: String, limit: Int = 25): List<DailyRank> {
         val base = DailyScore.dayBase(day) ?: return emptyList()

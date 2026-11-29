@@ -15,7 +15,10 @@ struct AttendanceView: View {
             if let today = days.first(where: { $0.day == DailySchedule.key() }) ?? (loaded ? DayUsage(day: DailySchedule.key(), counts: [:]) : nil) {
                 summary("Aujourd’hui", today.counts)
             }
-            if loaded { summary("7 derniers jours (cumul des jours : un joueur venu 3 jours compte 3 fois)", total(days.filter { $0.day >= DailySchedule.key(Date().addingTimeInterval(-6 * 86_400)) })) }
+            if loaded, let monday = UsageTally.monday(of: DailySchedule.key()) {
+                week("Cette semaine (depuis lundi)", from: monday, to: DailySchedule.key())
+                if let last = UsageTally.monday(of: Self.shift(monday, by: -7)) { week("Semaine dernière", from: last, to: Self.shift(last, by: 6)) }
+            }
             Section {
                 if days.isEmpty { Text(loaded ? "Aucun chiffre pour l’instant." : "Chargement…").foregroundStyle(.secondary) }
                 ForEach(days) { day in
@@ -26,7 +29,7 @@ struct AttendanceView: View {
                     }
                 }
             } header: { Text("Par jour") } footer: {
-                Text("Comptés par téléphone, sans nom ni identifiant : un joueur sur deux appareils compte deux fois. Les téléphones sans la dernière version de l’app ne sont pas comptés.")
+                Text("Comptés par téléphone, sans nom ni identifiant : un joueur sur deux appareils compte deux fois. Les téléphones sans la dernière version de l’app ne sont pas comptés. Un jour peut encore monter un peu les 3 jours suivants : un téléphone resté hors connexion envoie ses chiffres plus tard.")
             }
         }
         .navigationTitle("Fréquentation")
@@ -36,12 +39,31 @@ struct AttendanceView: View {
     }
     private func summary(_ title: String, _ c: [String: Int]) -> some View {
         Section {
-            row("Joueurs", c["players"], detail: "dont \(c["newPlayers"] ?? 0) nouveaux")
+            row("Joueurs uniques du jour", c["players"], detail: "dont \(c["newPlayers"] ?? 0) nouveaux")
             row("Ouvertures de l’app", (c["opensIos"] ?? 0) + (c["opensAndroid"] ?? 0), detail: "iPhone \(c["opensIos"] ?? 0) · Android \(c["opensAndroid"] ?? 0)")
             row("Nouveaux appareils", (c["newIos"] ?? 0) + (c["newAndroid"] ?? 0), detail: "dont \(max(0, (c["newIos"] ?? 0) + (c["newAndroid"] ?? 0) - (c["newPlayers"] ?? 0))) sans partie")
             row("Parties", Self.modes.reduce(0) { $0 + (c[$1.0] ?? 0) }, detail: nil)
             ForEach(Self.modes, id: \.0) { mode in row("   " + mode.1, c[mode.0], detail: nil) }
         } header: { Text(title) }
+    }
+    /// A week (Monday to Sunday): unique players (`weekPlayers`, each phone once a week), never the sum of the days.
+    private func week(_ title: String, from start: String, to end: String) -> some View {
+        let c = total(days.filter { $0.day >= start && $0.day <= end })
+        let unique = c["weekPlayers"] ?? 0
+        let counted = unique > 0 || (c["players"] ?? 0) == 0
+        return Section {
+            row("Joueurs uniques de la semaine", unique, detail: counted ? "un joueur venu 3 jours compte 1 fois" : "compté à partir de la version 1.6")
+            row("Nouveaux joueurs", c["newPlayers"], detail: nil)
+            row("Nouveaux appareils", (c["newIos"] ?? 0) + (c["newAndroid"] ?? 0), detail: "iPhone \(c["newIos"] ?? 0) · Android \(c["newAndroid"] ?? 0)")
+            row("Parties", Self.modes.reduce(0) { $0 + (c[$1.0] ?? 0) }, detail: nil)
+        } header: { Text(title) }
+    }
+    /// yyyy-MM-dd `days` later (or earlier).
+    private static func shift(_ key: String, by days: Int) -> String {
+        let p = key.split(separator: "-").compactMap { Int($0) }
+        guard p.count == 3, let date = DailySchedule.calendar.date(from: DateComponents(year: p[0], month: p[1], day: p[2], hour: 12)),
+              let moved = DailySchedule.calendar.date(byAdding: .day, value: days, to: date) else { return key }
+        return DailySchedule.key(moved)
     }
     private func row(_ title: String, _ value: Int?, detail: String?) -> some View {
         HStack(alignment: .firstTextBaseline) {

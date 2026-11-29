@@ -48,6 +48,7 @@ import CNSNNCore
     private var local: any ProgressRepository
     private var savingAllowed = true
     private var cloudSave: Task<Void, Never>?
+    private var glanceLater: Task<Void, Never>?
     init(local: any ProgressRepository = LocalRepository()) {
         if RuntimeFlags.isTesting { self.local = MemoryRepository() } else { self.local = local }
         do { progress = try self.local.load() } catch { savingAllowed = false; self.error = "La sauvegarde locale est illisible. Elle n’a pas été écrasée." }
@@ -62,7 +63,13 @@ import CNSNNCore
         guard savingAllowed else { return }
         do { try local.save(progress) } catch { self.error = "La progression n’a pas pu être enregistrée. Réessayez avant de quitter." }
         scheduleCloudSave()
-        refreshGlance()
+        // The widget and the reminders a moment later: a found word's animation starts at the same instant.
+        glanceLater?.cancel()
+        glanceLater = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(3))
+            guard !Task.isCancelled else { return }
+            self?.refreshGlance()
+        }
     }
     /// Home screen widget and daily reminders.
     func refreshGlance(force: Bool = false) {
@@ -100,18 +107,23 @@ import CNSNNCore
 
     // MARK: Session
 
-    /// First launch: no question, the player plays at once under an automatic pseudo ("Joueur4821"),
-    /// which they can change in Profil (the community rules are accepted then).
-    func start() async {
+    /// First launch: the pseudo the player chose on the onboarding page (community rules accepted there).
+    /// Interface tests pass theirs with `--pseudo` and skip that page.
+    func start(username: String? = nil) async {
         guard !isBusy else { return }
+        var name = (username ?? RuntimeFlags.testPseudo ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        if username == nil, RuntimeFlags.testPseudo != nil { progress.rulesVersion = CommunityRules.version }
+        if name.isEmpty { name = NameFilter.automatic() }
+        guard (2...20).contains(name.count) else { error = "Choisissez un pseudo de 2 à 20 caractères."; return }
+        guard NameFilter.isAllowed(name) else { error = AppState.refusedName; return }
         isBusy = true
         defer { isBusy = false }
-        var name = NameFilter.automatic()
-        if let chosen = RuntimeFlags.testPseudo { name = chosen; progress.rulesVersion = CommunityRules.version }
         if let cloud {
             do {
                 let profile = try await cloud.bootstrap(username: name, rulesVersion: progress.rulesVersion)
                 try activate(profile, preservingGuest: true)
+            } catch let error as CloudError where [.usernameTaken, .usernameInvalid].contains(error) {
+                self.error = CloudError.message(error); return
             } catch {
                 // Offline, or the free quota used up for today: play as a guest, the account is made at the next launch.
                 note(error)
@@ -380,6 +392,8 @@ import CNSNNCore
         /// The Sprint record holder alone, for the home page when the ranking was not read.
         var sprintLeader: SprintRecord?
         var myRank: (rank: Int, players: Int)?
+        /// Today's place among the players of the day's ranking: nil before today's word, a nil rank when it was lost.
+        var dayRank: (rank: Int?, players: Int)?
         var friends: [FriendStanding] = []
         var friendCode: String?
         /// Friends in the list when it was last read, to notice one who typed my code since.
@@ -709,8 +723,14 @@ import CNSNNCore
         guard countsUsage, let cloud, !isServerFull else { return }
         let counts = usage.take(oldest: DailySchedule.key(Date().addingTimeInterval(-3 * 86_400)), signedIn: uid != nil)
         guard !counts.isEmpty else { return }
-        cloud.addUsage(counts)
         saveUsage()
+        // Sent as the app leaves the screen: without asking iOS for a few seconds, the write often waits
+        // on the iPhone until the next launch, and the counts of a past day arrive days later.
+        let background = UIApplication.shared.beginBackgroundTask(withName: "usage", expirationHandler: nil)
+        Task {
+            await cloud.addUsage(counts)
+            UIApplication.shared.endBackgroundTask(background)
+        }
     }
     private func saveUsage() { UserDefaults.standard.set(try? JSONEncoder().encode(usage), forKey: Self.usageKey) }
 

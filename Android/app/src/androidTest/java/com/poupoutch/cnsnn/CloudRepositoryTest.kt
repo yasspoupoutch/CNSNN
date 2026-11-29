@@ -116,6 +116,9 @@ class CloudRepositoryTest {
         assertEquals(scoreMs, ranking.single().scoreMs); assertTrue(ranking.single().usedHint)
         assertEquals(listOf(alice.uid), repo.weekPlayers(day).map { it.uid })
         assertEquals(1 to 1, repo.weekRank(entry, day))
+        // The Classement tile "1er du jour sur 1".
+        assertEquals(1 to 1, repo.dayRank(alice.uid, day))
+        assertNull(repo.dayRank("nobody", day))
         assertEquals(1, repo.wrongOf(alice.uid, day))
     }
 
@@ -138,6 +141,8 @@ class CloudRepositoryTest {
         // Bob tried, but the "Nᵉ sur M" line only counts players who found the word, like the ranking.
         val lost = repo.standing(day, DailyScore.rank(day, DailyScore.MISSED_MS, false)!!, false)
         assertEquals(1, lost.tried); assertEquals(0, lost.players)
+        // No place of the day after a loss, among no finders.
+        assertEquals(null to 0, repo.dayRank(bob.uid, day))
         assertEquals(1, repo.wrongOf(bob.uid, day))
     }
 

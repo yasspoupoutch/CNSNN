@@ -188,17 +188,19 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
      * First launch: no question, the player plays at once under an automatic pseudo ("Joueur4821"),
      * which they can change in Profil (the community rules are accepted then).
      */
-    fun start() = viewModelScope.launch {
+    /** First launch: the pseudo chosen on the onboarding page (community rules accepted there); tests pass theirs in testPseudo. */
+    fun start(username: String? = null) = viewModelScope.launch {
         if (isBusy) return@launch
+        val name = (username ?: testPseudo ?: NameFilter.automatic()).trim()
+        if (name.length !in 2..20) { error = "Choisissez un pseudo de 2 à 20 caractères."; return@launch }
+        if (!NameFilter.isAllowed(name)) { error = REFUSED_NAME; return@launch }
         isBusy = true
-        var name = NameFilter.automatic()
-        testPseudo?.let { chosen ->
-            name = chosen
-            progress = progress.copy(rulesVersion = maxOf(progress.rulesVersion ?: 0, CommunityRules.VERSION))
-        }
         try {
-            activate(cloud.bootstrap(name, progress.rulesVersion), preservingGuest = true)
+            progress = progress.copy(rulesVersion = maxOf(progress.rulesVersion ?: 0, CommunityRules.VERSION))
+            activate(cloud.bootstrap(name, CommunityRules.VERSION), preservingGuest = true)
         } catch (e: Exception) {
+            val pseudo = e is CloudError && e.kind in listOf(CloudError.Kind.USERNAME_TAKEN, CloudError.Kind.USERNAME_INVALID)
+            if (pseudo) { error = CloudError.message(e); return@launch }
             // Offline, or the free quota used up for today: play as a guest, the account is made at the next launch.
             note(e); update { it.copy(username = name) }; return@launch
         } finally { isBusy = false }
@@ -528,6 +530,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         /** The Sprint record holder alone, for the home page when the ranking was not read. */
         val sprintLeader: com.poupoutch.cnsnn.data.SprintRecord? = null,
         val myRank: Pair<Int, Int>? = null,
+        /** Today's place among the players of the day's ranking: null before today's word, a null place when it was lost. */
+        val dayRank: Pair<Int?, Int>? = null,
         val friends: List<com.poupoutch.cnsnn.core.FriendStanding> = emptyList(),
         val friendCode: String? = null,
         /** Friends in the list when it was last read, to notice one who typed my code since. */

@@ -14,6 +14,8 @@ struct ModeGameView: View {
     @State private var showPassed = false
     /// Sprint: gold vowels falling when the results show a beaten record.
     @State private var rainTick = 0
+    /// Sprint, a beaten record: « Nouveau record » has played, the results may come up.
+    @State private var revealDone = false
     let mode: PlayMode
 
     init(mode: PlayMode) {
@@ -30,10 +32,16 @@ struct ModeGameView: View {
             }.padding(.horizontal, 16).padding(.top, 4).padding(.bottom, 6).readableWidth()
             if session.over {
                 Palette.dim.ignoresSafeArea().transition(.opacity)
-                VStack {
-                    Spacer()
-                    ModeResultView(session: session, replay: replay, close: { dismiss() }, rain: { rainTick += 1 }).padding(.horizontal, 8)
-                }.readableWidth().transition(.move(edge: .bottom))
+                if recordShow && !revealDone {
+                    SprintRecordReveal(word: (session.foundWord ?? "").uppercased(), score: session.sprint?.found ?? 0,
+                                       before: session.previous.best(ModeStat.words), rain: { rainTick += 1 },
+                                       done: { withAnimation(reduceMotion ? nil : CNSNNTheme.ease) { revealDone = true } })
+                } else {
+                    VStack {
+                        Spacer()
+                        ModeResultView(session: session, replay: replay, close: { dismiss() }, rain: { rainTick += 1 }, revealed: recordShow && session.improved(ModeStat.words)).padding(.horizontal, 8)
+                    }.readableWidth().transition(.move(edge: .bottom))
+                }
                 if rainTick > 0 { VowelRain().id(rainTick).ignoresSafeArea() }
             }
         }
@@ -73,6 +81,9 @@ struct ModeGameView: View {
         } message: { Text(quitMessage) }
     }
 
+    /// Sprint: a record set (the very first game too), « Nouveau record » shows before the results.
+    private var recordShow: Bool { mode == .sprint && !reduceMotion && session.beaten.contains(ModeStat.words) && (session.sprint?.found ?? 0) > 0 }
+
     private var quitTitle: String { mode == .sprint ? "Arrêter le sprint ?" : "Quitter la partie ?" }
     private var quitMessage: String {
         switch mode {
@@ -85,6 +96,7 @@ struct ModeGameView: View {
     private func replay() {
         Haptics.selection()
         rainTick = 0
+        revealDone = false
         session.begin(state: state)
     }
 
@@ -482,9 +494,107 @@ private struct ResultRecordBar: View {
 }
 
 /// Gold vowels falling over the whole screen for a beaten Sprint record (about 4 seconds).
+/// Sprint, a beaten record: the last word found bursts into letter confetti, « Nouveau record » counts from 1
+/// up to the score (one note each), then the record notes and the gold vowels. A tap skips it. The results come after.
+private struct SprintRecordReveal: View {
+    let word: String
+    let score: Int
+    let before: Int
+    var rain: () -> Void
+    var done: () -> Void
+    @State private var start = Date()
+    @State private var burst: [LetterBurst.Particle] = []
+    @State private var shown: Int?
+    @State private var pop = false
+    @State private var finished = false
+
+    var body: some View {
+        GeometryReader { geo in
+            let letters = Array(word)
+            // The whole word is already there (no vowel to land): it tenses a moment, then bursts.
+            let morph = LetterBurst.Morph(word: letters, from: word, boardSize: 56, shownWidth: 0, width: geo.size.width - 40,
+                                          center: CGPoint(x: geo.size.width / 2, y: geo.size.height * 0.24))
+            if !letters.isEmpty {
+                TimelineView(.animation) { timeline in
+                    let t = timeline.date.timeIntervalSince(start)
+                    Canvas { context, size in
+                        guard t < morph.timing.duration else { return }
+                        LetterBurst.draw(in: &context, size: size, t: t, morph: morph, particles: burst)
+                    } symbols: {
+                        LetterBurst.symbols(letters: letters, size: morph.size)
+                    }
+                }
+                .onAppear { burst = LetterBurst.particles(morph: morph) }
+            }
+            if let shown {
+                NewRecordReveal(shown: shown, before: before, pop: pop)
+                    .frame(maxWidth: .infinity)
+                    .padding(.top, geo.size.height * 0.26)
+                    .transition(.opacity.combined(with: .scale(scale: 0.85)))
+            }
+            Color.clear.task { await run(morph.timing.explode) }
+        }
+        .ignoresSafeArea()
+        .contentShape(Rectangle())
+        .onTapGesture { finish() }
+        .accessibilityElement()
+        .accessibilityLabel("Nouveau record : \(score) mots")
+    }
+
+    private func finish() { guard !finished else { return }; finished = true; done() }
+
+    @MainActor private func run(_ explode: Double) async {
+        try? await Task.sleep(for: .seconds(explode))
+        Haptics.burst()
+        AccessibilityNotification.Announcement("Nouveau record personnel").post()
+        try? await Task.sleep(for: .seconds(0.2))
+        guard score > 0 else { finish(); return }
+        for value in 1...score {
+            if finished { return }
+            if shown == nil { withAnimation(.spring(response: 0.4, dampingFraction: 0.8)) { shown = value } } else { shown = value }
+            SprintSound.note(min(value, SprintSound.scale.count)); Haptics.key()
+            try? await Task.sleep(for: .seconds(score - value < 3 ? 0.17 : score - value < 6 ? 0.11 : 0.07))
+        }
+        if finished { return }
+        SprintSound.record(); Haptics.success(); rain()
+        withAnimation(.spring(response: 0.25, dampingFraction: 0.45)) { pop = true }
+        try? await Task.sleep(for: .seconds(0.25))
+        withAnimation(.spring(response: 0.3, dampingFraction: 0.7)) { pop = false }
+        try? await Task.sleep(for: .seconds(1.4))
+        withAnimation(.easeOut(duration: 0.2)) { shown = nil }
+        try? await Task.sleep(for: .seconds(0.2))
+        finish()
+    }
+}
+
+/// « Nouveau record », the score in big gold figures, the old record under it (like « Vous êtes 12ᵉ »).
+private struct NewRecordReveal: View {
+    var shown: Int
+    var before: Int
+    var pop: Bool
+    var body: some View {
+        VStack(spacing: 0) {
+            Text(before > 0 ? "Nouveau record" : "Premier record").font(Typo.serifItalic(32)).foregroundStyle(Palette.foreground.opacity(0.88))
+            HStack(alignment: .top, spacing: 6) {
+                Text("\(shown)").font(.system(size: 120, weight: .heavy)).monospacedDigit().contentTransition(.numericText(value: Double(shown)))
+                Text(shown > 1 ? "mots" : "mot").font(.system(size: 36, weight: .heavy)).padding(.top, 20)
+            }
+            .foregroundStyle(LinearGradient(colors: [Color(red: 1, green: 0.94, blue: 0.77), Palette.accent], startPoint: .top, endPoint: .bottom))
+            .shadow(color: Palette.accent.opacity(0.45), radius: 24)
+            .scaleEffect(pop ? 1.12 : 1)
+            .lineLimit(1).minimumScaleFactor(0.5)
+            if before > 0 {
+                Text("Ancien record : \(before) mot\(before > 1 ? "s" : "")").font(.system(size: 16)).foregroundStyle(Palette.secondary)
+            }
+        }
+        .fixedSize()
+    }
+}
+
 struct VowelRain: View {
     private struct Drop { let letter: String, x: Double, size: Double, delay: Double, duration: Double, turn: Double }
-    private let drops: [Drop] = (0..<46).map { index in
+    /// Drawn once: kept in @State, so the screen redrawing (the results opening) never moves them mid-fall.
+    @State private var drops: [Drop] = (0..<46).map { index in
         Drop(letter: String(Array("AEIOU")[index % 5]), x: .random(in: 0...1), size: .random(in: 18...52),
              delay: .random(in: 0...0.9), duration: .random(in: 2.2...3.8), turn: .random(in: -270...270))
     }
@@ -500,9 +610,13 @@ struct VowelRain: View {
                     var inner = context
                     inner.translateBy(x: drop.x * size.width, y: y)
                     inner.rotate(by: .degrees(drop.turn * p))
+                    inner.scaleBy(x: drop.size / 52, y: drop.size / 52)
                     inner.opacity = 1 - 0.1 * p
-                    inner.draw(Text(drop.letter).font(Typo.serif(drop.size)).foregroundStyle(Palette.accent), at: .zero)
+                    if let letter = context.resolveSymbol(id: drop.letter) { inner.draw(letter, at: .zero) }
                 }
+            } symbols: {
+                // Each vowel laid out once, not 46 texts every frame.
+                ForEach(["A", "E", "I", "O", "U"], id: \.self) { Text($0).font(Typo.serif(52)).foregroundStyle(Palette.accent).tag($0) }
             }
         }
         .allowsHitTesting(false)
@@ -678,6 +792,8 @@ private struct ModeResultView: View {
     var close: () -> Void
     /// Sprint: the gold vowels falling over the whole screen when the record is beaten.
     var rain: () -> Void = {}
+    /// Sprint: « Nouveau record » already played the record notes and the rain.
+    var revealed = false
     @State private var celebrate = false
     /// Sprint: the score while it counts up word by word (nil: the final score).
     @State private var counted: Int?
@@ -760,9 +876,11 @@ private struct ModeResultView: View {
             Haptics.key()
             if improved && value == personalBefore + 1 {
                 withAnimation(.spring(response: 0.45, dampingFraction: 0.55)) { celebrate = true }
-                SprintSound.record(); Haptics.success(); rain()
-                AccessibilityNotification.Announcement("Nouveau record personnel").post()
-                try? await Task.sleep(for: .seconds(0.7))
+                if !revealed {
+                    SprintSound.record(); Haptics.success(); rain()
+                    AccessibilityNotification.Announcement("Nouveau record personnel").post()
+                    try? await Task.sleep(for: .seconds(0.7))
+                }
             }
             try? await Task.sleep(for: .seconds(value < total - 3 ? 0.11 : 0.22))
         }

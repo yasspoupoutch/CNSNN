@@ -28,6 +28,10 @@ struct GameView: View {
     /// The found word bursting into letters (and the Mot du jour place), before the result sheet.
     @State private var celebration: UUID?
     @State private var sheetShown = true
+    /// Where the board's letters sit on screen: the vowels land there, then the word bursts from there.
+    @State private var boardFrame: CGRect = .zero
+    /// The board's letters leave once the celebration has drawn its first image (never a moment with no word).
+    @State private var boardHidden = false
 
     var body: some View {
         ZStack {
@@ -54,10 +58,12 @@ struct GameView: View {
                 }.readableWidth().transition(.move(edge: .bottom))
                 }
             }
-            if let celebration, let word = session.card?.wordFull.uppercased() {
-                WordCelebration(word: word, showsRank: mode == .daily && session.ranked && catchUpDay == nil,
+            if let celebration, let card = session.card {
+                let from = session.placed ?? card.wordNoVowels
+                WordCelebration(word: card.wordFull.uppercased(), from: from.uppercased(), boardSize: from.count > 5 ? 64 : 88, origin: boardFrame, showsRank: mode == .daily && session.ranked && catchUpDay == nil,
                                 standing: { session.standing },
                                 showSheet: { sheetShown = true },
+                                started: { if self.celebration == celebration { boardHidden = true } },
                                 ended: { if self.celebration == celebration { self.celebration = nil } })
                     .id(celebration)
             }
@@ -67,7 +73,7 @@ struct GameView: View {
         .onChange(of: session.result?.id) { _, _ in
             // A word just found here (not one loaded from earlier, not shown by a hint): it bursts first.
             if session.result?.correct == true, session.celebrate, !reduceMotion, tutorial == nil {
-                session.celebrate = false; sheetShown = false; celebration = UUID()
+                session.celebrate = false; sheetShown = false; boardHidden = false; celebration = UUID()
             } else { sheetShown = true; if session.result == nil { celebration = nil } }
         }
         // The board and keyboard share one screen, so the game caps text growth lower than the rest of the app.
@@ -97,6 +103,7 @@ struct GameView: View {
                 TutorialGameOverlay(anchors: anchors, demo: demo, finish: tutorial)
             }
         }
+        .onAppear { WordSound.warm() }
         .task { if tutorial != nil { session.loadTutorial(Tutorial.card) } else if session.card == nil && session.result == nil { session.load(mode: mode, category: category, difficulty: difficulty, catchUp: catchUpDay, state: state) } }
         // "Un indice ?" 30 s after the start, then again 30 s after each hint, until the word is revealed.
         .task(id: "\(session.card?.id ?? "")-\(session.hintsTaken)-\(session.hintAvailable)") {
@@ -167,11 +174,13 @@ struct GameView: View {
             } else if let placed = session.placed {
                 // The hints after the sentence: the word's vowels, in gold, take their places one by one.
                 BoardLetters(text: placed, size: placed.count > 5 ? 64 : 88, gold: true)
+                    .modifier(BoardSpot(frame: $boardFrame, hidden: celebration != nil && boardHidden))
                     .padding(.top, 40)
                     .contentTransition(.opacity)
                     .accessibilityLabel("Lettres : " + WordEngine.spoken(placed))
             } else {
                 BoardLetters(text: consonants, size: consonants.count > 5 ? 64 : 88)
+                    .modifier(BoardSpot(frame: $boardFrame, hidden: celebration != nil && boardHidden))
                     .padding(.top, 40)
                     .accessibilityLabel("Consonnes : " + WordEngine.spoken(consonants))
             }
@@ -559,7 +568,36 @@ struct LetterKeyboard: View {
     private let rows = ["AZERTYUIOP", "QSDFGHJKLM", "WXCVBN"]
     /// One key with its share of the gaps: the touch area. The cap is drawn inside it.
     static let rowHeight: CGFloat = 57.5
+    /// An iPad with a keyboard attached (or a Mac): typing on it works like the keys on screen.
+    @FocusState private var hardwareKeys: Bool
     var body: some View {
+        keys
+            .focusable(interactions: .edit)
+            .focused($hardwareKeys)
+            .focusEffectDisabled()
+            .onKeyPress(phases: [.down, .repeat]) { key in handle(key) }
+            .onAppear { hardwareKeys = true }
+    }
+
+    /// Letters (accents dropped), space, ⌫, ⏎ and ← → from a hardware keyboard.
+    private func handle(_ key: KeyPress) -> KeyPress.Result {
+        if key.modifiers.contains(.command) || key.modifiers.contains(.control) { return .ignored }
+        switch key.key {
+        case .delete: delete(); return .handled
+        case .return: if key.phase == .down { submit() }; return .handled
+        case .leftArrow: if let moveCursor { moveCursor(-1); return .handled }; return .ignored
+        case .rightArrow: if let moveCursor { moveCursor(1); return .handled }; return .ignored
+        case .space: if key.phase == .down { press(" ") }; return .handled
+        default: break
+        }
+        guard key.phase == .down else { return .ignored }
+        let letter = key.characters.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: Locale(identifier: "fr_FR")).uppercased()
+        guard letter.unicodeScalars.count == 1, let scalar = letter.unicodeScalars.first, (65...90).contains(scalar.value) else { return .ignored }
+        press(letter)
+        return .handled
+    }
+
+    private var keys: some View {
         GeometryReader { geo in
             let unit = geo.size.width / 10
             VStack(spacing: 0) {
@@ -906,17 +944,25 @@ private struct HintNudge: View {
 
 // MARK: - Celebration
 
-/// A found word (Classique and Mot du jour): the word in big, a breath, then its letters burst and fall
-/// as confetti (vowels gold, consonants ivory, a few turquoise). On the ranked Mot du jour, the place
+/// A found word (Classique and Mot du jour), on the board itself: the missing vowels land one by one in gold
+/// between the consonants, the word tenses a breath, then its letters burst and fall as confetti of the word's
+/// own letters (vowels gold, consonants ivory, a few turquoise), a note per vowel and a soft boom (WordSound). On the ranked Mot du jour, the place
 /// follows in big ("Vous êtes 12e"), then the result sheet comes up. A tap skips to the sheet. Same
 /// timings and colours as Android's WordCelebration.
 struct WordCelebration: View {
     let word: String
+    /// What the board showed (the consonants, or the word with the vowels a hint placed) and its size.
+    var from: String
+    var boardSize: CGFloat
+    /// The board's letters on screen (global): the word is completed and bursts there.
+    var origin: CGRect = .zero
     /// The Mot du jour place, read live (the server ranks the result a moment after the finish).
     var showsRank: Bool
     var standing: () -> DailyStanding?
     /// The sheet may come up now; `ended` removes this overlay once the confetti have fallen.
     var showSheet: () -> Void
+    /// The first image is on screen: the board's own letters may leave.
+    var started: () -> Void = {}
     var ended: () -> Void
     @State private var start = Date()
     @State private var burst: [LetterBurst.Particle] = []
@@ -927,21 +973,27 @@ struct WordCelebration: View {
     var body: some View {
         GeometryReader { geo in
             let letters = Array(word)
-            let layout = LetterBurst.layout(count: letters.count, width: geo.size.width, centerY: geo.size.height * 0.36)
+            let frame = geo.frame(in: .global)
+            let center = origin.width > 0 ? CGPoint(x: origin.midX - frame.minX, y: origin.midY - frame.minY)
+                                          : CGPoint(x: geo.size.width / 2, y: geo.size.height * 0.3)
+            let morph = LetterBurst.Morph(word: letters, from: from, boardSize: boardSize, shownWidth: origin.width, width: geo.size.width - 40, center: center)
             TimelineView(.animation) { timeline in
                 let t = timeline.date.timeIntervalSince(start)
                 Canvas { context, size in
-                    LetterBurst.draw(in: &context, size: size, t: t, letters: letters, layout: layout, particles: burst)
+                    LetterBurst.draw(in: &context, size: size, t: t, morph: morph, particles: burst)
                 } symbols: {
-                    LetterBurst.symbols(letters: letters, size: layout.size)
+                    LetterBurst.symbols(letters: letters, size: morph.size)
                 }
             }
             .onAppear {
-                burst = LetterBurst.particles(letters: letters, layout: layout)
+                burst = LetterBurst.particles(morph: morph)
+                // After this first image, never before: the board keeps the word on screen until then.
+                Task { try? await Task.sleep(for: .milliseconds(50)); started() }
             }
+            .task { await run(morph.timing) }
             if let place {
                 RankReveal(shown: place.shown, rank: place.rank, players: place.players, pop: pop)
-                    .position(x: geo.size.width / 2, y: geo.size.height * 0.36)
+                    .position(x: geo.size.width / 2, y: max(center.y + 40, geo.size.height * 0.3))
                     .transition(.opacity.combined(with: .scale(scale: 0.85)))
             }
         }
@@ -950,24 +1002,33 @@ struct WordCelebration: View {
         .allowsHitTesting(!sheetUp)
         .onTapGesture { up(); ended() }
         .accessibilityHidden(true)
-        .task { await run() }
     }
 
     private func up() { guard !sheetUp else { return }; sheetUp = true; withAnimation(.easeOut(duration: 0.25)) { place = nil }; showSheet() }
 
-    @MainActor private func run() async {
-        try? await Task.sleep(for: .seconds(LetterBurst.explodeAt))
+    @MainActor private func run(_ timing: LetterBurst.Timing) async {
+        // A light tap as each vowel lands, a heavy one when the word bursts.
+        var clock = 0.0
+        // One sound, made for this number of vowels: they land on its notes, the word bursts on its boom.
+        try? await Task.sleep(for: .seconds(LetterBurst.soundAt))
+        clock = LetterBurst.soundAt
+        WordSound.play(vowels: timing.vowels)
+        for landing in timing.landings {
+            try? await Task.sleep(for: .seconds(landing - clock)); clock = landing
+            Haptics.key()
+        }
+        try? await Task.sleep(for: .seconds(timing.explode - clock))
         Haptics.burst()
         guard showsRank else {
-            try? await Task.sleep(for: .seconds(0.25)); up()
-            try? await Task.sleep(for: .seconds(LetterBurst.duration - LetterBurst.explodeAt - 0.25)); ended()
+            try? await Task.sleep(for: .seconds(0.5)); up()
+            try? await Task.sleep(for: .seconds(timing.duration - timing.explode - 0.5)); ended()
             return
         }
         // Waits for the place (up to 3 s), then counts from the number of players down to it.
         var waited = 0.0
         while standing()?.rank == nil, waited < 3 { try? await Task.sleep(for: .seconds(0.1)); waited += 0.1 }
         guard !sheetUp, let found = standing(), let rank = found.rank else { up(); try? await Task.sleep(for: .seconds(1.5)); ended(); return }
-        if waited < 0.4 { try? await Task.sleep(for: .seconds(0.4 - waited)) }
+        if waited < 0.5 { try? await Task.sleep(for: .seconds(0.5 - waited)) }
         let players = max(found.players, rank)
         withAnimation(.spring(response: 0.4, dampingFraction: 0.8)) { place = (players, rank, players) }
         for value in RankReveal.steps(from: players, to: rank) {
@@ -983,6 +1044,21 @@ struct WordCelebration: View {
         try? await Task.sleep(for: .seconds(1.4))
         up()
         try? await Task.sleep(for: .seconds(0.5)); ended()
+    }
+}
+
+/// Reads where the board's letters are, and hides them while the celebration draws them instead.
+private struct BoardSpot: ViewModifier {
+    @Binding var frame: CGRect
+    var hidden: Bool
+    func body(content: Content) -> some View {
+        content
+            .opacity(hidden ? 0 : 1)
+            .background(GeometryReader { geo in
+                Color.clear
+                    .onAppear { frame = geo.frame(in: .global) }
+                    .onChange(of: geo.frame(in: .global)) { _, new in frame = new }
+            })
     }
 }
 
@@ -1015,12 +1091,106 @@ private struct RankReveal: View {
     }
 }
 
-/// The letters of the found word and their confetti, drawn in one Canvas. Positions are a function of
+/// The found word on the board and its confetti, drawn in one Canvas. Positions are a function of
 /// time (linear drag and gravity), so nothing is stored per frame.
 enum LetterBurst {
-    static let explodeAt = 0.55
-    static let duration = 3.0
-    struct Layout { let xs: [CGFloat]; let y: CGFloat; let size: CGFloat }
+    static let tracking: CGFloat = 3
+    /// When each missing vowel lands, when the word bursts, when the confetti are gone.
+    struct Timing { let landings: [Double]; let explode: Double; let duration: Double; let vowels: Int }
+    /// When the sound starts (its first note comes 0.03 s later), how long a vowel takes to land, the tension.
+    static let soundAt = 0.07, firstLanding = 0.1, landGrow = 0.25, tense = 0.15, fall = 2.5
+
+    /// The word on the board: the letters the board already showed (`shown`), the vowels still to land, the
+    /// size at the start (the board's, shrunk if it was) and at the end (fitting the full word on the screen).
+    struct Morph {
+        let letters: [Character]
+        let shown: [Bool]
+        /// Each letter's width at size 1 (tracking apart), Instrument Serif like the board; 0 for the space where
+        /// an expression goes to the next line.
+        let widths: [CGFloat]
+        /// The line of each letter: an expression goes on two or three lines like the board (WordEngine.lines).
+        let line: [Int]
+        let lineCount: Int
+        let startSize: CGFloat, size: CGFloat
+        let center: CGPoint
+        let timing: Timing
+        /// The order of each missing vowel (nil for a letter already shown).
+        let landing: [Int?]
+
+        init(word: [Character], from: String, boardSize: CGFloat, shownWidth: CGFloat, width: CGFloat, center: CGPoint) {
+            letters = word
+            // The board's dashes (a word with no consonant) are not letters of the word.
+            let fromLetters = Array(LetterBurst.fold(from).filter { !$0.isWhitespace && !"–—".contains($0) })
+            var next = 0, shown: [Bool] = []
+            for letter in word {
+                let match = !letter.isWhitespace && next < fromLetters.count && LetterBurst.fold(String(letter)).first == fromLetters[next]
+                if match { next += 1 }
+                shown.append(letter.isWhitespace || match || !Vowels.contains(letter))
+            }
+            self.shown = shown
+            // The lines, cut between words like the board; the space ending a line takes no room.
+            let parts = WordEngine.lines(String(word))
+            var ends = Set<Int>(), position = 0
+            for (number, part) in parts.enumerated() where number < parts.count - 1 { position += part.count; ends.insert(position); position += 1 }
+            var lines: [Int] = [], current = 0
+            for index in word.indices { lines.append(current); if ends.contains(index) { current += 1 } }
+            line = lines
+            lineCount = parts.count
+            let font = UIFont(name: "InstrumentSerif-Regular", size: 100) ?? .systemFont(ofSize: 100)
+            let measured = word.indices.map { ends.contains($0) ? 0 : (String(word[$0]) as NSString).size(withAttributes: [.font: font]).width / 100 }
+            widths = measured
+            // The widest line at size `size` (only the letters the board showed, or all of them).
+            func widest(_ size: CGFloat, _ only: Bool) -> CGFloat {
+                (0..<parts.count).map { number in
+                    word.indices.filter { lines[$0] == number && !ends.contains($0) && (!only || shown[$0]) }
+                        .reduce(0) { $0 + measured[$1] * size + LetterBurst.tracking }
+                }.max() ?? 0
+            }
+            // The board shrinks its letters when they do not fit: start at the size it really showed.
+            let natural = widest(boardSize, true)
+            startSize = shownWidth > 0 && natural > 0 && parts.count == 1 ? min(boardSize, boardSize * shownWidth / natural) : min(boardSize, parts.count > 1 ? 50 : boardSize)
+            // The full word fits the screen with room for the tension (it grows 8 %) and a landing vowel's bounce.
+            let room = width / 1.12
+            let unit = widest(1, false), tracks = widest(0, false)
+            size = max(12, min(startSize, (room - tracks) / max(unit - tracks, 1)))
+            self.center = center
+            var order: [Int?] = [], count = 0
+            for flag in shown { order.append(flag ? nil : count); if !flag { count += 1 } }
+            landing = order
+            // The vowels land on the notes of the sound made for their number, the word bursts on its boom.
+            let notes = WordSound.landings[WordSound.version(count) - 1]
+            let landings = (0..<count).map { LetterBurst.soundAt + notes[min($0, notes.count - 1)] }
+            let explode = LetterBurst.soundAt + notes[notes.count - 1] + WordSound.boom
+            timing = Timing(landings: landings, explode: explode, duration: explode + LetterBurst.fall, vowels: count)
+        }
+
+        /// How far a missing vowel has landed (0…1), and the size of the whole word, at time `t`.
+        func grown(_ index: Int, _ t: Double) -> CGFloat {
+            guard let order = landing[index] else { return 1 }
+            return LetterBurst.smooth((t - timing.landings[order]) / LetterBurst.landGrow)
+        }
+        func size(at t: Double) -> CGFloat {
+            let end = timing.explode - LetterBurst.tense
+            let k = LetterBurst.smooth((t - LetterBurst.firstLanding) / max(end - LetterBurst.firstLanding, 0.01))
+            return startSize + (size - startSize) * k
+        }
+        /// Each letter's centre at time `t`: the gaps open as the vowels grow, each line stays centred.
+        func points(at t: Double) -> [CGPoint] {
+            let s = size(at: t)
+            let spans = letters.indices.map { widths[$0] == 0 ? 0 : (widths[$0] * s + LetterBurst.tracking) * grown($0, t) }
+            var starts = [CGFloat](repeating: 0, count: lineCount)
+            for number in 0..<lineCount {
+                starts[number] = center.x - letters.indices.filter { line[$0] == number }.reduce(0) { $0 + spans[$1] } / 2
+            }
+            let height = s * 1.12
+            return letters.indices.map { index in
+                let number = line[index], x = starts[number]
+                starts[number] += spans[index]
+                return CGPoint(x: x + spans[index] / 2, y: center.y + (CGFloat(number) - CGFloat(lineCount - 1) / 2) * height)
+            }
+        }
+    }
+
     struct Particle {
         let symbol: String
         let x: CGFloat, y: CGFloat, vx: CGFloat, vy: CGFloat
@@ -1031,72 +1201,86 @@ enum LetterBurst {
     }
     static let colors: [Color] = [Palette.accent, Palette.foreground, Palette.mint]
 
-    static func layout(count: Int, width: CGFloat, centerY: CGFloat) -> Layout {
-        let size = min(60, width * 0.86 / (CGFloat(max(count, 1)) * 0.68))
-        let step = size * 0.68
-        let xs = (0..<count).map { width / 2 + (CGFloat($0) - CGFloat(count - 1) / 2) * step }
-        return Layout(xs: xs, y: centerY, size: size)
+    static func fold(_ text: String) -> String { text.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: .init(identifier: "fr")).uppercased() }
+    static func smooth(_ x: Double) -> CGFloat { let t = min(max(x, 0), 1); return CGFloat(t * t * (3 - 2 * t)) }
+    /// A small overshoot as a vowel lands.
+    static func back(_ x: Double) -> CGFloat { let t = min(max(x, 0), 1), c = 1.9; return CGFloat(1 + (c + 1) * pow(t - 1, 3) + c * pow(t - 1, 2)) }
+
+    /// Only what is drawn: the gaps of an expression ("Qu’est-ce qu’on a fait au Bon Dieu") are no
+    /// symbol (an empty symbol made SwiftUI's Canvas stop the app), and each tag is listed once, flat.
+    struct Symbol: Identifiable { let id: String; let text: String; let size: CGFloat?; let color: Color }
+
+    static func symbolTags(letters: [Character]) -> [Symbol] {
+        var tags: [Symbol] = []
+        for (index, letter) in letters.enumerated() where drawable(letter) {
+            tags.append(Symbol(id: "w\(index)", text: String(letter), size: nil, color: Vowels.contains(letter) ? Palette.accent : Palette.foreground))
+        }
+        for letter in Array(Set(letters.filter(drawable).map { String($0) })).sorted() {
+            for color in colors.indices { tags.append(Symbol(id: "s\(letter)\(color)", text: letter, size: 24, color: colors[color])) }
+        }
+        return tags
     }
+
+    static func drawable(_ letter: Character) -> Bool { !letter.isWhitespace }
 
     @ViewBuilder static func symbols(letters: [Character], size: CGFloat) -> some View {
-        ForEach(Array(letters.enumerated()), id: \.offset) { index, letter in
-            Text(String(letter)).font(.system(size: size, weight: .heavy))
-                .foregroundStyle(Vowels.contains(letter) ? Palette.accent : Palette.foreground).tag("w\(index)")
-        }
-        ForEach(Array(Set(letters.map { String($0) })).sorted(), id: \.self) { letter in
-            ForEach(0..<colors.count, id: \.self) { color in
-                Text(letter).font(.system(size: 22, weight: .heavy)).foregroundStyle(colors[color]).tag("s\(letter)\(color)")
-            }
+        ForEach(symbolTags(letters: letters)) { symbol in
+            Text(symbol.text).font(Typo.serif(max(symbol.size ?? size, 1))).foregroundStyle(symbol.color).tag(symbol.id)
         }
     }
 
-    static func particles(letters: [Character], layout: Layout) -> [Particle] {
+    static func particles(morph: Morph) -> [Particle] {
+        let letters = morph.letters, points = morph.points(at: morph.timing.explode)
         let perLetter = max(4, min(11, 100 / max(letters.count, 1)))
         var all: [Particle] = []
-        for (index, letter) in letters.enumerated() {
-            let x = layout.xs[index], dx = x - layout.xs[letters.count / 2]
-            all.append(Particle(symbol: "w\(index)", x: x, y: layout.y, vx: dx * 2.4 + .random(in: -80...80), vy: .random(in: -520 ... -260),
+        let shown = letters.filter(drawable)
+        for (index, letter) in letters.enumerated() where drawable(letter) {
+            let x = points[index].x, y = points[index].y, dx = x - morph.center.x
+            all.append(Particle(symbol: "w\(index)", x: x, y: y, vx: dx * 2.4 + .random(in: -80...80), vy: .random(in: -520 ... -260),
                                 drag: 0.5, gravity: 1100, spin: 0, turn: .random(in: -5...5), phase: 0, scale: 1, big: true))
             for _ in 0..<perLetter {
                 let angle = CGFloat.random(in: 0 ..< 2 * .pi), speed = CGFloat.random(in: 160...580)
-                let pick = letters.randomElement() ?? letter, roll = Double.random(in: 0..<1)
+                let pick = shown.randomElement() ?? letter, roll = Double.random(in: 0..<1)
                 let color = roll < 0.15 ? 2 : (Vowels.contains(pick) ? 0 : 1)
-                all.append(Particle(symbol: "s\(pick)\(color)", x: x + .random(in: -10...10), y: layout.y + .random(in: -20...20),
+                all.append(Particle(symbol: "s\(pick)\(color)", x: x + .random(in: -10...10), y: y + .random(in: -20...20),
                                     vx: cos(angle) * speed, vy: sin(angle) * speed - 220, drag: 2.6, gravity: 620,
-                                    spin: .random(in: 0..<6), turn: .random(in: -6...6), phase: .random(in: 0..<6), scale: .random(in: 0.6...1.3), big: false))
+                                    spin: .random(in: 0..<6), turn: .random(in: -6...6), phase: .random(in: 0..<6), scale: .random(in: 0.65...1.35), big: false))
             }
         }
         return all
     }
 
-    static func draw(in context: inout GraphicsContext, size: CGSize, t: Double, letters: [Character], layout: Layout, particles: [Particle]) {
-        if t < explodeAt {
-            // The word, gathering itself before it bursts.
-            let tension = max(0, (t - 0.25) / (explodeAt - 0.25))
-            let scale = 1 + 0.08 * tension, shake = 2 * tension
-            var glow = context
-            glow.opacity = 0.35 * tension
-            glow.fill(Path(ellipseIn: CGRect(x: size.width / 2 - 170, y: layout.y - 90, width: 340, height: 180)),
-                      with: .radialGradient(Gradient(colors: [Palette.accent, .clear]), center: CGPoint(x: size.width / 2, y: layout.y), startRadius: 0, endRadius: 170))
-            for index in letters.indices {
+    static func draw(in context: inout GraphicsContext, size: CGSize, t: Double, morph: Morph, particles: [Particle]) {
+        let timing = morph.timing, center = morph.center
+        if t < timing.explode {
+            // The vowels land, then the word tenses: a golden glow, it grows a little and trembles.
+            let tension = max(0, min(1, (t - (timing.explode - tense)) / tense))
+            if tension > 0 {
+                var glow = context
+                glow.fill(Path(CGRect(origin: .zero, size: size)), with: .radialGradient(Gradient(colors: [Palette.accent.opacity(0.22 * tension), .clear]),
+                          center: center, startRadius: 0, endRadius: 200))
+            }
+            let points = morph.points(at: t), ratio = morph.size(at: t) / morph.size, grow = 1 + 0.08 * tension, shake = 2.2 * tension
+            for index in morph.letters.indices {
                 guard let symbol = context.resolveSymbol(id: "w\(index)") else { continue }
-                let x = size.width / 2 + (layout.xs[index] - size.width / 2) * scale + .random(in: -shake...shake)
+                let scale = ratio * grow * (morph.landing[index] == nil ? 1 : back((t - timing.landings[morph.landing[index]!]) / landGrow))
+                guard scale > 0.01 else { continue }
                 var letter = context
-                letter.translateBy(x: x, y: layout.y + .random(in: -shake...shake))
+                letter.translateBy(x: center.x + (points[index].x - center.x) * grow + .random(in: -1...1) * shake, y: center.y + (points[index].y - center.y) * grow + .random(in: -1...1) * shake)
                 letter.scaleBy(x: scale, y: scale)
                 letter.draw(symbol, at: .zero)
             }
             return
         }
-        let s = t - explodeAt
+        let s = t - timing.explode
         // A short flash where the word was.
         if s < 0.25 {
             var flash = context
             flash.opacity = 0.7 * (1 - s / 0.25)
             flash.fill(Path(CGRect(origin: .zero, size: size)), with: .radialGradient(Gradient(colors: [Color(red: 1, green: 0.95, blue: 0.77), Palette.accent.opacity(0.5), .clear]),
-                       center: CGPoint(x: size.width / 2, y: layout.y), startRadius: 0, endRadius: 260))
+                       center: center, startRadius: 0, endRadius: 260))
         }
-        let fade = max(0, min(1, (duration - t) / 0.6))
+        let fade = max(0, min(1, (timing.duration - t) / 0.6))
         for particle in particles {
             guard let symbol = context.resolveSymbol(id: particle.symbol) else { continue }
             let k = particle.drag, e = exp(-k * s), travel = (1 - e) / k

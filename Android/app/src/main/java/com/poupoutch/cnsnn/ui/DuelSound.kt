@@ -4,6 +4,7 @@ import android.content.Context
 import android.media.AudioAttributes
 import android.media.AudioManager
 import android.media.MediaPlayer
+import android.media.SoundPool
 import com.poupoutch.cnsnn.R
 
 /**
@@ -12,13 +13,54 @@ import com.poupoutch.cnsnn.R
  * on vibrate or silent.
  */
 object DuelSound {
-    fun found(context: Context) {
+    fun found(context: Context) = play(context, R.raw.duel_found)
+
+    /**
+     * The found word's sound (res/raw/word_found1…8, the same files as the iPhone's App/Resources/word-found1…8.m4a):
+     * Mixkit's "Christmas reveal tones" in one version per number of vowels to land, with a soft boom (FluidR3 taiko,
+     * CC BY 3.0) where the word bursts. The animation follows it: each vowel lands on its note ([WORD_LANDINGS]), the
+     * word bursts [WORD_BOOM] s after the last one.
+     */
+    private val wordSounds = intArrayOf(R.raw.word_found1, R.raw.word_found2, R.raw.word_found3, R.raw.word_found4,
+        R.raw.word_found5, R.raw.word_found6, R.raw.word_found7, R.raw.word_found8)
+    val WORD_LANDINGS = listOf(listOf(0.03f), listOf(0.03f, 0.274f), listOf(0.03f, 0.157f, 0.401f), listOf(0.03f, 0.113f, 0.24f, 0.484f),
+        listOf(0.03f, 0.14f, 0.223f, 0.35f, 0.594f), listOf(0.03f, 0.14f, 0.25f, 0.333f, 0.46f, 0.704f),
+        listOf(0.03f, 0.14f, 0.25f, 0.36f, 0.443f, 0.57f, 0.814f), listOf(0.03f, 0.14f, 0.25f, 0.36f, 0.47f, 0.553f, 0.68f, 0.924f))
+    const val WORD_BOOM = 0.15f
+    fun wordVersion(vowels: Int) = vowels.coerceIn(1, wordSounds.size)
+    private var pool: SoundPool? = null
+    private val poolIds = IntArray(8)
+    private val loaded = HashSet<Int>()
+
+    /** Loads the 8 sounds once, when a game opens: playing one then starts at once (creating a player at the moment
+     *  the word is found made the animation skip its first images). */
+    fun warmWord(context: Context) {
+        if (pool != null) return
+        val attributes = AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ASSISTANCE_SONIFICATION)
+            .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build()
+        val sounds = SoundPool.Builder().setMaxStreams(2).setAudioAttributes(attributes).build()
+        sounds.setOnLoadCompleteListener { _, id, status -> if (status == 0) synchronized(loaded) { loaded += id } }
+        wordSounds.forEachIndexed { i, res -> poolIds[i] = sounds.load(context.applicationContext, res, 1) }
+        pool = sounds
+    }
+
+    fun wordFound(context: Context, vowels: Int) {
+        val index = wordVersion(vowels) - 1
+        val sounds = pool; val id = poolIds[index]
+        if (sounds != null && synchronized(loaded) { id in loaded }) {
+            val audio = context.getSystemService(Context.AUDIO_SERVICE) as? AudioManager ?: return
+            if (audio.ringerMode != AudioManager.RINGER_MODE_NORMAL) return
+            sounds.play(id, 1f, 1f, 1, 0, 1f)
+        } else play(context, wordSounds[index])
+    }
+
+    private fun play(context: Context, sound: Int) {
         val audio = context.getSystemService(Context.AUDIO_SERVICE) as? AudioManager ?: return
         if (audio.ringerMode != AudioManager.RINGER_MODE_NORMAL) return
         runCatching {
             val attributes = AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ASSISTANCE_SONIFICATION)
                 .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build()
-            val player = MediaPlayer.create(context, R.raw.duel_found, attributes, audio.generateAudioSessionId()) ?: return
+            val player = MediaPlayer.create(context, sound, attributes, audio.generateAudioSessionId()) ?: return
             player.setOnCompletionListener { it.release() }
             player.start()
         }

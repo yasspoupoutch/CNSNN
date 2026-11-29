@@ -616,6 +616,17 @@ enum DailyGuesses {
         let ahead = try await Self.count(board.whereField("weekRank", isGreaterThan: week.rank))
         return (ahead + 1, try await Self.count(board))
     }
+    /// Rank in today's ranking (found words, then the words revealed by the last hint) and how many
+    /// players it holds: nil before today's word, a nil rank when it was lost. One read and two counts.
+    func dayRank(uid: String, day: String) async throws -> (rank: Int?, players: Int)? {
+        guard let board = dayResults(day, to: DailyScore.revealedTo),
+              let mine = try await resultRef(uid, day).getDocument().data()?["rank"] as? Int else { return nil }
+        let players = try await Self.count(board)
+        guard let base = DailyScore.dayBase(day), mine <= base + DailyScore.revealedTo,
+              let ahead = dayResults(day, to: mine - base - 1) else { return (nil, players) }
+        let faster = try await (mine > base ? Self.count(ahead) : 0)
+        return (faster + 1, max(players, 1))
+    }
     /// Today's results, sorted by one number (rank: the day, then the time with the hints, revealed words
     /// after the found ones, lost last).
     private func dayResults(_ day: String, from: Int = 0, to: Int = 999_999) -> Query? {
@@ -632,9 +643,10 @@ enum DailyGuesses {
 
     /// Adds this phone's anonymous counts to the days' totals (`stats/{day}`, see Core/Usage.swift).
     /// Firestore keeps the write on the phone until it reaches the server: nothing is lost offline.
-    func addUsage(_ counts: [String: [String: Int]]) {
+    /// Returns once the server has the counts (or the write failed: it then waits in Firestore's local queue).
+    func addUsage(_ counts: [String: [String: Int]]) async {
         for (day, fields) in counts {
-            db.collection("stats").document(day).setData(fields.mapValues { FieldValue.increment(Int64($0)) }, merge: true)
+            try? await db.collection("stats").document(day).setData(fields.mapValues { FieldValue.increment(Int64($0)) }, merge: true)
         }
     }
     /// The counts of the days from `day` on, most recent first (admins only: one read per day).

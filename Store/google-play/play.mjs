@@ -3,6 +3,8 @@
 //   node play.mjs fiche <captures>     texts, icon, banner and phone screenshots of the fr-FR listing
 //   node play.mjs test-ferme <aab>     the AAB as a draft release of the closed test (track "alpha")
 //   node play.mjs production <aab>     the AAB as a draft release of production (Yasin sends it for review)
+//   node play.mjs test-interne <aab>   the AAB released at once to the internal test (track "internal", no review)
+//   node play.mjs publier              the production draft sent to Google's review (released to everyone once approved)
 // No dependency: Node 22 (fetch, crypto). Nothing is printed from the key.
 import { createSign } from 'node:crypto';
 import { readFileSync, readdirSync } from 'node:fs';
@@ -123,6 +125,8 @@ async function fiche(shots) {
 }
 
 async function testFerme(aab, track = 'alpha') {
+  // The internal test needs no review: released at once to its testers (the app is published).
+  const internal = track === 'internal';
   await edit(async (id) => {
     const bundle = await call('POST', `${upload}/edits/${id}/bundles?uploadType=media`, readFileSync(aab), 'application/octet-stream');
     console.log(`AAB envoyé : version ${bundle.versionCode}`);
@@ -130,11 +134,25 @@ async function testFerme(aab, track = 'alpha') {
     const production = track === 'production';
     await call('PUT', `${api}/edits/${id}/tracks/${track}`, {
       track,
-      releases: [{ name: production ? listing.productionName : listing.releaseName, versionCodes: [String(bundle.versionCode)], status: 'draft',
+      releases: [{ name: production ? listing.productionName : listing.releaseName, versionCodes: [String(bundle.versionCode)], status: internal ? 'completed' : 'draft',
         releaseNotes: [{ language: 'fr-FR', text: production ? listing.productionNotes : listing.releaseNotes }] }],
     });
   });
-  console.log(track === 'production' ? 'Version brouillon créée en production.' : 'Version brouillon créée dans le test fermé (canal alpha).');
+  console.log(track === 'production' ? 'Version brouillon créée en production.'
+    : internal ? 'Version publiée dans le test interne (canal internal) : disponible pour ses testeurs dans quelques minutes.'
+    : 'Version brouillon créée dans le test fermé (canal alpha).');
+}
+
+/** Sends the production draft (made by `production`) to Google's review, as "Lancer le déploiement" does. */
+async function publier() {
+  await edit(async (id) => {
+    const track = await call('GET', `${api}/edits/${id}/tracks/production`);
+    const draft = (track.releases ?? []).find((r) => r.status === 'draft');
+    if (!draft) throw new Error('Aucune version brouillon en production : lancer d\'abord « production ».');
+    console.log(`Brouillon trouvé : ${draft.name} (version ${draft.versionCodes?.join(', ')})`);
+    await call('PUT', `${api}/edits/${id}/tracks/production`, { track: 'production', releases: [{ ...draft, status: 'completed' }] });
+  });
+  console.log('Version de production envoyée à Google : en ligne pour tout le monde après l\'examen.');
 }
 
 const [action, arg] = process.argv.slice(2);
@@ -142,4 +160,6 @@ if (action === 'verifier') await verifier();
 else if (action === 'fiche') await fiche(arg);
 else if (action === 'test-ferme') await testFerme(arg);
 else if (action === 'production') await testFerme(arg, 'production');
+else if (action === 'test-interne') await testFerme(arg, 'internal');
+else if (action === 'publier') await publier();
 else throw new Error(`Action inconnue : ${action}`);

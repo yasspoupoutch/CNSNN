@@ -1,12 +1,18 @@
 name: CNSNN - Préparer la revue App Store
 
 # Lancement manuel : affiche puis (avec apply) règle la build, la classification d'âge et le
-# prix de la version en préparation. Ne soumet jamais rien à la revue d'Apple.
+# prix de la version en préparation. Avec submit (seulement quand Yasin le demande), envoie aussi la
+# version à la vérification d'Apple, comme « Ajouter pour vérification » puis « Envoyer ».
 on:
   workflow_dispatch:
     inputs:
       apply:
         description: Appliquer les réglages (sinon lecture seule)
+        required: false
+        type: boolean
+        default: false
+      submit:
+        description: Envoyer aussi la version à la vérification d'Apple
         required: false
         type: boolean
         default: false
@@ -34,6 +40,7 @@ jobs:
           ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
           ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
           APPLY_INPUT: ${{ inputs.apply }}
+          SUBMIT_INPUT: ${{ inputs.submit }}
         run: |
           set -euo pipefail
           python3 -m pip install --quiet --break-system-packages cryptography 2>/dev/null || python3 -m pip install --quiet cryptography
@@ -42,5 +49,6 @@ jobs:
           trap 'rm -f "$key"' EXIT
           flag=''
           if [ "$APPLY_INPUT" = 'true' ]; then flag='--apply'; fi
+          if [ "$SUBMIT_INPUT" = 'true' ]; then flag='--submit'; fi
           python3 Scripts/asc_release.py "$ASC_KEY_ID" "$ASC_ISSUER_ID" "$key" com.poupoutch.cnsnn $flag \
             | tee -a "$GITHUB_STEP_SUMMARY"

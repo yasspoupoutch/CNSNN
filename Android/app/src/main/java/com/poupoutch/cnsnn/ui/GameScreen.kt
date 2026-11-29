@@ -22,7 +22,22 @@ import kotlin.math.roundToInt
 import com.poupoutch.cnsnn.core.TypedAnswer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.focusable
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.input.key.Key as HardKey
+import androidx.compose.ui.input.key.KeyEvent
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.isAltPressed
+import androidx.compose.ui.input.key.isCtrlPressed
+import androidx.compose.ui.input.key.isMetaPressed
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.key.utf16CodePoint
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -174,6 +189,10 @@ private fun GameContent(state: AppViewModel, game: GameViewModel, mode: GameMode
             game.celebrate = false; sheetShown = false; celebration = System.nanoTime()
         } else { sheetShown = true; if (result == null) celebration = null }
     }
+    // The board's letters leave once the celebration has drawn its first image (never a moment with no word).
+    LaunchedEffect(celebration) { if (celebration == null) game.bursting = false }
+    val soundContext = androidx.compose.ui.platform.LocalContext.current
+    LaunchedEffect(Unit) { DuelSound.warmWord(soundContext.applicationContext) }
 
     Box(Modifier.fillMaxSize()) {
         AmbientBackground(dimmed = result == null)
@@ -220,8 +239,9 @@ private fun GameContent(state: AppViewModel, game: GameViewModel, mode: GameMode
         val word = game.card?.wordFull?.uppercase()
         celebration?.let { id ->
             if (word != null) androidx.compose.runtime.key(id) {
-                WordCelebration(word, showsRank = mode == GameMode.DAILY && game.ranked && game.catchUpDay == null,
-                    standing = { game.standing }, showSheet = { sheetShown = true }, ended = { if (celebration == id) celebration = null })
+                WordCelebration(word, (game.placed ?: game.card?.wordNoVowels ?: "").uppercase(), game.boardBounds, showsRank = mode == GameMode.DAILY && game.ranked && game.catchUpDay == null,
+                    standing = { game.standing }, showSheet = { sheetShown = true }, started = { if (celebration == id) game.bursting = true },
+                    ended = { if (celebration == id) celebration = null })
             }
         }
     }
@@ -291,10 +311,10 @@ private fun androidx.compose.foundation.layout.ColumnScope.Board(state: AppViewM
                 // The hints after the sentence: the word's vowels, in gold, take their places one by one.
                 val placed = game.placed!!
                 BoardLetters(placed, fitConsonants(if (placed.length > 9) 52 else if (placed.length > 5) 64 else 88, available, if (content == 0 || letters == 0) 0 else content - letters, WordEngine.lines(placed).size),
-                    gold = true, modifier = Modifier.padding(top = if (available < 300.dp) 12.dp else 28.dp).onSizeChanged { letters = it.height }.semantics { contentDescription = "Lettres : " + WordEngine.spoken(placed) })
+                    gold = true, modifier = Modifier.padding(top = if (available < 300.dp) 12.dp else 28.dp).onSizeChanged { letters = it.height }.boardSpot(game).semantics { contentDescription = "Lettres : " + WordEngine.spoken(placed) })
             } else {
                 BoardLetters(consonants, fitConsonants(if (consonants.length > 9) 52 else if (consonants.length > 5) 64 else 88, available, if (content == 0 || letters == 0) 0 else content - letters, WordEngine.lines(consonants).size),
-                    modifier = Modifier.padding(top = if (available < 300.dp) 12.dp else 28.dp).onSizeChanged { letters = it.height }.semantics { contentDescription = "Consonnes : " + WordEngine.spoken(consonants) })
+                    modifier = Modifier.padding(top = if (available < 300.dp) 12.dp else 28.dp).onSizeChanged { letters = it.height }.boardSpot(game).semantics { contentDescription = "Consonnes : " + WordEngine.spoken(consonants) })
             }
             Box(Modifier.padding(top = 18.dp).width(36.dp)) { Divider() }
             AnimatedVisibility(game.usedHint, enter = fadeIn() + slideInVertically { it / 3 }) {
@@ -375,6 +395,9 @@ private fun androidx.compose.foundation.layout.ColumnScope.Board(state: AppViewM
     LaunchedEffect(game.result?.id) { if (game.result?.correct == true) haptics.success() }
 }
 
+/** Where the board's letters are (the celebration completes and bursts the word there), hidden meanwhile. */
+private fun Modifier.boardSpot(game: GameViewModel) = alpha(if (game.bursting) 0f else 1f).onGloballyPositioned { game.boardBounds = it.boundsInRoot() }
+
 @Composable
 private fun AnswerLine(game: GameViewModel) =
     AnswerLine(game.answer, game.mistakeTick, game.result == null, cursor = game.cursor, place = { game.placeCursor(it) })
@@ -443,8 +466,15 @@ fun LetterKeyboard(press: (String) -> Unit, delete: () -> Unit, submit: () -> Un
     val haptics = rememberHaptics()
     val rows = listOf("AZERTYUIOP", "QSDFGHJKLM", "WXCVBN")
     val rowHeight = 56.dp
+    // A tablet or Chromebook with a keyboard attached: typing on it works like the keys on screen.
+    val hardwareKeys = remember { FocusRequester() }
+    LaunchedEffect(Unit) { runCatching { hardwareKeys.requestFocus() } }
+    val keyModifier = Modifier
+        .onKeyEvent { event -> enabled && hardwareKey(event, press, delete, submit, moveCursor) }
+        .focusRequester(hardwareKeys)
+        .focusable()
     // A background, not a Surface: a Surface clips, and the top row's popups go past the edge.
-    Box(Modifier.bleed(9.dp).fillMaxWidth().padding(bottom = 6.dp).background(Palette.surface.copy(alpha = 0.9f), RoundedCornerShape(28.dp))) {
+    Box(keyModifier.bleed(9.dp).fillMaxWidth().padding(bottom = 6.dp).background(Palette.surface.copy(alpha = 0.9f), RoundedCornerShape(28.dp))) {
         BoxWithConstraints(Modifier.padding(horizontal = 3.dp, vertical = 6.dp)) {
             val unit = maxWidth / 10
             Column {
@@ -473,6 +503,25 @@ fun LetterKeyboard(press: (String) -> Unit, delete: () -> Unit, submit: () -> Un
             }
         }
     }
+}
+
+/** Letters (accents dropped), space, ⌫, Entrée and ← → from a hardware keyboard; true when used. */
+private fun hardwareKey(event: KeyEvent, press: (String) -> Unit, delete: () -> Unit, submit: () -> Unit, moveCursor: ((Int) -> Unit)?): Boolean {
+    if (event.type != KeyEventType.KeyDown || event.isCtrlPressed || event.isMetaPressed || event.isAltPressed) return false
+    when (event.key) {
+        HardKey.Backspace -> { delete(); return true }
+        HardKey.Enter, HardKey.NumPadEnter -> { if (event.nativeKeyEvent.repeatCount == 0) submit(); return true }
+        HardKey.Spacebar -> { press(" "); return true }
+        HardKey.DirectionLeft -> return moveCursor?.let { it(-1); true } ?: false
+        HardKey.DirectionRight -> return moveCursor?.let { it(1); true } ?: false
+    }
+    val code = event.utf16CodePoint
+    if (code <= 0) return false
+    val letter = java.text.Normalizer.normalize(String(Character.toChars(code)), java.text.Normalizer.Form.NFD)
+        .replace(Regex("\\p{M}+"), "").uppercase()
+    if (letter.length != 1 || letter[0] !in 'A'..'Z') return false
+    press(letter)
+    return true
 }
 
 /** Widens past the screen's 12 dp margin (padding can't be negative): the keyboard runs edge to edge like the phone's. */

@@ -158,6 +158,8 @@ fun ProfileScreen(state: AppViewModel) {
             Text(highlighted("CONSONNE"), style = Type.wordmark(20))
             Text("Une application créée par Poupoutch", fontSize = 13.sp, fontWeight = FontWeight.Medium, color = Palette.secondary, modifier = Modifier.padding(top = 6.dp))
             Text("Version ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})", fontSize = 12.sp, color = Palette.tertiary)
+            // Credit asked by the licence of the found word's boom (FluidR3 taiko, CC BY 3.0).
+            Text("Sons : FluidR3, Frank Wen (CC BY 3.0)", fontSize = 11.sp, color = Palette.tertiary)
         }
     }
 

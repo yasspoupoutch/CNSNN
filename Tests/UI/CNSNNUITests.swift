@@ -24,32 +24,31 @@ final class CNSNNUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Mot du jour"].waitForExistence(timeout:5))
     }
 
-    /// First launch: no pseudo to type, no box to tick. The player plays as "Joueur…", and accepts the
-    /// community rules only when choosing a pseudo.
-    @MainActor func testFirstLaunchWithAutomaticPseudo() {
+    /// First launch, as in 1.4: the rules of the game, then a pseudo to choose and the community rules
+    /// to accept before playing.
+    @MainActor func testFirstLaunchChoosesPseudo() {
         let app = XCUIApplication()
         app.launchArguments = ["--uitesting"]
         app.launch()
-        let start = app.buttons["C’est parti"]
-        XCTAssertTrue(start.waitForExistence(timeout:5))
+        let next = app.buttons["C’est parti"]
+        XCTAssertTrue(next.waitForExistence(timeout:5))
         XCTAssertTrue(app.buttons["existing-account"].exists)
-        start.tap()
-        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Joueur'")).firstMatch.waitForExistence(timeout:5))
-        // No rules sheet at launch.
-        XCTAssertFalse(app.buttons["rules.accept"].waitForExistence(timeout:2))
-        let choose = app.buttons["home.choose-pseudo"]
-        XCTAssertTrue(choose.waitForExistence(timeout:5))
-        choose.tap()
-        // The rules come first, then the pseudo box.
-        let accept = app.buttons["rules.accept"]
-        XCTAssertTrue(accept.waitForExistence(timeout:5))
-        accept.tap()
-        let alert = app.alerts["Choisir mon pseudo"]
-        XCTAssertTrue(alert.waitForExistence(timeout:5))
-        alert.textFields.firstMatch.typeText("Camille")
-        alert.buttons["Enregistrer"].tap()
-        XCTAssertTrue(app.staticTexts["Camille"].firstMatch.waitForExistence(timeout:5))
+        next.tap()
+        let field = app.textFields["onboarding.pseudo"]
+        XCTAssertTrue(field.waitForExistence(timeout:5))
+        field.tap(); field.typeText("Camille")
+        // The start button waits for the community rules to be accepted.
+        let play = app.buttons["onboarding.start"]
+        XCTAssertFalse(play.isEnabled)
+        app.buttons["accept-rules"].tap()
+        XCTAssertTrue(play.isEnabled)
+        play.tap()
+        XCTAssertTrue(app.buttons["Stats"].waitForExistence(timeout:5))
         XCTAssertFalse(app.buttons["home.choose-pseudo"].exists)
+        // No rules sheet afterwards: they were accepted with the pseudo.
+        XCTAssertFalse(app.buttons["rules.accept"].waitForExistence(timeout:2))
+        app.buttons["Profil"].tap()
+        XCTAssertTrue(app.staticTexts["Camille"].firstMatch.waitForExistence(timeout:5))
     }
 
     /// New install: the ads measurement question once (nothing sent before "Oui"), then the switch in Profil.

@@ -88,6 +88,10 @@ import CNSNNCore
         let rank = try await XCTUnwrapAsync(try await repo.weekRank(bobEntry, day: day))
         XCTAssertEqual(rank.rank, 1)
         XCTAssertEqual(rank.players, 2)
+        // The Classement tile "2e du jour sur 2", like the day's ranking.
+        let aliceDay = try await XCTUnwrapAsync(try await repo.dayRank(uid: alice.uid, day: day))
+        XCTAssertEqual(aliceDay.rank, 2)
+        XCTAssertEqual(aliceDay.players, 2)
 
         // A third player gives up: Alice stays "2e sur 2" like the ranking; the loss only counts among
         // those who tried, and among the players Alice beat.
@@ -107,6 +111,14 @@ import CNSNNCore
         XCTAssertEqual(withLoser.tried, 3)
         XCTAssertEqual(withLoser.beatenPercent, 50)
         XCTAssertNil(withLoser.topPercent, "2e sur 2 is the slower half")
+        // The loser has no place of the day; the finders keep theirs.
+        let carolDay = try await XCTUnwrapAsync(try await repo.dayRank(uid: carol.uid, day: day))
+        XCTAssertNil(carolDay.rank)
+        XCTAssertEqual(carolDay.players, 2)
+        let bobDay = try await XCTUnwrapAsync(try await repo.dayRank(uid: bob.uid, day: day))
+        XCTAssertEqual(bobDay.rank, 1)
+        let nobody = try await repo.dayRank(uid: "nobody", day: day)
+        XCTAssertNil(nobody, "No word played today: no tile value")
     }
 
     func testSecretDailyWordIsCheckedByTheServer() async throws {

@@ -51,12 +51,39 @@ enum CNSNNTheme {
     static let avatarKey = "cnsnn.avatarIndex"
     /// Widest the content gets: on a wide screen (the unfolded iPhone Duo) it stays phone-shaped, centered.
     static let readableWidth: CGFloat = 560
+    /// On an iPad (or any wide window), the column grows: the game fills more of the screen
+    /// without stretching cards and keys across a 13-inch display.
+    static let wideReadableWidth: CGFloat = 680
 }
 
 extension View {
-    /// Caps the width at `CNSNNTheme.readableWidth` and centers it; no effect on a phone.
-    func readableWidth() -> some View {
-        frame(maxWidth: CNSNNTheme.readableWidth).frame(maxWidth: .infinity)
+    /// Caps the width (560 pt, 680 pt in a wide window such as an iPad's) and centers it; no effect on a phone.
+    func readableWidth() -> some View { modifier(ReadableWidth()) }
+}
+
+private struct ReadableWidth: ViewModifier {
+    @Environment(\.horizontalSizeClass) private var sizeClass
+    func body(content: Content) -> some View {
+        content
+            .frame(maxWidth: sizeClass == .regular ? CNSNNTheme.wideReadableWidth : CNSNNTheme.readableWidth)
+            .frame(maxWidth: .infinity)
+    }
+}
+
+/// iPad: below this window size (Stage Manager, side by side) the board and keyboard stop fitting, so
+/// the window cannot be made smaller. iPhone: nothing happens.
+struct MinimumWindowSize: UIViewRepresentable {
+    static let size = CGSize(width: 375, height: 600)
+    func makeUIView(context: Context) -> Probe { Probe() }
+    func updateUIView(_ view: Probe, context: Context) {}
+    final class Probe: UIView {
+        override init(frame: CGRect) { super.init(frame: frame); isUserInteractionEnabled = false; isAccessibilityElement = false }
+        required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
+        override func didMoveToWindow() {
+            super.didMoveToWindow()
+            guard UIDevice.current.userInterfaceIdiom == .pad, let scene = window?.windowScene else { return }
+            scene.sizeRestrictions?.minimumSize = MinimumWindowSize.size
+        }
     }
 }
 
@@ -137,6 +164,40 @@ extension View {
         guard let player = try? AVAudioPlayer(contentsOf: url) else { return }
         player.play()
         Self.player = player
+    }
+}
+
+/// The found word's sound (App/Resources/word-found1…8.m4a, the same files as Android's res/raw/word_found1…8):
+/// Mixkit's "Christmas reveal tones" in one version per number of vowels to land (fewer notes for fewer vowels,
+/// lower notes added before for more), with a soft boom (FluidR3 taiko, CC BY 3.0) where the word bursts. The
+/// animation follows the sound: each vowel lands on its note (`landings`), the word bursts on the boom (`boom`).
+/// Soft on purpose. Ambient: silent with the ring/silent switch, mixed with music.
+@MainActor enum WordSound {
+    /// When each note plays in sound n (n vowels, 1…8), from the start of its file.
+    nonisolated static let landings: [[Double]] = [[0.03], [0.03, 0.274], [0.03, 0.157, 0.401], [0.03, 0.113, 0.24, 0.484],
+                                                   [0.03, 0.14, 0.223, 0.35, 0.594], [0.03, 0.14, 0.25, 0.333, 0.46, 0.704],
+                                                   [0.03, 0.14, 0.25, 0.36, 0.443, 0.57, 0.814], [0.03, 0.14, 0.25, 0.36, 0.47, 0.553, 0.68, 0.924]]
+    /// From the last note to the boom.
+    nonisolated static let boom = 0.15
+    nonisolated static func version(_ vowels: Int) -> Int { min(max(vowels, 1), landings.count) }
+    private static var players: [Int: AVAudioPlayer] = [:]
+    /// Loads the 8 sounds once, when a game opens: playing one then starts at once (loading it at the
+    /// moment the word is found made the animation skip its first images).
+    static func warm() {
+        guard players.isEmpty else { return }
+        for n in 1...landings.count {
+            guard let url = Bundle.main.url(forResource: "word-found\(n)", withExtension: "m4a"),
+                  let player = try? AVAudioPlayer(contentsOf: url) else { continue }
+            player.prepareToPlay()
+            players[n] = player
+        }
+    }
+    static func play(vowels: Int) {
+        warm()
+        guard let player = players[version(vowels)] else { return }
+        try? AVAudioSession.sharedInstance().setCategory(.ambient, options: .mixWithOthers)
+        player.currentTime = 0
+        player.play()
     }
 }
 
