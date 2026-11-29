@@ -593,7 +593,8 @@ private struct NewRecordReveal: View {
 
 struct VowelRain: View {
     private struct Drop { let letter: String, x: Double, size: Double, delay: Double, duration: Double, turn: Double }
-    private let drops: [Drop] = (0..<46).map { index in
+    /// Drawn once: kept in @State, so the screen redrawing (the results opening) never moves them mid-fall.
+    @State private var drops: [Drop] = (0..<46).map { index in
         Drop(letter: String(Array("AEIOU")[index % 5]), x: .random(in: 0...1), size: .random(in: 18...52),
              delay: .random(in: 0...0.9), duration: .random(in: 2.2...3.8), turn: .random(in: -270...270))
     }
@@ -609,9 +610,13 @@ struct VowelRain: View {
                     var inner = context
                     inner.translateBy(x: drop.x * size.width, y: y)
                     inner.rotate(by: .degrees(drop.turn * p))
+                    inner.scaleBy(x: drop.size / 52, y: drop.size / 52)
                     inner.opacity = 1 - 0.1 * p
-                    inner.draw(Text(drop.letter).font(Typo.serif(drop.size)).foregroundStyle(Palette.accent), at: .zero)
+                    if let letter = context.resolveSymbol(id: drop.letter) { inner.draw(letter, at: .zero) }
                 }
+            } symbols: {
+                // Each vowel laid out once, not 46 texts every frame.
+                ForEach(["A", "E", "I", "O", "U"], id: \.self) { Text($0).font(Typo.serif(52)).foregroundStyle(Palette.accent).tag($0) }
             }
         }
         .allowsHitTesting(false)

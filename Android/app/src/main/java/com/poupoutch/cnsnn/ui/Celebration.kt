@@ -180,7 +180,8 @@ private class Morph(val letters: List<Char>, from: String, measured: List<Float>
  * iPhone's WordCelebration. `from` is what the board showed, `origin` where (root coordinates).
  */
 @Composable
-fun WordCelebration(word: String, from: String, origin: androidx.compose.ui.geometry.Rect?, showsRank: Boolean, standing: () -> DailyStanding?, showSheet: () -> Unit, ended: () -> Unit) {
+fun WordCelebration(word: String, from: String, origin: androidx.compose.ui.geometry.Rect?, showsRank: Boolean, standing: () -> DailyStanding?, showSheet: () -> Unit,
+                    started: () -> Unit = {}, ended: () -> Unit) {
     val haptics = rememberHaptics()
     val context = androidx.compose.ui.platform.LocalContext.current
     val measurer = rememberTextMeasurer()
@@ -211,6 +212,8 @@ fun WordCelebration(word: String, from: String, origin: androidx.compose.ui.geom
     LaunchedEffect(ready) {
         if (!ready) return@LaunchedEffect
         val start = withFrameNanos { it }
+        // The word is drawn here now: the board's own letters may leave.
+        started()
         while (t < morph.duration) { t = (withFrameNanos { it } - start) / 1e9f }
     }
     LaunchedEffect(ready) {

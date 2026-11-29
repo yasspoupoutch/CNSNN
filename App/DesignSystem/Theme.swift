@@ -180,13 +180,24 @@ extension View {
     /// From the last note to the boom.
     nonisolated static let boom = 0.15
     nonisolated static func version(_ vowels: Int) -> Int { min(max(vowels, 1), landings.count) }
-    private static var player: AVAudioPlayer?
+    private static var players: [Int: AVAudioPlayer] = [:]
+    /// Loads the 8 sounds once, when a game opens: playing one then starts at once (loading it at the
+    /// moment the word is found made the animation skip its first images).
+    static func warm() {
+        guard players.isEmpty else { return }
+        for n in 1...landings.count {
+            guard let url = Bundle.main.url(forResource: "word-found\(n)", withExtension: "m4a"),
+                  let player = try? AVAudioPlayer(contentsOf: url) else { continue }
+            player.prepareToPlay()
+            players[n] = player
+        }
+    }
     static func play(vowels: Int) {
-        guard let url = Bundle.main.url(forResource: "word-found\(version(vowels))", withExtension: "m4a") else { return }
+        warm()
+        guard let player = players[version(vowels)] else { return }
         try? AVAudioSession.sharedInstance().setCategory(.ambient, options: .mixWithOthers)
-        guard let player = try? AVAudioPlayer(contentsOf: url) else { return }
+        player.currentTime = 0
         player.play()
-        Self.player = player
     }
 }
 

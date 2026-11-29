@@ -48,6 +48,7 @@ import CNSNNCore
     private var local: any ProgressRepository
     private var savingAllowed = true
     private var cloudSave: Task<Void, Never>?
+    private var glanceLater: Task<Void, Never>?
     init(local: any ProgressRepository = LocalRepository()) {
         if RuntimeFlags.isTesting { self.local = MemoryRepository() } else { self.local = local }
         do { progress = try self.local.load() } catch { savingAllowed = false; self.error = "La sauvegarde locale est illisible. Elle n’a pas été écrasée." }
@@ -62,7 +63,13 @@ import CNSNNCore
         guard savingAllowed else { return }
         do { try local.save(progress) } catch { self.error = "La progression n’a pas pu être enregistrée. Réessayez avant de quitter." }
         scheduleCloudSave()
-        refreshGlance()
+        // The widget and the reminders a moment later: a found word's animation starts at the same instant.
+        glanceLater?.cancel()
+        glanceLater = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(3))
+            guard !Task.isCancelled else { return }
+            self?.refreshGlance()
+        }
     }
     /// Home screen widget and daily reminders.
     func refreshGlance(force: Bool = false) {
