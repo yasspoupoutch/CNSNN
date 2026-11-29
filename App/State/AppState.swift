@@ -723,8 +723,14 @@ import CNSNNCore
         guard countsUsage, let cloud, !isServerFull else { return }
         let counts = usage.take(oldest: DailySchedule.key(Date().addingTimeInterval(-3 * 86_400)), signedIn: uid != nil)
         guard !counts.isEmpty else { return }
-        cloud.addUsage(counts)
         saveUsage()
+        // Sent as the app leaves the screen: without asking iOS for a few seconds, the write often waits
+        // on the iPhone until the next launch, and the counts of a past day arrive days later.
+        let background = UIApplication.shared.beginBackgroundTask(withName: "usage", expirationHandler: nil)
+        Task {
+            await cloud.addUsage(counts)
+            UIApplication.shared.endBackgroundTask(background)
+        }
     }
     private func saveUsage() { UserDefaults.standard.set(try? JSONEncoder().encode(usage), forKey: Self.usageKey) }
 

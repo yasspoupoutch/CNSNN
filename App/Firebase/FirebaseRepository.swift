@@ -643,9 +643,10 @@ enum DailyGuesses {
 
     /// Adds this phone's anonymous counts to the days' totals (`stats/{day}`, see Core/Usage.swift).
     /// Firestore keeps the write on the phone until it reaches the server: nothing is lost offline.
-    func addUsage(_ counts: [String: [String: Int]]) {
+    /// Returns once the server has the counts (or the write failed: it then waits in Firestore's local queue).
+    func addUsage(_ counts: [String: [String: Int]]) async {
         for (day, fields) in counts {
-            db.collection("stats").document(day).setData(fields.mapValues { FieldValue.increment(Int64($0)) }, merge: true)
+            try? await db.collection("stats").document(day).setData(fields.mapValues { FieldValue.increment(Int64($0)) }, merge: true)
         }
     }
     /// The counts of the days from `day` on, most recent first (admins only: one read per day).
