@@ -24,78 +24,31 @@ final class CNSNNUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Mot du jour"].waitForExistence(timeout:5))
     }
 
-    /// First launch: no pseudo to type, no box to tick. The player plays as "Joueur…", and accepts the
-    /// community rules only when choosing a pseudo.
-    @MainActor func testFirstLaunchWithAutomaticPseudo() {
+    /// First launch, as in 1.4: the rules of the game, then a pseudo to choose and the community rules
+    /// to accept before playing.
+    @MainActor func testFirstLaunchChoosesPseudo() {
         let app = XCUIApplication()
         app.launchArguments = ["--uitesting"]
         app.launch()
-        let start = app.buttons["C’est parti"]
-        XCTAssertTrue(start.waitForExistence(timeout:5))
+        let next = app.buttons["C’est parti"]
+        XCTAssertTrue(next.waitForExistence(timeout:5))
         XCTAssertTrue(app.buttons["existing-account"].exists)
-        start.tap()
-        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Joueur'")).firstMatch.waitForExistence(timeout:5))
-        // No rules sheet at launch.
-        XCTAssertFalse(app.buttons["rules.accept"].waitForExistence(timeout:2))
-        let choose = app.buttons["home.choose-pseudo"]
-        XCTAssertTrue(choose.waitForExistence(timeout:5))
-        choose.tap()
-        // The rules come first, then the pseudo box.
-        let accept = app.buttons["rules.accept"]
-        XCTAssertTrue(accept.waitForExistence(timeout:5))
-        accept.tap()
-        let alert = app.alerts["Choisir mon pseudo"]
-        XCTAssertTrue(alert.waitForExistence(timeout:5))
-        alert.textFields.firstMatch.typeText("Camille")
-        alert.buttons["Enregistrer"].tap()
-        XCTAssertTrue(app.staticTexts["Camille"].firstMatch.waitForExistence(timeout:5))
+        next.tap()
+        let field = app.textFields["onboarding.pseudo"]
+        XCTAssertTrue(field.waitForExistence(timeout:5))
+        field.tap(); field.typeText("Camille")
+        // The start button waits for the community rules to be accepted.
+        let play = app.buttons["onboarding.start"]
+        XCTAssertFalse(play.isEnabled)
+        app.buttons["accept-rules"].tap()
+        XCTAssertTrue(play.isEnabled)
+        play.tap()
+        XCTAssertTrue(app.buttons["Stats"].waitForExistence(timeout:5))
         XCTAssertFalse(app.buttons["home.choose-pseudo"].exists)
-    }
-
-    /// Back from a first game (a Double sens with no pair found), the automatic pseudo is offered once:
-    /// keeping it needs nothing; changing it asks to accept the community rules first.
-    @MainActor func testPseudoOfferedAfterFirstGame() {
-        let app = XCUIApplication()
-        app.launchArguments = ["--uitesting", "--mode-seed=42"]
-        app.launch()
-        let start = app.buttons["C’est parti"]
-        XCTAssertTrue(start.waitForExistence(timeout: 5))
-        start.tap()
-        let duo = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Double sens.")).firstMatch
-        XCTAssertTrue(duo.waitForExistence(timeout: 5))
-        XCTAssertFalse(app.staticTexts["Votre pseudo"].exists, "Nothing asked before a first game")
-        duo.tap()
-        for round in 1...5 {
-            let skipRound = app.buttons["Passer la manche et voir les mots"]
-            XCTAssertTrue(skipRound.waitForExistence(timeout: 5))
-            skipRound.tap()
-            let go = app.buttons[round == 5 ? "Voir le résultat" : "Manche suivante"]
-            XCTAssertTrue(go.waitForExistence(timeout: 5))
-            go.tap()
-        }
-        XCTAssertTrue(app.staticTexts["Partie terminée"].waitForExistence(timeout: 5))
-        // Right over the result, not back on the home page.
-        XCTAssertTrue(app.staticTexts["Votre pseudo"].waitForExistence(timeout: 5))
-        let save = app.buttons["pseudo-offer.save"]
-        XCTAssertEqual(save.label, "Garder ce pseudo")
-        XCTAssertFalse(app.buttons["pseudo-offer.accept"].exists, "No box to tick while the pseudo is kept")
-        let field = app.textFields["pseudo-offer.field"]
-        field.tap()
-        field.press(forDuration: 1.2)
-        if app.menuItems["Select All"].waitForExistence(timeout: 2) { app.menuItems["Select All"].tap() }
-        else if app.menuItems["Tout sélectionner"].exists { app.menuItems["Tout sélectionner"].tap() }
-        field.typeText(XCUIKeyboardKey.delete.rawValue)
-        field.typeText("Camille")
-        XCTAssertTrue(app.buttons["pseudo-offer.accept"].waitForExistence(timeout: 3), "Changing the pseudo asks to accept the rules")
-        XCTAssertFalse(save.isEnabled)
-        app.buttons["pseudo-offer.accept"].tap()
-        XCTAssertEqual(save.label, "Enregistrer")
-        save.tap()
-        XCTAssertFalse(app.staticTexts["Votre pseudo"].waitForExistence(timeout: 3))
-        let home = app.buttons["Accueil"]
-        XCTAssertTrue(home.waitForExistence(timeout: 5))
-        home.tap()
-        XCTAssertTrue(app.staticTexts["Camille"].firstMatch.waitForExistence(timeout: 5))
+        // No rules sheet afterwards: they were accepted with the pseudo.
+        XCTAssertFalse(app.buttons["rules.accept"].waitForExistence(timeout:2))
+        app.buttons["Profil"].tap()
+        XCTAssertTrue(app.staticTexts["Camille"].firstMatch.waitForExistence(timeout:5))
     }
 
     /// New install: the ads measurement question once (nothing sent before "Oui"), then the switch in Profil.

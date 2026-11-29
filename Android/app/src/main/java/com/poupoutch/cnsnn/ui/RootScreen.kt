@@ -91,6 +91,7 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
@@ -113,8 +114,6 @@ import com.poupoutch.cnsnn.core.Difficulty
 import com.poupoutch.cnsnn.core.GameMode
 import com.poupoutch.cnsnn.core.PlayMode
 import com.poupoutch.cnsnn.core.Site
-import com.poupoutch.cnsnn.core.pseudoOfferDue
-import androidx.compose.ui.platform.testTag
 import com.poupoutch.cnsnn.reminders.Reminders
 import com.poupoutch.cnsnn.state.AppViewModel
 import kotlinx.coroutines.delay
@@ -287,98 +286,8 @@ private fun MainShell(state: AppViewModel, play: (GameMode, Category?, Difficult
             TutorialOverlay(targets, play = { tutorial = false; playTutorial() }, skip = { state.local.tutorialSeen = true; tutorial = false })
         }
     }
-    // The pseudo was just offered on the game's result: the reminder waits for a later return (one question at a time).
-    val pseudoThisVisit = rememberSaveable { state.pseudoJustOffered.also { state.pseudoJustOffered = false } }
-    ReminderOffer(state, paused = pseudoThisVisit)
+    ReminderOffer(state)
     ReviewOffer(state)
-}
-
-/**
- * On the result of a first word (Mot du jour, Classique: found, missed or shown) or of a first game
- * (Sprint, Survie, Double sens), right over it: the automatic pseudo ("Joueur4821"), offered once.
- * `ready`: the result is on screen (after the found word's celebration or the Sprint record).
- */
-@Composable
-fun PseudoOfferOnResult(state: AppViewModel, ready: Boolean) {
-    var showing by rememberSaveable { mutableStateOf(false) }
-    val due = ready && state.progress.pseudoOfferDue(state.local.pseudoOffered)
-    LaunchedEffect(due) {
-        if (!due) return@LaunchedEffect
-        delay(900)
-        state.local.pseudoOffered = true
-        state.pseudoJustOffered = true
-        showing = true
-    }
-    if (showing) PseudoOffer(state) { showing = false }
-}
-
-/**
- * The automatic pseudo, ready to change. Changing it asks to accept the community rules (the pseudo is
- * seen by other players); "Plus tard" keeps "Joueur4821", still changeable in Profil.
- */
-@Composable
-private fun PseudoOffer(state: AppViewModel, close: () -> Unit) {
-    var name by rememberSaveable { mutableStateOf(state.progress.username) }
-    var accepted by rememberSaveable { mutableStateOf(false) }
-    var saving by remember { mutableStateOf(false) }
-    var problem by remember { mutableStateOf<String?>(null) }
-    val scope = rememberCoroutineScope()
-    val haptics = rememberHaptics()
-    val links = LocalUriHandler.current
-    val trimmed = name.trim()
-    val changed = trimmed != state.progress.username
-    val rulesOk = accepted || CommunityRules.accepted(state.progress)
-    val canSave = !saving && (!changed || (trimmed.length in 2..20 && rulesOk))
-    fun save() {
-        if (!changed) { close(); return }
-        if (!canSave) return
-        saving = true; problem = null
-        scope.launch {
-            if (!CommunityRules.accepted(state.progress)) state.acceptRules()
-            val failure = state.renaming(trimmed)
-            saving = false
-            // A refused or taken pseudo: said here, the window stays to try another one.
-            if (failure == null) { haptics.success(); close() } else problem = failure
-        }
-    }
-    AlertDialog(onDismissRequest = close,
-        title = { Text("Votre pseudo") },
-        text = {
-            Column {
-                Text("Les autres joueurs vous voient sous ce nom dans les classements et les duels. Vous pouvez le garder ou le changer.",
-                    fontSize = 14.sp, color = Palette.secondary)
-                OutlinedTextField(name, { name = it.take(20); problem = null }, Modifier.fillMaxWidth().padding(top = 14.dp).testTag("pseudo-offer.field"),
-                    label = { Text("Pseudo") }, singleLine = true,
-                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.None, autoCorrectEnabled = false, imeAction = ImeAction.Done),
-                    keyboardActions = KeyboardActions(onDone = { save() }))
-                problem?.let { Text(it, fontSize = 13.sp, color = Palette.red, modifier = Modifier.padding(top = 6.dp)) }
-                if (changed && !CommunityRules.accepted(state.progress)) {
-                    val linkStyle = TextLinkStyles(SpanStyle(color = Palette.foreground, textDecoration = TextDecoration.Underline))
-                    fun link(url: String) = LinkAnnotation.Url(url, linkStyle) { runCatching { links.openUri(url) } }
-                    Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Box(Modifier.size(48.dp).clip(CircleShape).toggleable(accepted, role = Role.Checkbox) { haptics.selection(); accepted = it }
-                            .semantics { contentDescription = "J’accepte les règles de la communauté et la politique de confidentialité" },
-                            contentAlignment = Alignment.Center) {
-                            Checkbox(accepted, onCheckedChange = null,
-                                colors = CheckboxDefaults.colors(checkedColor = Palette.accent, checkmarkColor = Palette.onAccent, uncheckedColor = Palette.tertiary))
-                        }
-                        Text(buildAnnotatedString {
-                            append("J’accepte les ")
-                            withLink(link(Site.RULES)) { append("règles de la communauté") }
-                            append(" et la ")
-                            withLink(link(Site.PRIVACY)) { append("politique de confidentialité") }
-                            append(".")
-                        }, fontSize = 13.sp, color = Palette.secondary, modifier = Modifier.padding(start = 4.dp))
-                    }
-                }
-            }
-        },
-        confirmButton = {
-            TextButton({ save() }, enabled = canSave, modifier = Modifier.testTag("pseudo-offer.save")) {
-                Text(if (saving) "Un instant…" else if (changed) "Enregistrer" else "Garder ce pseudo")
-            }
-        },
-        dismissButton = { TextButton(close) { Text("Plus tard") } })
 }
 
 /**
@@ -387,14 +296,14 @@ private fun PseudoOffer(state: AppViewModel, close: () -> Unit) {
  * Accepted or not, it is never asked again; it stays in Profil.
  */
 @Composable
-private fun ReminderOffer(state: AppViewModel, paused: Boolean = false) {
+private fun ReminderOffer(state: AppViewModel) {
     val context = LocalContext.current
     // Kept across rotation and process death: the question is asked only once.
     var asking by rememberSaveable { mutableStateOf(false) }
     fun turnOn() { state.local.reminderMinutes = Reminders.DEFAULT_MINUTES; state.local.remindersEnabled = true; state.refreshGlance(force = true) }
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted -> if (granted) turnOn() }
-    LaunchedEffect(state.reminderPending, paused) {
-        if (!state.reminderPending || paused) return@LaunchedEffect
+    LaunchedEffect(state.reminderPending) {
+        if (!state.reminderPending) return@LaunchedEffect
         delay(800)
         // Cleared only now: clearing the key before the pause cancelled this effect at once, so the
         // offer never showed (and was marked as made). Leaving the home page during the pause keeps it pending.
@@ -416,11 +325,21 @@ private fun ReminderOffer(state: AppViewModel, paused: Boolean = false) {
 
 @Composable
 private fun OnboardingScreen(state: AppViewModel) {
-    // One screen, no question: the rules of the game, then straight in under an automatic pseudo
-    // ("Joueur4821"), changed in Profil whenever the player likes.
+    // Two pages, as in 1.4: the rules of the game, then the pseudo with the community rules to accept.
+    // Interface tests that set a pseudo (AppViewModel.testPseudo) go straight in.
     val haptics = rememberHaptics()
     var signingIn by rememberSaveable { mutableStateOf(false) }
-    Welcome(state.isBusy, start = { if (!state.isBusy) { haptics.success(); state.start() } }, existing = { signingIn = true })
+    var step by rememberSaveable { mutableStateOf(0) }
+    AnimatedContent(step, transitionSpec = {
+        if (targetState > initialState) (slideInHorizontally { it } + fadeIn()) togetherWith (slideOutHorizontally { -it } + fadeOut())
+        else (slideInHorizontally { -it } + fadeIn()) togetherWith (slideOutHorizontally { it } + fadeOut())
+    }, label = "onboarding") { page ->
+        if (page == 0) Welcome(state.isBusy, start = {
+            if (state.isBusy) return@Welcome
+            if (AppViewModel.testPseudo != null) { haptics.success(); state.start() } else { haptics.selection(); step = 1 }
+        }, existing = { signingIn = true })
+        else Pseudo(state) { step = 0 }
+    }
     if (signingIn) SignInDialog(state) { signingIn = false }
     // New players only, once: may the app tell Meta that its ads brought a player? (ads/AdMeasurement.kt)
     val context = LocalContext.current
@@ -467,6 +386,82 @@ private fun Welcome(busy: Boolean, start: () -> Unit, existing: () -> Unit) {
                 Text("J’ai déjà un compte", fontWeight = FontWeight.SemiBold)
             }
         }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun Pseudo(state: AppViewModel, back: () -> Unit) {
+    var name by rememberSaveable { mutableStateOf("") }
+    var accepted by rememberSaveable { mutableStateOf(false) }
+    var signingIn by rememberSaveable { mutableStateOf(false) }
+    val trimmed = name.trim()
+    val valid = trimmed.length in 2..20
+    val haptics = rememberHaptics()
+    val links = LocalUriHandler.current
+    val start = { if (valid && accepted && !state.isBusy) { haptics.success(); state.start(trimmed) } }
+    // On a small phone with the keyboard up (Galaxy S9), everything that matters stays on screen without
+    // scrolling: the box to tick and the button are pinned at the bottom, and the avatar steps aside while typing.
+    val typing = WindowInsets.isImeVisible
+    val short = LocalConfiguration.current.screenHeightDp < 760
+    Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().imePadding().padding(horizontal = 26.dp)) {
+        Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
+            IconButton(back, Modifier.padding(top = 6.dp)) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Retour") }
+            Text("Choisissez un pseudo", style = MaterialTheme.typography.headlineLarge, modifier = Modifier.padding(top = if (short) 10.dp else 16.dp))
+            AnimatedVisibility(!typing) {
+                Column {
+                    Text("Pas d’inscription, pas d’email. Juste un nom pour jouer.", color = Palette.secondary, modifier = Modifier.padding(top = 8.dp))
+                    Avatar(trimmed.ifEmpty { "?" }, state.avatar, if (short) 92.dp else 104.dp,
+                        Modifier.align(Alignment.CenterHorizontally).padding(top = if (short) 22.dp else 34.dp))
+                    AvatarPicker(state.avatar, state::chooseAvatar, Modifier.align(Alignment.CenterHorizontally).padding(top = if (short) 14.dp else 20.dp))
+                }
+            }
+            OutlinedTextField(name, { name = it.take(20) }, Modifier.fillMaxWidth().padding(top = if (typing || short) 18.dp else 30.dp),
+                placeholder = { Text("ex. voyelle_hunter") }, singleLine = true, shape = RoundedCornerShape(20.dp),
+                label = { Text("Pseudo") }, supportingText = {
+                    when {
+                        trimmed.isEmpty() -> Text("Entre 2 et 20 caractères")
+                        valid -> Text("✓ Parfait", color = Palette.mint)
+                        else -> Text("Entre 2 et 20 caractères")
+                    }
+                },
+                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.None, autoCorrectEnabled = false, imeAction = ImeAction.Go),
+                keyboardActions = KeyboardActions(onGo = { start() }),
+                colors = TextFieldDefaults.colors(focusedContainerColor = Palette.fill1, unfocusedContainerColor = Palette.fill1))
+        }
+        Column(Modifier.padding(top = 8.dp, bottom = 12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            Acceptance(accepted, links) { haptics.selection(); accepted = it }
+            PrimaryButton(if (state.isBusy) "Un instant…" else "Jouer", Modifier.padding(top = 10.dp).testTag("onboarding.start"), enabled = valid && accepted && !state.isBusy, onClick = start)
+            AnimatedVisibility(!typing) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text("Modifiable à tout moment depuis votre profil.", style = MaterialTheme.typography.bodySmall, color = Palette.tertiary,
+                        modifier = Modifier.padding(top = 12.dp))
+                    TextButton({ signingIn = true }, Modifier.padding(top = 4.dp)) { Text("J’ai déjà un compte", fontWeight = FontWeight.SemiBold) }
+                }
+            }
+        }
+    }
+    if (signingIn) SignInDialog(state) { signingIn = false }
+}
+
+@Composable
+private fun Acceptance(accepted: Boolean, links: androidx.compose.ui.platform.UriHandler, toggle: (Boolean) -> Unit) {
+    val linkStyle = TextLinkStyles(SpanStyle(color = Palette.foreground, textDecoration = TextDecoration.Underline))
+    fun link(url: String) = LinkAnnotation.Url(url, linkStyle) { runCatching { links.openUri(url) } }
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(48.dp).clip(CircleShape).toggleable(accepted, role = Role.Checkbox, onValueChange = toggle)
+            .semantics { contentDescription = "J’accepte les règles de la communauté et la politique de confidentialité" },
+            contentAlignment = Alignment.Center) {
+            Checkbox(accepted, onCheckedChange = null,
+                colors = CheckboxDefaults.colors(checkedColor = Palette.accent, checkmarkColor = Palette.onAccent, uncheckedColor = Palette.tertiary))
+        }
+        Text(buildAnnotatedString {
+            append("J’accepte les ")
+            withLink(link(Site.RULES)) { append("règles de la communauté") }
+            append(" et la ")
+            withLink(link(Site.PRIVACY)) { append("politique de confidentialité") }
+            append(".")
+        }, fontSize = 14.sp, color = Palette.secondary, modifier = Modifier.padding(start = 4.dp))
     }
 }
 
