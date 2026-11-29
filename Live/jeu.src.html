@@ -144,8 +144,9 @@ body.control #panel { position: static; margin: 24px auto; width: min(420px, cal
   <div class="band-box">
     <h4>Mode S9 : tu joues, le bandeau compte les points</h4>
     <button class="main" id="openBand">Ouvrir le bandeau classement</button>
-    <label for="answer">Mot à trouver (tape-le quand tu commences un mot sur le S9)</label>
+    <label for="answer">Quand le mot est trouvé sur le S9, tape-le ici puis Entrée</label>
     <input id="answer" placeholder="ex. papillon puis Entrée" autocomplete="off">
+    <button id="newWord">Nouveau mot (oublier les commentaires d'avant)</button>
     <small id="answerOk"></small>
     <label class="chk"><input type="checkbox" id="bandVoice"> Voix pour dire « Bravo … ! »</label>
   </div>
@@ -266,6 +267,7 @@ function points(el) { const d = dur(); return el < d * .5 ? 30 : el < d * .78 ? 
 
 function onComment(c) {
   if (!demo.on && c.source === 'demo') return;
+  if (BAND) { if (c.comment) bandBuf.push({ t: Date.now(), c }); return; }
   if (phase !== 'play' || !current || !c.comment) return;
   if (!isAnswer(c.comment, current.word)) return;
   const el = (Date.now() - t0) / 1000;
@@ -316,11 +318,20 @@ function bandWin(w) {
   renderBoard(w.id);
   if (store.get('bandVoice', true)) say(`Bravo ${spokenName(w.name)} !`, { interrupt: true });
 }
+// Yasin tape le mot une fois trouvé ou révélé dans l'appli : on cherche qui l'avait écrit en premier depuis le mot d'avant.
+let bandBuf = [], bandStart = Date.now();
 function bandAnswer(word) {
-  current = { word: word.trim() }; phase = 'play'; t0 = Date.now(); roundNo++;
-  $('win').className = 'glass';
-  $('ask').textContent = 'ÉCRIS LE MOT EN COMMENTAIRE · 1ᵉʳ QUI TROUVE GAGNE';
-  if (demo.on) demo.round();
+  current = { word: word.trim() }; roundNo++;
+  const hit = bandBuf.find(x => isAnswer(x.c.comment, current.word));
+  if (hit) {
+    const el = (hit.t - bandStart) / 1000, u = hit.c.user || {};
+    bandWin({ id: u.uniqueId || u.nickname || 'anonyme', name: cleanName(u), el, pts: points(el) });
+  } else {
+    $('win').className = 'glass on nobody'; setAvatar('?', '');
+    $('winName').textContent = 'Personne cette fois !'; $('winSub').textContent = `C'était ${current.word.toUpperCase()}`; $('winPts').textContent = '';
+  }
+  bandBuf = []; bandStart = Date.now();
+  return !!hit;
 }
 
 function recap() {
@@ -451,6 +462,7 @@ if (SCREEN) {
     if (m.cmd === 'reset') doReset();
     if (m.cmd === 'fit' && !BAND) fit916();
     if (m.cmd === 'answer' && BAND) bandAnswer(m.v);
+    if (m.cmd === 'newWord' && BAND) { bandBuf = []; bandStart = Date.now(); $('win').className = 'glass'; }
     if (m.cmd === 'bandVoice') store.set('bandVoice', m.v);
   };
   renderBoard(); status(); openWs();
@@ -473,7 +485,8 @@ if (SCREEN) {
   $('fit').onclick = () => post({ cmd: 'fit' });
   $('open').onclick = openScreen;
   $('openBand').onclick = () => { const win = window.open('/?bandeau', 'cnsnnBandeau', 'popup=yes,width=720,height=470,left=0,top=0'); if (!win) $('status').insertAdjacentHTML('beforeend', '<br><b class="ko">Autorise les fenêtres pop-up pour localhost.</b>'); };
-  $('answer').onkeydown = e => { if (e.key === 'Enter' && e.target.value.trim()) { post({ cmd: 'answer', v: e.target.value }); $('answerOk').textContent = `✓ « ${e.target.value.trim()} » : le premier qui l'écrit gagne`; e.target.value = ''; } };
+  $('answer').onkeydown = e => { if (e.key === 'Enter' && e.target.value.trim()) { post({ cmd: 'answer', v: e.target.value }); $('answerOk').textContent = `✓ « ${e.target.value.trim()} » envoyé. Le chrono du mot suivant démarre.`; e.target.value = ''; } };
+  $('newWord').onclick = () => { post({ cmd: 'newWord' }); $('answerOk').textContent = '✓ Nouveau mot : les commentaires comptent à partir de maintenant.'; };
   $('bandVoice').checked = store.get('bandVoice', true);
   $('bandVoice').onchange = e => { store.set('bandVoice', e.target.checked); post({ cmd: 'bandVoice', v: e.target.checked }); };
   if (CH) CH.onmessage = ({ data: m }) => {
