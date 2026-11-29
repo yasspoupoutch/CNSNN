@@ -98,6 +98,16 @@ html, body { margin: 0; height: 100%; background: #06070c; overflow: hidden; col
 #start div { padding: 26px 40px; border-radius: 999px; background: linear-gradient(var(--gold-top), var(--gold-bot)); color: #1a1406; font-weight: 800; font-size: 22px; }
 #start[hidden] { display: none; }
 body.screen #panel { display: none; }
+body.band #stage { height: 640px; }
+body.band .blob, body.band .top, body.band #round, body.band #word, body.band .rule, body.band #hint, body.band #extra,
+body.band .timer, body.band #secs, body.band #feed { display: none; }
+body.band #ask { top: 28px; font-size: 30px; white-space: nowrap; }
+body.band #win { top: 86px; }
+body.band #board { top: 262px; right: 80px; padding-top: 20px; }
+body.band #demoTag { bottom: auto; top: 0; left: 20px; font-size: 20px; }
+.band-box { margin-top: 14px; padding: 12px; border-radius: 14px; border: 1px solid rgba(255,198,90,.35); }
+.band-box h4 { color: var(--gold); }
+#panel label.chk { display: flex; gap: 8px; align-items: center; } #panel label.chk input { width: auto; }
 body.screen { background: linear-gradient(90deg, #1b1840, #06070c 50%, #04262b); }
 body.control { overflow: auto; background: #121426; }
 body.control #stage, body.control #start { display: none; }
@@ -130,7 +140,15 @@ body.control #panel { position: static; margin: 24px auto; width: min(420px, cal
 <div id="panel">
   <h4>CNSNN Live · réglages</h4>
   <div class="st" id="status">Connexion…</div>
-  <button class="main" id="open">Ouvrir l'écran du jeu</button>
+  <button class="main" id="open">Ouvrir l'écran du jeu automatique</button>
+  <div class="band-box">
+    <h4>Mode S9 : tu joues, le bandeau compte les points</h4>
+    <button class="main" id="openBand">Ouvrir le bandeau classement</button>
+    <label for="answer">Mot à trouver (tape-le quand tu commences un mot sur le S9)</label>
+    <input id="answer" placeholder="ex. papillon puis Entrée" autocomplete="off">
+    <small id="answerOk"></small>
+    <label class="chk"><input type="checkbox" id="bandVoice"> Voix pour dire « Bravo … ! »</label>
+  </div>
   <label for="user">Ton compte TikTok</label>
   <input id="user" value="jeucnsnn" autocomplete="off">
   <button class="main" id="connect">Lire les commentaires de mon live</button>
@@ -255,6 +273,7 @@ function onComment(c) {
 }
 
 function endRound(w) {
+  if (BAND) return bandWin(w);
   phase = 'done'; clearInterval(tick); $('secs').textContent = '';
   $('word').textContent = current.word.toUpperCase(); fit();
   $('ask').style.visibility = 'hidden';
@@ -282,6 +301,26 @@ function endRound(w) {
   if (roundNo % 8 === 0 && sorted().length) { pause = 12000; setTimeout(recap, 3500); }
   else if (roundNo % 5 === 0) setTimeout(() => say('Si tu viens d\'arriver : écris le mot en commentaire, le premier qui trouve gagne des points.'), 3500);
   nextTimer = setTimeout(newRound, pause);
+}
+
+// ---- Bandeau (mode S9) : Yasin joue sur son téléphone, tape la réponse sur le PC, le bandeau donne les points au premier qui trouve.
+function bandWin(w) {
+  phase = 'done';
+  if (!w) return;
+  const s = scores[w.id] || { name: w.name, pts: 0 };
+  s.name = w.name; s.pts += w.pts; scores[w.id] = s; store.set('scores', scores);
+  $('win').className = 'glass on'; setAvatar(w.name, '');
+  $('winName').textContent = `Bravo ${w.name} !`;
+  $('winSub').textContent = `${current.word.toUpperCase()} · trouvé en ${Math.max(1, Math.round(w.el))} s`;
+  $('winPts').textContent = `+${w.pts}`;
+  renderBoard(w.id);
+  if (store.get('bandVoice', true)) say(`Bravo ${spokenName(w.name)} !`, { interrupt: true });
+}
+function bandAnswer(word) {
+  current = { word: word.trim() }; phase = 'play'; t0 = Date.now(); roundNo++;
+  $('win').className = 'glass';
+  $('ask').textContent = 'ÉCRIS LE MOT EN COMMENTAIRE · 1ᵉʳ QUI TROUVE GAGNE';
+  if (demo.on) demo.round();
 }
 
 function recap() {
@@ -367,14 +406,15 @@ $('skip').onclick = () => { if (phase === 'play') endRound(null); else newRound(
 $('reset').onclick = () => { if (confirm('Remettre le classement à zéro ?')) { scores = {}; roundNo = 0; lastLeader = null; store.set('scores', scores); store.set('round', 0); renderBoard(); } };
 
 // ---- Two windows: the control page (réglages, never filmed) and the game screen (?ecran, filmed by LIVE Studio).
-const SCREEN = new URLSearchParams(location.search).has('ecran') || location.protocol === 'file:';
+const BAND = new URLSearchParams(location.search).has('bandeau');
+const SCREEN = BAND || new URLSearchParams(location.search).has('ecran') || location.protocol === 'file:';
 const CH = 'BroadcastChannel' in window ? new BroadcastChannel('cnsnn-live') : null;
 const post = m => CH && CH.postMessage(m);
 function doReset() { scores = {}; roundNo = 0; lastLeader = null; store.set('scores', scores); store.set('round', 0); renderBoard(); }
 
 function scale() {
   // Fit inside the window; when the window is almost 9:16, fill it completely (a few edge pixels cropped) so no band shows.
-  const a = innerWidth / 1080, b = innerHeight / 1920, s = Math.max(a, b) / Math.min(a, b) < 1.08 ? Math.max(a, b) : Math.min(a, b);
+  const a = innerWidth / 1080, b = innerHeight / (BAND ? 640 : 1920), s = Math.max(a, b) / Math.min(a, b) < 1.08 ? Math.max(a, b) : Math.min(a, b);
   $('stage').style.transform = `scale(${s}) translate(-50%, -50%)`;
 }
 // The game window takes the exact 9:16 shape, as tall as the screen: LIVE Studio then films it with no bars and as sharp as possible.
@@ -390,10 +430,11 @@ function openScreen() {
 }
 
 if (SCREEN) {
-  document.title = 'CNSNN écran du live';
+  document.title = BAND ? 'CNSNN bandeau classement' : 'CNSNN écran du live';
   document.body.classList.add('screen');
+  if (BAND) { document.body.classList.add('band'); $('ask').textContent = 'ÉCRIS LE MOT EN COMMENTAIRE · 1ᵉʳ QUI TROUVE GAGNE'; }
   addEventListener('resize', scale); scale();
-  setTimeout(fit916, 300);
+  if (!BAND) setTimeout(fit916, 300);
   $('fit').onclick = fit916;
   $('reset').onclick = () => { if (confirm('Remettre le classement à zéro ?')) doReset(); };
   // Settings sent by the control window.
@@ -408,11 +449,14 @@ if (SCREEN) {
     if (m.cmd === 'test') onComment({ source: 'test', user: { uniqueId: 'test', nickname: 'Test' }, comment: m.v });
     if (m.cmd === 'skip') $('skip').onclick();
     if (m.cmd === 'reset') doReset();
-    if (m.cmd === 'fit') fit916();
+    if (m.cmd === 'fit' && !BAND) fit916();
+    if (m.cmd === 'answer' && BAND) bandAnswer(m.v);
+    if (m.cmd === 'bandVoice') store.set('bandVoice', m.v);
   };
   renderBoard(); status(); openWs();
   if ($('mode').value === 'demo') demo.start();
-  $('start').onclick = () => { $('start').hidden = true; say('C\'est parti ! Retrouve le mot grâce à ses consonnes.', { interrupt: true }); nextTimer = setTimeout(newRound, 3500); };
+  if (BAND) $('start').querySelector('div').textContent = '▶ Cliquer pour activer le bandeau (et la voix des bravos)';
+  $('start').onclick = BAND ? () => { $('start').hidden = true; say('Bandeau prêt.'); } : () => { $('start').hidden = true; say('C\'est parti ! Retrouve le mot grâce à ses consonnes.', { interrupt: true }); nextTimer = setTimeout(newRound, 3500); };
   if (new URLSearchParams(location.search).has('auto')) { $('start').hidden = true; newRound(); }
 } else {
   // Control window: same buttons, they drive the game screen.
@@ -428,6 +472,10 @@ if (SCREEN) {
   $('reset').onclick = () => { if (confirm('Remettre le classement à zéro ?')) post({ cmd: 'reset' }); };
   $('fit').onclick = () => post({ cmd: 'fit' });
   $('open').onclick = openScreen;
+  $('openBand').onclick = () => { const win = window.open('/?bandeau', 'cnsnnBandeau', 'popup=yes,width=720,height=470,left=0,top=0'); if (!win) $('status').insertAdjacentHTML('beforeend', '<br><b class="ko">Autorise les fenêtres pop-up pour localhost.</b>'); };
+  $('answer').onkeydown = e => { if (e.key === 'Enter' && e.target.value.trim()) { post({ cmd: 'answer', v: e.target.value }); $('answerOk').textContent = `✓ « ${e.target.value.trim()} » : le premier qui l'écrit gagne`; e.target.value = ''; } };
+  $('bandVoice').checked = store.get('bandVoice', true);
+  $('bandVoice').onchange = e => { store.set('bandVoice', e.target.checked); post({ cmd: 'bandVoice', v: e.target.checked }); };
   if (CH) CH.onmessage = ({ data: m }) => {
     if (m.type !== 'sync') return;
     $('status').innerHTML = m.html; $('mode').value = m.mode; $('dur').value = m.dur; $('user').value = m.user;
