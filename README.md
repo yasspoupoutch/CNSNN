@@ -11,7 +11,7 @@ Version actuelle : **1.5**, la même sur iOS et sur Android.
 ## Nouveautés de la 1.5
 
 - Plus de 2 000 nouvelles cartes (plus de 4 800 au total), avec une difficulté recalculée selon les consonnes visibles.
-- Des récompenses quand on trouve un mot : le mot éclate en confettis de ses propres lettres et des sons.
+- Des récompenses quand on trouve un mot : le mot éclate en confettis de ses propres lettres, avec des sons.
 - Sprint : une pluie de voyelles quand on enchaîne les mots, et une animation « Nouveau record ».
 - Classement : de nouvelles tuiles pour le jour, la semaine et les jours passés, et un nouveau tableau pour le tournoi de la semaine.
 - Plein écran sur iPad et adaptation aux tablettes Android.
