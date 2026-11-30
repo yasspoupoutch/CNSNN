@@ -153,12 +153,8 @@ struct DuelTournamentCards: View {
         }.fixedSize(horizontal: false, vertical: true)
     }
 
-    private func championLine(_ name: String) -> AttributedString {
-        var line = AttributedString("CHAMPION")
-        line.foregroundColor = Palette.duelSoft
-        var dot = AttributedString(" · ")
-        dot.foregroundColor = Palette.accent
-        line += dot
+    private func championName(_ name: String) -> AttributedString {
+        var line = AttributedString()
         for character in name.uppercased() {
             var letter = AttributedString(String(character))
             letter.foregroundColor = Vowels.contains(character) ? Palette.accent : Palette.foreground
@@ -227,9 +223,12 @@ struct DuelTournamentCards: View {
                 Text(line).scaledFont(13, toPlay ? .semibold : .regular).foregroundStyle(toPlay ? Palette.foreground : Palette.duelSoft)
                     .fixedSize(horizontal: false, vertical: true)
                 if let footer {
-                    // Last tournament's winner, in the Mot du jour card's style: "CHAMPION · NORITCHOU", vowels in gold.
-                    Text(championLine(footer)).scaledFont(11, .bold).tracking(1.1)
-                        .fixedSize(horizontal: false, vertical: true)
+                    // Last tournament's winner, in the Mot du jour card's style: "CHAMPION", then the name with
+                    // its vowels in gold. Two short lines: the half-width card can't hold both on one.
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text("CHAMPION").foregroundStyle(Palette.duelSoft)
+                        Text(championName(footer)).lineLimit(1).minimumScaleFactor(0.7)
+                    }.scaledFont(11, .bold).tracking(1.1).padding(.top, 2)
                 }
             }
             .padding(.horizontal, 16).padding(.vertical, 14)

@@ -453,12 +453,12 @@ fun DuelTournamentCards(state: AppViewModel, duel: () -> Unit, tournament: () ->
                 }
                 Text(line, fontSize = 13.sp, fontWeight = if (play) FontWeight.SemiBold else FontWeight.Normal,
                     color = if (play) Palette.foreground else Duel.soft)
-                // Last tournament's winner, in the Mot du jour card's style: "CHAMPION · NORITCHOU", vowels in gold.
+                // Last tournament's winner, in the Mot du jour card's style: "CHAMPION", then the name with its
+                // vowels in gold. Two short lines: the half-width card can't hold both on one.
                 if (foot != null) Text(buildAnnotatedString {
-                    withStyle(SpanStyle(color = Duel.soft)) { append("CHAMPION") }
-                    withStyle(SpanStyle(color = Palette.accent)) { append(" · ") }
+                    withStyle(SpanStyle(color = Duel.soft)) { append("CHAMPION\n") }
                     append(highlighted(foot.uppercase()))
-                }, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.1.sp, lineHeight = 14.sp)
+                }, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.1.sp, lineHeight = 14.sp, modifier = Modifier.padding(top = 2.dp))
             }
         }
     }
