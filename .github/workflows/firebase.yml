@@ -6,8 +6,8 @@ name: CNSNN - Firebase
 on:
   schedule:
     - cron: '17 3 1 * *'
-    # Every morning: Firestore use against the free quota (fails, so GitHub emails, past 60 %).
-    - cron: '41 7 * * *'
+    # The daily Firestore quota check was dropped (private repository, free Actions minutes):
+    # run it by hand with the "usage" input.
   pull_request:
     paths: ['Firebase/**', 'Shared/**', '.github/workflows/firebase.yml']
   push:
