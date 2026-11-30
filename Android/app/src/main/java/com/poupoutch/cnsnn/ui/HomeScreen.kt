@@ -54,9 +54,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CloudDone
 import androidx.compose.material.icons.filled.CloudOff
-import androidx.compose.material.icons.filled.LocalFireDepartment
-import androidx.compose.material.icons.filled.Share
-import androidx.compose.material.icons.filled.Leaderboard
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -287,7 +284,7 @@ private fun Header(state: AppViewModel) {
         val streak = state.streak
         Surface(shape = RoundedCornerShape(50), color = Palette.fill1) {
             Row(Modifier.padding(horizontal = 14.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Filled.LocalFireDepartment, null, Modifier.size(16.dp), tint = if (streak > 0) Palette.accent else Palette.secondary)
+                PictoIcon(Picto.STREAK, Palette.secondary, 17.dp, gold = if (streak > 0) Palette.accent else Palette.secondary)
                 Text("$streak jour${if (streak > 1) "s" else ""}", fontWeight = FontWeight.SemiBold, fontSize = 14.sp, modifier = Modifier.padding(start = 6.dp))
             }
         }
@@ -304,8 +301,8 @@ private fun DailyCard(state: AppViewModel, today: String, play: () -> Unit, catc
     val context = LocalContext.current
     // One card for the day: Classement and Partager at the top right, the word with Jouer, then the week.
     val actions: @Composable RowScope.() -> Unit = {
-        if (state.uid != null || attempt != null) CornerIcon(Icons.Filled.Leaderboard, "Classement") { state.leaderboardRequest++ }
-        if (attempt != null) CornerIcon(Icons.Filled.Share, "Partager") { Share.result(context, attempt, state.card(attempt.cardID), GameMode.DAILY) }
+        if (state.uid != null || attempt != null) CornerIcon(Picto.RANKING, "Classement") { state.leaderboardRequest++ }
+        if (attempt != null) CornerIcon(Picto.SHARE, "Partager") { Share.result(context, attempt, state.card(attempt.cardID), GameMode.DAILY) }
     }
     val crown = state.champions?.weekCrown(today)
     val crowned = crown != null && crown.first == state.uid
@@ -363,11 +360,11 @@ private fun WeekCrown(name: String, mine: Boolean) {
 
 /** A small round button in the card's top right corner, with a 48 dp touch area. */
 @Composable
-private fun CornerIcon(icon: ImageVector, label: String, onClick: () -> Unit) {
+private fun CornerIcon(picto: Picto, label: String, onClick: () -> Unit) {
     Box(Modifier.size(48.dp).clickable(onClickLabel = label, onClick = onClick).semantics { contentDescription = label }, contentAlignment = Alignment.Center) {
         Box(Modifier.size(36.dp).background(Palette.fill1, RoundedCornerShape(18.dp)).border(1.dp, Palette.border, RoundedCornerShape(18.dp)),
             contentAlignment = Alignment.Center) {
-            Icon(icon, null, Modifier.size(18.dp), tint = Palette.foreground)
+            PictoIcon(picto, Palette.foreground, 19.dp)
         }
     }
 }

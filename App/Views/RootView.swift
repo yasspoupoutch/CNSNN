@@ -44,12 +44,12 @@ struct RootView: View {
 enum AppTab: String, CaseIterable, Identifiable {
     case play = "Jouer", stats = "Stats", friends = "Amis", profile = "Profil"
     var id: String { rawValue }
-    var symbol: String {
+    var picto: Picto {
         switch self {
-        case .play: "suit.diamond.fill"
-        case .stats: "chart.bar.fill"
-        case .friends: "person.2.fill"
-        case .profile: "person.fill"
+        case .play: .play
+        case .stats: .stats
+        case .friends: .friends
+        case .profile: .profile
         }
     }
 }
@@ -207,7 +207,7 @@ struct TabPill: View {
                     selection = item
                 } label: {
                     VStack(spacing: 5) {
-                        Image(systemName: item.symbol).font(.system(size: 17, weight: .bold)).frame(height: 20)
+                        PictoView(picto: item.picto, tint: selected ? Palette.foreground : Palette.tertiary, size: 22).frame(height: 22)
                         Text(item.rawValue).font(.system(size: 11, weight: .semibold))
                     }
                     .foregroundStyle(selected ? Palette.foreground : Palette.tertiary)

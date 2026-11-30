@@ -126,8 +126,7 @@ struct HomeView: View {
             Spacer(minLength: 12)
             let streak = state.official?.currentStreak() ?? state.progress.streak()
             HStack(spacing: 8) {
-                Image(systemName: "flame.fill").font(.system(size: 13, weight: .semibold)).foregroundStyle(Palette.secondary)
-                    .symbolEffect(.bounce, value: streak)
+                PictoView(picto: .streak, tint: Palette.secondary, size: 17, gold: streak > 0 ? Palette.accent : Palette.secondary)
                 Text("\(streak) jour\(streak > 1 ? "s" : "")").scaledFont(14, .semibold).monospacedDigit()
             }
             .padding(.horizontal, 14).frame(minHeight: 36).glassCapsule()
@@ -148,12 +147,12 @@ struct HomeView: View {
                 Spacer(minLength: 4)
                 if state.cloud != nil || todayAttempt != nil {
                     Button { Haptics.selection(); state.leaderboardRequest += 1 } label: {
-                        podiumIcon
+                        cornerIcon(.ranking)
                     }.buttonStyle(PressStyle()).accessibilityLabel("Classement")
                 }
                 if let attempt = todayAttempt {
                     ShareResultLink(attempt: attempt, card: state.card(id: attempt.cardID), mode: .daily) {
-                        cornerIcon("square.and.arrow.up")
+                        cornerIcon(.share)
                     }.buttonStyle(PressStyle()).accessibilityLabel("Partager")
                 }
             }
@@ -213,21 +212,9 @@ struct HomeView: View {
             .accessibilityIdentifier("weekCrown")
     }
 
-    private func cornerIcon(_ symbol: String) -> some View {
-        Image(systemName: symbol).font(.system(size: 14, weight: .semibold)).foregroundStyle(Palette.foreground)
+    private func cornerIcon(_ picto: Picto) -> some View {
+        PictoView(picto: picto, tint: Palette.foreground, size: 19)
             .frame(width: 36, height: 36).glassCapsule().frame(minWidth: 44, minHeight: 44)
-    }
-
-    /// A podium (2nd, 1st, 3rd), which reads as a ranking better than bars: SF Symbols has none.
-    private var podiumIcon: some View {
-        HStack(alignment: .bottom, spacing: 1.5) {
-            ForEach([10.0, 15.0, 7.0], id: \.self) { height in
-                UnevenRoundedRectangle(topLeadingRadius: 1.5, topTrailingRadius: 1.5, style: .continuous)
-                    .frame(width: 5, height: height)
-            }
-        }
-        .foregroundStyle(Palette.foreground)
-        .frame(width: 36, height: 36).glassCapsule().frame(minWidth: 44, minHeight: 44)
     }
 
     /// This week's daily words, Monday to Sunday, like the 7 days in Stats: a green check for a found word,
