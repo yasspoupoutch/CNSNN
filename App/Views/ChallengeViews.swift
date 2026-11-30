@@ -149,8 +149,22 @@ struct DuelTournamentCards: View {
         layout {
             card(picto: .duel, tint: Palette.duelText, title: "Duel", line: "En direct, au hasard ou avec un ami", id: "duelCard", action: duel)
             card(picto: .tournament, tint: Palette.foreground, title: "Tournoi", line: status.line, id: "tournamentCard", toPlay: status.toPlay,
-                 crowned: mine, footer: crown.map { mine ? "Vainqueur du dernier tournoi" : "Vainqueur : " + $0.name }, action: tournament)
+                 crowned: mine, footer: crown.map(\.name), footerMine: mine, action: tournament)
         }.fixedSize(horizontal: false, vertical: true)
+    }
+
+    private func championLine(_ name: String) -> AttributedString {
+        var line = AttributedString("CHAMPION")
+        line.foregroundColor = Palette.duelSoft
+        var dot = AttributedString(" · ")
+        dot.foregroundColor = Palette.accent
+        line += dot
+        for character in name.uppercased() {
+            var letter = AttributedString(String(character))
+            letter.foregroundColor = Vowels.contains(character) ? Palette.accent : Palette.foreground
+            line += letter
+        }
+        return line
     }
 
     /// Where I stand: my match to play, played, through, out; otherwise the sign-ups.
@@ -187,7 +201,7 @@ struct DuelTournamentCards: View {
     }
 
     private func card(picto: Picto, tint: Color, title: String, line: String, id: String, toPlay: Bool = false, crowned: Bool = false,
-                      footer: String? = nil, action: @escaping () -> Void) -> some View {
+                      footer: String? = nil, footerMine: Bool = false, action: @escaping () -> Void) -> some View {
         let shape = RoundedRectangle(cornerRadius: 26, style: .continuous)
         return Button { Haptics.selection(); action() } label: {
             VStack(alignment: .leading, spacing: 6) {
@@ -213,7 +227,8 @@ struct DuelTournamentCards: View {
                 Text(line).scaledFont(13, toPlay ? .semibold : .regular).foregroundStyle(toPlay ? Palette.foreground : Palette.duelSoft)
                     .fixedSize(horizontal: false, vertical: true)
                 if let footer {
-                    Text(footer).scaledFont(11, .semibold).foregroundStyle(Palette.accent)
+                    // Last tournament's winner, in the Mot du jour card's style: "CHAMPION · NORITCHOU", vowels in gold.
+                    Text(championLine(footer)).scaledFont(11, .bold).tracking(1.1)
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
@@ -231,7 +246,8 @@ struct DuelTournamentCards: View {
         }
         .buttonStyle(PressStyle())
         .accessibilityElement(children: .combine)
-        .accessibilityLabel(title + (toPlay ? ". À jouer" : "") + ". " + line + (footer.map { ". " + $0 } ?? ""))
+        .accessibilityLabel(title + (toPlay ? ". À jouer" : "") + ". " + line
+                            + (footer.map { footerMine ? ". Vous êtes champion du dernier tournoi" : ". Champion : " + $0 } ?? ""))
         .accessibilityAddTraits(.isButton)
         .accessibilityIdentifier(id)
         .onChange(of: toPlay, initial: true) { _, play in

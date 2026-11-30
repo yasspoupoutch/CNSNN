@@ -93,6 +93,9 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -421,7 +424,7 @@ fun DuelTournamentCards(state: AppViewModel, duel: () -> Unit, tournament: () ->
     val crown = state.champions?.tournamentCrown(store.nowMs)
     val me = state.uid
     val crowned = crown != null && crown.first == me
-    val footer = crown?.let { if (crowned) "Vainqueur du dernier tournoi" else "Vainqueur : ${it.second}" }
+    val footer = crown?.second
     val haptics = rememberHaptics()
     val pulse = if (toPlay && !isTesting()) {
         rememberInfiniteTransition(label = "toPlay").animateFloat(1f, 0.4f, infiniteRepeatable(tween(1100), RepeatMode.Reverse), label = "pulse").value
@@ -432,7 +435,8 @@ fun DuelTournamentCards(state: AppViewModel, duel: () -> Unit, tournament: () ->
         Surface({ haptics.selection(); open() }, modifier.testTag(tag), shape = shape, color = Color.Transparent,
             border = if (play) BorderStroke(1.5.dp, Palette.accent.copy(alpha = 0.45f + 0.5f * pulse)) else Duel.border) {
             Column(Modifier.fillMaxSize().background(Duel.surface).padding(horizontal = 16.dp, vertical = 14.dp)
-                .semantics(mergeDescendants = true) { contentDescription = title + (if (play) ". À jouer" else "") + ". $line" + (foot?.let { ". $it" } ?: "") },
+                .semantics(mergeDescendants = true) { contentDescription = title + (if (play) ". À jouer" else "") + ". $line" +
+                    (foot?.let { if (crownMe) ". Vous êtes champion du dernier tournoi" else ". Champion : $it" } ?: "") },
                 verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     PictoIcon(picto, tint, 22.dp)
@@ -449,7 +453,12 @@ fun DuelTournamentCards(state: AppViewModel, duel: () -> Unit, tournament: () ->
                 }
                 Text(line, fontSize = 13.sp, fontWeight = if (play) FontWeight.SemiBold else FontWeight.Normal,
                     color = if (play) Palette.foreground else Duel.soft)
-                if (foot != null) Text(foot, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = Palette.accent, lineHeight = 14.sp)
+                // Last tournament's winner, in the Mot du jour card's style: "CHAMPION · NORITCHOU", vowels in gold.
+                if (foot != null) Text(buildAnnotatedString {
+                    withStyle(SpanStyle(color = Duel.soft)) { append("CHAMPION") }
+                    withStyle(SpanStyle(color = Palette.accent)) { append(" · ") }
+                    append(highlighted(foot.uppercase()))
+                }, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.1.sp, lineHeight = 14.sp)
             }
         }
     }
