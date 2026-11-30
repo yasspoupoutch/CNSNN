@@ -490,7 +490,8 @@ class CloudRepository(
         val base = DailyScore.dayBase(day) ?: return null
         val mine = resultRef(uid, day).get().await().getLong("rank") ?: return null
         val results = db.collection("dailyResults")
-        val players = count(results.whereGreaterThanOrEqualTo("rank", base).whereLessThanOrEqualTo("rank", base + DailyScore.REVEALED_TO))
+        // Out of everyone who played today's word: found, revealed or lost (Yasin 2026-11-30).
+        val players = count(results.whereGreaterThanOrEqualTo("rank", base).whereLessThanOrEqualTo("rank", base + DailyScore.LOST_RANK))
         if (mine > base + DailyScore.REVEALED_TO) return null to players
         val ahead = if (mine > base) count(results.whereGreaterThanOrEqualTo("rank", base).whereLessThan("rank", mine)) else 0
         return (ahead + 1) to maxOf(players, 1)
@@ -513,8 +514,8 @@ class CloudRepository(
             letters, d.getBoolean("revealed") ?: false)
     }
     /**
-     * "3e sur 4 aujourd'hui": my rank and the count among the players who found the word, like the day's
-     * ranking (`rank` from DailyScore.rank, counted on that single field); "plus rapide que 98 %" counts
+     * "3e sur 4 aujourd'hui": my rank in the day's ranking, out of everyone who played (found, revealed or
+     * lost), counted on the single field `rank` from DailyScore.rank; "plus rapide que 98 %" counts
      * slower players and those who did not find it. Suspended players are hidden from the ranking, so
      * they are taken off every count too.
      */
@@ -529,7 +530,8 @@ class CloudRepository(
         val faster = count(results.whereGreaterThanOrEqualTo("rank", base).whereLessThan("rank", rank)) - hidden.count { it < rank }
         val slower = count(results.whereGreaterThan("rank", rank).whereLessThanOrEqualTo("rank", base + DailyScore.LOST_RANK)) - hidden.count { it > rank }
         val others = tried - 1
-        return DailyStanding(faster + 1, maxOf(finders, faster + 1), if (others > 0) minOf(100, maxOf(0, slower) * 100 / others) else null, tried)
+        // "12e sur 87": out of everyone who played today's word, found, revealed or lost (Yasin 2026-11-30).
+        return DailyStanding(faster + 1, maxOf(tried, faster + 1), if (others > 0) minOf(100, maxOf(0, slower) * 100 / others) else null, tried)
     }
     /** The `rank` of today's results of suspended players (rarely any): their totals carry the flag, a single-field query. */
     private suspend fun suspendedResults(day: String): List<Long> =

@@ -70,8 +70,8 @@ data class LeaderboardEntry(
 
 /**
  * Where a finished daily result stands among today's players, suspended ones left out as in the ranking.
- * [players] counts those who found the word (the lines of the day's ranking, so "3e sur 4" matches it);
- * [tried] counts everyone who played, found or not.
+ * [players] ("3e sur 4"): after a found word, everyone who played today's word (found, revealed or lost),
+ * like the Classement tile; after a loss, those who found it. [tried] counts everyone who played.
  */
 data class DailyStanding(val rank: Int?, val players: Int, val beatenPercent: Int?, val tried: Int = players) {
     /**
@@ -89,7 +89,7 @@ data class DailyStanding(val rank: Int?, val players: Int, val beatenPercent: In
             return Reveal.Bravo
         }
 
-    /** "Top X %" badge among the finders, rounded up to 1, 5, 10, 25 or 50 %. Null for number 1 and the slower half. */
+    /** "Top X %" badge among today's players, rounded up to 1, 5, 10, 25 or 50 %. Null for number 1 and the slower half. */
     val topPercent: Int?
         get() {
             if (rank == null || rank <= 1 || players <= 1) return null
