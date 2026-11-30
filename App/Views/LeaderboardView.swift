@@ -239,7 +239,7 @@ struct LeaderboardView: View {
             if summary {
                 await state.refreshOfficial()
                 if let entry = state.official { state.rankings.myRank = try await cloud.weekRank(entry, day: day) }
-                if let uid = state.uid { state.rankings.dayRank = try await cloud.dayRank(uid: uid, day: day) }
+                if let uid = state.uid { state.rankings.dayRank = try await cloud.dayRank(uid: uid, day: day); state.rankings.dayRankDay = day }
                 state.rankings.readAt["summary"] = Date()
             }
             guard stale() else { return }

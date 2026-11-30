@@ -90,12 +90,15 @@ struct HomeView: View {
             await state.refreshChampions()
             await state.tournament.refresh(state: state)
         }
+        // Today's rank on the card: read again when the server confirms a result, and every few minutes.
+        .task(id: "\(state.rankingsVersion)-\(todayKey)-\(todayAttempt != nil)") { await state.refreshHomeDayRank() }
         .onChange(of: scenePhase) { _, phase in
             guard phase == .active else { return }
             todayKey = DailySchedule.key()
             Task {
                 await state.refreshChallenges(); await state.refreshSprintLeader()
                 await state.refreshChampions(); await state.tournament.refresh(state: state)
+                await state.refreshHomeDayRank()
             }
         }
         .task(id: todayKey) {
@@ -141,7 +144,7 @@ struct HomeView: View {
         return VStack(alignment: .leading, spacing: 0) {
             if let crown { weekCrown(name: crown.name, mine: crowned) }
             HStack(alignment: .center, spacing: 8) {
-                dailyKicker(done: todayAttempt?.correct == true)
+                dailyKicker(done: todayAttempt != nil)
                 Spacer(minLength: 4)
                 if state.cloud != nil || todayAttempt != nil {
                     Button { Haptics.selection(); state.leaderboardRequest += 1 } label: {
@@ -248,7 +251,7 @@ struct HomeView: View {
                     .accessibilityIdentifier("week.\(day.key)")
                 }
             }
-            Text(weekLine(days)).scaledFont(12).foregroundStyle(Palette.tertiary).lineLimit(2)
+            weekLine(days).scaledFont(12).foregroundStyle(Palette.tertiary).lineLimit(2)
                 .frame(maxWidth: .infinity, alignment: .center)
         }
     }
@@ -262,13 +265,15 @@ struct HomeView: View {
         case .later: (Palette.fill1, "clock", Palette.tertiary)
         case .today, .coming: (Palette.fill1, nil, Palette.foreground)
         }
-        return shape.fill(color).frame(width: 30, height: 30)
-            .overlay(shape.strokeBorder(status == .today ? Palette.foreground : Palette.line, lineWidth: status == .today ? 1.5 : 1))
+        // The days to come are dashed and empty: the days played stand out.
+        let coming = status == .coming
+        return shape.fill(coming ? Color.clear : color).frame(width: 30, height: 30)
+            .overlay(shape.strokeBorder(status == .today ? Palette.foreground : Palette.line,
+                                        style: StrokeStyle(lineWidth: status == .today ? 1.5 : 1, dash: coming ? [3, 3] : [])))
             .overlay {
                 // A symbol as well as the colour, so the week reads without colour vision.
                 if let symbol { Image(systemName: symbol).font(.system(size: 12, weight: .bold)).foregroundStyle(ink) }
             }
-            .opacity(status == .coming ? 0.45 : 1)
     }
 
     private func playable(_ status: CatchUp.Status) -> Bool {
@@ -282,12 +287,16 @@ struct HomeView: View {
         default: break
         }
     }
-    private func weekLine(_ days: [CatchUp.Day]) -> String {
+    /// Days to catch up first; otherwise the week's goal: "Revenez demain → 2/7 cette semaine" once today
+    /// is played (not on Sunday), else "1/7 cette semaine".
+    private func weekLine(_ days: [CatchUp.Day]) -> Text {
         let open = days.filter { $0.status == .open }.count
-        if open > 0 { return "\(open) jour\(open > 1 ? "s" : "") à rattraper (+5 min)" }
-        for day in days { if case .later(let date) = day.status { return "À rattraper dès " + Format.hour(date) } }
+        if open > 0 { return Text("\(open) jour\(open > 1 ? "s" : "") à rattraper (+5 min)") }
+        for day in days { if case .later(let date) = day.status { return Text("À rattraper dès " + Format.hour(date)) } }
         let found = days.filter { $0.status == .played(found: true) }.count
-        return "\(found) mot\(found > 1 ? "s" : "") trouvé\(found > 1 ? "s" : "")"
+        let tomorrow = days.contains { $0.status == .coming } && days.allSatisfy { $0.status != .today }
+        let goal = Text("\(found + (tomorrow ? 1 : 0))/7").fontWeight(.bold).foregroundColor(Palette.accent)
+        return tomorrow ? Text("Revenez demain → ") + goal + Text(" cette semaine") : goal + Text(" cette semaine")
     }
     private func spoken(_ status: CatchUp.Status) -> String {
         switch status {
@@ -300,37 +309,52 @@ struct HomeView: View {
         }
     }
 
+    /// "MOT DU JOUR", with the date before playing. Once played, the word, the green day and the time say it.
     private func dailyKicker(done: Bool) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 8) {
             SectionKicker(text: "Mot du jour", color: Palette.foreground).fixedSize().accessibilityLabel("Mot du jour")
-            if done {
-                Label("trouvé", systemImage: "checkmark").scaledFont(12, .semibold).foregroundStyle(Palette.mint).labelStyle(.titleAndIcon).fixedSize()
-            } else {
+            if !done {
                 Text(Date.now.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated).locale(Locale(identifier: "fr_FR"))))
                     .scaledFont(13).foregroundStyle(Palette.tertiary).lineLimit(1)
             }
         }
     }
 
-    /// The word on the whole width (shrunk if long), then the time and the countdown.
+    /// The word, the time in gold and today's rank, then when the next word comes. Up to 8 letters the result
+    /// sits to the right of the word ("BALADE    0:51 / 12e / 140 joueurs"); a longer word keeps the whole
+    /// width and the result goes on one line under it.
     @ViewBuilder private func dailyDone(_ attempt: Attempt) -> some View {
-        let card = state.card(id: attempt.cardID)
-        VStack(alignment: .leading, spacing: 4) {
-            HighlightedWord(word: (card?.wordFull ?? "").uppercased(), font: Typo.serif(40)).tracking(1)
-                .frame(maxWidth: .infinity, alignment: .leading)
-            // A day counts 10 minutes at most: past that, the real time stays here with what the ranking counts.
-            // Otherwise the time and the next word share one line: "0:51 · Nouveau mot dans 20 h".
-            let counted = attempt.correct && attempt.timeMs >= DailyScore.missedMs
-            let result = attempt.correct ? Format.clock(attempt.timeMs) + (counted ? " · compté " + Format.clock(DailyScore.missedMs) + " au classement" : "") : "Raté cette fois"
-            TimelineView(.periodic(from: .now, by: 30)) { context in
-                let next = "Nouveau mot dans " + Format.nextWord(seconds: secondsToNextWord(from: context.date))
-                if counted {
-                    Text(result).scaledFont(13).foregroundStyle(Palette.secondary).lineLimit(1).minimumScaleFactor(0.7)
-                    Text(next).scaledFont(12).foregroundStyle(Palette.tertiary).lineLimit(1).minimumScaleFactor(0.8)
-                } else {
-                    (Text(result).foregroundColor(Palette.secondary).fontWeight(.semibold) + Text(" · " + next).foregroundColor(Palette.tertiary))
-                        .scaledFont(13).lineLimit(1).minimumScaleFactor(0.7)
+        let word = (state.card(id: attempt.cardID)?.wordFull ?? "").uppercased()
+        let counted = attempt.correct && attempt.timeMs >= DailyScore.missedMs
+        let rank = state.homeDayRank(day: todayKey)
+        let time = Text(attempt.correct ? Format.clock(attempt.timeMs) : "Raté").monospacedDigit()
+            .foregroundColor(attempt.correct ? Palette.accent : Palette.secondary)
+        let place = rank.flatMap { r in r.rank.map { Format.ordinal($0) + " / " + Format.number(r.players) + " joueur" + (r.players > 1 ? "s" : "") } }
+        VStack(alignment: .leading, spacing: 10) {
+            if word.count <= 8 {
+                HStack(alignment: .lastTextBaseline, spacing: 12) {
+                    HighlightedWord(word: word, font: Typo.serif(40)).tracking(1)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    VStack(alignment: .trailing, spacing: 3) {
+                        time.scaledFont(24, .bold)
+                        if let place { Text(place).scaledFont(12, .semibold).foregroundStyle(Palette.foreground.opacity(0.85)) }
+                    }.lineLimit(1).fixedSize()
+                    .accessibilityElement(children: .combine).accessibilityIdentifier("dailyResult")
                 }
+            } else {
+                HighlightedWord(word: word, font: Typo.serif(40)).tracking(1)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    time.scaledFont(20, .bold)
+                    if let place { Text("· " + place).scaledFont(13, .semibold).foregroundStyle(Palette.foreground.opacity(0.85)) }
+                }.lineLimit(1).minimumScaleFactor(0.7)
+                .accessibilityElement(children: .combine).accessibilityIdentifier("dailyResult")
+            }
+            TimelineView(.periodic(from: .now, by: 30)) { context in
+                // A day counts 10 minutes at most: past that, what the ranking counts comes first.
+                Text((counted ? "Compté " + Format.clock(DailyScore.missedMs) + " au classement · " : "")
+                     + "Nouveau mot dans " + Format.nextWord(seconds: secondsToNextWord(from: context.date)))
+                    .scaledFont(13).foregroundStyle(Palette.tertiary).lineLimit(1).minimumScaleFactor(0.7)
             }
         }.padding(.top, 4)
     }
