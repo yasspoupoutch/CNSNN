@@ -237,12 +237,20 @@ fun WordCelebration(word: String, from: String, origin: androidx.compose.ui.geom
         if (waited < 500) delay((500 - waited).toLong())
         val players = max(found.players, rank)
         veil = true; veiled(true)
-        place = Triple(players, rank, players)
-        for (value in rankSteps(players, rank)) {
-            delay(if (value - rank < 4) 120 else 45)
+        // Counts up from 1 to the place, slowing down at the end (suspense), a Sprint note one step higher
+        // and a tap each time, the record fanfare when it lands.
+        val values = rankSteps(rank)
+        place = Triple(values[0], rank, players)
+        SprintSound.note(context, rankNote(0, values.size)); haptics.key()
+        for (index in 1 until values.size) {
+            delay((rankDelay(index, values.size) * 1000).toLong())
             if (sheetUp) return@LaunchedEffect
-            place = Triple(value, rank, players); haptics.key()
+            place = Triple(values[index], rank, players)
+            SprintSound.note(context, rankNote(index, values.size)); haptics.key()
         }
+        delay(120)
+        if (sheetUp) return@LaunchedEffect
+        SprintSound.record(context)
         haptics.success()
         pop = true; delay(250); pop = false
         // Long enough to read it (a tap still skips to the sheet).
@@ -394,12 +402,19 @@ private fun RecordReveal(shown: Int, before: Int, pop: Boolean) {
     }
 }
 
-/** From the number of players down to the place, in shrinking jumps (about 12 steps). */
-internal fun rankSteps(players: Int, rank: Int): List<Int> {
-    val values = mutableListOf<Int>(); var value = players
-    while (value > rank) { value = max(rank, value - max(1, ((value - rank) / 5.0).roundToInt())); values += value }
-    return values
+/** From 1 up to the place: one by one up to 20, beyond in jumps that shrink to 1 at the end (the iPhone's RankReveal.steps). */
+internal fun rankSteps(rank: Int): List<Int> {
+    if (rank <= 20) return (1..max(1, rank)).toList()
+    val values = mutableListOf(rank); var value = rank; var gap = 1.0
+    while (value > 1) { gap *= 1.35; value = max(1, value - gap.roundToInt()); values += value }
+    return values.reversed()
 }
+
+/** The wait before the step `index` of `count`: quick at first, then slower and slower (0.04 s to 0.4 s). */
+internal fun rankDelay(index: Int, count: Int): Double { val p = if (count > 1) index.toDouble() / (count - 1) else 1.0; return 0.04 + 0.36 * p * p * p }
+
+/** The Sprint note for the step `index` of `count`: from the bottom to the top of its scale. */
+internal fun rankNote(index: Int, count: Int): Int = if (count > 1) 1 + (index * 12.0 / (count - 1)).roundToInt() else 13
 
 private fun burstParticles(letters: List<Char>, points: List<Offset>, middle: Float): List<BurstParticle> {
     val shown = letters.filter { !it.isWhitespace() }
@@ -422,7 +437,7 @@ private fun burstParticles(letters: List<Char>, points: List<Offset>, middle: Fl
 }
 
 /** How long the place stays once counted (same as the iPhone's RankReveal.hold). */
-private const val RANK_HOLD_MS = 2800L
+private const val RANK_HOLD_MS = 2500L
 
 @Composable
 private fun RankReveal(shown: Int, players: Int, pop: Boolean) {

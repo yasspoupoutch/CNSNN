@@ -1029,20 +1029,27 @@ struct WordCelebration: View {
             try? await Task.sleep(for: .seconds(timing.duration - timing.explode - 0.5)); ended()
             return
         }
-        // Waits for the place (up to 3 s), then counts from the number of players down to it.
+        // Waits for the place (up to 3 s), then counts up from 1 to it, slowing down at the end (suspense),
+        // a Sprint note one step higher and a tap each time, the record fanfare when it lands.
         var waited = 0.0
         while standing()?.rank == nil, waited < 3 { try? await Task.sleep(for: .seconds(0.1)); waited += 0.1 }
         guard !sheetUp, let found = standing(), let rank = found.rank else { up(); try? await Task.sleep(for: .seconds(1.5)); ended(); return }
         if waited < 0.5 { try? await Task.sleep(for: .seconds(0.5 - waited)) }
         let players = max(found.players, rank)
         withAnimation(.easeOut(duration: 0.35)) { veil = true }
-        withAnimation(.spring(response: 0.4, dampingFraction: 0.8)) { place = (players, rank, players) }
-        for value in RankReveal.steps(from: players, to: rank) {
-            try? await Task.sleep(for: .seconds(value - rank < 4 ? 0.12 : 0.045))
+        let values = RankReveal.steps(to: rank)
+        withAnimation(.spring(response: 0.4, dampingFraction: 0.8)) { place = (values[0], rank, players) }
+        SprintSound.note(RankReveal.note(0, of: values.count)); Haptics.key()
+        for index in values.indices.dropFirst() {
+            try? await Task.sleep(for: .seconds(RankReveal.delay(index, of: values.count)))
             guard !sheetUp else { return }
-            place = (value, rank, players)
+            place = (values[index], rank, players)
+            SprintSound.note(RankReveal.note(index, of: values.count))
             Haptics.key()
         }
+        try? await Task.sleep(for: .seconds(0.12))
+        guard !sheetUp else { return }
+        SprintSound.record()
         Haptics.success()
         withAnimation(.spring(response: 0.25, dampingFraction: 0.45)) { pop = true }
         try? await Task.sleep(for: .seconds(0.25))
@@ -1076,18 +1083,28 @@ private struct RankReveal: View {
     var players: Int
     var pop: Bool
     /// How long the place stays once counted.
-    static let hold = 2.8
-    /// From the number of players down to the place, in shrinking jumps (about 12 steps).
-    static func steps(from players: Int, to rank: Int) -> [Int] {
-        var values: [Int] = [], value = players
-        while value > rank { value = max(rank, value - max(1, Int((Double(value - rank) / 5).rounded()))); values.append(value) }
-        return values
+    static let hold = 2.5
+    /// From 1 up to the place: one by one up to 20, beyond in jumps that shrink to 1 at the end (at most about 20 steps).
+    static func steps(to rank: Int) -> [Int] {
+        guard rank > 20 else { return Array(1...max(1, rank)) }
+        var values = [rank], value = rank, gap = 1.0
+        while value > 1 { gap *= 1.35; value = max(1, value - Int(gap.rounded())); values.append(value) }
+        return values.reversed()
+    }
+    /// The wait before the step `index` of `count`: quick at first, then slower and slower (0.04 s to 0.4 s).
+    static func delay(_ index: Int, of count: Int) -> Double {
+        let p = count > 1 ? Double(index) / Double(count - 1) : 1
+        return 0.04 + 0.36 * p * p * p
+    }
+    /// The Sprint note for the step `index` of `count`: from the bottom to the top of its scale.
+    static func note(_ index: Int, of count: Int) -> Int {
+        count > 1 ? 1 + Int((Double(index) * 12 / Double(count - 1)).rounded()) : 13
     }
     var body: some View {
         VStack(spacing: 0) {
             Text("Vous êtes").font(Typo.serifItalic(30)).foregroundStyle(Palette.foreground.opacity(0.85))
             HStack(alignment: .top, spacing: 2) {
-                Text("\(shown)").font(.system(size: 120, weight: .heavy)).monospacedDigit().contentTransition(.numericText(countsDown: true))
+                Text("\(shown)").font(.system(size: 120, weight: .heavy)).monospacedDigit().contentTransition(.numericText(countsDown: false))
                 Text(shown == 1 ? "er" : "e").font(.system(size: 44, weight: .heavy)).padding(.top, 16)
             }
             .foregroundStyle(LinearGradient(colors: [Color(red: 1, green: 0.94, blue: 0.77), Palette.accent], startPoint: .top, endPoint: .bottom))
