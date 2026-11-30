@@ -532,6 +532,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val myRank: Pair<Int, Int>? = null,
         /** Today's place among the players of the day's ranking: null before today's word, a null place when it was lost. */
         val dayRank: Pair<Int?, Int>? = null,
+        /** The day [dayRank] was read for: yesterday's rank never shows on today's card. */
+        val dayRankDay: String? = null,
         val friends: List<com.poupoutch.cnsnn.core.FriendStanding> = emptyList(),
         val friendCode: String? = null,
         /** Friends in the list when it was last read, to notice one who typed my code since. */
@@ -585,6 +587,22 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         rankings = rankings.copy(sprintLeader = top.firstOrNull(), readAt = rankings.readAt + ("sprintLeader" to System.currentTimeMillis()))
     }
     fun refreshSprintLeaderSoon() { viewModelScope.launch { refreshSprintLeader() } }
+
+    /**
+     * Today's rank on the home page's daily card ("12e / 140 joueurs"): one read and two counts, at most
+     * every 3 minutes, and again as soon as the server confirms a result (recordOfficial forgets readAt).
+     */
+    suspend fun refreshHomeDayRank() {
+        val day = DailySchedule.key()
+        val me = uid ?: return
+        if (isServerFull || progress.attempts.none { it.dailyKey == day }) return
+        val at = rankings.readAt["homeDayRank"]
+        if (rankings.dayRankDay == day && at != null && System.currentTimeMillis() - at < RANKING_KEEP_MS) return
+        val read = runCatching { cloud.dayRank(me, day) }.getOrNull() ?: return
+        rankings = rankings.copy(dayRank = read, dayRankDay = day, readAt = rankings.readAt + ("homeDayRank" to System.currentTimeMillis()))
+    }
+    /** Today's rank, only when it was read today. */
+    fun homeDayRank(day: String): Pair<Int?, Int>? = if (rankings.dayRankDay == day) rankings.dayRank else null
 
     /** The crowns of the home page: read again every 6 hours (pictures: set by the test). */
     var champions by mutableStateOf(local.champions)
