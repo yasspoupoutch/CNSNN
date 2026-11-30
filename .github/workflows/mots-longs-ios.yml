@@ -4,9 +4,6 @@ name: CNSNN - Expressions longues sur iPhone
 # disponible : consonnes sur plusieurs lignes, voyelles placées, réponse tapée, mot révélé.
 # Captures en artefact et sur la branche `apercus-mots-longs`.
 on:
-  push:
-    branches: ['claude/**']
-    paths: ['.github/workflows/mots-longs-ios.yml']
   workflow_dispatch:
 
 permissions:

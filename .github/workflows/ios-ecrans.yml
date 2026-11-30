@@ -4,14 +4,10 @@ name: CNSNN - Écrans iPhone et iPad
 # joueurs, accueil, Classique, Sprint et Profil sur un petit iPhone, un grand iPhone, un iPad mini
 # et un iPad 13 pouces (portrait puis paysage). Test : CNSNNScreenshotTests/testScreenFit.
 # Les captures sont publiées en artefact et sur la branche `apercus-ecrans` (un dossier par appareil).
+# Lancé à la main seulement (avant une version) : le dépôt est privé et une minute macOS coûte
+# environ 10 minutes Linux du quota gratuit.
 on:
   workflow_dispatch:
-  pull_request:
-    paths:
-      - 'App/**'
-      - 'Tests/UI/CNSNNScreenshotTests.swift'
-      - 'CNSNN.xcodeproj/**'
-      - '.github/workflows/ios-ecrans.yml'
 
 permissions:
   contents: read
