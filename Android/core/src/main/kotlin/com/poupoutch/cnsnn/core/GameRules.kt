@@ -166,6 +166,8 @@ object Format {
     }
     /** French grouping with a narrow no-break space: 12 345. */
     fun number(value: Int): String = "%,d".format(java.util.Locale.US, value).replace(',', ' ')
+    /** "0 mot trouvé", "1 mot trouvé", "459 mots trouvés" (French: plural from 2). */
+    fun wordsFound(value: Int): String = number(value) + if (value > 1) " mots trouvés" else " mot trouvé"
     /** 1er, 2e, 3e… */
     fun ordinal(value: Int): String = if (value == 1) "1er" else "${number(value)}e"
     fun seconds(ms: Int?): String = ms?.let { String.format(java.util.Locale.FRENCH, "%.1f s", it / 1000.0) } ?: "—"

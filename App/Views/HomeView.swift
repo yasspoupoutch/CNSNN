@@ -372,12 +372,12 @@ struct HomeView: View {
             }
             DuelTournamentCards(duel: { showChallenges = true }, tournament: { play(GameRoute(mode: .classic, tournament: true)) })
             LazyVGrid(columns: columns, spacing: 12) {
-                ModeTile(symbol: "infinity", tint: Palette.foreground, title: "Classique", tagline: "Jouez sans limite.",
-                         detail: "\(state.progress.correctAnswers) mots trouvés", inProgress: false) {
+                ModeTile(picto: .classic, tint: Palette.foreground, title: "Classique", tagline: "Jouez sans limite.",
+                         detail: Format.wordsFound(state.progress.correctAnswers), inProgress: false) {
                     showClassic = true
                 }
                 ForEach(PlayMode.allCases) { mode in
-                    ModeTile(symbol: mode.symbol, tint: mode.tint, title: mode.title, tagline: mode.tagline,
+                    ModeTile(picto: mode.picto, tint: mode.tint, title: mode.title, tagline: mode.tagline,
                              detail: recordLine(mode), inProgress: savedRuns.contains(mode),
                              crowned: mode == .sprint && state.uid != nil && state.sprintLeader?.uid == state.uid) {
                         play(GameRoute(mode: .classic, play: mode))
@@ -398,7 +398,7 @@ struct HomeView: View {
             HStack(alignment: .firstTextBaseline) {
                 SectionKicker(text: "Classique", color: Palette.secondary)
                 Spacer()
-                Text("\(state.progress.correctAnswers) mots trouvés").scaledFont(13).foregroundStyle(Palette.tertiary)
+                Text(Format.wordsFound(state.progress.correctAnswers)).scaledFont(13).foregroundStyle(Palette.tertiary)
             }
             Text("Jouez sans limite").scaledFont(24, .bold).tracking(-0.2).padding(.top, 10)
             HStack {
@@ -448,9 +448,10 @@ struct HomeView: View {
     }
 }
 
-/// One mode on the home page: a small glyph, its name, its promise and the player's record.
+/// One mode on the home page: its pictogram and name on one line, its promise and the player's record.
+/// No text is ever cut: on a narrow screen or with large text the card grows instead.
 struct ModeTile: View {
-    var symbol: String
+    var picto: Picto
     var tint: Color
     var title: String
     var tagline: String
@@ -462,12 +463,11 @@ struct ModeTile: View {
     var body: some View {
         Button { Haptics.selection(); action() } label: {
             VStack(alignment: .leading, spacing: 0) {
-                HStack {
-                    Image(systemName: symbol).font(.system(size: 15, weight: .semibold)).foregroundStyle(tint)
-                        .frame(width: 34, height: 34)
-                        .background(Circle().fill(tint.opacity(0.12)))
-                        .overlay(Circle().strokeBorder(tint.opacity(0.25), lineWidth: 1))
-                    Spacer(minLength: 4)
+                HStack(spacing: 8) {
+                    PictoView(picto: picto, tint: tint, size: 24)
+                    Text(title).scaledFont(18, .bold).tracking(-0.2).foregroundStyle(Palette.foreground)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Spacer(minLength: 0)
                     if crowned {
                         Image(systemName: "crown.fill").font(.system(size: 16, weight: .semibold)).foregroundStyle(Palette.accent)
                             .accessibilityLabel("Vous détenez le record")
@@ -478,13 +478,13 @@ struct ModeTile: View {
                             .background(Capsule().fill(Palette.mint.opacity(0.12)))
                     }
                 }
-                Text(title).scaledFont(18, .bold).tracking(-0.2).foregroundStyle(Palette.foreground).padding(.top, 14)
                 Text(tagline).scaledFont(13).foregroundStyle(Palette.secondary)
-                    .fixedSize(horizontal: false, vertical: true).padding(.top, 3)
-                Spacer(minLength: 12)
-                Text(detail).scaledFont(12, .medium).foregroundStyle(Palette.tertiary).lineLimit(1).minimumScaleFactor(0.8)
+                    .fixedSize(horizontal: false, vertical: true).padding(.top, 8)
+                Spacer(minLength: 10)
+                Text(detail).scaledFont(12, .medium).foregroundStyle(Palette.tertiary)
+                    .fixedSize(horizontal: false, vertical: true)
             }
-            .frame(maxWidth: .infinity, minHeight: 150, alignment: .topLeading)
+            .frame(maxWidth: .infinity, minHeight: 112, alignment: .topLeading)
             .glassPanel(radius: 26, padding: 16)
             .contentShape(RoundedRectangle(cornerRadius: 26, style: .continuous))
         }
@@ -496,6 +496,13 @@ struct ModeTile: View {
 }
 
 extension PlayMode {
+    var picto: Picto {
+        switch self {
+        case .sprint: .sprint
+        case .survival: .survival
+        case .duo: .duo
+        }
+    }
     var symbol: String {
         switch self {
         case .sprint: "bolt.fill"

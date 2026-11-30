@@ -147,8 +147,8 @@ struct DuelTournamentCards: View {
         let crown = state.champions?.tournamentCrown(nowMs: state.tournament.nowMs)
         let mine = crown != nil && crown?.uid == (state.uid ?? state.tournament.demoUID)
         layout {
-            card(symbol: "bolt.fill", tint: Palette.duelText, title: "Duel", line: "En direct, au hasard ou avec un ami", id: "duelCard", action: duel)
-            card(symbol: "trophy.fill", tint: Palette.accent, title: "Tournoi", line: status.line, id: "tournamentCard", toPlay: status.toPlay,
+            card(picto: .duel, tint: Palette.duelText, title: "Duel", line: "En direct, au hasard ou avec un ami", id: "duelCard", action: duel)
+            card(picto: .tournament, tint: Palette.foreground, title: "Tournoi", line: status.line, id: "tournamentCard", toPlay: status.toPlay,
                  crowned: mine, footer: crown.map { mine ? "Vainqueur du dernier tournoi" : "Vainqueur : " + $0.name }, action: tournament)
         }.fixedSize(horizontal: false, vertical: true)
     }
@@ -164,7 +164,7 @@ struct DuelTournamentCards: View {
             case .match(let round, let match):
                 let end = TournamentRules.roundEndMs(week: week, round: round) ?? 0
                 if !match.decided {
-                    if store.run(round: round, uid: uid)?.finishedMs == nil { return ("Votre match est ouvert jusqu’à " + TournamentText.day(end), true) }
+                    if store.run(round: round, uid: uid)?.finishedMs == nil { return ("Jusqu’à " + TournamentText.day(end), true) }
                     return ("Match joué · résultat au plus tard " + TournamentText.day(end), false)
                 }
                 if round == bracket.rounds.count { return ("Champion de la semaine !", false) }
@@ -186,13 +186,13 @@ struct DuelTournamentCards: View {
         return ("Inscriptions jusqu’à \(day)", false)
     }
 
-    private func card(symbol: String, tint: Color, title: String, line: String, id: String, toPlay: Bool = false, crowned: Bool = false,
+    private func card(picto: Picto, tint: Color, title: String, line: String, id: String, toPlay: Bool = false, crowned: Bool = false,
                       footer: String? = nil, action: @escaping () -> Void) -> some View {
         let shape = RoundedRectangle(cornerRadius: 26, style: .continuous)
         return Button { Haptics.selection(); action() } label: {
             VStack(alignment: .leading, spacing: 6) {
                 HStack(spacing: 8) {
-                    Image(systemName: symbol).font(.system(size: 15, weight: .bold)).foregroundStyle(tint)
+                    PictoView(picto: picto, tint: tint, size: 22)
                     Text(title.uppercased()).scaledFont(17, .heavy).tracking(1.2).foregroundStyle(Palette.foreground)
                     Spacer(minLength: 0)
                     if crowned {
@@ -211,12 +211,10 @@ struct DuelTournamentCards: View {
                     .background(Capsule().fill(LinearGradient(colors: [Palette.accentTop, Palette.accentBottom], startPoint: .top, endPoint: .bottom)))
                 }
                 Text(line).scaledFont(13, toPlay ? .semibold : .regular).foregroundStyle(toPlay ? Palette.foreground : Palette.duelSoft)
-                    .lineLimit(2).fixedSize(horizontal: false, vertical: true)
+                    .fixedSize(horizontal: false, vertical: true)
                 if let footer {
-                    HStack(spacing: 5) {
-                        Image(systemName: "crown.fill").font(.system(size: 10, weight: .semibold))
-                        Text(footer).scaledFont(11, .semibold).lineLimit(1).minimumScaleFactor(0.8)
-                    }.foregroundStyle(Palette.accent)
+                    Text(footer).scaledFont(11, .semibold).foregroundStyle(Palette.accent)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
             }
             .padding(.horizontal, 16).padding(.vertical, 14)

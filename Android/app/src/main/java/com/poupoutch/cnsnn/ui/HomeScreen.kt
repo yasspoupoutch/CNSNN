@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.filled.AllInclusive
 import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.ViewAgenda
@@ -188,11 +187,11 @@ fun HomeScreen(state: AppViewModel, play: (GameMode, Category?, Difficulty?) -> 
 @Composable
 private fun Modes(state: AppViewModel, openClassic: () -> Unit, playMode: (PlayMode) -> Unit, openChallenges: () -> Unit, playChallenge: (com.poupoutch.cnsnn.core.Challenge) -> Unit) {
     val runs = remember(state.progress) { PlayMode.entries.filter { it != PlayMode.SPRINT && state.local.loadRun(it)?.finished == false }.toSet() }
-    val tiles = listOf(Tile(Icons.Filled.AllInclusive, Palette.foreground, "Classique", "Jouez sans limite.", "${state.progress.correctAnswers} mots trouvés", false, open = openClassic)) +
+    val tiles = listOf(Tile(Picto.CLASSIC, Palette.foreground, "Classique", "Jouez sans limite.", Format.wordsFound(state.progress.correctAnswers), false, open = openClassic)) +
         PlayMode.entries.map { mode ->
             // The player holds the Sprint record: a gold crown on the card.
             val crowned = mode == PlayMode.SPRINT && state.uid != null && state.sprintLeader?.uid == state.uid
-            Tile(mode.icon, mode.tint, mode.title, mode.tagline, recordLine(state, mode), mode in runs, crowned) { playMode(mode) }
+            Tile(mode.picto, mode.tint, mode.title, mode.tagline, recordLine(state, mode), mode in runs, crowned) { playMode(mode) }
         }
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Kicker("Jouer aussi", Palette.tertiary, Modifier.padding(start = 4.dp, top = 4.dp))
@@ -203,13 +202,13 @@ private fun Modes(state: AppViewModel, openClassic: () -> Unit, playMode: (PlayM
         val columns = if (LocalDensity.current.fontScale > 1.5f) 1 else 2
         tiles.chunked(columns).forEach { row ->
             Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                row.forEach { t -> ModeTile(t.icon, t.tint, t.title, t.tagline, t.detail, t.inProgress, Modifier.weight(1f).fillMaxHeight(), t.crowned, t.open) }
+                row.forEach { t -> ModeTile(t.picto, t.tint, t.title, t.tagline, t.detail, t.inProgress, Modifier.weight(1f).fillMaxHeight(), t.crowned, t.open) }
             }
         }
     }
 }
 
-private class Tile(val icon: ImageVector, val tint: Color, val title: String, val tagline: String, val detail: String, val inProgress: Boolean,
+private class Tile(val picto: Picto, val tint: Color, val title: String, val tagline: String, val detail: String, val inProgress: Boolean,
                    val crowned: Boolean = false, val open: () -> Unit)
 
 private fun recordLine(state: AppViewModel, mode: PlayMode): String {
@@ -218,6 +217,11 @@ private fun recordLine(state: AppViewModel, mode: PlayMode): String {
     return "Record " + recordText(mode, records.best(mode.mainRecord))
 }
 
+val PlayMode.picto: Picto get() = when (this) {
+    PlayMode.SPRINT -> Picto.SPRINT
+    PlayMode.SURVIVAL -> Picto.SURVIVAL
+    PlayMode.DUO -> Picto.DUO
+}
 val PlayMode.icon: ImageVector get() = when (this) {
     PlayMode.SPRINT -> Icons.Filled.Bolt
     PlayMode.SURVIVAL -> Icons.Filled.Favorite
@@ -236,7 +240,7 @@ val PlayMode.tagline: String get() = when (this) {
 }
 
 @Composable
-private fun ModeTile(icon: ImageVector, tint: Color, title: String, tagline: String, detail: String, inProgress: Boolean, modifier: Modifier,
+private fun ModeTile(picto: Picto, tint: Color, title: String, tagline: String, detail: String, inProgress: Boolean, modifier: Modifier,
                      crowned: Boolean, open: () -> Unit) {
     val haptics = rememberHaptics()
     Surface({ haptics.selection(); open() }, modifier.heightIn(min = 112.dp), shape = RoundedCornerShape(22.dp), color = Palette.surface.copy(alpha = 0.82f),
@@ -244,20 +248,17 @@ private fun ModeTile(icon: ImageVector, tint: Color, title: String, tagline: Str
         Column(Modifier.padding(horizontal = 14.dp, vertical = 12.dp).semantics(mergeDescendants = true) {
             contentDescription = "$title. $tagline $detail" + (if (crowned) ". Vous détenez le record" else "") + if (inProgress) ". Partie en cours" else ""
         }) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(30.dp).background(tint.copy(alpha = 0.12f), CircleShape).border(1.dp, tint.copy(alpha = 0.25f), CircleShape), contentAlignment = Alignment.Center) {
-                    Icon(icon, null, Modifier.size(16.dp), tint = tint)
-                }
-                Spacer(Modifier.weight(1f))
+            // Pictogram and name on one line; no text is ever cut: the card grows instead.
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                PictoIcon(picto, tint, 22.dp)
+                Text(title, fontSize = 16.sp, fontWeight = FontWeight.Bold, lineHeight = 19.sp, modifier = Modifier.weight(1f))
                 if (crowned) Icon(CrownIcon, null, Modifier.size(18.dp), tint = Palette.accent)
                 if (inProgress) Text("En cours", fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = Palette.mint,
                     modifier = Modifier.background(Palette.mint.copy(alpha = 0.12f), RoundedCornerShape(50)).padding(horizontal = 8.dp, vertical = 3.dp))
             }
-            Text(title, fontSize = 16.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 8.dp))
-            Text(tagline, fontSize = 12.sp, lineHeight = 16.sp, color = Palette.secondary, maxLines = 2, overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.padding(top = 2.dp))
+            Text(tagline, fontSize = 12.sp, lineHeight = 16.sp, color = Palette.secondary, modifier = Modifier.padding(top = 6.dp))
             Spacer(Modifier.weight(1f).heightIn(min = 8.dp))
-            Text(detail, fontSize = 12.sp, fontWeight = FontWeight.Medium, color = Palette.tertiary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(detail, fontSize = 12.sp, lineHeight = 15.sp, fontWeight = FontWeight.Medium, color = Palette.tertiary)
         }
     }
 }
@@ -526,7 +527,7 @@ private fun ClassicCard(state: AppViewModel, play: (Category?, Difficulty?) -> U
     Column(Modifier.padding(start = 24.dp, end = 24.dp, bottom = 28.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Kicker("Classique", modifier = Modifier.weight(1f))
-            Text("${state.progress.correctAnswers} mots trouvés", style = MaterialTheme.typography.bodySmall, color = Palette.tertiary)
+            Text(Format.wordsFound(state.progress.correctAnswers), style = MaterialTheme.typography.bodySmall, color = Palette.tertiary)
         }
         Text("Jouez sans limite", style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(top = 10.dp))
         Row(Modifier.padding(top = 16.dp)) {
