@@ -94,6 +94,10 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.SpanStyle
+import androidx.compose.material3.LocalTextStyle
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.text.style.TextAlign
@@ -453,12 +457,30 @@ fun DuelTournamentCards(state: AppViewModel, duel: () -> Unit, tournament: () ->
                 }
                 Text(line, fontSize = 13.sp, fontWeight = if (play) FontWeight.SemiBold else FontWeight.Normal,
                     color = if (play) Palette.foreground else Duel.soft)
-                // Last tournament's winner, in the Mot du jour card's style: "CHAMPION", then the name with its
-                // vowels in gold. Two short lines: the half-width card can't hold both on one.
-                if (foot != null) Text(buildAnnotatedString {
-                    withStyle(SpanStyle(color = Duel.soft)) { append("CHAMPION\n") }
-                    append(highlighted(foot.uppercase()))
-                }, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.1.sp, lineHeight = 14.sp, modifier = Modifier.padding(top = 2.dp))
+                // Last tournament's winner, in the Mot du jour card's style: "CHAMPION · NORITCHOU", the name's
+                // vowels in gold. One line, a little smaller if needed; two only for a very long name.
+                if (foot != null) BoxWithConstraints(Modifier.fillMaxWidth().padding(top = 2.dp)) {
+                    val measurer = rememberTextMeasurer()
+                    val line = buildAnnotatedString {
+                        withStyle(SpanStyle(color = Duel.soft)) { append("CHAMPION") }
+                        withStyle(SpanStyle(color = Palette.accent)) { append(" · ") }
+                        append(highlighted(foot.uppercase()))
+                    }
+                    val width = constraints.maxWidth
+                    val base = LocalTextStyle.current
+                    val fits = { size: Float, spacing: Float ->
+                        measurer.measure(line, base.merge(TextStyle(fontSize = size.sp, fontWeight = FontWeight.Bold, letterSpacing = spacing.sp)),
+                            softWrap = false).size.width <= width
+                    }
+                    when {
+                        fits(11f, 0.8f) -> Text(line, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.8.sp, maxLines = 1, softWrap = false)
+                        fits(9.5f, 0.4f) -> Text(line, fontSize = 9.5.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.4.sp, maxLines = 1, softWrap = false)
+                        else -> Text(buildAnnotatedString {
+                            withStyle(SpanStyle(color = Duel.soft)) { append("CHAMPION\n") }
+                            append(highlighted(foot.uppercase()))
+                        }, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.8.sp, lineHeight = 14.sp)
+                    }
+                }
             }
         }
     }
