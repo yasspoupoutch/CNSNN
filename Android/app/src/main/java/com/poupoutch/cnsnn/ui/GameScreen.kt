@@ -244,7 +244,8 @@ private fun GameContent(state: AppViewModel, game: GameViewModel, mode: GameMode
         celebration?.let { id ->
             if (word != null) androidx.compose.runtime.key(id) {
                 WordCelebration(word, (game.placed ?: game.card?.wordNoVowels ?: "").uppercase(), game.boardBounds, showsRank = mode == GameMode.DAILY && game.ranked && game.catchUpDay == null,
-                    standing = { game.standing }, showSheet = { sheetShown = true }, started = { if (celebration == id) game.bursting = true }, veiled = { if (celebration == id) veiled = it },
+                    standing = { game.standing }, showSheet = { sheetShown = true },
+                    bravo = { Format.clock(game.result?.let { game.officialMs(it) } ?: 0) to state.streak }, started = { if (celebration == id) game.bursting = true }, veiled = { if (celebration == id) veiled = it },
                     ended = { if (celebration == id) celebration = null })
             }
         }
@@ -660,7 +661,11 @@ private fun OfficialLine(result: Attempt, standing: DailyStanding?, pending: Boo
                     Icon(Icons.Filled.EmojiEvents, null, tint = Palette.mint)
                     Text("Vous êtes le numéro 1 !", color = Palette.mint, fontWeight = FontWeight.Bold, fontSize = 17.sp, modifier = Modifier.padding(start = 6.dp))
                 } else standing.topPercent?.let { Text("Top $it %", color = Palette.mint, fontWeight = FontWeight.Bold, fontSize = 17.sp) }
-                Text(Format.ordinal(rank) + " sur ${standing.players} aujourd’hui", color = Palette.secondary, fontSize = 13.sp)
+                when (val reveal = standing.reveal) {
+                    DailyStanding.Reveal.Place -> Text(Format.ordinal(rank) + " sur ${standing.players} aujourd’hui", color = Palette.secondary, fontSize = 13.sp)
+                    is DailyStanding.Reveal.Beaten -> Text("Vous avez battu ${reveal.percent} % des joueurs aujourd’hui", color = Palette.secondary, fontSize = 13.sp)
+                    DailyStanding.Reveal.Bravo -> {}
+                }
             }
             standing != null && !result.correct && standing.tried > 1 ->
                 Text("${standing.tried} joueurs ont tenté ce mot aujourd’hui", color = Palette.secondary, fontSize = 13.sp)

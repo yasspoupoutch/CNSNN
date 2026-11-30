@@ -153,6 +153,12 @@ class GameRulesTest {
         assertNull(DailyStanding(1, 200, null).topPercent)
         assertEquals(1, DailyStanding(2, 200, null).topPercent)
         assertNull(DailyStanding(150, 200, null).topPercent)
+        // The end of the Mot du jour is always positive: place, share beaten (50 to 75 %), then « Bien joué ! ».
+        assertEquals(DailyStanding.Reveal.Place, DailyStanding(17, 17, 0).reveal)
+        assertEquals(DailyStanding.Reveal.Place, DailyStanding(43, 87, 51).reveal)
+        assertEquals(DailyStanding.Reveal.Beaten(29), DailyStanding(62, 87, 29).reveal)
+        assertEquals(DailyStanding.Reveal.Bravo, DailyStanding(80, 87, 8).reveal)
+        assertEquals(DailyStanding.Reveal.Bravo, DailyStanding(60, 80, 0).reveal)
         // The week's tally: words found, then time (the lower the better).
         fun row(uid: String, week: Pair<Int, Int>?, today: Pair<Boolean, Int>?, hint: Boolean = false) = FriendStanding(uid, uid, week?.let { DailyScore.Week(2900, it.first, it.second, it.first) }, 0,
             today?.let { Attempt(cardID = "x", mode = GameMode.DAILY, correct = it.first, timeMs = it.second, date = Instant.now(), dailyKey = "d") },

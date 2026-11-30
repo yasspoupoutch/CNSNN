@@ -74,6 +74,21 @@ data class LeaderboardEntry(
  * [tried] counts everyone who played, found or not.
  */
 data class DailyStanding(val rank: Int?, val players: Int, val beatenPercent: Int?, val tried: Int = players) {
+    /**
+     * What the end of a found Mot du jour celebrates, always something positive (nobody gets a « 90e sur 90 »): the place
+     * for the faster half (everyone under 20 players), the share of players beaten up to the 75 % mark, then « Bien joué ! »
+     * with the time and the streak. Same as the iPhone's DailyStanding.reveal.
+     */
+    sealed interface Reveal { data object Place : Reveal; data class Beaten(val percent: Int) : Reveal; data object Bravo : Reveal }
+    val reveal: Reveal
+        get() {
+            val rank = rank ?: return Reveal.Bravo
+            if (players < 20 || rank * 2 <= players) return Reveal.Place
+            val beaten = beatenPercent
+            if (rank * 4 <= players * 3 && beaten != null && beaten > 0) return Reveal.Beaten(beaten)
+            return Reveal.Bravo
+        }
+
     /** "Top X %" badge among the finders, rounded up to 1, 5, 10, 25 or 50 %. Null for number 1 and the slower half. */
     val topPercent: Int?
         get() {

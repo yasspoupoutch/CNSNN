@@ -116,6 +116,17 @@ struct DailyStanding: Equatable {
     var tried = 0
     /// "Top X %" badge: the share of today's finders at or above this rank, rounded up to
     /// 1, 5, 10, 25 or 50 %. Nil for the fastest player (shown as number 1) and the slower half.
+    /// What the end of a found Mot du jour celebrates, always something positive (nobody gets a « 90e sur 90 »):
+    /// the place for the faster half (everyone under 20 players), the share of players beaten up to the 75 %
+    /// mark, then « Bien joué ! » with the time and the streak.
+    enum Reveal: Equatable { case place, beaten(Int), bravo }
+    var reveal: Reveal {
+        guard let rank else { return .bravo }
+        if players < 20 || rank * 2 <= players { return .place }
+        if rank * 4 <= players * 3, let beaten = beatenPercent, beaten > 0 { return .beaten(beaten) }
+        return .bravo
+    }
+
     var topPercent: Int? {
         guard let rank, rank > 1, players > 1 else { return nil }
         let share = Double(rank) * 100 / Double(players)
