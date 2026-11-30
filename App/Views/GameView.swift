@@ -969,6 +969,8 @@ struct WordCelebration: View {
     @State private var place: (shown: Int, rank: Int, players: Int)?
     @State private var pop = false
     @State private var sheetUp = false
+    /// Behind the place: the game blurred and darkened, so the word and its clue don't mix with « Vous êtes 12e ».
+    @State private var veil = false
 
     var body: some View {
         GeometryReader { geo in
@@ -977,6 +979,9 @@ struct WordCelebration: View {
             let center = origin.width > 0 ? CGPoint(x: origin.midX - frame.minX, y: origin.midY - frame.minY)
                                           : CGPoint(x: geo.size.width / 2, y: geo.size.height * 0.3)
             let morph = LetterBurst.Morph(word: letters, from: from, boardSize: boardSize, shownWidth: origin.width, width: geo.size.width - 40, center: center)
+            ZStack { Rectangle().fill(.ultraThinMaterial); Palette.ink.opacity(0.5) }
+                .frame(width: geo.size.width, height: geo.size.height)
+                .opacity(veil ? 1 : 0)
             TimelineView(.animation) { timeline in
                 let t = timeline.date.timeIntervalSince(start)
                 Canvas { context, size in
@@ -1004,7 +1009,7 @@ struct WordCelebration: View {
         .accessibilityHidden(true)
     }
 
-    private func up() { guard !sheetUp else { return }; sheetUp = true; withAnimation(.easeOut(duration: 0.25)) { place = nil }; showSheet() }
+    private func up() { guard !sheetUp else { return }; sheetUp = true; withAnimation(.easeOut(duration: 0.25)) { place = nil; veil = false }; showSheet() }
 
     @MainActor private func run(_ timing: LetterBurst.Timing) async {
         // A light tap as each vowel lands, a heavy one when the word bursts.
@@ -1030,6 +1035,7 @@ struct WordCelebration: View {
         guard !sheetUp, let found = standing(), let rank = found.rank else { up(); try? await Task.sleep(for: .seconds(1.5)); ended(); return }
         if waited < 0.5 { try? await Task.sleep(for: .seconds(0.5 - waited)) }
         let players = max(found.players, rank)
+        withAnimation(.easeOut(duration: 0.35)) { veil = true }
         withAnimation(.spring(response: 0.4, dampingFraction: 0.8)) { place = (players, rank, players) }
         for value in RankReveal.steps(from: players, to: rank) {
             try? await Task.sleep(for: .seconds(value - rank < 4 ? 0.12 : 0.045))
@@ -1041,7 +1047,8 @@ struct WordCelebration: View {
         withAnimation(.spring(response: 0.25, dampingFraction: 0.45)) { pop = true }
         try? await Task.sleep(for: .seconds(0.25))
         withAnimation(.spring(response: 0.3, dampingFraction: 0.7)) { pop = false }
-        try? await Task.sleep(for: .seconds(1.4))
+        // Long enough to read it (a tap still skips to the sheet).
+        try? await Task.sleep(for: .seconds(RankReveal.hold))
         up()
         try? await Task.sleep(for: .seconds(0.5)); ended()
     }
@@ -1068,6 +1075,8 @@ private struct RankReveal: View {
     var rank: Int
     var players: Int
     var pop: Bool
+    /// How long the place stays once counted.
+    static let hold = 2.8
     /// From the number of players down to the place, in shrinking jumps (about 12 steps).
     static func steps(from players: Int, to rank: Int) -> [Int] {
         var values: [Int] = [], value = players

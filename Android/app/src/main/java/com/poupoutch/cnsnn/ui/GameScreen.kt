@@ -113,6 +113,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -183,6 +184,7 @@ private fun GameContent(state: AppViewModel, game: GameViewModel, mode: GameMode
     // on the ranked Mot du jour the place follows in big, then the sheet comes up.
     val reduceMotion = rememberReduceMotion()
     var celebration by remember { mutableStateOf<Long?>(null) }
+    var veiled by remember { mutableStateOf(false) }
     var sheetShown by remember { mutableStateOf(true) }
     LaunchedEffect(result?.id) {
         if (result?.correct == true && game.celebrate && !reduceMotion && !game.tutorial) {
@@ -190,13 +192,15 @@ private fun GameContent(state: AppViewModel, game: GameViewModel, mode: GameMode
         } else { sheetShown = true; if (result == null) celebration = null }
     }
     // The board's letters leave once the celebration has drawn its first image (never a moment with no word).
-    LaunchedEffect(celebration) { if (celebration == null) game.bursting = false }
+    LaunchedEffect(celebration) { if (celebration == null) { game.bursting = false; veiled = false } }
+    // The game blurs behind « Vous êtes 12e » (Android 12+; older phones get the darker veil only).
+    val blurRadius by androidx.compose.animation.core.animateDpAsState(if (veiled) 18.dp else 0.dp, label = "blur")
     val soundContext = androidx.compose.ui.platform.LocalContext.current
     LaunchedEffect(Unit) { DuelSound.warmWord(soundContext.applicationContext) }
 
     Box(Modifier.fillMaxSize()) {
         AmbientBackground(dimmed = result == null)
-        Column(Modifier.readableWidth().fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(horizontal = 12.dp)) {
+        Column(Modifier.blur(blurRadius).readableWidth().fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(horizontal = 12.dp)) {
             TopBar(state, game, mode, close) { reporting = true }
             when (val phase = game.phase) {
                 GameViewModel.Phase.Loading -> Centered {
@@ -240,7 +244,7 @@ private fun GameContent(state: AppViewModel, game: GameViewModel, mode: GameMode
         celebration?.let { id ->
             if (word != null) androidx.compose.runtime.key(id) {
                 WordCelebration(word, (game.placed ?: game.card?.wordNoVowels ?: "").uppercase(), game.boardBounds, showsRank = mode == GameMode.DAILY && game.ranked && game.catchUpDay == null,
-                    standing = { game.standing }, showSheet = { sheetShown = true }, started = { if (celebration == id) game.bursting = true },
+                    standing = { game.standing }, showSheet = { sheetShown = true }, started = { if (celebration == id) game.bursting = true }, veiled = { if (celebration == id) veiled = it },
                     ended = { if (celebration == id) celebration = null })
             }
         }

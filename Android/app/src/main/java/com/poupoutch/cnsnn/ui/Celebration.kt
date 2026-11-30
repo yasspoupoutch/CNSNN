@@ -181,7 +181,7 @@ private class Morph(val letters: List<Char>, from: String, measured: List<Float>
  */
 @Composable
 fun WordCelebration(word: String, from: String, origin: androidx.compose.ui.geometry.Rect?, showsRank: Boolean, standing: () -> DailyStanding?, showSheet: () -> Unit,
-                    started: () -> Unit = {}, ended: () -> Unit) {
+                    started: () -> Unit = {}, veiled: (Boolean) -> Unit = {}, ended: () -> Unit) {
     val haptics = rememberHaptics()
     val context = androidx.compose.ui.platform.LocalContext.current
     val measurer = rememberTextMeasurer()
@@ -192,7 +192,10 @@ fun WordCelebration(word: String, from: String, origin: androidx.compose.ui.geom
     var place by remember { mutableStateOf<Triple<Int, Int, Int>?>(null) } // shown, rank, players
     var pop by remember { mutableStateOf(false) }
     val currentStanding by rememberUpdatedState(standing)
-    val up = { if (!sheetUp) { sheetUp = true; place = null; showSheet() } }
+    // Behind the place: the game blurred (GameScreen) and darkened here, so the word and its clue don't mix with « Vous êtes 12e ».
+    var veil by remember { mutableStateOf(false) }
+    val veilAlpha by animateFloatAsState(if (veil) 1f else 0f, tween(if (veil) 350 else 250), label = "veil")
+    val up = { if (!sheetUp) { sheetUp = true; place = null; veil = false; veiled(false); showSheet() } }
     // Where this overlay sits on screen, to draw the word right on the board (root coordinates).
     var corner by remember { mutableStateOf<Offset?>(null) }
     var area by remember { mutableStateOf(androidx.compose.ui.unit.IntSize.Zero) }
@@ -233,6 +236,7 @@ fun WordCelebration(word: String, from: String, origin: androidx.compose.ui.geom
         if (sheetUp || found == null || rank == null) { up(); delay(1500); ended(); return@LaunchedEffect }
         if (waited < 500) delay((500 - waited).toLong())
         val players = max(found.players, rank)
+        veil = true; veiled(true)
         place = Triple(players, rank, players)
         for (value in rankSteps(players, rank)) {
             delay(if (value - rank < 4) 120 else 45)
@@ -241,7 +245,8 @@ fun WordCelebration(word: String, from: String, origin: androidx.compose.ui.geom
         }
         haptics.success()
         pop = true; delay(250); pop = false
-        delay(1400); up(); delay(500); ended()
+        // Long enough to read it (a tap still skips to the sheet).
+        delay(RANK_HOLD_MS); up(); delay(500); ended()
     }
 
     Box(Modifier.fillMaxSize().onGloballyPositioned { corner = it.positionInRoot(); area = it.size }
@@ -251,6 +256,7 @@ fun WordCelebration(word: String, from: String, origin: androidx.compose.ui.geom
         // Each letter measured once: the word's letters at their final size, and the small confetti letters per colour.
         val symbols = remember(letters, sizeSp) { burstSymbols(measurer, letters, sizeSp) }
         val particles = remember(morph) { burstParticles(letters, morph.points(morph.explode), morph.cx) }
+        if (veilAlpha > 0f) Box(Modifier.fillMaxSize().background(Palette.ink.copy(alpha = 0.62f * veilAlpha)))
         Canvas(Modifier.fillMaxSize()) { drawWordBurst(t, morph, letters, symbols, particles) }
         val shown = place
         val rankY = with(density) { max(morph.cy + 40.dp.toPx(), area.height * 0.3f).toDp() }
@@ -414,6 +420,9 @@ private fun burstParticles(letters: List<Char>, points: List<Offset>, middle: Fl
     }
     return all
 }
+
+/** How long the place stays once counted (same as the iPhone's RankReveal.hold). */
+private const val RANK_HOLD_MS = 2800L
 
 @Composable
 private fun RankReveal(shown: Int, players: Int, pop: Boolean) {
