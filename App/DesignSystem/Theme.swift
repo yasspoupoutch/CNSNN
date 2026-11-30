@@ -579,6 +579,11 @@ struct Toast: View {
 }
 
 enum Format {
+    /// Time left before the next daily word, calm: "20 h", then "45 min" in the last hour.
+    static func nextWord(seconds: Int) -> String {
+        let s = max(0, seconds)
+        return s >= 3600 ? "\(s / 3600) h" : "\(max(1, (s + 59) / 60)) min"
+    }
     /// 1:05, then 1:02:05 past an hour (a daily word opened the night before and found the next evening).
     static func clock(_ ms: Int) -> String {
         let total = max(0, ms / 1000)

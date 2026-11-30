@@ -190,19 +190,24 @@ struct HomeView: View {
         .tutorialTarget(.daily).padding(.top, 2)
     }
 
-    /// Last week's number 1 of the Mot du jour, crowned at the top of the card ("champion de la semaine": short enough for a Galaxy S9).
+    /// Last week's number 1 of the Mot du jour, at the top of the card on one centred line, the same size
+    /// for both parts: "CHAMPION DE LA SEMAINE · NORITCHOU", the name's vowels in gold like a found word.
     private func weekCrown(name: String, mine: Bool) -> some View {
-        HStack(spacing: 7) {
-            Image(systemName: "crown.fill").font(.system(size: 13, weight: .semibold)).foregroundStyle(Palette.accent)
-                .symbolEffect(.bounce, value: mine)
-            Text(mine ? "Vous êtes champion de la semaine !" : name + " · champion de la semaine")
-                .scaledFont(12, .semibold).foregroundStyle(Palette.accent).lineLimit(1).minimumScaleFactor(0.8)
+        var line = AttributedString("CHAMPION DE LA SEMAINE")
+        line.foregroundColor = Palette.secondary
+        var dot = AttributedString("  ·  ")
+        dot.foregroundColor = Palette.accent
+        line += dot
+        for character in name.uppercased() {
+            var letter = AttributedString(String(character))
+            letter.foregroundColor = Vowels.contains(character) ? Palette.accent : Palette.foreground
+            line += letter
         }
-        .padding(.horizontal, 10).frame(minHeight: 26)
-        .background(Capsule().fill(Palette.accentSoft))
-        .padding(.bottom, 10)
-        .accessibilityElement(children: .combine)
-        .accessibilityIdentifier("weekCrown")
+        return Text(line).scaledFont(12, .bold).tracking(1.4).lineLimit(1).minimumScaleFactor(0.7)
+            .frame(maxWidth: .infinity, alignment: .center)
+            .padding(.bottom, 12)
+            .accessibilityLabel(mine ? "Vous êtes champion de la semaine" : "Champion de la semaine : " + name)
+            .accessibilityIdentifier("weekCrown")
     }
 
     private func cornerIcon(_ symbol: String) -> some View {
@@ -314,11 +319,18 @@ struct HomeView: View {
             HighlightedWord(word: (card?.wordFull ?? "").uppercased(), font: Typo.serif(40)).tracking(1)
                 .frame(maxWidth: .infinity, alignment: .leading)
             // A day counts 10 minutes at most: past that, the real time stays here with what the ranking counts.
-            Text(attempt.correct ? Format.clock(attempt.timeMs) + (attempt.timeMs >= DailyScore.missedMs ? " · compté " + Format.clock(DailyScore.missedMs) + " au classement" : "") : "Raté cette fois")
-                .scaledFont(13).foregroundStyle(Palette.secondary).lineLimit(1).minimumScaleFactor(0.7)
-            TimelineView(.periodic(from: .now, by: 1)) { context in
-                Text("Prochain mot dans " + countdown(from: context.date))
-                    .scaledFont(12).monospacedDigit().foregroundStyle(Palette.tertiary).lineLimit(2).minimumScaleFactor(0.8)
+            // Otherwise the time and the next word share one line: "0:51 · Nouveau mot dans 20 h".
+            let counted = attempt.correct && attempt.timeMs >= DailyScore.missedMs
+            let result = attempt.correct ? Format.clock(attempt.timeMs) + (counted ? " · compté " + Format.clock(DailyScore.missedMs) + " au classement" : "") : "Raté cette fois"
+            TimelineView(.periodic(from: .now, by: 30)) { context in
+                let next = "Nouveau mot dans " + Format.nextWord(seconds: secondsToNextWord(from: context.date))
+                if counted {
+                    Text(result).scaledFont(13).foregroundStyle(Palette.secondary).lineLimit(1).minimumScaleFactor(0.7)
+                    Text(next).scaledFont(12).foregroundStyle(Palette.tertiary).lineLimit(1).minimumScaleFactor(0.8)
+                } else {
+                    (Text(result).foregroundColor(Palette.secondary).fontWeight(.semibold) + Text(" · " + next).foregroundColor(Palette.tertiary))
+                        .scaledFont(13).lineLimit(1).minimumScaleFactor(0.7)
+                }
             }
         }.padding(.top, 4)
     }
@@ -405,11 +417,10 @@ struct HomeView: View {
         return "Sauvegardé en ligne · " + (state.email ?? "compte permanent")
     }
 
-    private func countdown(from date: Date) -> String {
+    private func secondsToNextWord(from date: Date) -> Int {
         let calendar = DailySchedule.calendar
         let midnight = calendar.date(byAdding: .day, value: 1, to: calendar.startOfDay(for: date)) ?? date
-        let seconds = max(0, Int(midnight.timeIntervalSince(date)))
-        return String(format: "%02d:%02d:%02d", seconds / 3600, seconds % 3600 / 60, seconds % 60)
+        return max(0, Int(midnight.timeIntervalSince(date)))
     }
 }
 
