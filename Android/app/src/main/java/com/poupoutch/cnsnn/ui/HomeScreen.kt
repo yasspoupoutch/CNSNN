@@ -339,7 +339,7 @@ private fun WeekCrown(name: String, mine: Boolean) {
         .padding(horizontal = 10.dp).testTag("weekCrown").semantics(mergeDescendants = true) {},
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
         Icon(CrownIcon, null, Modifier.size(15.dp), tint = Palette.accent)
-        Text(if (mine) "Vous êtes numéro 1 de la semaine dernière !" else "$name · numéro 1 de la semaine dernière",
+        Text(if (mine) "Vous êtes champion de la semaine !" else "$name · champion de la semaine",
             fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = Palette.accent, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
