@@ -190,12 +190,12 @@ struct HomeView: View {
         .tutorialTarget(.daily).padding(.top, 2)
     }
 
-    /// Last week's number 1 of the Mot du jour, crowned at the top of the card.
+    /// Last week's number 1 of the Mot du jour, crowned at the top of the card ("champion de la semaine": short enough for a Galaxy S9).
     private func weekCrown(name: String, mine: Bool) -> some View {
         HStack(spacing: 7) {
             Image(systemName: "crown.fill").font(.system(size: 13, weight: .semibold)).foregroundStyle(Palette.accent)
                 .symbolEffect(.bounce, value: mine)
-            Text(mine ? "Vous êtes numéro 1 de la semaine dernière !" : name + " · numéro 1 de la semaine dernière")
+            Text(mine ? "Vous êtes champion de la semaine !" : name + " · champion de la semaine")
                 .scaledFont(12, .semibold).foregroundStyle(Palette.accent).lineLimit(1).minimumScaleFactor(0.8)
         }
         .padding(.horizontal, 10).frame(minHeight: 26)
