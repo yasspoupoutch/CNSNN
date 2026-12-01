@@ -686,7 +686,9 @@ service cloud.firestore {
     && request.resource.data.keys().hasOnly(['uid','name','at','v']) && request.resource.data.uid == uid
     // From the tournament of 2026-12-07 everyone plays every round (a new bracket): only the apps that
     // know it ('v' 2) sign up, so every player sees the same bracket.
-    && request.resource.data.get('v', 2) == 2 && (week < '2026-12-07' || 'v' in request.resource.data)
+    && request.resource.data.get('v', 2) in [2, 3] && (week < '2026-12-07' || 'v' in request.resource.data)
+    // From 2026-12-21 a match nobody played sends nobody through (1.6): only the apps that know it ('v' 3).
+    && (week < '2026-12-21' || request.resource.data.get('v', 2) == 3)
     && request.resource.data.name == get(at('users/' + uid)).data.username && request.resource.data.at == request.time
     && request.time < tournamentStart(week) && request.time >= tournamentStart(week) - duration.value(7, 'd');
    // Withdrawn before the draw, or with the account.

@@ -15,6 +15,13 @@ object TournamentRules {
      *  A date, not a version: every phone must draw the same bracket. */
     const val EVERYONE_PLAYS_FROM = "2026-12-07"
     fun everyonePlays(week: String): Boolean = week >= EVERYONE_PLAYS_FROM
+    /** From this tournament on (Yasin, 1.6), a match nobody played sends nobody through, as before
+     *  December: the absent leave the bracket and the next opponent goes through. Before it, from
+     *  [EVERYONE_PLAYS_FROM], the first one signed up went through. Only the apps that know it ('v' 3) sign up. */
+    const val ABSENT_OUT_FROM = "2026-12-21"
+    fun absentOut(week: String): Boolean = week >= ABSENT_OUT_FROM
+    /** What the app writes in its sign-up ('v'), so the rules let in only the apps that draw the same bracket. */
+    const val VERSION = 3
     const val DAY_MS = 86_400_000L
     /** Sign-ups close, and the first round opens, on Monday at 08:00 UTC. */
     const val START_HOUR_MS = 8 * 3_600_000L
@@ -220,11 +227,11 @@ class TournamentBracket(val week: String, signedUp: List<TournamentPlayer>, runs
         // Everyone finished: no need to wait for the end of the day.
         if (scored.size < players.size && now < end) return match
         val best = scored.reduceOrNull { x, y -> if (better(x.second, y.second)) x else y }
-        if (best == null && TournamentRules.everyonePlays(week)) return match.copy(decided = true, winner = noShowWinner(players, round, runs))
+        if (best == null && TournamentRules.everyonePlays(week) && !TournamentRules.absentOut(week)) return match.copy(decided = true, winner = noShowWinner(players, round, runs))
         return match.copy(decided = true, winner = best?.first)
     }
 
-    /** Nobody played the match (from [TournamentRules.EVERYONE_PLAYS_FROM], Yasin's rule): the best time of
+    /** Nobody played the match (from [TournamentRules.EVERYONE_PLAYS_FROM] to [TournamentRules.ABSENT_OUT_FROM]): the best time of
      *  the round before goes through; in round 1, or without a time, the first one signed up. */
     private fun noShowWinner(players: List<TournamentPlayer>, round: Int, runs: Map<String, TournamentRun>): TournamentPlayer {
         val first = players.minWith(compareBy({ it.atMs }, { it.uid }))
@@ -320,6 +327,8 @@ object TournamentReminders {
     data class Alert(val id: String, val atMs: Long, val title: String, val body: String)
     /** 19:00 UTC, 20 h in Paris in winter: 11 hours after a round opens. */
     const val EVENING_AFTER_MS = 11 * 3_600_000L
+    /** The last call: 2 hours before the round closes (7 h in Paris in winter). */
+    const val LAST_CALL_BEFORE_MS = 2 * 3_600_000L
 
     fun plan(nextWeek: String, nextMine: Boolean, bracket: TournamentBracket?, uid: String?, runs: List<TournamentRun>,
              nowMs: Long, day: (Long) -> String): List<Alert> {
@@ -340,9 +349,10 @@ object TournamentReminders {
                     val played = runs.any { it.round == round && it.uid == uid && it.finishedMs != null }
                     val begin = TournamentRules.roundStartMs(week, round)
                     val end = TournamentRules.roundEndMs(week, round)
+                    // Two reminders (Yasin, 1.6): in the evening, and 2 hours before the end of the round.
                     if (!played && begin != null && end != null) {
-                        listOf(begin + EVENING_AFTER_MS, end - 2 * 3_600_000L).firstOrNull { it > nowMs && it > begin }?.let {
-                            alerts += Alert("late", it, "Votre match du tournoi vous attend",
+                        for ((id, at) in listOf("late" to begin + EVENING_AFTER_MS, "late2" to end - LAST_CALL_BEFORE_MS)) {
+                            if (at > nowMs && at > begin) alerts += Alert(id, at, "Votre match du tournoi vous attend",
                                 "Il vous reste jusqu’à ${day(end)} pour le jouer. Ne laissez pas filer votre place !")
                         }
                     }
