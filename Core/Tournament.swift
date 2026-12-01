@@ -13,6 +13,13 @@ public enum TournamentRules {
     /// A date, not a version: every phone must draw the same bracket.
     public static let everyonePlaysFrom = "2026-12-07"
     public static func everyonePlays(week: String) -> Bool { week >= everyonePlaysFrom }
+    /// From this tournament on (Yasin, 1.6), a match nobody played sends nobody through, as before
+    /// December: the absent leave the bracket and the next opponent goes through. Before it, from
+    /// `everyonePlaysFrom`, the first one signed up went through. Only the apps that know it ('v' 3) sign up.
+    public static let absentOutFrom = "2026-12-21"
+    public static func absentOut(week: String) -> Bool { week >= absentOutFrom }
+    /// What the app writes in its sign-up ('v'), so the rules let in only the apps that draw the same bracket.
+    public static let version = 3
     public static let dayMs = 86_400_000
     /// Sign-ups close, and the first round opens, on Monday at 08:00 UTC.
     public static let startHourMs = 8 * 3_600_000
@@ -245,10 +252,10 @@ public struct TournamentBracket: Sendable, Equatable {
         guard scored.count == players.count || now >= end else { return m }
         m.decided = true
         m.winner = scored.min { Self.better($0.1, $1.1) }?.0
-        if m.winner == nil, TournamentRules.everyonePlays(week: week) { m.winner = noShowWinner(players, round: round, runs: runs) }
+        if m.winner == nil, TournamentRules.everyonePlays(week: week), !TournamentRules.absentOut(week: week) { m.winner = noShowWinner(players, round: round, runs: runs) }
         return m
     }
-    /// Nobody played the match (from `TournamentRules.everyonePlaysFrom`, Yasin's rule): the best time of the
+    /// Nobody played the match (from `TournamentRules.everyonePlaysFrom` to `absentOutFrom`): the best time of the
     /// round before goes through; in round 1, or without a time, the first one signed up.
     private static func noShowWinner(_ players: [TournamentPlayer], round: Int, runs: [String: TournamentRun]) -> TournamentPlayer? {
         let first = players.min { ($0.atMs, $0.uid) < ($1.atMs, $1.uid) }
@@ -346,6 +353,8 @@ public enum TournamentReminders {
     }
     /// 19:00 UTC, 20 h in Paris in winter: 11 hours after a round opens.
     public static let eveningAfterMs = 11 * 3_600_000
+    /// The last call: 2 hours before the round closes (7 h in Paris in winter).
+    public static let lastCallBeforeMs = 2 * 3_600_000
 
     /// `day` writes a moment for people ("mardi 9 h").
     public static func plan(nextWeek: String, nextMine: Bool, bracket: TournamentBracket?, uid: String?, runs: [TournamentRun],
@@ -362,10 +371,12 @@ public enum TournamentReminders {
         case .match(let round, let match):
             if !match.decided {
                 let played = runs.contains { $0.round == round && $0.uid == uid && $0.finishedMs != nil }
-                if !played, let start = TournamentRules.roundStartMs(week: week, round: round), let end = TournamentRules.roundEndMs(week: week, round: round),
-                   let at = [start + eveningAfterMs, end - 2 * 3_600_000].first(where: { $0 > nowMs && $0 > start }) {
-                    alerts.append(Alert(id: "late", atMs: at, title: "Votre match du tournoi vous attend",
-                                        body: "Il vous reste jusqu’à \(day(end)) pour le jouer. Ne laissez pas filer votre place !"))
+                // Two reminders (Yasin, 1.6): in the evening, and 2 hours before the end of the round.
+                if !played, let start = TournamentRules.roundStartMs(week: week, round: round), let end = TournamentRules.roundEndMs(week: week, round: round) {
+                    for (id, at) in [("late", start + eveningAfterMs), ("late2", end - lastCallBeforeMs)] where at > nowMs && at > start {
+                        alerts.append(Alert(id: id, atMs: at, title: "Votre match du tournoi vous attend",
+                                            body: "Il vous reste jusqu’à \(day(end)) pour le jouer. Ne laissez pas filer votre place !"))
+                    }
                 }
             } else {
                 sure = round + 1
