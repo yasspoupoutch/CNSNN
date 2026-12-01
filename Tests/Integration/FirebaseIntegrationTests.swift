@@ -93,8 +93,8 @@ import CNSNNCore
         XCTAssertEqual(aliceDay.rank, 2)
         XCTAssertEqual(aliceDay.players, 2)
 
-        // A third player gives up: Alice stays "2e sur 2" like the ranking; the loss only counts among
-        // those who tried, and among the players Alice beat.
+        // A third player gives up: Alice becomes "2e sur 3", since everyone who played counts (Yasin 2026-11-30).
+        // The loss also counts among the players Alice beat.
         try repo.signOut()
         let carol = try await repo.bootstrap(username: "Carol")
         _ = try await repo.startDaily(uid: carol.uid, day: day, cardID: card.id)
@@ -107,16 +107,17 @@ import CNSNNCore
         XCTAssertEqual(lost.players, 2)
         let withLoser = try await repo.standing(day: day, scoreMs: aliceScore, correct: true)
         XCTAssertEqual(withLoser.rank, 2)
-        XCTAssertEqual(withLoser.players, 2, "Only the players who found the word, as in the ranking")
+        XCTAssertEqual(withLoser.players, 3, "Everyone who played today's word, found or not")
         XCTAssertEqual(withLoser.tried, 3)
         XCTAssertEqual(withLoser.beatenPercent, 50)
-        XCTAssertNil(withLoser.topPercent, "2e sur 2 is the slower half")
+        XCTAssertNil(withLoser.topPercent, "2e sur 3 is the slower half")
         // The loser has no place of the day; the finders keep theirs.
         let carolDay = try await XCTUnwrapAsync(try await repo.dayRank(uid: carol.uid, day: day))
         XCTAssertNil(carolDay.rank)
-        XCTAssertEqual(carolDay.players, 2)
+        XCTAssertEqual(carolDay.players, 3)
         let bobDay = try await XCTUnwrapAsync(try await repo.dayRank(uid: bob.uid, day: day))
         XCTAssertEqual(bobDay.rank, 1)
+        XCTAssertEqual(bobDay.players, 3)
         let nobody = try await repo.dayRank(uid: "nobody", day: day)
         XCTAssertNil(nobody, "No word played today: no tile value")
     }

@@ -62,6 +62,8 @@ struct GameView: View {
                 let from = session.placed ?? card.wordNoVowels
                 WordCelebration(word: card.wordFull.uppercased(), from: from.uppercased(), boardSize: from.count > 5 ? 64 : 88, origin: boardFrame, showsRank: mode == .daily && session.ranked && catchUpDay == nil,
                                 standing: { session.standing },
+                                bravo: { (Format.clock(DailyScore.scoreMs(timeMs: session.result?.timeMs ?? 0, usedHint: session.usedHint, usedVowels: session.usedVowels, letters: session.lettersUsed, correct: true)),
+                                          state.official?.currentStreak() ?? state.progress.streak()) },
                                 showSheet: { sheetShown = true },
                                 started: { if self.celebration == celebration { boardHidden = true } },
                                 ended: { if self.celebration == celebration { self.celebration = nil } })
@@ -521,7 +523,11 @@ private struct ResultSheet: View {
                 } else if let top = standing.topPercent {
                     Text("Top \(top) %").scaledFont(17, .bold).foregroundStyle(Palette.mint)
                 }
-                Text(Format.ordinal(rank) + " sur \(standing.players) aujourd’hui").scaledFont(13).foregroundStyle(Palette.secondary)
+                switch standing.reveal {
+                case .place: Text(Format.ordinal(rank) + " sur \(standing.players) aujourd’hui").scaledFont(13).foregroundStyle(Palette.secondary)
+                case .beaten(let beaten): Text("Vous avez battu \(beaten) % des joueurs aujourd’hui").scaledFont(13).foregroundStyle(Palette.secondary)
+                case .bravo: EmptyView()
+                }
             }.accessibilityElement(children: .combine)
         } else if let standing, !result.correct, standing.tried > 1 {
             Text("\(standing.tried) joueurs ont tenté ce mot aujourd’hui").scaledFont(13).foregroundStyle(Palette.secondary)
@@ -959,6 +965,8 @@ struct WordCelebration: View {
     /// The Mot du jour place, read live (the server ranks the result a moment after the finish).
     var showsRank: Bool
     var standing: () -> DailyStanding?
+    /// The official time and the streak, for « Bien joué ! ».
+    var bravo: () -> (time: String, streak: Int) = { ("", 0) }
     /// The sheet may come up now; `ended` removes this overlay once the confetti have fallen.
     var showSheet: () -> Void
     /// The first image is on screen: the board's own letters may leave.
@@ -967,8 +975,11 @@ struct WordCelebration: View {
     @State private var start = Date()
     @State private var burst: [LetterBurst.Particle] = []
     @State private var place: (shown: Int, rank: Int, players: Int)?
+    @State private var kind: RankReveal.Kind = .place
     @State private var pop = false
     @State private var sheetUp = false
+    /// Behind the place: the game blurred and darkened, so the word and its clue don't mix with « Vous êtes 12e ».
+    @State private var veil = false
 
     var body: some View {
         GeometryReader { geo in
@@ -977,6 +988,9 @@ struct WordCelebration: View {
             let center = origin.width > 0 ? CGPoint(x: origin.midX - frame.minX, y: origin.midY - frame.minY)
                                           : CGPoint(x: geo.size.width / 2, y: geo.size.height * 0.3)
             let morph = LetterBurst.Morph(word: letters, from: from, boardSize: boardSize, shownWidth: origin.width, width: geo.size.width - 40, center: center)
+            ZStack { Rectangle().fill(.ultraThinMaterial); Palette.ink.opacity(0.5) }
+                .frame(width: geo.size.width, height: geo.size.height)
+                .opacity(veil ? 1 : 0)
             TimelineView(.animation) { timeline in
                 let t = timeline.date.timeIntervalSince(start)
                 Canvas { context, size in
@@ -992,7 +1006,7 @@ struct WordCelebration: View {
             }
             .task { await run(morph.timing) }
             if let place {
-                RankReveal(shown: place.shown, rank: place.rank, players: place.players, pop: pop)
+                RankReveal(kind: kind, shown: place.shown, players: place.players, pop: pop)
                     .position(x: geo.size.width / 2, y: max(center.y + 40, geo.size.height * 0.3))
                     .transition(.opacity.combined(with: .scale(scale: 0.85)))
             }
@@ -1004,7 +1018,7 @@ struct WordCelebration: View {
         .accessibilityHidden(true)
     }
 
-    private func up() { guard !sheetUp else { return }; sheetUp = true; withAnimation(.easeOut(duration: 0.25)) { place = nil }; showSheet() }
+    private func up() { guard !sheetUp else { return }; sheetUp = true; withAnimation(.easeOut(duration: 0.25)) { place = nil; veil = false }; showSheet() }
 
     @MainActor private func run(_ timing: LetterBurst.Timing) async {
         // A light tap as each vowel lands, a heavy one when the word bursts.
@@ -1024,24 +1038,42 @@ struct WordCelebration: View {
             try? await Task.sleep(for: .seconds(timing.duration - timing.explode - 0.5)); ended()
             return
         }
-        // Waits for the place (up to 3 s), then counts from the number of players down to it.
+        // Waits for the place (up to 3 s), then counts up to it from 9 below, slowing down at the end (suspense),
+        // a tap each time and a stronger one when it lands. From 20 players, the slower half sees the share of
+        // players beaten instead (counted the same way), the last quarter « Bien joué ! » (DailyStanding.reveal).
         var waited = 0.0
         while standing()?.rank == nil, waited < 3 { try? await Task.sleep(for: .seconds(0.1)); waited += 0.1 }
         guard !sheetUp, let found = standing(), let rank = found.rank else { up(); try? await Task.sleep(for: .seconds(1.5)); ended(); return }
         if waited < 0.5 { try? await Task.sleep(for: .seconds(0.5 - waited)) }
         let players = max(found.players, rank)
-        withAnimation(.spring(response: 0.4, dampingFraction: 0.8)) { place = (players, rank, players) }
-        for value in RankReveal.steps(from: players, to: rank) {
-            try? await Task.sleep(for: .seconds(value - rank < 4 ? 0.12 : 0.045))
+        withAnimation(.easeOut(duration: 0.35)) { veil = true }
+        switch found.reveal {
+        case .place: kind = .place
+        case .beaten: kind = .beaten
+        case .bravo: let (time, streak) = bravo(); kind = .bravo(time: time, streak: streak)
+        }
+        let values: [Int]
+        switch found.reveal {
+        case .place: values = RankReveal.steps(to: rank)
+        case .beaten(let beaten): values = Array(max(0, beaten - 9)...beaten)
+        case .bravo: values = [0]
+        }
+        withAnimation(.spring(response: 0.4, dampingFraction: 0.8)) { place = (values[0], rank, players) }
+        Haptics.key()
+        for index in values.indices.dropFirst() {
+            try? await Task.sleep(for: .seconds(RankReveal.delay(index, of: values.count)))
             guard !sheetUp else { return }
-            place = (value, rank, players)
+            place = (values[index], rank, players)
             Haptics.key()
         }
+        try? await Task.sleep(for: .seconds(0.1))
+        guard !sheetUp else { return }
         Haptics.success()
         withAnimation(.spring(response: 0.25, dampingFraction: 0.45)) { pop = true }
         try? await Task.sleep(for: .seconds(0.25))
         withAnimation(.spring(response: 0.3, dampingFraction: 0.7)) { pop = false }
-        try? await Task.sleep(for: .seconds(1.4))
+        // Long enough to read it (a tap still skips to the sheet).
+        try? await Task.sleep(for: .seconds(RankReveal.hold))
         up()
         try? await Task.sleep(for: .seconds(0.5)); ended()
     }
@@ -1062,32 +1094,54 @@ private struct BoardSpot: ViewModifier {
     }
 }
 
-/// "Vous êtes" / "12e" in big gold / "sur 87 joueurs aujourd'hui".
+/// "Vous êtes" / "12e" in big gold / "sur 87 joueurs aujourd'hui"; or "Vous avez battu" / "29 %" / "des joueurs
+/// aujourd'hui"; or "Bien joué !" / "2:07" / "3 jours de suite" (DailyStanding.reveal).
 private struct RankReveal: View {
+    enum Kind: Equatable { case place, beaten, bravo(time: String, streak: Int) }
+    var kind: Kind
     var shown: Int
-    var rank: Int
     var players: Int
     var pop: Bool
-    /// From the number of players down to the place, in shrinking jumps (about 12 steps).
-    static func steps(from players: Int, to rank: Int) -> [Int] {
-        var values: [Int] = [], value = players
-        while value > rank { value = max(rank, value - max(1, Int((Double(value - rank) / 5).rounded()))); values.append(value) }
-        return values
+    /// How long the place stays once counted.
+    static let hold = 2.2
+    /// Up to the place, one by one from 9 below (from 1 for the top 10): 10 steps at most.
+    static func steps(to rank: Int) -> [Int] { Array(max(1, rank - 9)...max(1, rank)) }
+    /// The wait before the step `index` of `count`: quick at first, then slower and slower (0.05 s to 0.3 s), about 1 s in all.
+    static func delay(_ index: Int, of count: Int) -> Double {
+        let p = count > 1 ? Double(index) / Double(count - 1) : 1
+        return 0.05 + 0.25 * p * p * p
     }
     var body: some View {
         VStack(spacing: 0) {
-            Text("Vous êtes").font(Typo.serifItalic(30)).foregroundStyle(Palette.foreground.opacity(0.85))
+            Text(title).font(Typo.serifItalic(30)).foregroundStyle(Palette.foreground.opacity(0.85))
             HStack(alignment: .top, spacing: 2) {
-                Text("\(shown)").font(.system(size: 120, weight: .heavy)).monospacedDigit().contentTransition(.numericText(countsDown: true))
-                Text(shown == 1 ? "er" : "e").font(.system(size: 44, weight: .heavy)).padding(.top, 16)
+                switch kind {
+                case .place:
+                    Text("\(shown)").font(.system(size: 120, weight: .heavy)).monospacedDigit().contentTransition(.numericText(countsDown: false))
+                    Text(shown == 1 ? "er" : "e").font(.system(size: 44, weight: .heavy)).padding(.top, 16)
+                case .beaten:
+                    Text("\(shown) %").font(.system(size: 100, weight: .heavy)).monospacedDigit().contentTransition(.numericText(countsDown: false))
+                case .bravo(let time, _):
+                    Text(time).font(.system(size: 100, weight: .heavy)).monospacedDigit()
+                }
             }
             .foregroundStyle(LinearGradient(colors: [Color(red: 1, green: 0.94, blue: 0.77), Palette.accent], startPoint: .top, endPoint: .bottom))
             .shadow(color: Palette.accent.opacity(0.45), radius: 24)
             .scaleEffect(pop ? 1.12 : 1)
             .lineLimit(1).minimumScaleFactor(0.5)
-            Text("sur \(Format.number(players)) joueur\(players > 1 ? "s" : "") aujourd’hui").font(.system(size: 16)).foregroundStyle(Palette.secondary)
+            Text(subtitle).font(.system(size: 16)).foregroundStyle(Palette.secondary)
         }
         .fixedSize()
+    }
+    private var title: String {
+        switch kind { case .place: "Vous êtes"; case .beaten: "Vous avez battu"; case .bravo: "Bien joué !" }
+    }
+    private var subtitle: String {
+        switch kind {
+        case .place: "sur \(Format.number(players)) joueur\(players > 1 ? "s" : "") aujourd’hui"
+        case .beaten: "des joueurs aujourd’hui"
+        case .bravo(_, let streak): streak > 1 ? "\(streak) jours de suite" : "Mot trouvé"
+        }
     }
 }
 

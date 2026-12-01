@@ -394,6 +394,8 @@ import CNSNNCore
         var myRank: (rank: Int, players: Int)?
         /// Today's place among the players of the day's ranking: nil before today's word, a nil rank when it was lost.
         var dayRank: (rank: Int?, players: Int)?
+        /// The day `dayRank` was read for: yesterday's rank never shows on today's card.
+        var dayRankDay: String?
         var friends: [FriendStanding] = []
         var friendCode: String?
         /// Friends in the list when it was last read, to notice one who typed my code since.
@@ -461,6 +463,20 @@ import CNSNNCore
         rankings.readAt["sprintLeader"] = Date()
     }
     static let rankingRefreshSeconds: TimeInterval = 30
+
+    /// Today's rank on the home page's daily card ("12e / 140 joueurs"): one read and two counts, at most
+    /// every 3 minutes, and again as soon as the server confirms a result (`record` clears `readAt`).
+    func refreshHomeDayRank() async {
+        if ScreenshotDemo.isActive { return }
+        let day = DailySchedule.key()
+        guard let cloud, let uid, !isServerFull, progress.attempts.contains(where: { $0.dailyKey == day }) else { return }
+        if rankings.dayRankDay == day, let at = rankings.readAt["homeDayRank"], Date().timeIntervalSince(at) < Self.rankingKeepSeconds { return }
+        guard let read = try? await cloud.dayRank(uid: uid, day: day) else { return }
+        rankings.dayRank = read; rankings.dayRankDay = day
+        rankings.readAt["homeDayRank"] = Date()
+    }
+    /// Today's rank, only when it was read today.
+    func homeDayRank(day: String) -> (rank: Int?, players: Int)? { rankings.dayRankDay == day ? rankings.dayRank : nil }
 
     /// The crowns of the home page, kept on the phone so they show at once; read again every 6 hours.
     var champions: Champions? = Champions.saved

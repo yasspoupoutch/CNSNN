@@ -90,12 +90,15 @@ struct HomeView: View {
             await state.refreshChampions()
             await state.tournament.refresh(state: state)
         }
+        // Today's rank on the card: read again when the server confirms a result, and every few minutes.
+        .task(id: "\(state.rankingsVersion)-\(todayKey)-\(todayAttempt != nil)") { await state.refreshHomeDayRank() }
         .onChange(of: scenePhase) { _, phase in
             guard phase == .active else { return }
             todayKey = DailySchedule.key()
             Task {
                 await state.refreshChallenges(); await state.refreshSprintLeader()
                 await state.refreshChampions(); await state.tournament.refresh(state: state)
+                await state.refreshHomeDayRank()
             }
         }
         .task(id: todayKey) {
@@ -123,8 +126,7 @@ struct HomeView: View {
             Spacer(minLength: 12)
             let streak = state.official?.currentStreak() ?? state.progress.streak()
             HStack(spacing: 8) {
-                Image(systemName: "flame.fill").font(.system(size: 13, weight: .semibold)).foregroundStyle(Palette.secondary)
-                    .symbolEffect(.bounce, value: streak)
+                PictoView(picto: .streak, tint: Palette.secondary, size: 17, gold: streak > 0 ? Palette.accent : Palette.secondary)
                 Text("\(streak) jour\(streak > 1 ? "s" : "")").scaledFont(14, .semibold).monospacedDigit()
             }
             .padding(.horizontal, 14).frame(minHeight: 36).glassCapsule()
@@ -141,16 +143,16 @@ struct HomeView: View {
         return VStack(alignment: .leading, spacing: 0) {
             if let crown { weekCrown(name: crown.name, mine: crowned) }
             HStack(alignment: .center, spacing: 8) {
-                dailyKicker(done: todayAttempt?.correct == true)
+                dailyKicker(done: todayAttempt != nil)
                 Spacer(minLength: 4)
                 if state.cloud != nil || todayAttempt != nil {
                     Button { Haptics.selection(); state.leaderboardRequest += 1 } label: {
-                        podiumIcon
+                        cornerIcon(.ranking)
                     }.buttonStyle(PressStyle()).accessibilityLabel("Classement")
                 }
                 if let attempt = todayAttempt {
                     ShareResultLink(attempt: attempt, card: state.card(id: attempt.cardID), mode: .daily) {
-                        cornerIcon("square.and.arrow.up")
+                        cornerIcon(.share)
                     }.buttonStyle(PressStyle()).accessibilityLabel("Partager")
                 }
             }
@@ -190,36 +192,29 @@ struct HomeView: View {
         .tutorialTarget(.daily).padding(.top, 2)
     }
 
-    /// Last week's number 1 of the Mot du jour, crowned at the top of the card.
+    /// Last week's number 1 of the Mot du jour, at the top of the card on one centred line, the same size
+    /// for both parts: "CHAMPION DE LA SEMAINE · NORITCHOU", the name's vowels in gold like a found word.
     private func weekCrown(name: String, mine: Bool) -> some View {
-        HStack(spacing: 7) {
-            Image(systemName: "crown.fill").font(.system(size: 13, weight: .semibold)).foregroundStyle(Palette.accent)
-                .symbolEffect(.bounce, value: mine)
-            Text(mine ? "Vous êtes numéro 1 de la semaine dernière !" : name + " · numéro 1 de la semaine dernière")
-                .scaledFont(12, .semibold).foregroundStyle(Palette.accent).lineLimit(1).minimumScaleFactor(0.8)
+        var line = AttributedString("CHAMPION DE LA SEMAINE")
+        line.foregroundColor = Palette.secondary
+        var dot = AttributedString("  ·  ")
+        dot.foregroundColor = Palette.accent
+        line += dot
+        for character in name.uppercased() {
+            var letter = AttributedString(String(character))
+            letter.foregroundColor = Vowels.contains(character) ? Palette.accent : Palette.foreground
+            line += letter
         }
-        .padding(.horizontal, 10).frame(minHeight: 26)
-        .background(Capsule().fill(Palette.accentSoft))
-        .padding(.bottom, 10)
-        .accessibilityElement(children: .combine)
-        .accessibilityIdentifier("weekCrown")
+        return Text(line).scaledFont(12, .bold).tracking(1.4).lineLimit(1).minimumScaleFactor(0.7)
+            .frame(maxWidth: .infinity, alignment: .center)
+            .padding(.bottom, 12)
+            .accessibilityLabel(mine ? "Vous êtes champion de la semaine" : "Champion de la semaine : " + name)
+            .accessibilityIdentifier("weekCrown")
     }
 
-    private func cornerIcon(_ symbol: String) -> some View {
-        Image(systemName: symbol).font(.system(size: 14, weight: .semibold)).foregroundStyle(Palette.foreground)
+    private func cornerIcon(_ picto: Picto) -> some View {
+        PictoView(picto: picto, tint: Palette.foreground, size: 19)
             .frame(width: 36, height: 36).glassCapsule().frame(minWidth: 44, minHeight: 44)
-    }
-
-    /// A podium (2nd, 1st, 3rd), which reads as a ranking better than bars: SF Symbols has none.
-    private var podiumIcon: some View {
-        HStack(alignment: .bottom, spacing: 1.5) {
-            ForEach([10.0, 15.0, 7.0], id: \.self) { height in
-                UnevenRoundedRectangle(topLeadingRadius: 1.5, topTrailingRadius: 1.5, style: .continuous)
-                    .frame(width: 5, height: height)
-            }
-        }
-        .foregroundStyle(Palette.foreground)
-        .frame(width: 36, height: 36).glassCapsule().frame(minWidth: 44, minHeight: 44)
     }
 
     /// This week's daily words, Monday to Sunday, like the 7 days in Stats: a green check for a found word,
@@ -243,7 +238,7 @@ struct HomeView: View {
                     .accessibilityIdentifier("week.\(day.key)")
                 }
             }
-            Text(weekLine(days)).scaledFont(12).foregroundStyle(Palette.tertiary).lineLimit(2)
+            weekLine(days).scaledFont(12).foregroundStyle(Palette.tertiary).lineLimit(2)
                 .frame(maxWidth: .infinity, alignment: .center)
         }
     }
@@ -257,13 +252,15 @@ struct HomeView: View {
         case .later: (Palette.fill1, "clock", Palette.tertiary)
         case .today, .coming: (Palette.fill1, nil, Palette.foreground)
         }
-        return shape.fill(color).frame(width: 30, height: 30)
-            .overlay(shape.strokeBorder(status == .today ? Palette.foreground : Palette.line, lineWidth: status == .today ? 1.5 : 1))
+        // The days to come are dashed and empty: the days played stand out.
+        let coming = status == .coming
+        return shape.fill(coming ? Color.clear : color).frame(width: 30, height: 30)
+            .overlay(shape.strokeBorder(status == .today ? Palette.foreground : Palette.line,
+                                        style: StrokeStyle(lineWidth: status == .today ? 1.5 : 1, dash: coming ? [3, 3] : [])))
             .overlay {
                 // A symbol as well as the colour, so the week reads without colour vision.
                 if let symbol { Image(systemName: symbol).font(.system(size: 12, weight: .bold)).foregroundStyle(ink) }
             }
-            .opacity(status == .coming ? 0.45 : 1)
     }
 
     private func playable(_ status: CatchUp.Status) -> Bool {
@@ -277,12 +274,16 @@ struct HomeView: View {
         default: break
         }
     }
-    private func weekLine(_ days: [CatchUp.Day]) -> String {
+    /// Days to catch up first; otherwise the week's goal: "Revenez demain → 2/7 cette semaine" once today
+    /// is played (not on Sunday), else "1/7 cette semaine".
+    private func weekLine(_ days: [CatchUp.Day]) -> Text {
         let open = days.filter { $0.status == .open }.count
-        if open > 0 { return "\(open) jour\(open > 1 ? "s" : "") à rattraper (+5 min)" }
-        for day in days { if case .later(let date) = day.status { return "À rattraper dès " + Format.hour(date) } }
+        if open > 0 { return Text("\(open) jour\(open > 1 ? "s" : "") à rattraper (+5 min)") }
+        for day in days { if case .later(let date) = day.status { return Text("À rattraper dès " + Format.hour(date)) } }
         let found = days.filter { $0.status == .played(found: true) }.count
-        return "\(found) mot\(found > 1 ? "s" : "") trouvé\(found > 1 ? "s" : "")"
+        let tomorrow = days.contains { $0.status == .coming } && days.allSatisfy { $0.status != .today }
+        let goal = Text("\(found + (tomorrow ? 1 : 0))/7").fontWeight(.bold).foregroundColor(Palette.accent)
+        return tomorrow ? Text("Revenez demain → ") + goal + Text(" cette semaine") : goal + Text(" cette semaine")
     }
     private func spoken(_ status: CatchUp.Status) -> String {
         switch status {
@@ -295,30 +296,52 @@ struct HomeView: View {
         }
     }
 
+    /// "MOT DU JOUR", with the date before playing. Once played, the word, the green day and the time say it.
     private func dailyKicker(done: Bool) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 8) {
             SectionKicker(text: "Mot du jour", color: Palette.foreground).fixedSize().accessibilityLabel("Mot du jour")
-            if done {
-                Label("trouvé", systemImage: "checkmark").scaledFont(12, .semibold).foregroundStyle(Palette.mint).labelStyle(.titleAndIcon).fixedSize()
-            } else {
+            if !done {
                 Text(Date.now.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated).locale(Locale(identifier: "fr_FR"))))
                     .scaledFont(13).foregroundStyle(Palette.tertiary).lineLimit(1)
             }
         }
     }
 
-    /// The word on the whole width (shrunk if long), then the time and the countdown.
+    /// The word, the time in gold and today's rank, then when the next word comes. Up to 8 letters the result
+    /// sits to the right of the word ("BALADE    0:51 / 12e / 140 joueurs"); a longer word keeps the whole
+    /// width and the result goes on one line under it.
     @ViewBuilder private func dailyDone(_ attempt: Attempt) -> some View {
-        let card = state.card(id: attempt.cardID)
-        VStack(alignment: .leading, spacing: 4) {
-            HighlightedWord(word: (card?.wordFull ?? "").uppercased(), font: Typo.serif(40)).tracking(1)
-                .frame(maxWidth: .infinity, alignment: .leading)
-            // A day counts 10 minutes at most: past that, the real time stays here with what the ranking counts.
-            Text(attempt.correct ? Format.clock(attempt.timeMs) + (attempt.timeMs >= DailyScore.missedMs ? " · compté " + Format.clock(DailyScore.missedMs) + " au classement" : "") : "Raté cette fois")
-                .scaledFont(13).foregroundStyle(Palette.secondary).lineLimit(1).minimumScaleFactor(0.7)
-            TimelineView(.periodic(from: .now, by: 1)) { context in
-                Text("Prochain mot dans " + countdown(from: context.date))
-                    .scaledFont(12).monospacedDigit().foregroundStyle(Palette.tertiary).lineLimit(2).minimumScaleFactor(0.8)
+        let word = (state.card(id: attempt.cardID)?.wordFull ?? "").uppercased()
+        let counted = attempt.correct && attempt.timeMs >= DailyScore.missedMs
+        let rank = state.homeDayRank(day: todayKey)
+        let time = Text(attempt.correct ? Format.clock(attempt.timeMs) : "Raté").monospacedDigit()
+            .foregroundColor(attempt.correct ? Palette.accent : Palette.secondary)
+        let place = rank.flatMap { r in r.rank.map { Format.ordinal($0) + " / " + Format.number(r.players) + " joueur" + (r.players > 1 ? "s" : "") } }
+        VStack(alignment: .leading, spacing: 10) {
+            if word.count <= 8 {
+                HStack(alignment: .lastTextBaseline, spacing: 12) {
+                    HighlightedWord(word: word, font: Typo.serif(40)).tracking(1)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    VStack(alignment: .trailing, spacing: 3) {
+                        time.scaledFont(24, .bold)
+                        if let place { Text(place).scaledFont(12, .semibold).foregroundStyle(Palette.foreground.opacity(0.85)) }
+                    }.lineLimit(1).fixedSize()
+                    .accessibilityElement(children: .combine).accessibilityIdentifier("dailyResult")
+                }
+            } else {
+                HighlightedWord(word: word, font: Typo.serif(40)).tracking(1)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    time.scaledFont(20, .bold)
+                    if let place { Text("· " + place).scaledFont(13, .semibold).foregroundStyle(Palette.foreground.opacity(0.85)) }
+                }.lineLimit(1).minimumScaleFactor(0.7)
+                .accessibilityElement(children: .combine).accessibilityIdentifier("dailyResult")
+            }
+            TimelineView(.periodic(from: .now, by: 30)) { context in
+                // A day counts 10 minutes at most: past that, what the ranking counts comes first.
+                Text((counted ? "Compté " + Format.clock(DailyScore.missedMs) + " au classement · " : "")
+                     + "Nouveau mot dans " + Format.nextWord(seconds: secondsToNextWord(from: context.date)))
+                    .scaledFont(13).foregroundStyle(Palette.tertiary).lineLimit(1).minimumScaleFactor(0.7)
             }
         }.padding(.top, 4)
     }
@@ -336,12 +359,12 @@ struct HomeView: View {
             }
             DuelTournamentCards(duel: { showChallenges = true }, tournament: { play(GameRoute(mode: .classic, tournament: true)) })
             LazyVGrid(columns: columns, spacing: 12) {
-                ModeTile(symbol: "infinity", tint: Palette.foreground, title: "Classique", tagline: "Jouez sans limite.",
-                         detail: "\(state.progress.correctAnswers) mots trouvés", inProgress: false) {
+                ModeTile(picto: .classic, tint: Palette.foreground, title: "Classique", tagline: "Jouez sans limite.",
+                         detail: Format.wordsFound(state.progress.correctAnswers), inProgress: false) {
                     showClassic = true
                 }
                 ForEach(PlayMode.allCases) { mode in
-                    ModeTile(symbol: mode.symbol, tint: mode.tint, title: mode.title, tagline: mode.tagline,
+                    ModeTile(picto: mode.picto, tint: mode.tint, title: mode.title, tagline: mode.tagline,
                              detail: recordLine(mode), inProgress: savedRuns.contains(mode),
                              crowned: mode == .sprint && state.uid != nil && state.sprintLeader?.uid == state.uid) {
                         play(GameRoute(mode: .classic, play: mode))
@@ -362,7 +385,7 @@ struct HomeView: View {
             HStack(alignment: .firstTextBaseline) {
                 SectionKicker(text: "Classique", color: Palette.secondary)
                 Spacer()
-                Text("\(state.progress.correctAnswers) mots trouvés").scaledFont(13).foregroundStyle(Palette.tertiary)
+                Text(Format.wordsFound(state.progress.correctAnswers)).scaledFont(13).foregroundStyle(Palette.tertiary)
             }
             Text("Jouez sans limite").scaledFont(24, .bold).tracking(-0.2).padding(.top, 10)
             HStack {
@@ -405,17 +428,17 @@ struct HomeView: View {
         return "Sauvegardé en ligne · " + (state.email ?? "compte permanent")
     }
 
-    private func countdown(from date: Date) -> String {
+    private func secondsToNextWord(from date: Date) -> Int {
         let calendar = DailySchedule.calendar
         let midnight = calendar.date(byAdding: .day, value: 1, to: calendar.startOfDay(for: date)) ?? date
-        let seconds = max(0, Int(midnight.timeIntervalSince(date)))
-        return String(format: "%02d:%02d:%02d", seconds / 3600, seconds % 3600 / 60, seconds % 60)
+        return max(0, Int(midnight.timeIntervalSince(date)))
     }
 }
 
-/// One mode on the home page: a small glyph, its name, its promise and the player's record.
+/// One mode on the home page: its pictogram and name on one line, its promise and the player's record.
+/// No text is ever cut: on a narrow screen or with large text the card grows instead.
 struct ModeTile: View {
-    var symbol: String
+    var picto: Picto
     var tint: Color
     var title: String
     var tagline: String
@@ -427,12 +450,11 @@ struct ModeTile: View {
     var body: some View {
         Button { Haptics.selection(); action() } label: {
             VStack(alignment: .leading, spacing: 0) {
-                HStack {
-                    Image(systemName: symbol).font(.system(size: 15, weight: .semibold)).foregroundStyle(tint)
-                        .frame(width: 34, height: 34)
-                        .background(Circle().fill(tint.opacity(0.12)))
-                        .overlay(Circle().strokeBorder(tint.opacity(0.25), lineWidth: 1))
-                    Spacer(minLength: 4)
+                HStack(spacing: 8) {
+                    PictoView(picto: picto, tint: tint, size: 24)
+                    Text(title).scaledFont(18, .bold).tracking(-0.2).foregroundStyle(Palette.foreground)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Spacer(minLength: 0)
                     if crowned {
                         Image(systemName: "crown.fill").font(.system(size: 16, weight: .semibold)).foregroundStyle(Palette.accent)
                             .accessibilityLabel("Vous détenez le record")
@@ -443,13 +465,13 @@ struct ModeTile: View {
                             .background(Capsule().fill(Palette.mint.opacity(0.12)))
                     }
                 }
-                Text(title).scaledFont(18, .bold).tracking(-0.2).foregroundStyle(Palette.foreground).padding(.top, 14)
                 Text(tagline).scaledFont(13).foregroundStyle(Palette.secondary)
-                    .fixedSize(horizontal: false, vertical: true).padding(.top, 3)
-                Spacer(minLength: 12)
-                Text(detail).scaledFont(12, .medium).foregroundStyle(Palette.tertiary).lineLimit(1).minimumScaleFactor(0.8)
+                    .fixedSize(horizontal: false, vertical: true).padding(.top, 8)
+                Spacer(minLength: 10)
+                Text(detail).scaledFont(12, .medium).foregroundStyle(Palette.tertiary)
+                    .fixedSize(horizontal: false, vertical: true)
             }
-            .frame(maxWidth: .infinity, minHeight: 150, alignment: .topLeading)
+            .frame(maxWidth: .infinity, minHeight: 112, alignment: .topLeading)
             .glassPanel(radius: 26, padding: 16)
             .contentShape(RoundedRectangle(cornerRadius: 26, style: .continuous))
         }
@@ -461,6 +483,13 @@ struct ModeTile: View {
 }
 
 extension PlayMode {
+    var picto: Picto {
+        switch self {
+        case .sprint: .sprint
+        case .survival: .survival
+        case .duo: .duo
+        }
+    }
     var symbol: String {
         switch self {
         case .sprint: "bolt.fill"
