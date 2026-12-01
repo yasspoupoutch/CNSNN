@@ -270,7 +270,7 @@ private fun Leaderboard(state: AppViewModel, refreshToken: Int) {
                 // Read first, then copy: the rankings may change while the server answers (the friend code).
                 val rank = state.official?.let { state.cloud.weekRank(it, day) }
                 val today = state.uid?.let { state.cloud.dayRank(it, day) }
-                state.rankings = state.rankings.copy(myRank = rank, dayRank = today)
+                state.rankings = state.rankings.copy(myRank = rank, dayRank = today, dayRankDay = day)
                 state.rankingRead("summary")
             }
             if (stale()) {

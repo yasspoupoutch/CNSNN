@@ -25,6 +25,14 @@ final class FriendsAndStandingTests: XCTestCase {
         XCTAssertNil(top(101, of: 200))    // Slower half: rank only.
         XCTAssertEqual(top(2, of: 4), 50)
     }
+    func testRevealIsAlwaysPositive() {
+        func reveal(_ rank: Int, of players: Int, beaten: Int?) -> DailyStanding.Reveal { DailyStanding(rank: rank, players: players, beatenPercent: beaten).reveal }
+        XCTAssertEqual(reveal(17, of: 17, beaten: 0), .place)        // Under 20 players: everyone sees the place.
+        XCTAssertEqual(reveal(43, of: 87, beaten: 51), .place)       // Faster half.
+        XCTAssertEqual(reveal(62, of: 87, beaten: 29), .beaten(29))  // 50 to 75 %.
+        XCTAssertEqual(reveal(80, of: 87, beaten: 8), .bravo)        // Last quarter.
+        XCTAssertEqual(reveal(60, of: 80, beaten: 0), .bravo)        // Nobody beaten: never « 0 % ».
+    }
 
     func testFriendCodesIgnoreConfusingCharacters() {
         XCTAssertEqual(FirebaseRepository.normalizedFriendCode(" ab-c2 z9x "), "ABC2Z9")

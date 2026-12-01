@@ -39,15 +39,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Group
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.BarChart
-import androidx.compose.material.icons.filled.Person
-import androidx.compose.material.icons.filled.SportsEsports
-import androidx.compose.material.icons.outlined.Group
-import androidx.compose.material.icons.outlined.BarChart
-import androidx.compose.material.icons.outlined.Person
-import androidx.compose.material.icons.outlined.SportsEsports
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
@@ -55,6 +47,7 @@ import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
@@ -89,7 +82,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.platform.LocalUriHandler
@@ -225,11 +217,11 @@ private fun AppNavigation(state: AppViewModel) {
     }
 }
 
-private enum class Tab(val label: String, val icon: ImageVector, val selectedIcon: ImageVector) {
-    PLAY("Jouer", Icons.Outlined.SportsEsports, Icons.Filled.SportsEsports),
-    STATS("Stats", Icons.Outlined.BarChart, Icons.Filled.BarChart),
-    FRIENDS("Amis", Icons.Outlined.Group, Icons.Filled.Group),
-    PROFILE("Profil", Icons.Outlined.Person, Icons.Filled.Person),
+private enum class Tab(val label: String, val picto: Picto) {
+    PLAY("Jouer", Picto.PLAY),
+    STATS("Stats", Picto.STATS),
+    FRIENDS("Amis", Picto.FRIENDS),
+    PROFILE("Profil", Picto.PROFILE),
 }
 
 @Composable
@@ -263,7 +255,8 @@ private fun MainShell(state: AppViewModel, play: (GameMode, Category?, Difficult
                     Tab.entries.forEach { item ->
                         val selected = tab == item
                         NavigationBarItem(selected, onClick = { if (!selected) haptics.selection(); tab = item },
-                            icon = { Icon(if (selected) item.selectedIcon else item.icon, contentDescription = null) },
+                            // On the gold pill of the selected tab, the gold detail turns dark so it stays visible.
+                            icon = { PictoIcon(item.picto, LocalContentColor.current, 24.dp, gold = if (selected) Palette.onAccent else Palette.accent) },
                             label = { Text(item.label, fontWeight = FontWeight.SemiBold) },
                             colors = NavigationBarItemDefaults.colors(selectedIconColor = Palette.onAccent, indicatorColor = Palette.accent,
                                 selectedTextColor = Palette.foreground, unselectedIconColor = Palette.tertiary, unselectedTextColor = Palette.tertiary))

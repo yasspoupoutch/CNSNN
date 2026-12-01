@@ -106,6 +106,7 @@ enum ScreenshotDemo {
         state.rankings.fastest = entries.sorted { ($0.bestTimeMs ?? 0) < ($1.bestTimeMs ?? 0) }
         state.rankings.myRank = (rank: 4, players: 1_287)
         state.rankings.dayRank = (rank: 2, players: 412)
+        state.rankings.dayRankDay = DailySchedule.key()
         state.rankings.today = players.map { p in
             DailyRank(uid: p.uid, username: p.uid == uid ? progress.username : p.name, timeMs: p.todayMs, usedHint: p.hint, wrongAnswers: p.wrong)
         }.sorted { $0.scoreMs < $1.scoreMs }
