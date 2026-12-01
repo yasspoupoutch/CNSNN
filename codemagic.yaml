@@ -1,6 +1,8 @@
 # Codemagic (codemagic.io): iPhone builds on Codemagic's Macs, so that the GitHub repository can stay
 # private (GitHub's free private minutes are too few for macOS). Free personal plan: 500 macOS M2
-# minutes per month. Every workflow is started by hand from the Codemagic web page (no triggers).
+# minutes per month. Started by pushing a git tag (Claude does it, nobody has to open Codemagic):
+#   testflight-<anything>  -> ios-testflight     ios-tests-<anything> -> ios-tests
+# (GitHub Actions has no tag trigger, so these tags start nothing on GitHub.) Or by hand on codemagic.io.
 # Android and the Firebase tasks stay on GitHub Actions (Linux).
 #
 # Set up once in Codemagic (personal account, never a Team: free minutes are personal only):
@@ -16,6 +18,12 @@ workflows:
   ios-tests:
     name: iPhone - tests
     <<: *mac
+    triggering:
+      events:
+        - tag
+      tag_patterns:
+        - pattern: 'ios-tests-*'
+          include: true
     max_build_duration: 60
     environment:
       xcode: latest
@@ -45,6 +53,12 @@ workflows:
   ios-testflight:
     name: iPhone - envoyer sur TestFlight
     <<: *mac
+    triggering:
+      events:
+        - tag
+      tag_patterns:
+        - pattern: 'testflight-*'
+          include: true
     max_build_duration: 60
     integrations:
       app_store_connect: CNSNN
