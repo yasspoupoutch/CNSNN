@@ -4,6 +4,7 @@
 #   - pull request to main  -> ios-tests (unit tests, ~10 min; UI + Firebase tests when started by hand)
 #   - merge (push) on main  -> ios-testflight (~6 min): the build lands in TestFlight, group "Moi"
 # When the 500 minutes are used up, builds simply wait for the 1st of the month (no billing enabled).
+# The GitHub webhook was created with "Update webhook" in the app's Webhooks tab (2026-12-01).
 # Android and the Firebase tasks stay on GitHub Actions (Linux).
 #
 # Set up once in Codemagic (personal account, never a Team: free minutes are personal only):
