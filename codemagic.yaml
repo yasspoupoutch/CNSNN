@@ -1,0 +1,130 @@
+# Codemagic (codemagic.io): iPhone builds on Codemagic's Macs, so that the GitHub repository can stay
+# private (GitHub's free private minutes are too few for macOS). Free personal plan: 500 macOS M2
+# minutes per month. Automatic, nobody has to open Codemagic, and only when iPhone files change:
+#   - pull request to main  -> ios-tests (unit tests, ~10 min; UI + Firebase tests when started by hand)
+#   - merge (push) on main  -> ios-testflight (~6 min): the build lands in TestFlight, group "Moi"
+# When the 500 minutes are used up, builds simply wait for the 1st of the month (no billing enabled).
+# The GitHub webhook was created with "Update webhook" in the app's Webhooks tab (2026-12-01).
+# Android and the Firebase tasks stay on GitHub Actions (Linux).
+#
+# Set up once in Codemagic (personal account, never a Team: free minutes are personal only):
+#   - Developer Portal integration with the App Store Connect API key, named "CNSNN";
+#   - Code signing identities > iOS certificates > Generate certificate (Apple Distribution);
+#   - run the workflow "ios-profils" once, then iOS provisioning profiles > Fetch profiles.
+
+definitions:
+  mac: &mac
+    instance_type: mac_mini_m2
+
+workflows:
+  ios-tests:
+    name: iPhone - tests
+    <<: *mac
+    triggering:
+      events:
+        - pull_request
+      branch_patterns:
+        - pattern: main
+          include: true
+          source: false
+      cancel_previous_builds: true
+    when:
+      changeset:
+        includes:
+          - 'App/'
+          - 'Core/'
+          - 'Widget/'
+          - 'Shared/'
+          - 'Tests/'
+          - 'CNSNN.xcodeproj/'
+          - 'Package.swift'
+          - 'codemagic.yaml'
+          - 'Scripts/codemagic/'
+    max_build_duration: 60
+    environment:
+      xcode: latest
+      node: 22
+      java: 21
+    scripts:
+      - name: Vérifier Xcode et le projet, choisir un simulateur
+        script: |
+          echo "CI_ROOT=$CM_BUILD_DIR/build/ci" >> "$CM_ENV"
+          echo "GITHUB_ENV=$CM_ENV" >> "$CM_ENV"
+          export CI_ROOT="$CM_BUILD_DIR/build/ci" GITHUB_ENV="$CM_ENV"
+          Scripts/ci_ios.sh setup
+          Scripts/ci_ios.sh simulator
+      - name: Télécharger les dépendances Firebase
+        script: Scripts/ci_ios.sh resolve
+      - name: Compiler l'application et les tests
+        script: Scripts/ci_ios.sh build-for-testing
+      - name: Tests unitaires
+        script: Scripts/ci_ios.sh test unit-tests CNSNNCoreTests CNSNNAppTests
+      # Slow ones only when started by hand (FULL=1 in the build's environment variables, or
+      # automatic builds skip them to save the free minutes).
+      - name: Tests UI
+        script: |
+          if [ "${FULL:-0}" != 1 ] && [ -n "${CM_PULL_REQUEST:-}" ] && [ "$CM_PULL_REQUEST" != false ]; then echo "Pull request : tests UI sautés."; exit 0; fi
+          Scripts/ci_ios.sh test ui-tests CNSNNUITests/CNSNNUITests
+      - name: Tester Firebase de bout en bout (émulateurs et vraies règles)
+        script: |
+          if [ "${FULL:-0}" != 1 ] && [ -n "${CM_PULL_REQUEST:-}" ] && [ "$CM_PULL_REQUEST" != false ]; then echo "Pull request : tests Firebase sautés (déjà couverts par android.yml/firebase.yml)."; exit 0; fi
+          Scripts/ci_integration_tests.sh
+    artifacts:
+      - build/ci/logs/**
+
+  ios-testflight:
+    name: iPhone - envoyer sur TestFlight
+    <<: *mac
+    triggering:
+      events:
+        - push
+      branch_patterns:
+        - pattern: main
+          include: true
+          source: true
+      cancel_previous_builds: true
+    when:
+      changeset:
+        includes:
+          - 'App/'
+          - 'Core/'
+          - 'Widget/'
+          - 'Shared/'
+          - 'Tests/'
+          - 'CNSNN.xcodeproj/'
+          - 'Package.swift'
+          - 'codemagic.yaml'
+          - 'Scripts/codemagic/'
+    max_build_duration: 60
+    integrations:
+      app_store_connect: CNSNN
+    environment:
+      xcode: latest
+      vars:
+        # Version shown in TestFlight (empty = the one in the Xcode project). 1.5 is closed at Apple.
+        VERSION: "1.6"
+      ios_signing:
+        distribution_type: app_store
+        bundle_identifier: com.poupoutch.cnsnn
+    scripts:
+      - name: Compiler et signer l'IPA
+        script: Scripts/codemagic/testflight.sh
+    artifacts:
+      - build/ios/ipa/*.ipa
+      - build/ios/logs/**
+    publishing:
+      app_store_connect:
+        auth: integration
+        # The internal group "Moi" gets every processed build by itself (Apple refuses adding a
+        # build to an internal group, and the external beta review is not needed).
+        submit_to_testflight: false
+
+  ios-profils:
+    name: iPhone - créer les profils (une seule fois)
+    <<: *mac
+    max_build_duration: 10
+    integrations:
+      app_store_connect: CNSNN
+    scripts:
+      - name: Créer les profils App Store pour le certificat Codemagic
+        script: Scripts/codemagic/profiles.sh
