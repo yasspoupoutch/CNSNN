@@ -6,8 +6,8 @@ name: CNSNN - iPhone via Codemagic
 #   - push on a claude/** branch whose commit message contains [testflight] -> ios-testflight
 #     of that branch; [ios-tests] -> ios-tests of that branch
 #   - by hand (workflow_dispatch): any branch, any workflow
-# Needs the repository secret CODEMAGIC_API_TOKEN (Codemagic > Personal Account > Integrations >
-# Codemagic API). The Codemagic app is found by its repository, no id to keep here.
+# Needs the repository secret CODEMAGIC_API_TOKEN (Codemagic > account settings > API token).
+# The Codemagic app is found by its name (CNSNN), no id to keep here.
 
 on:
   push:
@@ -46,12 +46,16 @@ jobs:
           if [ -n "$DISPATCH_WORKFLOW" ]; then workflow="$DISPATCH_WORKFLOW"
           elif [[ "$MESSAGE" == *"[ios-tests]"* ]]; then workflow=ios-tests
           else workflow=ios-testflight; fi
+          # App id: listed by the API (the app named CNSNN, the only one of this account).
           app_id=$(curl -fsS -H "x-auth-token: $TOKEN" https://api.codemagic.io/apps | python3 -c '
           import json, sys
           apps = json.load(sys.stdin)["applications"]
-          match = [a for a in apps if "yasspoupoutch/cnsnn" in json.dumps(a).lower() or a.get("appName", "").lower() == "cnsnn"]
+          match = [a for a in apps if a.get("appName", "").lower() == "cnsnn"]
           print((match or apps)[0]["_id"])')
-          body=$(python3 -c 'import json,sys; print(json.dumps({"appId": sys.argv[1], "workflowId": sys.argv[2], "branch": sys.argv[3]}))' "$app_id" "$workflow" "$BRANCH")
-          curl -fsS -X POST -H "x-auth-token: $TOKEN" -H 'Content-Type: application/json' -d "$body" https://api.codemagic.io/builds
+          # Start: classic API first, then the v3 API (docs.codemagic.io/rest-api/builds).
+          old=$(python3 -c 'import json,sys; print(json.dumps({"appId": sys.argv[1], "workflowId": sys.argv[2], "branch": sys.argv[3]}))' "$app_id" "$workflow" "$BRANCH")
+          v3=$(python3 -c 'import json,sys; print(json.dumps({"workflow_id": sys.argv[1], "branch": sys.argv[2]}))' "$workflow" "$BRANCH")
+          curl -fsS -X POST -H "x-auth-token: $TOKEN" -H 'Content-Type: application/json' -d "$old" https://api.codemagic.io/builds \
+            || curl -fsS -X POST -H "x-auth-token: $TOKEN" -H 'Content-Type: application/json' -d "$v3" "https://codemagic.io/api/v3/apps/$app_id/builds"
           echo
           echo "Build $workflow de $BRANCH lancé sur Codemagic." >> "$GITHUB_STEP_SUMMARY"
