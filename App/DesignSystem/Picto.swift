@@ -5,7 +5,7 @@ import SwiftUI
 /// with one hand. Utility icons (close, back, share) stay standard.
 /// The points come from the SVG drawings in notes/design/pictos-1.6 (sampled, then simplified).
 enum Picto: CaseIterable {
-    case duel, tournament, ranking, play, stats, friends, profile, share, streak, classic, sprint, survival, duo
+    case duel, tournament, ranking, play, stats, friends, profile, share, streak, classic, sprint, survival, duo, gift
 }
 
 struct PictoStroke {
@@ -127,6 +127,14 @@ extension Picto {
             PictoStroke(role: .tint, closed: false, points: [21.5, 5.5, 26, 10, 21.5, 14.5]),
             PictoStroke(role: .gold, closed: false, points: [27, 22, 6, 22]),
             PictoStroke(role: .gold, closed: false, points: [10.5, 17.5, 6, 22, 10.5, 26.5])
+        ]
+        // The Mot d'or's gift (notes/mot-dor/emplacement-C-cadeau.png): the box, its gold ribbon and bow.
+        case .gift: [
+            PictoStroke(role: .tint, closed: true, points: [6, 14, 26, 14, 26, 27, 6, 27]),
+            PictoStroke(role: .tint, closed: true, points: [4.5, 9.5, 27.5, 9.5, 27.5, 14, 4.5, 14]),
+            PictoStroke(role: .gold, closed: false, points: [16, 9.5, 16, 27]),
+            PictoStroke(role: .gold, closed: false, points: [16, 9.5, 13.5, 6.5, 11.5, 5, 9.8, 5.6, 9.6, 7.4, 11.5, 8.8, 16, 9.5]),
+            PictoStroke(role: .gold, closed: false, points: [16, 9.5, 18.5, 6.5, 20.5, 5, 22.2, 5.6, 22.4, 7.4, 20.5, 8.8, 16, 9.5])
         ]
         }
     }

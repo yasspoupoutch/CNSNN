@@ -454,8 +454,9 @@ private struct ResultSheet: View {
             } else if !catchUp, result.correct, result.timeMs == state.progress.bestTimeMs {
                 Label("Votre meilleur temps", systemImage: "trophy").scaledFont(13, .semibold).foregroundStyle(Palette.mint).padding(.top, 12)
             }
-            if mode == .daily && !catchUp && state.uid != nil {
-                ChallengePrompt(correct: result.correct) { state.challengeRequest += 1; close() }.padding(.top, 18)
+            // The week's way to the Mot d'or (1.6, in place of the duel prompt).
+            if mode == .daily && !catchUp && state.uid != nil, let day = result.dailyKey {
+                GoldWeekPanel(today: day).padding(.top, 18)
             }
             HStack(spacing: 10) {
                 if !catchUp {
