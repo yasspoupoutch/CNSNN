@@ -1475,7 +1475,8 @@ enum CloudError: LocalizedError {
         case .tooManyRequests: return "Trop de tentatives. Réessayez dans quelques minutes."
         case .permissionDenied: return "Action refusée par le serveur. Mettez l’application à jour puis réessayez."
         case .serverFull: return CloudError.serverFull.errorDescription ?? ""
-        case .other: return error.localizedDescription
+        // Never the SDK's raw text (« Stream removed »…), like Android.
+        case .other: return "Une erreur est survenue. Réessayez."
         }
     }
     var errorDescription: String? {
