@@ -141,8 +141,8 @@ class CloudRepositoryTest {
         // Bob tried, but the "Nᵉ sur M" line only counts players who found the word, like the ranking.
         val lost = repo.standing(day, DailyScore.rank(day, DailyScore.MISSED_MS, false)!!, false)
         assertEquals(1, lost.tried); assertEquals(0, lost.players)
-        // No place of the day after a loss, among no finders.
-        assertEquals(null to 0, repo.dayRank(bob.uid, day))
+        // No place of the day after a loss, but Bob played: the Classement tile counts him.
+        assertEquals(null to 1, repo.dayRank(bob.uid, day))
         assertEquals(1, repo.wrongOf(bob.uid, day))
     }
 
@@ -177,7 +177,7 @@ class CloudRepositoryTest {
         expectDenied { repo.startDaily(alice.uid, day, SecretDaily.cardId(day), catchUp = true) }
     }
 
-    @Test fun standingCountsTheFindersLikeTheRanking() = runBlocking<Unit> {
+    @Test fun standingCountsEveryoneWhoPlayed() = runBlocking<Unit> {
         val day = DailySchedule.key()
         seedSecret(day, "CHCLT", "Chocolat", "CHOCOLAT", "Un carré gourmand.")
         val alice = repo.bootstrap("Alice")
@@ -188,9 +188,10 @@ class CloudRepositoryTest {
         assertEquals(1, repo.registerGuess(bob.uid, day, "TARTE"))
         assertTrue(repo.finishDaily(bob.uid, day, false, 1))
         repo.publishDailyResult(bob.uid, day)
-        // "1er sur 1", like the ranking that only shows Alice; Bob counts among those who tried and those she beat.
+        // "1er sur 2": everyone who played counts, Bob too, though the ranking only shows Alice (Yasin 2026-11-30).
         val standing = repo.standing(day, DailyScore.rank(day, official.timeMs, true)!!, true)
-        assertEquals(1, standing.rank); assertEquals(1, standing.players); assertEquals(2, standing.tried)
+        assertEquals(1, standing.rank); assertEquals(2, standing.players); assertEquals(2, standing.tried)
+        assertEquals(1 to 2, repo.dayRank(alice.uid, day))
         assertEquals(100, standing.beatenPercent)
         assertEquals(listOf("Alice"), repo.dailyRanking(day).map { it.username })
     }

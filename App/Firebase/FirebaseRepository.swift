@@ -108,14 +108,26 @@ struct DailyRank: Identifiable, Equatable {
 /// as in the ranking.
 struct DailyStanding: Equatable {
     let rank: Int?
-    /// Players who found today's word: the lines of the day's ranking, so "3e sur 4" matches it.
+    /// "3e sur 4": after a found word, everyone who played today's word (found, revealed or lost), like
+    /// the Classement tile; after a loss, the players who found it.
     let players: Int
     /// Share of the other players this result beat (slower or not found). Nil when alone.
     let beatenPercent: Int?
     /// Everyone who played today, found or not ("5 joueurs ont tenté ce mot").
     var tried = 0
-    /// "Top X %" badge: the share of today's finders at or above this rank, rounded up to
+    /// "Top X %" badge: the share of today's players at or above this rank, rounded up to
     /// 1, 5, 10, 25 or 50 %. Nil for the fastest player (shown as number 1) and the slower half.
+    /// What the end of a found Mot du jour celebrates, always something positive (nobody gets a « 90e sur 90 »):
+    /// the place for the faster half (everyone under 20 players), the share of players beaten up to the 75 %
+    /// mark, then « Bien joué ! » with the time and the streak.
+    enum Reveal: Equatable { case place, beaten(Int), bravo }
+    var reveal: Reveal {
+        guard let rank else { return .bravo }
+        if players < 20 || rank * 2 <= players { return .place }
+        if rank * 4 <= players * 3, let beaten = beatenPercent, beaten > 0 { return .beaten(beaten) }
+        return .bravo
+    }
+
     var topPercent: Int? {
         guard let rank, rank > 1, players > 1 else { return nil }
         let share = Double(rank) * 100 / Double(players)
@@ -616,10 +628,11 @@ enum DailyGuesses {
         let ahead = try await Self.count(board.whereField("weekRank", isGreaterThan: week.rank))
         return (ahead + 1, try await Self.count(board))
     }
-    /// Rank in today's ranking (found words, then the words revealed by the last hint) and how many
-    /// players it holds: nil before today's word, a nil rank when it was lost. One read and two counts.
+    /// Rank in today's ranking (found words, then the words revealed by the last hint) out of everyone who
+    /// played today's word (found, revealed or lost): nil before today's word, a nil rank when it was lost.
+    /// One read and two counts.
     func dayRank(uid: String, day: String) async throws -> (rank: Int?, players: Int)? {
-        guard let board = dayResults(day, to: DailyScore.revealedTo),
+        guard let board = dayResults(day),
               let mine = try await resultRef(uid, day).getDocument().data()?["rank"] as? Int else { return nil }
         let players = try await Self.count(board)
         guard let base = DailyScore.dayBase(day), mine <= base + DailyScore.revealedTo,
@@ -684,7 +697,8 @@ enum DailyGuesses {
         var faster = 0
         if scoreMs > 0 { faster = try await Self.count(ahead) - hidden.filter { $0.correct && $0.scoreMs < scoreMs }.count }
         let others = tried - 1
-        return DailyStanding(rank: faster + 1, players: max(finders, faster + 1),
+        // "12e sur 87": out of everyone who played today's word, found, revealed or lost (Yasin 2026-11-30).
+        return DailyStanding(rank: faster + 1, players: max(tried, faster + 1),
                              beatenPercent: others > 0 ? min(100, max(0, slowerOrMissed) * 100 / others) : nil, tried: tried)
     }
     /// Today's results of suspended players (rarely any): their totals carry the flag, a single-field query.
@@ -1065,7 +1079,8 @@ enum DailyGuesses {
         let d = try await db.collection("meta").document("champions").getDocument().data() ?? [:]
         return Champions(weekMonday: d["weekMonday"] as? String ?? "", weekUid: d["weekUid"] as? String ?? "", weekName: d["weekName"] as? String ?? "",
                          tournamentWeek: d["tournamentWeek"] as? String ?? "", tournamentUid: d["tournamentUid"] as? String ?? "",
-                         tournamentName: d["tournamentName"] as? String ?? "")
+                         tournamentName: d["tournamentName"] as? String ?? "",
+                         badges: (d["badges"] as? [String: Any])?.compactMapValues { ($0 as? NSNumber)?.intValue })
     }
 
     // MARK: Weekly tournament
@@ -1088,7 +1103,7 @@ enum DailyGuesses {
     }
     func signUp(week: String, uid: String, username: String) async throws {
         let ref = tournament(week).collection("players").document(uid)
-        guard try await Self.awaitWrite({ done in ref.setData(["uid": uid, "name": username, "at": FieldValue.serverTimestamp(), "v": 2], completion: done) }) else { throw CloudError.offline }
+        guard try await Self.awaitWrite({ done in ref.setData(["uid": uid, "name": username, "at": FieldValue.serverTimestamp(), "v": TournamentRules.version], completion: done) }) else { throw CloudError.offline }
     }
     func withdraw(week: String, uid: String) async throws {
         let ref = tournament(week).collection("players").document(uid)

@@ -1,0 +1,59 @@
+// Mot d'or (firestore.rules goldWords / goldSecrets / goldResults) and its weekly schedule (tools/daily.mjs).
+import { readFileSync } from 'node:fs';
+import { before, after, beforeEach, test } from 'node:test';
+import assert from 'node:assert/strict';
+import { initializeTestEnvironment, assertFails, assertSucceeds } from '@firebase/rules-unit-testing';
+import { doc, setDoc, getDoc, serverTimestamp } from 'firebase/firestore';
+import { nextSundays, scheduleGold, shiftDay } from '../tools/daily.mjs';
+
+let env;
+before(async()=>{ env=await initializeTestEnvironment({projectId:'demo-cnsnn-gold',firestore:{rules:readFileSync('firestore.rules','utf8')}}); });
+after(async()=>{ await env?.cleanup(); });
+beforeEach(async()=>{ await env.clearFirestore(); });
+
+const user=(uid='alice')=>env.authenticatedContext(uid).firestore();
+const seed=async(path,data)=>env.withSecurityRulesDisabled(async c=>{await setDoc(doc(c.firestore(),path),data);});
+const today=new Date().toISOString().slice(0,10);
+// The Sunday closest to now (this week's, or last one's on Monday-Wednesday).
+const sunday=(()=>{ const d=new Date(today+'T12:00:00Z').getUTCDay(); return shiftDay(today, d===0?0:(d<=3?-d:7-d)); })();
+const week=Array.from({length:7},(_,i)=>shiftDay(sunday,i-6));
+const guess=(db,uid,answer,days=week)=>setDoc(doc(db,`goldResults/${uid}_${sunday}`),{userId:uid,sunday,days,answer,at:serverTimestamp()});
+const playWeek=async(uid,catchUpDay)=>{ for (const day of week) await seed(`dailyResults/${uid}_${day}`,{userId:uid,day,correct:false,...(day===catchUpDay?{catchUp:true}:{})}); };
+
+test('schedule: one word per Sunday, unplayed words first',()=>{
+ assert.deepEqual(nextSundays('2026-12-01',2),['2026-12-06','2026-12-13']);
+ assert.deepEqual(nextSundays('2026-12-06',1),['2026-12-13']);
+ const words=[{word:'Iode'},{word:'Aria'},{word:'Ohio'}];
+ const days=scheduleGold(words,nextSundays('2026-12-01',4),new Map([['IODE','2026-11-29']]));
+ assert.equal(days.length,4);
+ assert.notEqual(days[0].word,'Iode'); assert.notEqual(days[1].word,'Iode');
+});
+
+test('everyone reads the puzzle, nobody the answer, nobody writes them',async()=>{
+ await seed(`goldWords/${sunday}`,{consonants:'D',category:'Général',hint:'Mer'});
+ await seed(`goldSecrets/${sunday}`,{answer:'IODE'});
+ await assertSucceeds(getDoc(doc(user(),`goldWords/${sunday}`)));
+ await assertFails(getDoc(doc(user(),`goldSecrets/${sunday}`)));
+ await assertFails(setDoc(doc(user(),`goldWords/${sunday}`),{consonants:'X'}));
+});
+
+test('a wrong word, a missing day or a catch-up is refused; admins may test any day',async()=>{
+ await seed(`goldSecrets/${sunday}`,{answer:'IODE'});
+ await seed('admins/boss',{});
+ await assertFails(guess(user(),'alice','IODE'));
+ await playWeek('bob',week[2]);
+ await assertFails(guess(user('bob'),'bob','IODE'));
+ await assertSucceeds(guess(user('boss'),'boss','IODE'));
+ await assertFails(guess(user('boss'),'boss','IDEE'));
+ await assertSucceeds(getDoc(doc(user('boss'),`goldResults/boss_${sunday}`)));
+ await assertFails(getDoc(doc(user('alice'),`goldResults/boss_${sunday}`)));
+});
+
+test('the whole week played on its days opens the word, on Sunday only',async()=>{
+ await seed(`goldSecrets/${sunday}`,{answer:'IODE'});
+ await playWeek('carl');
+ const open=Date.now()>=Date.parse(sunday+'T00:00:00Z')-14*3600000 && Date.now()<Date.parse(sunday+'T00:00:00Z')+36*3600000;
+ if (open) { await assertFails(guess(user('carl'),'carl','IDEE')); await assertSucceeds(guess(user('carl'),'carl','IODE')); }
+ else await assertFails(guess(user('carl'),'carl','IODE'));
+ await assertFails(guess(user('carl'),'carl','IODE',[...week.slice(1),week[6]]));
+});

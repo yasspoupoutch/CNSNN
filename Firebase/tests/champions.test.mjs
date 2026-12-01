@@ -77,3 +77,14 @@ test('writes last week\'s number 1 and the last tournament\'s winner, once', asy
   // Nothing new the next time.
   assert.equal((await tool.run({ project: PROJECT, now: now + 3_600_000 })).written, false);
 });
+
+test('Mot d\'or badges: 7 days climb, 4-6 keep, 0-3 go down one badge, catch-ups do not count', () => {
+  const { nextWeeks, badgeOf, weekBadges } = tool;
+  assert.equal(nextWeeks(0, 7), 1); assert.equal(nextWeeks(4, 6), 4); assert.equal(nextWeeks(4, 3), 1);
+  assert.equal(nextWeeks(10, 0), 5); assert.equal(nextWeeks(1, 2), 0); assert.equal(nextWeeks(0, 0), 0);
+  assert.deepEqual([0, 1, 2, 3, 5, 10, 20, 40, 99].map(badgeOf), [0, 1, 1, 2, 3, 4, 5, 6, 6]);
+  const week = ['2026-11-23', '2026-11-24', '2026-11-25', '2026-11-26', '2026-11-27', '2026-11-28', '2026-11-29'];
+  const played = (uid, days, catchUp) => days.map((day) => ({ userId: uid, day, ...(day === catchUp ? { catchUp: true } : {}) }));
+  const badges = weekBadges({ d: 8 }, [...played('a', week), ...played('b', week, week[0]), ...played('c', week.slice(0, 2))], new Set(['a', 'b']));
+  assert.deepEqual(badges, { a: 3, b: 0, d: 2 }.b === 0 ? { a: 3, d: 2 } : null);
+});

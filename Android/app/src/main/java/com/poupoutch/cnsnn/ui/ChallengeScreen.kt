@@ -43,7 +43,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.SportsKabaddi
 import androidx.compose.material3.AlertDialog
@@ -75,7 +74,6 @@ import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.filled.Shuffle
 import androidx.compose.material.icons.filled.Group
-import androidx.compose.material.icons.filled.EmojiEvents
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
 import com.poupoutch.cnsnn.core.TournamentRules
@@ -95,6 +93,13 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.material3.LocalTextStyle
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -423,21 +428,22 @@ fun DuelTournamentCards(state: AppViewModel, duel: () -> Unit, tournament: () ->
     val crown = state.champions?.tournamentCrown(store.nowMs)
     val me = state.uid
     val crowned = crown != null && crown.first == me
-    val footer = crown?.let { if (crowned) "Vainqueur du dernier tournoi" else "Vainqueur : ${it.second}" }
+    val footer = crown?.second
     val haptics = rememberHaptics()
     val pulse = if (toPlay && !isTesting()) {
         rememberInfiniteTransition(label = "toPlay").animateFloat(1f, 0.4f, infiniteRepeatable(tween(1100), RepeatMode.Reverse), label = "pulse").value
     } else 1f
-    @Composable fun card(icon: ImageVector, tint: Color, title: String, line: String, tag: String, modifier: Modifier, play: Boolean, crownMe: Boolean,
+    @Composable fun card(picto: Picto, tint: Color, title: String, line: String, tag: String, modifier: Modifier, play: Boolean, crownMe: Boolean,
                          foot: String?, open: () -> Unit) {
         val shape = RoundedCornerShape(26.dp)
         Surface({ haptics.selection(); open() }, modifier.testTag(tag), shape = shape, color = Color.Transparent,
             border = if (play) BorderStroke(1.5.dp, Palette.accent.copy(alpha = 0.45f + 0.5f * pulse)) else Duel.border) {
             Column(Modifier.fillMaxSize().background(Duel.surface).padding(horizontal = 16.dp, vertical = 14.dp)
-                .semantics(mergeDescendants = true) { contentDescription = title + (if (play) ". À jouer" else "") + ". $line" + (foot?.let { ". $it" } ?: "") },
+                .semantics(mergeDescendants = true) { contentDescription = title + (if (play) ". À jouer" else "") + ". $line" +
+                    (foot?.let { if (crownMe) ". Vous êtes champion du dernier tournoi" else ". Champion : $it" } ?: "") },
                 verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Icon(icon, null, Modifier.size(18.dp), tint = tint)
+                    PictoIcon(picto, tint, 22.dp)
                     Text(title.uppercase(), fontSize = 17.sp, fontWeight = FontWeight.Black, letterSpacing = 1.2.sp, modifier = Modifier.weight(1f))
                     if (crownMe) Icon(CrownIcon, null, Modifier.size(20.dp), tint = Palette.accent)
                 }
@@ -450,23 +456,43 @@ fun DuelTournamentCards(state: AppViewModel, duel: () -> Unit, tournament: () ->
                     }
                 }
                 Text(line, fontSize = 13.sp, fontWeight = if (play) FontWeight.SemiBold else FontWeight.Normal,
-                    color = if (play) Palette.foreground else Duel.soft, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                if (foot != null) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                    Icon(CrownIcon, null, Modifier.size(12.dp), tint = Palette.accent)
-                    Text(foot, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = Palette.accent, maxLines = 2, overflow = TextOverflow.Ellipsis, lineHeight = 14.sp)
+                    color = if (play) Palette.foreground else Duel.soft)
+                // Last tournament's winner, in the Mot du jour card's style: "CHAMPION · NORITCHOU", the name's
+                // vowels in gold. One line, a little smaller if needed; two only for a very long name.
+                if (foot != null) BoxWithConstraints(Modifier.fillMaxWidth().padding(top = 2.dp)) {
+                    val measurer = rememberTextMeasurer()
+                    val line = buildAnnotatedString {
+                        withStyle(SpanStyle(color = Duel.soft)) { append("CHAMPION") }
+                        withStyle(SpanStyle(color = Palette.accent)) { append(" · ") }
+                        append(highlighted(foot.uppercase()))
+                    }
+                    val width = constraints.maxWidth
+                    val base = LocalTextStyle.current
+                    val fits = { size: Float, spacing: Float ->
+                        measurer.measure(line, base.merge(TextStyle(fontSize = size.sp, fontWeight = FontWeight.Bold, letterSpacing = spacing.sp)),
+                            softWrap = false).size.width <= width
+                    }
+                    when {
+                        fits(11f, 0.8f) -> Text(line, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.8.sp, maxLines = 1, softWrap = false)
+                        fits(9.5f, 0.4f) -> Text(line, fontSize = 9.5.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.4.sp, maxLines = 1, softWrap = false)
+                        else -> Text(buildAnnotatedString {
+                            withStyle(SpanStyle(color = Duel.soft)) { append("CHAMPION\n") }
+                            append(highlighted(foot.uppercase()))
+                        }, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.8.sp, lineHeight = 14.sp)
+                    }
                 }
             }
         }
     }
     if (LocalDensity.current.fontScale > 1.5f) {
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            card(Icons.Filled.Bolt, Duel.text, "Duel", "En direct, au hasard ou avec un ami", "duelCard", Modifier.fillMaxWidth(), false, false, null, duel)
-            card(Icons.Filled.EmojiEvents, Palette.accent, "Tournoi", tournamentLine, "tournamentCard", Modifier.fillMaxWidth(), toPlay, crowned, footer, tournament)
+            card(Picto.DUEL, Duel.text, "Duel", "En direct, au hasard ou avec un ami", "duelCard", Modifier.fillMaxWidth(), false, false, null, duel)
+            card(Picto.TOURNAMENT, Palette.foreground, "Tournoi", tournamentLine, "tournamentCard", Modifier.fillMaxWidth(), toPlay, crowned, footer, tournament)
         }
     } else {
         Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            card(Icons.Filled.Bolt, Duel.text, "Duel", "En direct, au hasard ou avec un ami", "duelCard", Modifier.weight(1f).fillMaxHeight(), false, false, null, duel)
-            card(Icons.Filled.EmojiEvents, Palette.accent, "Tournoi", tournamentLine, "tournamentCard", Modifier.weight(1f).fillMaxHeight(), toPlay, crowned, footer, tournament)
+            card(Picto.DUEL, Duel.text, "Duel", "En direct, au hasard ou avec un ami", "duelCard", Modifier.weight(1f).fillMaxHeight(), false, false, null, duel)
+            card(Picto.TOURNAMENT, Palette.foreground, "Tournoi", tournamentLine, "tournamentCard", Modifier.weight(1f).fillMaxHeight(), toPlay, crowned, footer, tournament)
         }
     }
 }
@@ -484,7 +510,7 @@ private fun tournamentStatus(state: AppViewModel): Pair<String, Boolean> {
                 val round = standing.round
                 val end = TournamentRules.roundEndMs(week, round) ?: 0
                 return if (!standing.match.decided) {
-                    if (store.run(round, uid)?.finishedMs == null) "Votre match est ouvert jusqu’à ${TournamentText.day(end)}" to true
+                    if (store.run(round, uid)?.finishedMs == null) "Jusqu’à ${TournamentText.day(end)}" to true
                     else "Match joué · résultat au plus tard ${TournamentText.day(end)}" to false
                 } else if (round == bracket.rounds.size) "Champion de la semaine !" to false
                 else "Qualifié ! Prochain match ${TournamentText.day(end)}" to false

@@ -181,7 +181,7 @@ private class Morph(val letters: List<Char>, from: String, measured: List<Float>
  */
 @Composable
 fun WordCelebration(word: String, from: String, origin: androidx.compose.ui.geometry.Rect?, showsRank: Boolean, standing: () -> DailyStanding?, showSheet: () -> Unit,
-                    started: () -> Unit = {}, ended: () -> Unit) {
+                    bravo: () -> Pair<String, Int> = { "" to 0 }, started: () -> Unit = {}, veiled: (Boolean) -> Unit = {}, ended: () -> Unit) {
     val haptics = rememberHaptics()
     val context = androidx.compose.ui.platform.LocalContext.current
     val measurer = rememberTextMeasurer()
@@ -190,9 +190,13 @@ fun WordCelebration(word: String, from: String, origin: androidx.compose.ui.geom
     var t by remember { mutableFloatStateOf(0f) }
     var sheetUp by remember { mutableStateOf(false) }
     var place by remember { mutableStateOf<Triple<Int, Int, Int>?>(null) } // shown, rank, players
+    var kind by remember { mutableStateOf<RevealKind>(RevealKind.Place) }
     var pop by remember { mutableStateOf(false) }
     val currentStanding by rememberUpdatedState(standing)
-    val up = { if (!sheetUp) { sheetUp = true; place = null; showSheet() } }
+    // Behind the place: the game blurred (GameScreen) and darkened here, so the word and its clue don't mix with « Vous êtes 12e ».
+    var veil by remember { mutableStateOf(false) }
+    val veilAlpha by animateFloatAsState(if (veil) 1f else 0f, tween(if (veil) 350 else 250), label = "veil")
+    val up = { if (!sheetUp) { sheetUp = true; place = null; veil = false; veiled(false); showSheet() } }
     // Where this overlay sits on screen, to draw the word right on the board (root coordinates).
     var corner by remember { mutableStateOf<Offset?>(null) }
     var area by remember { mutableStateOf(androidx.compose.ui.unit.IntSize.Zero) }
@@ -233,15 +237,28 @@ fun WordCelebration(word: String, from: String, origin: androidx.compose.ui.geom
         if (sheetUp || found == null || rank == null) { up(); delay(1500); ended(); return@LaunchedEffect }
         if (waited < 500) delay((500 - waited).toLong())
         val players = max(found.players, rank)
-        place = Triple(players, rank, players)
-        for (value in rankSteps(players, rank)) {
-            delay(if (value - rank < 4) 120 else 45)
-            if (sheetUp) return@LaunchedEffect
-            place = Triple(value, rank, players); haptics.key()
+        veil = true; veiled(true)
+        // Counts up to the place from 9 below, slowing down at the end (suspense), a tap each time and a
+        // stronger one when it lands. From 20 players, the slower half sees the share of players beaten instead
+        // (counted the same way), the last quarter « Bien joué ! » (DailyStanding.reveal).
+        val values = when (val reveal = found.reveal) {
+            DailyStanding.Reveal.Place -> { kind = RevealKind.Place; rankSteps(rank) }
+            is DailyStanding.Reveal.Beaten -> { kind = RevealKind.Beaten; (max(0, reveal.percent - 9)..reveal.percent).toList() }
+            DailyStanding.Reveal.Bravo -> { val (time, streak) = bravo(); kind = RevealKind.Bravo(time, streak); listOf(0) }
         }
+        place = Triple(values[0], rank, players)
+        haptics.key()
+        for (index in 1 until values.size) {
+            delay((rankDelay(index, values.size) * 1000).toLong())
+            if (sheetUp) return@LaunchedEffect
+            place = Triple(values[index], rank, players); haptics.key()
+        }
+        delay(100)
+        if (sheetUp) return@LaunchedEffect
         haptics.success()
         pop = true; delay(250); pop = false
-        delay(1400); up(); delay(500); ended()
+        // Long enough to read it (a tap still skips to the sheet).
+        delay(RANK_HOLD_MS); up(); delay(500); ended()
     }
 
     Box(Modifier.fillMaxSize().onGloballyPositioned { corner = it.positionInRoot(); area = it.size }
@@ -251,12 +268,13 @@ fun WordCelebration(word: String, from: String, origin: androidx.compose.ui.geom
         // Each letter measured once: the word's letters at their final size, and the small confetti letters per colour.
         val symbols = remember(letters, sizeSp) { burstSymbols(measurer, letters, sizeSp) }
         val particles = remember(morph) { burstParticles(letters, morph.points(morph.explode), morph.cx) }
+        if (veilAlpha > 0f) Box(Modifier.fillMaxSize().background(Palette.ink.copy(alpha = 0.62f * veilAlpha)))
         Canvas(Modifier.fillMaxSize()) { drawWordBurst(t, morph, letters, symbols, particles) }
         val shown = place
         val rankY = with(density) { max(morph.cy + 40.dp.toPx(), area.height * 0.3f).toDp() }
         AnimatedVisibility(shown != null, Modifier.align(Alignment.TopCenter).offset(y = rankY - 110.dp),
             enter = fadeIn() + scaleIn(initialScale = 0.85f), exit = fadeOut(tween(250))) {
-            shown?.let { RankReveal(it.first, it.third, pop) }
+            shown?.let { RankReveal(kind, it.first, it.third, pop) }
         }
     }
 }
@@ -388,12 +406,11 @@ private fun RecordReveal(shown: Int, before: Int, pop: Boolean) {
     }
 }
 
-/** From the number of players down to the place, in shrinking jumps (about 12 steps). */
-internal fun rankSteps(players: Int, rank: Int): List<Int> {
-    val values = mutableListOf<Int>(); var value = players
-    while (value > rank) { value = max(rank, value - max(1, ((value - rank) / 5.0).roundToInt())); values += value }
-    return values
-}
+/** Up to the place, one by one from 9 below (from 1 for the top 10): 10 steps at most (the iPhone's RankReveal.steps). */
+internal fun rankSteps(rank: Int): List<Int> = (max(1, rank - 9)..max(1, rank)).toList()
+
+/** The wait before the step `index` of `count`: quick at first, then slower and slower (0.05 s to 0.3 s), about 1 s in all. */
+internal fun rankDelay(index: Int, count: Int): Double { val p = if (count > 1) index.toDouble() / (count - 1) else 1.0; return 0.05 + 0.25 * p * p * p }
 
 private fun burstParticles(letters: List<Char>, points: List<Offset>, middle: Float): List<BurstParticle> {
     val shown = letters.filter { !it.isWhitespace() }
@@ -415,17 +432,36 @@ private fun burstParticles(letters: List<Char>, points: List<Offset>, middle: Fl
     return all
 }
 
+/** How long the place stays once counted (same as the iPhone's RankReveal.hold). */
+private const val RANK_HOLD_MS = 2200L
+
+/** What RankReveal shows: the place, the share of players beaten, or « Bien joué ! » with the time and the streak. */
+private sealed interface RevealKind { data object Place : RevealKind; data object Beaten : RevealKind; data class Bravo(val time: String, val streak: Int) : RevealKind }
+
 @Composable
-private fun RankReveal(shown: Int, players: Int, pop: Boolean) {
+private fun RankReveal(kind: RevealKind, shown: Int, players: Int, pop: Boolean) {
     val scale by animateFloatAsState(if (pop) 1.12f else 1f, spring(dampingRatio = 0.45f), label = "pop")
     val gold = Brush.verticalGradient(listOf(Color(0xFFFFF0C4), Palette.accent))
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Text("Vous êtes", style = Type.serifItalic(30), color = Palette.foreground.copy(alpha = 0.85f))
+        val title = when (kind) { RevealKind.Place -> "Vous êtes"; RevealKind.Beaten -> "Vous avez battu"; is RevealKind.Bravo -> "Bien joué !" }
+        Text(title, style = Type.serifItalic(30), color = Palette.foreground.copy(alpha = 0.85f))
         Row(Modifier.scale(scale), verticalAlignment = Alignment.Top) {
-            Text("$shown", style = TextStyle(brush = gold, fontSize = 120.sp, fontWeight = FontWeight.Black, lineHeight = 124.sp), maxLines = 1)
-            Text(if (shown == 1) "er" else "e", style = TextStyle(brush = gold, fontSize = 44.sp, fontWeight = FontWeight.Black), modifier = Modifier.padding(top = 18.dp))
+            val big = TextStyle(brush = gold, fontSize = 100.sp, fontWeight = FontWeight.Black, lineHeight = 124.sp)
+            when (kind) {
+                RevealKind.Place -> {
+                    Text("$shown", style = big.copy(fontSize = 120.sp), maxLines = 1)
+                    Text(if (shown == 1) "er" else "e", style = TextStyle(brush = gold, fontSize = 44.sp, fontWeight = FontWeight.Black), modifier = Modifier.padding(top = 18.dp))
+                }
+                RevealKind.Beaten -> Text("$shown %", style = big, maxLines = 1)
+                is RevealKind.Bravo -> Text(kind.time, style = big, maxLines = 1)
+            }
         }
-        Text("sur $players joueur${if (players > 1) "s" else ""} aujourd’hui", color = Palette.secondary, fontSize = 16.sp)
+        val subtitle = when (kind) {
+            RevealKind.Place -> "sur $players joueur${if (players > 1) "s" else ""} aujourd’hui"
+            RevealKind.Beaten -> "des joueurs aujourd’hui"
+            is RevealKind.Bravo -> if (kind.streak > 1) "${kind.streak} jours de suite" else "Mot trouvé"
+        }
+        Text(subtitle, color = Palette.secondary, fontSize = 16.sp)
     }
 }
 

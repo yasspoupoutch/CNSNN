@@ -113,6 +113,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -174,15 +175,17 @@ private fun GameContent(state: AppViewModel, game: GameViewModel, mode: GameMode
     // A found daily word: back on the home page, the 12h reminder first (once), else Google Play's
     // rating prompt (from the 3rd found daily word, once per version), like the iPhone.
     LaunchedEffect(result?.id) {
-        if (mode != GameMode.DAILY || game.catchUpDay != null || result?.correct != true) return@LaunchedEffect
+        // Any finished daily (found, missed or revealed) offers the reminder once (1.6: before, only a found one).
+        if (mode != GameMode.DAILY || game.catchUpDay != null || result == null) return@LaunchedEffect
         if (state.local.reminderOfferDue) state.reminderPending = true
-        else if (ReviewPrompt.isDue(state.progress.dailyWins, BuildConfig.VERSION_NAME, state.local.reviewAskedVersion)) state.reviewPending = true
+        else if (result.correct && ReviewPrompt.isDue(state.progress.dailyWins, BuildConfig.VERSION_NAME, state.local.reviewAskedVersion)) state.reviewPending = true
     }
 
     // A word just found here (not one loaded from earlier, not shown by a hint) bursts into letters first;
     // on the ranked Mot du jour the place follows in big, then the sheet comes up.
     val reduceMotion = rememberReduceMotion()
     var celebration by remember { mutableStateOf<Long?>(null) }
+    var veiled by remember { mutableStateOf(false) }
     var sheetShown by remember { mutableStateOf(true) }
     LaunchedEffect(result?.id) {
         if (result?.correct == true && game.celebrate && !reduceMotion && !game.tutorial) {
@@ -190,13 +193,15 @@ private fun GameContent(state: AppViewModel, game: GameViewModel, mode: GameMode
         } else { sheetShown = true; if (result == null) celebration = null }
     }
     // The board's letters leave once the celebration has drawn its first image (never a moment with no word).
-    LaunchedEffect(celebration) { if (celebration == null) game.bursting = false }
+    LaunchedEffect(celebration) { if (celebration == null) { game.bursting = false; veiled = false } }
+    // The game blurs behind « Vous êtes 12e » (Android 12+; older phones get the darker veil only).
+    val blurRadius by androidx.compose.animation.core.animateDpAsState(if (veiled) 18.dp else 0.dp, label = "blur")
     val soundContext = androidx.compose.ui.platform.LocalContext.current
     LaunchedEffect(Unit) { DuelSound.warmWord(soundContext.applicationContext) }
 
     Box(Modifier.fillMaxSize()) {
         AmbientBackground(dimmed = result == null)
-        Column(Modifier.readableWidth().fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(horizontal = 12.dp)) {
+        Column(Modifier.blur(blurRadius).readableWidth().fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(horizontal = 12.dp)) {
             TopBar(state, game, mode, close) { reporting = true }
             when (val phase = game.phase) {
                 GameViewModel.Phase.Loading -> Centered {
@@ -240,7 +245,8 @@ private fun GameContent(state: AppViewModel, game: GameViewModel, mode: GameMode
         celebration?.let { id ->
             if (word != null) androidx.compose.runtime.key(id) {
                 WordCelebration(word, (game.placed ?: game.card?.wordNoVowels ?: "").uppercase(), game.boardBounds, showsRank = mode == GameMode.DAILY && game.ranked && game.catchUpDay == null,
-                    standing = { game.standing }, showSheet = { sheetShown = true }, started = { if (celebration == id) game.bursting = true },
+                    standing = { game.standing }, showSheet = { sheetShown = true },
+                    bravo = { Format.clock(game.result?.let { game.officialMs(it) } ?: 0) to state.streak }, started = { if (celebration == id) game.bursting = true }, veiled = { if (celebration == id) veiled = it },
                     ended = { if (celebration == id) celebration = null })
             }
         }
@@ -656,7 +662,11 @@ private fun OfficialLine(result: Attempt, standing: DailyStanding?, pending: Boo
                     Icon(Icons.Filled.EmojiEvents, null, tint = Palette.mint)
                     Text("Vous êtes le numéro 1 !", color = Palette.mint, fontWeight = FontWeight.Bold, fontSize = 17.sp, modifier = Modifier.padding(start = 6.dp))
                 } else standing.topPercent?.let { Text("Top $it %", color = Palette.mint, fontWeight = FontWeight.Bold, fontSize = 17.sp) }
-                Text(Format.ordinal(rank) + " sur ${standing.players} aujourd’hui", color = Palette.secondary, fontSize = 13.sp)
+                when (val reveal = standing.reveal) {
+                    DailyStanding.Reveal.Place -> Text(Format.ordinal(rank) + " sur ${standing.players} aujourd’hui", color = Palette.secondary, fontSize = 13.sp)
+                    is DailyStanding.Reveal.Beaten -> Text("Vous avez battu ${reveal.percent} % des joueurs aujourd’hui", color = Palette.secondary, fontSize = 13.sp)
+                    DailyStanding.Reveal.Bravo -> {}
+                }
             }
             standing != null && !result.correct && standing.tried > 1 ->
                 Text("${standing.tried} joueurs ont tenté ce mot aujourd’hui", color = Palette.secondary, fontSize = 13.sp)

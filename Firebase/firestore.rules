@@ -441,6 +441,42 @@ service cloud.firestore {
    allow get: if signedIn();
    allow write: if false;
   }
+  // ---- Mot d'or: on Sunday, a player who played the Mot du jour on each of the 7 days of the week, each
+  // on its own day (no catch-up), found or not, may guess the week's very hard word. goldWords is the
+  // puzzle (written by tools/daily.mjs), goldSecrets the answer (read by nobody): a wrong guess is
+  // refused (permission denied). `days` names the 7 days, Monday first, so the rules can read their
+  // results. Admins may guess any day, to test. The badges are computed from these by tools/champions.mjs.
+  match /goldWords/{sunday} {
+   allow get: if signedIn();
+   allow write: if false;
+  }
+  match /goldSecrets/{sunday} { allow read, write: if false; }
+  match /goldResults/{id} {
+   allow get: if owner(resource.data.userId);
+   allow create: if active() && findsGold(id, request.resource.data);
+   allow update, delete: if false;
+  }
+  function findsGold(id, g) {
+   return g.keys().hasOnly(['userId','sunday','days','answer','at']) && g.userId == request.auth.uid
+    && validDayKey(g.sunday) && id == g.userId + '_' + g.sunday && g.at == request.time
+    && g.answer is string && g.answer == get(at('goldSecrets/' + g.sunday)).data.answer
+    && ((playsSunday(g.sunday) && fullWeek(g.userId, g.sunday, g.days)) || admin());
+  }
+  // That Sunday somewhere on Earth (UTC+14 to UTC-12), as the Mot du jour.
+  function playsSunday(sunday) {
+   return dayDate(sunday).dayOfWeek() == 7
+    && request.time >= dayDate(sunday) - duration.value(14, 'h') && request.time < dayDate(sunday) + duration.value(36, 'h');
+  }
+  function fullWeek(uid, sunday, days) {
+   return days is list && days.size() == 7 && days[6] == sunday
+    && playedOnDay(uid, days, 0, sunday) && playedOnDay(uid, days, 1, sunday) && playedOnDay(uid, days, 2, sunday)
+    && playedOnDay(uid, days, 3, sunday) && playedOnDay(uid, days, 4, sunday) && playedOnDay(uid, days, 5, sunday)
+    && playedOnDay(uid, days, 6, sunday);
+  }
+  function playedOnDay(uid, days, i, sunday) {
+   return validDayKey(days[i]) && dayDate(days[i]) == dayDate(sunday) - duration.value(6 - i, 'd')
+    && get(at('dailyResults/' + uid + '_' + days[i])).data.get('catchUp', false) != true;
+  }
   match /meta/cards {
    allow get: if signedIn();
    allow write: if admin() && request.resource.data.keys().hasOnly(['updatedAt']) && request.resource.data.updatedAt == request.time;
@@ -691,7 +727,9 @@ service cloud.firestore {
     && request.resource.data.keys().hasOnly(['uid','name','at','v']) && request.resource.data.uid == uid
     // From the tournament of 2026-12-07 everyone plays every round (a new bracket): only the apps that
     // know it ('v' 2) sign up, so every player sees the same bracket.
-    && request.resource.data.get('v', 2) == 2 && (week < '2026-12-07' || 'v' in request.resource.data)
+    && request.resource.data.get('v', 2) in [2, 3] && (week < '2026-12-07' || 'v' in request.resource.data)
+    // From 2026-12-21 a match nobody played sends nobody through (1.6): only the apps that know it ('v' 3).
+    && (week < '2026-12-21' || request.resource.data.get('v', 2) == 3)
     && request.resource.data.name == get(at('users/' + uid)).data.username && request.resource.data.at == request.time
     && request.time < tournamentStart(week) && request.time >= tournamentStart(week) - duration.value(7, 'd');
    // Withdrawn before the draw, or with the account.

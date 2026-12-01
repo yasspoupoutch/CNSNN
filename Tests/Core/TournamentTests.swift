@@ -145,6 +145,15 @@ final class TournamentTests: XCTestCase {
         XCTAssertEqual(final.rounds[1][0].winner, order[2])
         // Before December (old bracket): nobody goes through.
         XCTAssertNil(TournamentBracket(week: week, signedUp: players(4), runs: [], nowMs: start + day).rounds[0][0].winner)
+        // From 1.6 (Yasin): nobody played, nobody goes through; the other match's winner passes the final alone.
+        let absent = TournamentRules.absentOutFrom
+        let from = TournamentRules.deadlineMs(week: absent)!
+        let drawn = TournamentBracket(week: absent, signedUp: players(4), runs: [], nowMs: from).players
+        let played = [drawn[2], drawn[3]].enumerated().map { TournamentRun(uid: $1.uid, round: 1, startedMs: from, finishedMs: from + 30_000 + $0 * 1_000) }
+        let out = TournamentBracket(week: absent, signedUp: players(4), runs: played, nowMs: from + 2 * day)
+        XCTAssertNil(out.rounds[0][0].winner)
+        XCTAssertEqual(out.rounds[1][0].a, .empty)
+        XCTAssertEqual(out.champion, drawn[2])
     }
 
     func testDrawnLikeAFootballBracketWithReminders() {
@@ -166,7 +175,8 @@ final class TournamentTests: XCTestCase {
         let bracket = TournamentBracket(week: TournamentDemo.week, signedUp: demo.players, runs: demo.runs, nowMs: demo.nowMs)
         let next = TournamentRules.nextWeek(nowMs: demo.nowMs)
         let plan = TournamentReminders.plan(nextWeek: next, nextMine: true, bracket: bracket, uid: "me", runs: demo.runs, nowMs: demo.nowMs) { _ in "demain" }
-        XCTAssertEqual(plan.map(\.id), ["start", "late", "round3"])
-        XCTAssertEqual(plan[2].title, "Finale du tournoi")
+        XCTAssertEqual(plan.map(\.id), ["start", "late", "late2", "round3"])
+        XCTAssertEqual(plan[2].atMs, TournamentRules.deadlineMs(week: TournamentDemo.week)! + 2 * TournamentRules.dayMs - TournamentReminders.lastCallBeforeMs)
+        XCTAssertEqual(plan[3].title, "Finale du tournoi")
     }
 }

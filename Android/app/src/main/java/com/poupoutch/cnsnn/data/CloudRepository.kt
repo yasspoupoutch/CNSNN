@@ -490,7 +490,8 @@ class CloudRepository(
         val base = DailyScore.dayBase(day) ?: return null
         val mine = resultRef(uid, day).get().await().getLong("rank") ?: return null
         val results = db.collection("dailyResults")
-        val players = count(results.whereGreaterThanOrEqualTo("rank", base).whereLessThanOrEqualTo("rank", base + DailyScore.REVEALED_TO))
+        // Out of everyone who played today's word: found, revealed or lost (Yasin 2026-11-30).
+        val players = count(results.whereGreaterThanOrEqualTo("rank", base).whereLessThanOrEqualTo("rank", base + DailyScore.LOST_RANK))
         if (mine > base + DailyScore.REVEALED_TO) return null to players
         val ahead = if (mine > base) count(results.whereGreaterThanOrEqualTo("rank", base).whereLessThan("rank", mine)) else 0
         return (ahead + 1) to maxOf(players, 1)
@@ -513,8 +514,8 @@ class CloudRepository(
             letters, d.getBoolean("revealed") ?: false)
     }
     /**
-     * "3e sur 4 aujourd'hui": my rank and the count among the players who found the word, like the day's
-     * ranking (`rank` from DailyScore.rank, counted on that single field); "plus rapide que 98 %" counts
+     * "3e sur 4 aujourd'hui": my rank in the day's ranking, out of everyone who played (found, revealed or
+     * lost), counted on the single field `rank` from DailyScore.rank; "plus rapide que 98 %" counts
      * slower players and those who did not find it. Suspended players are hidden from the ranking, so
      * they are taken off every count too.
      */
@@ -529,7 +530,8 @@ class CloudRepository(
         val faster = count(results.whereGreaterThanOrEqualTo("rank", base).whereLessThan("rank", rank)) - hidden.count { it < rank }
         val slower = count(results.whereGreaterThan("rank", rank).whereLessThanOrEqualTo("rank", base + DailyScore.LOST_RANK)) - hidden.count { it > rank }
         val others = tried - 1
-        return DailyStanding(faster + 1, maxOf(finders, faster + 1), if (others > 0) minOf(100, maxOf(0, slower) * 100 / others) else null, tried)
+        // "12e sur 87": out of everyone who played today's word, found, revealed or lost (Yasin 2026-11-30).
+        return DailyStanding(faster + 1, maxOf(tried, faster + 1), if (others > 0) minOf(100, maxOf(0, slower) * 100 / others) else null, tried)
     }
     /** The `rank` of today's results of suspended players (rarely any): their totals carry the flag, a single-field query. */
     private suspend fun suspendedResults(day: String): List<Long> =
@@ -841,7 +843,31 @@ class CloudRepository(
     suspend fun champions(): Champions {
         val d = db.collection("meta").document("champions").get().await()
         return Champions(d.getString("weekMonday") ?: "", d.getString("weekUid") ?: "", d.getString("weekName") ?: "",
-            d.getString("tournamentWeek") ?: "", d.getString("tournamentUid") ?: "", d.getString("tournamentName") ?: "")
+            d.getString("tournamentWeek") ?: "", d.getString("tournamentUid") ?: "", d.getString("tournamentName") ?: "",
+            (d.get("badges") as? Map<*, *>)?.mapNotNull { (k, v) -> (k as? String)?.let { key -> (v as? Number)?.let { key to it.toInt() } } }?.toMap() ?: emptyMap())
+    }
+
+    // ---- Le Mot d'or (core/GoldWord.kt, firestore.rules goldWords / goldResults)
+
+    /** The Mot d'or of a Sunday: consonants, category, hint. Null when it is not written. */
+    suspend fun goldPuzzle(sunday: String): GoldPuzzle? {
+        val d = db.collection("goldWords").document(sunday).get().await()
+        val consonants = d.getString("consonants") ?: return null
+        return GoldPuzzle(consonants, d.getString("category") ?: "", d.getString("hint") ?: "")
+    }
+    /** The player already found this Sunday's word (a missing result cannot be read: false). */
+    suspend fun goldFound(uid: String, sunday: String): Boolean =
+        runCatching { db.collection("goldResults").document(uid + "_" + sunday).get(Source.SERVER).await().exists() }.getOrDefault(false)
+    /** True: found. False: wrong word (the server refuses it). Throws when the network did not answer. */
+    suspend fun guessGold(uid: String, sunday: String, days: List<String>, answer: String): Boolean {
+        val ref = db.collection("goldResults").document(uid + "_" + sunday)
+        val data = mapOf("userId" to uid, "sunday" to sunday, "days" to days, "answer" to WordEngine.normalize(answer), "at" to FieldValue.serverTimestamp())
+        return try {
+            if (!awaitWrite(ref.set(data), 12_000)) throw CloudError(CloudError.Kind.OFFLINE)
+            true
+        } catch (error: Exception) {
+            if (CloudError.code(error) == CloudError.Code.PERMISSION_DENIED) false else throw error
+        }
     }
 
     // ---- Weekly tournament (Core/Tournament.kt, same documents as the iPhone app)
@@ -859,7 +885,7 @@ class CloudRepository(
         tournament(week).collection("players").document(uid).get(Source.SERVER).await().exists()
     suspend fun signUp(week: String, uid: String, username: String) {
         val ref = tournament(week).collection("players").document(uid)
-        if (!awaitWrite(ref.set(mapOf("uid" to uid, "name" to username, "at" to FieldValue.serverTimestamp(), "v" to 2)))) throw CloudError(CloudError.Kind.OFFLINE)
+        if (!awaitWrite(ref.set(mapOf("uid" to uid, "name" to username, "at" to FieldValue.serverTimestamp(), "v" to TournamentRules.VERSION)))) throw CloudError(CloudError.Kind.OFFLINE)
     }
     suspend fun withdraw(week: String, uid: String) {
         if (!awaitWrite(tournament(week).collection("players").document(uid).delete())) throw CloudError(CloudError.Kind.OFFLINE)
@@ -1177,8 +1203,14 @@ class CloudRepository(
  * The crowns: last week's number 1 of the Mot du jour (on the daily card) and the winner of the last
  * tournament (on the TOURNOI card). Written each morning by Firebase/tools/champions.mjs.
  */
+data class GoldPuzzle(val consonants: String, val category: String, val hint: String)
+
 data class Champions(val weekMonday: String, val weekUid: String, val weekName: String,
-                     val tournamentWeek: String, val tournamentUid: String, val tournamentName: String) {
+                     val tournamentWeek: String, val tournamentUid: String, val tournamentName: String,
+                     /** The Mot d'or badges, uid to code (core/GoldWord.decode). */
+                     val badges: Map<String, Int> = emptyMap()) {
+    /** A player's Mot d'or badge (1 Bronze … 6 Légende) and its sparkle, null without one. */
+    fun badge(uid: String): Pair<Int, Boolean>? = badges[uid]?.let { com.poupoutch.cnsnn.core.GoldWord.decode(it) }?.takeIf { it.first > 0 }
     /** Last week's number 1, only during the week after. */
     fun weekCrown(today: String): Pair<String, String>? {
         val week = com.poupoutch.cnsnn.core.DailyScore.weekIndex(weekMonday) ?: return null
@@ -1190,8 +1222,12 @@ data class Champions(val weekMonday: String, val weekUid: String, val weekName: 
         val start = com.poupoutch.cnsnn.core.TournamentRules.deadlineMs(tournamentWeek) ?: return null
         return if (tournamentUid.isNotEmpty() && nowMs - start < 21 * com.poupoutch.cnsnn.core.TournamentRules.DAY_MS) tournamentUid to tournamentName else null
     }
-    fun encode(): String = listOf(weekMonday, weekUid, weekName, tournamentWeek, tournamentUid, tournamentName).joinToString("\u0001")
+    fun encode(): String = listOf(weekMonday, weekUid, weekName, tournamentWeek, tournamentUid, tournamentName,
+        badges.entries.joinToString(",") { "${it.key}=${it.value}" }).joinToString("\u0001")
     companion object {
-        fun decode(text: String?): Champions? = text?.split("\u0001")?.takeIf { it.size == 6 }?.let { Champions(it[0], it[1], it[2], it[3], it[4], it[5]) }
+        fun decode(text: String?): Champions? = text?.split("\u0001")?.takeIf { it.size == 6 || it.size == 7 }?.let {
+            val badges = it.getOrNull(6)?.split(",")?.mapNotNull { pair -> pair.split("=").takeIf { p -> p.size == 2 }?.let { p -> p[1].toIntOrNull()?.let { n -> p[0] to n } } }?.toMap() ?: emptyMap()
+            Champions(it[0], it[1], it[2], it[3], it[4], it[5], badges)
+        }
     }
 }

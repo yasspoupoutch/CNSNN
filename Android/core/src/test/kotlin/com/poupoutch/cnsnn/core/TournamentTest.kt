@@ -144,6 +144,15 @@ class TournamentTest {
         assertEquals(order[2], final.rounds[1][0].winner)
         // Before December (old bracket): nobody goes through.
         assertEquals(null, TournamentBracket(week, players(4), emptyList(), start + day).rounds[0][0].winner)
+        // From 1.6 (Yasin): nobody played, nobody goes through; the other match's winner passes the final alone.
+        val absent = TournamentRules.ABSENT_OUT_FROM
+        val from = TournamentRules.deadlineMs(absent)!!
+        val drawn = TournamentBracket(absent, players(4), emptyList(), from).players
+        val played = listOf(drawn[2], drawn[3]).mapIndexed { i, p -> TournamentRun(p.uid, 1, from, from + 30_000 + i * 1_000L) }
+        val out = TournamentBracket(absent, players(4), played, from + 2 * day)
+        assertEquals(null, out.rounds[0][0].winner)
+        assertEquals(TournamentBracket.Slot.Empty, out.rounds[1][0].a)
+        assertEquals(drawn[2], out.champion)
     }
 
     @Test fun drawnLikeAFootballBracket() {
@@ -177,10 +186,11 @@ class TournamentTest {
         val begin = TournamentRules.deadlineMs(TournamentDemo.WEEK)!!
         val next = TournamentRules.nextWeek(demo.nowMs)
         val plan = TournamentReminders.plan(next, true, bracket, "me", demo.runs, demo.nowMs) { "demain" }
-        assertEquals(listOf("start", "late", "round3"), plan.map { it.id })
+        assertEquals(listOf("start", "late", "late2", "round3"), plan.map { it.id })
         assertEquals(TournamentRules.deadlineMs(next), plan[0].atMs)
         assertEquals(begin + day + TournamentReminders.EVENING_AFTER_MS, plan[1].atMs)
-        assertEquals("Finale du tournoi", plan[2].title)
+        assertEquals(begin + 2 * day - TournamentReminders.LAST_CALL_BEFORE_MS, plan[2].atMs)
+        assertEquals("Finale du tournoi", plan[3].title)
         // Played and won: no evening reminder, the final is sure.
         val won = demo.runs + bracket.rounds[1][0].slots.mapNotNull { (it as? TournamentBracket.Slot.Player)?.player }.map {
             TournamentRun(it.uid, 2, demo.nowMs - 10_000, demo.nowMs - 10_000 + if (it.uid == "me") 20_000 else 40_000)

@@ -81,7 +81,7 @@ class AppFlowTest {
         rule.waitUntil(5_000) { rule.onAllNodes(hasText("Pas cette fois…")).fetchSemanticsNodes().isNotEmpty() }
         rule.onNodeWithText("Mot suivant").assertIsDisplayed()
         rule.onNodeWithText("Retour à l’accueil").performClick()
-        rule.waitUntil(5_000) { rule.onAllNodes(hasText("1 mots trouvés")).fetchSemanticsNodes().isNotEmpty() || rule.onAllNodes(hasText("0 mots trouvés")).fetchSemanticsNodes().isNotEmpty() }
+        rule.waitUntil(5_000) { rule.onAllNodes(hasText("1 mot trouvé")).fetchSemanticsNodes().isNotEmpty() || rule.onAllNodes(hasText("0 mot trouvé")).fetchSemanticsNodes().isNotEmpty() }
         // Profil > Proposer un mot opens the form full screen.
         rule.onNodeWithText("Profil").performClick()
         rule.onNodeWithTag("profile.propose").performScrollTo().performClick()

@@ -44,12 +44,12 @@ struct RootView: View {
 enum AppTab: String, CaseIterable, Identifiable {
     case play = "Jouer", stats = "Stats", friends = "Amis", profile = "Profil"
     var id: String { rawValue }
-    var symbol: String {
+    var picto: Picto {
         switch self {
-        case .play: "suit.diamond.fill"
-        case .stats: "chart.bar.fill"
-        case .friends: "person.2.fill"
-        case .profile: "person.fill"
+        case .play: .play
+        case .stats: .stats
+        case .friends: .friends
+        case .profile: .profile
         }
     }
 }
@@ -118,11 +118,11 @@ struct MainShell: View {
         }
         .onChange(of: state.tutorialRequest) { _, _ in tab = .play; showTutorial = true }
         .onChange(of: state.leaderboardRequest) { _, _ in tab = .stats }
-        .alert("Un rappel à 12h ?", isPresented: $askReminder) {
+        .alert("On vous prévient chaque jour ?", isPresented: $askReminder) {
             Button("Oui, me le rappeler") { Task { await turnOnReminder() } }
             Button("Non merci", role: .cancel) {}
         } message: {
-            Text("Chaque jour à midi : « N’oubliez pas le mot du jour », sauf si vous l’avez déjà joué. Vous pourrez changer l’heure dans Profil.")
+            Text("Un petit rappel à midi pour le mot du jour (sauf si vous l’avez déjà joué), pour garder votre série et débloquer le Mot d’or du dimanche. Vous pourrez changer l’heure dans Profil.")
         }
         // "Proposer un mot" on the daily result: the form lives in Profil.
         .onChange(of: state.proposeRequest) { _, _ in tab = .profile }
@@ -170,9 +170,10 @@ struct MainShell: View {
         state.reminderPending = false
         Task {
             try? await Task.sleep(for: .seconds(0.8))
+            // Our own sentence first, then Apple's prompt only after a yes (1.6: Apple's prompt alone
+            // was often refused, and then could never be asked again).
             switch await ReminderOffer.start() {
-            case .systemPrompt: await turnOnReminder()
-            case .askInApp: askReminder = true
+            case .systemPrompt, .askInApp: askReminder = true
             case .unavailable: break
             }
         }
@@ -207,7 +208,7 @@ struct TabPill: View {
                     selection = item
                 } label: {
                     VStack(spacing: 5) {
-                        Image(systemName: item.symbol).font(.system(size: 17, weight: .bold)).frame(height: 20)
+                        PictoView(picto: item.picto, tint: selected ? Palette.foreground : Palette.tertiary, size: 22).frame(height: 22)
                         Text(item.rawValue).font(.system(size: 11, weight: .semibold))
                     }
                     .foregroundStyle(selected ? Palette.foreground : Palette.tertiary)

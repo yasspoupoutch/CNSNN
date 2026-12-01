@@ -166,10 +166,14 @@ object Format {
     }
     /** French grouping with a narrow no-break space: 12 345. */
     fun number(value: Int): String = "%,d".format(java.util.Locale.US, value).replace(',', ' ')
+    /** "0 mot trouvé", "1 mot trouvé", "459 mots trouvés" (French: plural from 2). */
+    fun wordsFound(value: Int): String = number(value) + if (value > 1) " mots trouvés" else " mot trouvé"
     /** 1er, 2e, 3e… */
     fun ordinal(value: Int): String = if (value == 1) "1er" else "${number(value)}e"
     fun seconds(ms: Int?): String = ms?.let { String.format(java.util.Locale.FRENCH, "%.1f s", it / 1000.0) } ?: "—"
     fun countdown(seconds: Long): String { val s = maxOf(0, seconds); return "%02d:%02d:%02d".format(s / 3600, s % 3600 / 60, s % 60) }
+    /** Time left before the next daily word, calm: "20 h", then "45 min" in the last hour. */
+    fun nextWord(seconds: Long): String { val s = maxOf(0, seconds); return if (s >= 3600) "${s / 3600} h" else "${maxOf(1, (s + 59) / 60)} min" }
     /** "mardi" for a yyyy-MM-dd key. */
     fun weekday(key: String): String = runCatching {
         LocalDate.parse(key).dayOfWeek.getDisplayName(java.time.format.TextStyle.FULL, java.util.Locale.FRENCH)

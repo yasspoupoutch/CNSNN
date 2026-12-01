@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.filled.AllInclusive
 import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.ViewAgenda
@@ -17,6 +16,14 @@ import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
@@ -47,9 +54,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CloudDone
 import androidx.compose.material.icons.filled.CloudOff
-import androidx.compose.material.icons.filled.LocalFireDepartment
-import androidx.compose.material.icons.filled.Share
-import androidx.compose.material.icons.filled.Leaderboard
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -85,7 +89,6 @@ import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.TextButton
-import androidx.compose.ui.draw.alpha
 import com.poupoutch.cnsnn.core.CatchUp
 import com.poupoutch.cnsnn.core.NameFilter
 import androidx.compose.ui.draw.clip
@@ -118,6 +121,9 @@ fun HomeScreen(state: AppViewModel, play: (GameMode, Category?, Difficulty?) -> 
     // The day on screen, moved on at midnight and whenever the app comes back (a notification tap
     // the next morning), so yesterday's found word never stays up.
     var today by remember { mutableStateOf(DailySchedule.key()) }
+    // Today's rank on the card: read again when the server confirms a result (it forgets readAt), and every few minutes.
+    val playedToday = state.progress.attempts.any { it.dailyKey == today }
+    LaunchedEffect(today, playedToday, state.rankings.readAt.isEmpty()) { state.refreshHomeDayRank() }
     LaunchedEffect(today) {
         kotlinx.coroutines.delay(maxOf(1_000L, DailySchedule.nextDay().toEpochMilli() - System.currentTimeMillis() + 1_000L))
         today = DailySchedule.key()
@@ -126,7 +132,7 @@ fun HomeScreen(state: AppViewModel, play: (GameMode, Category?, Difficulty?) -> 
     androidx.compose.runtime.DisposableEffect(lifecycle) {
         val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
             if (event == androidx.lifecycle.Lifecycle.Event.ON_RESUME) { today = DailySchedule.key(); state.refreshChallengesSoon(); state.refreshSprintLeaderSoon()
-                homeScope.launch { state.refreshChampions(); state.tournament.refresh(state) } }
+                homeScope.launch { state.refreshChampions(); state.tournament.refresh(state); state.refreshHomeDayRank() } }
         }
         lifecycle.addObserver(observer); onDispose { lifecycle.removeObserver(observer) }
     }
@@ -138,6 +144,7 @@ fun HomeScreen(state: AppViewModel, play: (GameMode, Category?, Difficulty?) -> 
             Text(CloudError.serverFull(), fontSize = 14.sp, color = Palette.secondary)
         }
         DailyCard(state, today, play = { play(GameMode.DAILY, null, null) }, catchUp = { catchUp = it })
+        if (state.uid != null) GoldWordCard(state, today)
         Modes(state, openClassic = { classic = true }, playMode = playMode, openChallenges = { challenges = true }, playChallenge = { playChallenge(it.id) })
         Row(Modifier.fillMaxWidth().padding(bottom = 16.dp), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
             Icon(if (state.uid == null) Icons.Filled.CloudOff else Icons.Filled.CloudDone, null, Modifier.size(16.dp), tint = Palette.tertiary)
@@ -178,11 +185,11 @@ fun HomeScreen(state: AppViewModel, play: (GameMode, Category?, Difficulty?) -> 
 @Composable
 private fun Modes(state: AppViewModel, openClassic: () -> Unit, playMode: (PlayMode) -> Unit, openChallenges: () -> Unit, playChallenge: (com.poupoutch.cnsnn.core.Challenge) -> Unit) {
     val runs = remember(state.progress) { PlayMode.entries.filter { it != PlayMode.SPRINT && state.local.loadRun(it)?.finished == false }.toSet() }
-    val tiles = listOf(Tile(Icons.Filled.AllInclusive, Palette.foreground, "Classique", "Jouez sans limite.", "${state.progress.correctAnswers} mots trouvés", false, open = openClassic)) +
+    val tiles = listOf(Tile(Picto.CLASSIC, Palette.foreground, "Classique", "Jouez sans limite.", Format.wordsFound(state.progress.correctAnswers), false, open = openClassic)) +
         PlayMode.entries.map { mode ->
             // The player holds the Sprint record: a gold crown on the card.
             val crowned = mode == PlayMode.SPRINT && state.uid != null && state.sprintLeader?.uid == state.uid
-            Tile(mode.icon, mode.tint, mode.title, mode.tagline, recordLine(state, mode), mode in runs, crowned) { playMode(mode) }
+            Tile(mode.picto, mode.tint, mode.title, mode.tagline, recordLine(state, mode), mode in runs, crowned) { playMode(mode) }
         }
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Kicker("Jouer aussi", Palette.tertiary, Modifier.padding(start = 4.dp, top = 4.dp))
@@ -193,13 +200,13 @@ private fun Modes(state: AppViewModel, openClassic: () -> Unit, playMode: (PlayM
         val columns = if (LocalDensity.current.fontScale > 1.5f) 1 else 2
         tiles.chunked(columns).forEach { row ->
             Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                row.forEach { t -> ModeTile(t.icon, t.tint, t.title, t.tagline, t.detail, t.inProgress, Modifier.weight(1f).fillMaxHeight(), t.crowned, t.open) }
+                row.forEach { t -> ModeTile(t.picto, t.tint, t.title, t.tagline, t.detail, t.inProgress, Modifier.weight(1f).fillMaxHeight(), t.crowned, t.open) }
             }
         }
     }
 }
 
-private class Tile(val icon: ImageVector, val tint: Color, val title: String, val tagline: String, val detail: String, val inProgress: Boolean,
+private class Tile(val picto: Picto, val tint: Color, val title: String, val tagline: String, val detail: String, val inProgress: Boolean,
                    val crowned: Boolean = false, val open: () -> Unit)
 
 private fun recordLine(state: AppViewModel, mode: PlayMode): String {
@@ -208,6 +215,11 @@ private fun recordLine(state: AppViewModel, mode: PlayMode): String {
     return "Record " + recordText(mode, records.best(mode.mainRecord))
 }
 
+val PlayMode.picto: Picto get() = when (this) {
+    PlayMode.SPRINT -> Picto.SPRINT
+    PlayMode.SURVIVAL -> Picto.SURVIVAL
+    PlayMode.DUO -> Picto.DUO
+}
 val PlayMode.icon: ImageVector get() = when (this) {
     PlayMode.SPRINT -> Icons.Filled.Bolt
     PlayMode.SURVIVAL -> Icons.Filled.Favorite
@@ -226,7 +238,7 @@ val PlayMode.tagline: String get() = when (this) {
 }
 
 @Composable
-private fun ModeTile(icon: ImageVector, tint: Color, title: String, tagline: String, detail: String, inProgress: Boolean, modifier: Modifier,
+private fun ModeTile(picto: Picto, tint: Color, title: String, tagline: String, detail: String, inProgress: Boolean, modifier: Modifier,
                      crowned: Boolean, open: () -> Unit) {
     val haptics = rememberHaptics()
     Surface({ haptics.selection(); open() }, modifier.heightIn(min = 112.dp), shape = RoundedCornerShape(22.dp), color = Palette.surface.copy(alpha = 0.82f),
@@ -234,20 +246,17 @@ private fun ModeTile(icon: ImageVector, tint: Color, title: String, tagline: Str
         Column(Modifier.padding(horizontal = 14.dp, vertical = 12.dp).semantics(mergeDescendants = true) {
             contentDescription = "$title. $tagline $detail" + (if (crowned) ". Vous détenez le record" else "") + if (inProgress) ". Partie en cours" else ""
         }) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(30.dp).background(tint.copy(alpha = 0.12f), CircleShape).border(1.dp, tint.copy(alpha = 0.25f), CircleShape), contentAlignment = Alignment.Center) {
-                    Icon(icon, null, Modifier.size(16.dp), tint = tint)
-                }
-                Spacer(Modifier.weight(1f))
+            // Pictogram and name on one line; no text is ever cut: the card grows instead.
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                PictoIcon(picto, tint, 22.dp)
+                Text(title, fontSize = 16.sp, fontWeight = FontWeight.Bold, lineHeight = 19.sp, modifier = Modifier.weight(1f))
                 if (crowned) Icon(CrownIcon, null, Modifier.size(18.dp), tint = Palette.accent)
                 if (inProgress) Text("En cours", fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = Palette.mint,
                     modifier = Modifier.background(Palette.mint.copy(alpha = 0.12f), RoundedCornerShape(50)).padding(horizontal = 8.dp, vertical = 3.dp))
             }
-            Text(title, fontSize = 16.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 8.dp))
-            Text(tagline, fontSize = 12.sp, lineHeight = 16.sp, color = Palette.secondary, maxLines = 2, overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.padding(top = 2.dp))
+            Text(tagline, fontSize = 12.sp, lineHeight = 16.sp, color = Palette.secondary, modifier = Modifier.padding(top = 6.dp))
             Spacer(Modifier.weight(1f).heightIn(min = 8.dp))
-            Text(detail, fontSize = 12.sp, fontWeight = FontWeight.Medium, color = Palette.tertiary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(detail, fontSize = 12.sp, lineHeight = 15.sp, fontWeight = FontWeight.Medium, color = Palette.tertiary)
         }
     }
 }
@@ -276,7 +285,7 @@ private fun Header(state: AppViewModel) {
         val streak = state.streak
         Surface(shape = RoundedCornerShape(50), color = Palette.fill1) {
             Row(Modifier.padding(horizontal = 14.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Filled.LocalFireDepartment, null, Modifier.size(16.dp), tint = if (streak > 0) Palette.accent else Palette.secondary)
+                PictoIcon(Picto.STREAK, Palette.secondary, 17.dp, gold = if (streak > 0) Palette.accent else Palette.secondary)
                 Text("$streak jour${if (streak > 1) "s" else ""}", fontWeight = FontWeight.SemiBold, fontSize = 14.sp, modifier = Modifier.padding(start = 6.dp))
             }
         }
@@ -293,8 +302,8 @@ private fun DailyCard(state: AppViewModel, today: String, play: () -> Unit, catc
     val context = LocalContext.current
     // One card for the day: Classement and Partager at the top right, the word with Jouer, then the week.
     val actions: @Composable RowScope.() -> Unit = {
-        if (state.uid != null || attempt != null) CornerIcon(Icons.Filled.Leaderboard, "Classement") { state.leaderboardRequest++ }
-        if (attempt != null) CornerIcon(Icons.Filled.Share, "Partager") { Share.result(context, attempt, state.card(attempt.cardID), GameMode.DAILY) }
+        if (state.uid != null || attempt != null) CornerIcon(Picto.RANKING, "Classement") { state.leaderboardRequest++ }
+        if (attempt != null) CornerIcon(Picto.SHARE, "Partager") { Share.result(context, attempt, state.card(attempt.cardID), GameMode.DAILY) }
     }
     val crown = state.champions?.weekCrown(today)
     val crowned = crown != null && crown.first == state.uid
@@ -304,11 +313,9 @@ private fun DailyCard(state: AppViewModel, today: String, play: () -> Unit, catc
         if (crown != null) WeekCrown(crown.second, crowned)
         if (attempt != null) {
             val card = state.card(attempt.cardID)
-            DailyFoundTitle((card?.wordFull ?: "").uppercase(), attempt.correct, actions)
-            // A day counts 10 minutes at most: past that, the real time stays here with what the ranking counts.
-            Text(if (attempt.correct) Format.clock(attempt.timeMs) + (if (attempt.timeMs >= DailyScore.MISSED_MS) " · compté " + Format.clock(DailyScore.MISSED_MS) + " au classement" else "") else "Raté cette fois",
-                fontSize = 13.sp, color = Palette.secondary, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 4.dp))
-            Countdown()
+            DailyFoundTitle((card?.wordFull ?: "").uppercase(), attempt.correct, actions,
+                result = { DailyResult(attempt.correct, attempt.timeMs, state.homeDayRank(today), it) })
+            NextWordLine(counted = attempt.correct && attempt.timeMs >= DailyScore.MISSED_MS)
         } else {
             val consonants = started?.wordNoVowels
             DailyHeader(found = false, actions = actions)
@@ -332,25 +339,33 @@ private fun DailyCard(state: AppViewModel, today: String, play: () -> Unit, catc
     }
 }
 
-/** Last week's number 1 of the Mot du jour, crowned at the top of the card. */
+/**
+ * Last week's number 1 of the Mot du jour, at the top of the card on one centred line, the same size for
+ * both parts: "CHAMPION DE LA SEMAINE · NORITCHOU", the name's vowels in gold like a found word.
+ */
 @Composable
 private fun WeekCrown(name: String, mine: Boolean) {
-    Row(Modifier.padding(bottom = 8.dp).background(Palette.accent.copy(alpha = 0.14f), RoundedCornerShape(13.dp)).heightIn(min = 26.dp)
-        .padding(horizontal = 10.dp).testTag("weekCrown").semantics(mergeDescendants = true) {},
-        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-        Icon(CrownIcon, null, Modifier.size(15.dp), tint = Palette.accent)
-        Text(if (mine) "Vous êtes numéro 1 de la semaine dernière !" else "$name · numéro 1 de la semaine dernière",
-            fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = Palette.accent, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    val line = buildAnnotatedString {
+        withStyle(SpanStyle(color = Palette.secondary)) { append("CHAMPION DE LA SEMAINE") }
+        withStyle(SpanStyle(color = Palette.accent)) { append("  ·  ") }
+        append(highlighted(name.uppercase()))
+    }
+    BoxWithConstraints(Modifier.fillMaxWidth().padding(bottom = 12.dp).testTag("weekCrown")
+        .semantics(mergeDescendants = true) { contentDescription = if (mine) "Vous êtes champion de la semaine" else "Champion de la semaine : $name" }) {
+        // About 0.8 em per bold capital with the spacing: shrink so the whole line fits, never under 9 sp.
+        val size = with(LocalDensity.current) { (maxWidth.toPx() / (maxOf(line.length, 1) * 0.8f)).toSp().value }.coerceIn(9f, 12f)
+        Text(line, fontSize = size.sp, fontWeight = FontWeight.Bold, letterSpacing = (size * 0.11f).sp, maxLines = 1, softWrap = false,
+            textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
     }
 }
 
 /** A small round button in the card's top right corner, with a 48 dp touch area. */
 @Composable
-private fun CornerIcon(icon: ImageVector, label: String, onClick: () -> Unit) {
+private fun CornerIcon(picto: Picto, label: String, onClick: () -> Unit) {
     Box(Modifier.size(48.dp).clickable(onClickLabel = label, onClick = onClick).semantics { contentDescription = label }, contentAlignment = Alignment.Center) {
         Box(Modifier.size(36.dp).background(Palette.fill1, RoundedCornerShape(18.dp)).border(1.dp, Palette.border, RoundedCornerShape(18.dp)),
             contentAlignment = Alignment.Center) {
-            Icon(icon, null, Modifier.size(18.dp), tint = Palette.foreground)
+            PictoIcon(picto, Palette.foreground, 19.dp)
         }
     }
 }
@@ -360,38 +375,64 @@ private fun CornerIcon(icon: ImageVector, label: String, onClick: () -> Unit) {
 private fun DailyHeader(found: Boolean, actions: @Composable RowScope.() -> Unit) {
     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
         Kicker("Mot du jour", Palette.foreground)
-        if (found) Text("✓ trouvé", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = Palette.mint, maxLines = 1, softWrap = false,
-            modifier = Modifier.padding(start = 8.dp).testTag("dailyFound"))
-        else Text(LocalDate.now(DailySchedule.zone).format(DateTimeFormatter.ofPattern("EEE d MMM", Locale.FRENCH)), style = MaterialTheme.typography.bodySmall,
+        // Once played, the word, the green day and the time say it: no "trouvé" here.
+        if (!found) Text(LocalDate.now(DailySchedule.zone).format(DateTimeFormatter.ofPattern("EEE d MMM", Locale.FRENCH)), style = MaterialTheme.typography.bodySmall,
             color = Palette.tertiary, maxLines = 1, modifier = Modifier.padding(start = 8.dp))
         Spacer(Modifier.weight(1f))
         actions()
     }
 }
 
-/** The kicker with "✓ trouvé", then the word on the card's whole width. */
+/**
+ * The kicker, then the word with the time in gold and today's rank. Up to 8 letters the result sits to the
+ * right of the word ("BALADE    0:51 / 12e / 140 joueurs"); a longer word keeps the whole width and the
+ * result goes on one line under it. `result(stacked)` draws the result.
+ */
 @Composable
-internal fun DailyFoundTitle(word: String, correct: Boolean, actions: @Composable RowScope.() -> Unit = {}) {
+internal fun DailyFoundTitle(word: String, correct: Boolean, actions: @Composable RowScope.() -> Unit = {},
+                             result: @Composable (stacked: Boolean) -> Unit = {}) {
     Column {
-        if (correct) DailyHeader(found = true, actions = actions)
-        else Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
-            Kicker("Mot du jour", Palette.foreground); Spacer(Modifier.weight(1f)); actions()
+        DailyHeader(found = true, actions = actions)
+        val side = word.length <= 8
+        Row(verticalAlignment = Alignment.Bottom, modifier = Modifier.fillMaxWidth().padding(top = 4.dp)) {
+            BoxWithConstraints(Modifier.weight(1f)) {
+                // About 0.68 em per serif capital (a margin): shrink so the whole word fits, never under 22 sp.
+                val size = with(LocalDensity.current) { (maxWidth.toPx() / (maxOf(word.length, 1) * 0.68f)).toSp().value }.coerceIn(22f, 40f)
+                Text(highlighted(word), style = Type.serif(40).copy(fontSize = size.sp, lineHeight = (size * 1.1f).sp), maxLines = 1, softWrap = false,
+                    overflow = TextOverflow.Ellipsis, modifier = Modifier.testTag("dailyWord"))
+            }
+            if (side) Box(Modifier.padding(start = 12.dp, bottom = 4.dp)) { result(false) }
         }
-        BoxWithConstraints(Modifier.fillMaxWidth().padding(top = 4.dp)) {
-            // About 0.68 em per serif capital (a margin): shrink so the whole word fits, never under 22 sp.
-            val size = with(LocalDensity.current) { (maxWidth.toPx() / (maxOf(word.length, 1) * 0.68f)).toSp().value }.coerceIn(22f, 40f)
-            Text(highlighted(word), style = Type.serif(40).copy(fontSize = size.sp, lineHeight = (size * 1.1f).sp), maxLines = 1, softWrap = false,
-                overflow = TextOverflow.Ellipsis, modifier = Modifier.testTag("dailyWord"))
-        }
+        if (!side) Box(Modifier.padding(top = 4.dp)) { result(true) }
     }
 }
 
+/** The time in gold ("Raté" for a lost word) and today's place: two lines on the right, or one under a long word. */
 @Composable
-private fun Countdown() {
+internal fun DailyResult(correct: Boolean, timeMs: Int, rank: Pair<Int?, Int>?, stacked: Boolean) {
+    val time = if (correct) Format.clock(timeMs) else "Raté"
+    val timeColor = if (correct) Palette.accent else Palette.secondary
+    val place = rank?.let { (place, players) -> place?.let { Format.ordinal(it) + " / " + Format.number(players) + " joueur" + if (players > 1) "s" else "" } }
+    val spoken = Modifier.testTag("dailyResult").semantics(mergeDescendants = true) {}
+    if (stacked) Row(spoken, verticalAlignment = Alignment.Bottom) {
+        Text(time, fontSize = 20.sp, fontWeight = FontWeight.Bold, color = timeColor, maxLines = 1)
+        if (place != null) Text("  ·  $place", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = Palette.foreground.copy(alpha = 0.85f),
+            maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(bottom = 2.dp))
+    } else Column(spoken, horizontalAlignment = Alignment.End) {
+        Text(time, fontSize = 24.sp, fontWeight = FontWeight.Bold, color = timeColor, maxLines = 1, softWrap = false)
+        if (place != null) Text(place, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = Palette.foreground.copy(alpha = 0.85f),
+            maxLines = 1, softWrap = false, modifier = Modifier.padding(top = 2.dp))
+    }
+}
+
+/** "Nouveau mot dans 20 h" (then "45 min"), after what the ranking counts when the day went past 10 minutes. */
+@Composable
+private fun NextWordLine(counted: Boolean) {
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
-    LaunchedEffect(Unit) { while (true) { delay(1000); now = System.currentTimeMillis() } }
+    LaunchedEffect(Unit) { while (true) { delay(30_000); now = System.currentTimeMillis() } }
     val seconds = Duration.between(Instant.ofEpochMilli(now), DailySchedule.nextDay(Instant.ofEpochMilli(now))).seconds
-    Text("Prochain mot dans " + Format.countdown(seconds), fontSize = 12.sp, color = Palette.tertiary, maxLines = 2)
+    Text((if (counted) "Compté " + Format.clock(DailyScore.MISSED_MS) + " au classement · " else "") + "Nouveau mot dans " + Format.nextWord(seconds),
+        fontSize = 13.sp, color = Palette.tertiary, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 10.dp))
 }
 
 /**
@@ -425,9 +466,14 @@ private fun WeekRow(state: AppViewModel, today: String, playToday: () -> Unit, c
                     .testTag("week.${day.key}").semantics(mergeDescendants = true) { contentDescription = Format.day(day.key) + " : " + spoken(status) },
                     horizontalAlignment = Alignment.CenterHorizontally) {
                     val isToday = status == CatchUp.Status.Today
-                    Box(Modifier.size(30.dp).alpha(if (status == CatchUp.Status.Coming) 0.45f else 1f)
-                        .background(when (status) { is CatchUp.Status.Played -> if (status.found) Palette.mint else Palette.red; else -> Palette.fill1 }, RoundedCornerShape(10.dp))
-                        .border(if (isToday) 1.5.dp else 1.dp, if (isToday) Palette.foreground else Palette.border, RoundedCornerShape(10.dp)),
+                    // The days to come are dashed and empty: the days played stand out.
+                    val coming = status == CatchUp.Status.Coming
+                    Box(Modifier.size(30.dp)
+                        .background(when (status) { is CatchUp.Status.Played -> if (status.found) Palette.mint else Palette.red; CatchUp.Status.Coming -> Color.Transparent; else -> Palette.fill1 }, RoundedCornerShape(10.dp))
+                        .then(if (coming) Modifier.drawBehind {
+                            drawRoundRect(Palette.border, cornerRadius = CornerRadius(10.dp.toPx()),
+                                style = Stroke(1.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(3.dp.toPx(), 3.dp.toPx()))))
+                        } else Modifier.border(if (isToday) 1.5.dp else 1.dp, if (isToday) Palette.foreground else Palette.border, RoundedCornerShape(10.dp))),
                         contentAlignment = Alignment.Center) {
                         // A symbol as well as the colour, so the week reads without colour vision.
                         when (status) {
@@ -447,12 +493,21 @@ private fun WeekRow(state: AppViewModel, today: String, playToday: () -> Unit, c
 }
 
 private fun hour(at: Instant): String = at.atZone(DailySchedule.zone).format(DateTimeFormatter.ofPattern("H'h'mm"))
-private fun weekLine(days: List<CatchUp.Day>): String {
+/**
+ * Days to catch up first; otherwise the week's goal: "Revenez demain → 2/7 cette semaine" once today is
+ * played (not on Sunday), else "1/7 cette semaine".
+ */
+private fun weekLine(days: List<CatchUp.Day>): AnnotatedString {
     val open = days.count { it.status == CatchUp.Status.Open }
-    if (open > 0) return "$open jour${if (open > 1) "s" else ""} à rattraper (+5 min)"
-    days.firstNotNullOfOrNull { it.status as? CatchUp.Status.Later }?.let { return "À rattraper dès " + hour(it.at) }
+    if (open > 0) return AnnotatedString("$open jour${if (open > 1) "s" else ""} à rattraper (+5 min)")
+    days.firstNotNullOfOrNull { it.status as? CatchUp.Status.Later }?.let { return AnnotatedString("À rattraper dès " + hour(it.at)) }
     val found = days.count { it.status == CatchUp.Status.Played(true) }
-    return "$found mot${if (found > 1) "s" else ""} trouvé${if (found > 1) "s" else ""}"
+    val tomorrow = days.any { it.status == CatchUp.Status.Coming } && days.none { it.status == CatchUp.Status.Today }
+    return buildAnnotatedString {
+        if (tomorrow) append("Revenez demain → ")
+        withStyle(SpanStyle(color = Palette.accent, fontWeight = FontWeight.Bold)) { append("${found + if (tomorrow) 1 else 0}/7") }
+        append(" cette semaine")
+    }
 }
 private fun spoken(status: CatchUp.Status): String = when (status) {
     is CatchUp.Status.Played -> if (status.found) "trouvé" else "raté"
@@ -470,7 +525,7 @@ private fun ClassicCard(state: AppViewModel, play: (Category?, Difficulty?) -> U
     Column(Modifier.padding(start = 24.dp, end = 24.dp, bottom = 28.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Kicker("Classique", modifier = Modifier.weight(1f))
-            Text("${state.progress.correctAnswers} mots trouvés", style = MaterialTheme.typography.bodySmall, color = Palette.tertiary)
+            Text(Format.wordsFound(state.progress.correctAnswers), style = MaterialTheme.typography.bodySmall, color = Palette.tertiary)
         }
         Text("Jouez sans limite", style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(top = 10.dp))
         Row(Modifier.padding(top = 16.dp)) {

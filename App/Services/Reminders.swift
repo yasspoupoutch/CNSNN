@@ -65,7 +65,10 @@ import CNSNNCore
                   fire > now, !(offset == 0 && playedToday) else { continue }
             let content = UNMutableNotificationContent()
             content.title = "N’oubliez pas le mot du jour"
-            if offset == 0 && streak > 0 {
+            // The Mot d'or week first (no word, no letter, no hint: only the week), else the streak.
+            if offset == 0, let gold = GoldWord.noonText(glance.gold(today: DailySchedule.key(now))) {
+                content.body = gold
+            } else if offset == 0 && streak > 0 {
                 content.body = "Gardez votre série de \(streak) jour\(streak > 1 ? "s" : "") : trouvez le mot avant ce soir."
             } else {
                 content.body = "Nouveau mot, nouveau classement. Serez-vous le numéro 1 aujourd’hui ?"
@@ -73,10 +76,11 @@ import CNSNNCore
             content.sound = .default
             add(prefix + String(offset), content, at: fire, calendar: calendar)
         }
-        if !playedToday, streak > 0, let evening = calendar.date(bySettingHour: 20, minute: 0, second: 0, of: now), evening > now {
+        let gold = GoldWord.eveningText(glance.gold(today: DailySchedule.key(now)))
+        if !playedToday, streak > 0 || gold != nil, let evening = calendar.date(bySettingHour: 20, minute: 0, second: 0, of: now), evening > now {
             let content = UNMutableNotificationContent()
-            content.title = "Votre série est en jeu"
-            content.body = "\(streak) jour\(streak > 1 ? "s" : "") d’affilée : le mot du jour s’arrête à minuit."
+            content.title = gold?.title ?? "Votre série est en jeu"
+            content.body = gold?.body ?? "\(streak) jour\(streak > 1 ? "s" : "") d’affilée : le mot du jour s’arrête à minuit."
             content.sound = .default
             add(prefix + "evening", content, at: evening, calendar: calendar)
         }
