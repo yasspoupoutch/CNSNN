@@ -3,8 +3,9 @@ name: CNSNN - Android
 # Builds the Android app, runs the unit tests, then the instrumented tests on an Android
 # emulator against the Firebase emulators (real security rules), and publishes the APK.
 on:
+  # Les branches claude/** sont testées par leur pull request : pas de double lancement.
   push:
-    branches: [main, 'claude/**']
+    branches: [main]
     paths: ['Android/**', 'Firebase/firestore.rules', '.github/workflows/android.yml']
   pull_request:
     paths: ['Android/**', 'Firebase/firestore.rules', '.github/workflows/android.yml']
