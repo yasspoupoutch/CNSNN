@@ -1,0 +1,57 @@
+name: CNSNN - iPhone via Codemagic
+
+# Starts the iPhone builds on Codemagic (free Macs, see codemagic.yaml) through the Codemagic API,
+# so that nobody has to open codemagic.io. A few seconds of Linux per start.
+#   - merge on main touching the iPhone app        -> ios-testflight (build lands in TestFlight)
+#   - push on a claude/** branch whose commit message contains [testflight] -> ios-testflight
+#     of that branch; [ios-tests] -> ios-tests of that branch
+#   - by hand (workflow_dispatch): any branch, any workflow
+# Needs the repository secret CODEMAGIC_API_TOKEN (Codemagic > Personal Account > Integrations >
+# Codemagic API). The Codemagic app is found by its repository, no id to keep here.
+
+on:
+  push:
+    branches: [main, 'claude/**']
+    paths: ['App/**', 'Core/**', 'Widget/**', 'Shared/**', 'Tests/**', 'CNSNN.xcodeproj/**', 'Package.swift',
+      'codemagic.yaml', 'Scripts/codemagic/**', 'Scripts/ci_ios.sh', 'Scripts/ci_integration_tests.sh']
+  workflow_dispatch:
+    inputs:
+      workflow:
+        description: Workflow Codemagic
+        type: choice
+        options: [ios-testflight, ios-tests]
+        default: ios-testflight
+
+permissions:
+  contents: read
+
+jobs:
+  start:
+    name: Lancer le build iPhone sur Codemagic
+    if: >-
+      github.event_name == 'workflow_dispatch' || github.ref == 'refs/heads/main' ||
+      contains(github.event.head_commit.message, '[testflight]') || contains(github.event.head_commit.message, '[ios-tests]')
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Démarrer le build
+        env:
+          TOKEN: ${{ secrets.CODEMAGIC_API_TOKEN }}
+          BRANCH: ${{ github.ref_name }}
+          DISPATCH_WORKFLOW: ${{ inputs.workflow }}
+          MESSAGE: ${{ github.event.head_commit.message }}
+        run: |
+          set -euo pipefail
+          if [ -z "$TOKEN" ]; then echo "::error::Secret CODEMAGIC_API_TOKEN manquant."; exit 1; fi
+          if [ -n "$DISPATCH_WORKFLOW" ]; then workflow="$DISPATCH_WORKFLOW"
+          elif [[ "$MESSAGE" == *"[ios-tests]"* ]]; then workflow=ios-tests
+          else workflow=ios-testflight; fi
+          app_id=$(curl -fsS -H "x-auth-token: $TOKEN" https://api.codemagic.io/apps | python3 -c '
+          import json, sys
+          apps = json.load(sys.stdin)["applications"]
+          match = [a for a in apps if "yasspoupoutch/cnsnn" in json.dumps(a).lower() or a.get("appName", "").lower() == "cnsnn"]
+          print((match or apps)[0]["_id"])')
+          body=$(python3 -c 'import json,sys; print(json.dumps({"appId": sys.argv[1], "workflowId": sys.argv[2], "branch": sys.argv[3]}))' "$app_id" "$workflow" "$BRANCH")
+          curl -fsS -X POST -H "x-auth-token: $TOKEN" -H 'Content-Type: application/json' -d "$body" https://api.codemagic.io/builds
+          echo
+          echo "Build $workflow de $BRANCH lancé sur Codemagic." >> "$GITHUB_STEP_SUMMARY"
