@@ -20,7 +20,9 @@ class GoldWordTest {
         val status = GoldWord.status(Progress(attempts = week.map { daily(it, catchUp = if (it == "2026-12-02") true else null) }), "2026-12-06")
         assertFalse(status.unlocked); assertTrue(status.missed); assertEquals(6, status.played)
         assertEquals(3, GoldWord.status(Progress(attempts = week.take(3).map { daily(it) }), "2026-12-03").played)
-        assertFalse(GoldWord.status(Progress(attempts = week.take(3).map { daily(it) }), "2026-12-04").missed)
+        // Monday to Wednesday played: Thursday is not missed yet (it is today), Friday is.
+        assertFalse(GoldWord.status(Progress(attempts = week.take(3).map { daily(it) }), "2026-12-03").missed)
+        assertTrue(GoldWord.status(Progress(attempts = week.take(3).map { daily(it) }), "2026-12-04").missed)
     }
     @Test fun badgesFromCompleteWeeks() {
         assertEquals(listOf(0, 1, 1, 2, 3, 4, 5, 6, 6), listOf(0, 1, 2, 3, 5, 10, 20, 40, 90).map { GoldWord.badge(it) })
