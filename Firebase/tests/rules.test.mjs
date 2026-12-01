@@ -218,6 +218,28 @@ test('a new player can look for a session that does not exist yet',async()=>{
  await assertFails(getDocs(query(collection(user('bob'),'dailySessions'),where('userId','==','alice'),where('day','==',day))));
 });
 test('daily session needs a profile',async()=>{ await assertFails(setDoc(doc(user(),`dailySessions/alice_${parisKey()}`),{userId:'alice',day:parisKey(),cardId:'x',startedAt:serverTimestamp(),hintUsed:false})); });
+// The website (mot-du-jour.html): a visitor without a profile plays today's word, never ranked.
+test('website daily session: no profile, today only, never ranked',async()=>{
+ const day=parisKey();const ref=doc(user(),`dailySessions/alice_${day}`);
+ const web={userId:'alice',day,cardId:`secret-${day}`,startedAt:serverTimestamp(),hintUsed:false,web:true};
+ await assertFails(setDoc(ref,{...web,web:false}));
+ const missed=catchUpDay();
+ if(missed) await assertFails(setDoc(doc(user(),`dailySessions/alice_${missed}`),{...web,day:missed,catchUp:true}));
+ await assertSucceeds(setDoc(ref,web));
+ await patch(`dailySessions/alice_${day}`,{startedAt:Timestamp.fromMillis(Date.now()-10000)});
+ await assertSucceeds(updateDoc(ref,{hintUsed:true}));
+ await seed(`dailySecrets/${day}`,{answer:'CHOCOLAT'});
+ await guess('alice',day,'CHOCOLA');
+ await assertFails(updateDoc(ref,{finishedAt:serverTimestamp(),correct:true,wrongAnswers:0,answer:'CHOCOLA'}));
+ await guess('alice',day,'CHOCOLAT');
+ await assertSucceeds(updateDoc(ref,{finishedAt:serverTimestamp(),correct:true,wrongAnswers:1,answer:'CHOCOLAT'}));
+ await assertSucceeds(getDoc(doc(user(),`dailySecrets/${day}`)));
+ // Even with a profile made afterwards, the game never reaches a ranking.
+ await signUp();
+ const s=(await getDoc(ref)).data();const timeMs=s.finishedAt.toMillis()-s.startedAt.toMillis();
+ await assertFails(setDoc(doc(user(),`dailyResults/alice_${day}`),{userId:'alice',username:'Alice',day,cardId:s.cardId,correct:true,usedHint:true,wrongAnswers:1,
+  timeMs,scoreMs:score(timeMs,true,true),rank:dailyRank(day,score(timeMs,true,true),true),startedAt:s.startedAt,finishedAt:s.finishedAt}));
+});
 test('hint cannot be hidden and finish happens once',async()=>{
  await signUp(); await startDaily();
  const ref=doc(user(),`dailySessions/alice_${parisKey()}`);

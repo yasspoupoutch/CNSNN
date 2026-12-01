@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Mot du jour : retrouvez le mot sans ses voyelles | CNSNN</title>
+<meta name="description" content="Le jeu du mot du jour en ligne et gratuit : un mot français privé de ses voyelles, un indice, un chrono. Le même mot que dans l’appli CNSNN, sur iPhone et Android.">
+<link rel="canonical" href="https://cnsnn-9ctosy.web.app/mot-du-jour">
+<meta name="apple-itunes-app" content="app-id=6823569042">
+<meta property="og:type" content="website">
+<meta property="og:locale" content="fr_FR">
+<meta property="og:site_name" content="CNSNN">
+<meta property="og:url" content="https://cnsnn-9ctosy.web.app/mot-du-jour">
+<meta property="og:title" content="Le mot du jour, sans ses voyelles">
+<meta property="og:description" content="Un mot français sans ses voyelles : à vous de le retrouver, le plus vite possible. Un nouveau mot chaque jour.">
+<meta property="og:image" content="https://cnsnn-9ctosy.web.app/partage.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<meta name="theme-color" content="#06070c">
+<link rel="stylesheet" href="/style.css">
+<link rel="stylesheet" href="/jeu.css">
+</head>
+<body>
+<main class="wide">
+<nav><a class="mark" href="/">C<b>O</b>NS<b>O</b>NN<b>E</b></a><a href="/mot-du-jour" aria-current="page">Mot du jour</a><a href="/regles">Règles</a><a href="/#appli">L’appli</a></nav>
+
+<section class="game" id="game" aria-live="polite">
+  <header class="game-head">
+    <div><h1 class="game-title">Mot du jour</h1><div class="small" id="level">&nbsp;</div></div>
+    <div class="chrono" id="chrono" hidden>0:00</div>
+  </header>
+
+  <!-- Before the first tap: nothing is read and no clock runs (robots never start a game). -->
+  <div class="intro" id="intro">
+    <p class="board ghost" aria-hidden="true">C_NS_NN_</p>
+    <p class="lead center">Un mot français sans ses voyelles.<br>Retrouvez-le le plus vite possible.</p>
+    <div class="buttons center"><button id="start">Jouer au mot du jour</button></div>
+    <p class="small center">Le même mot que dans l’appli. Le chrono démarre quand vous appuyez.</p>
+  </div>
+
+  <div class="play" id="play" hidden>
+    <p class="board" id="board" aria-label="Consonnes du mot"></p>
+    <div class="rule"></div>
+    <p class="sentence" id="sentence" hidden></p>
+    <p class="small center" id="theme"></p>
+    <div class="answer" id="answer" aria-label="Votre réponse"><span class="placeholder">votre réponse</span></div>
+    <div class="center"><button class="button ghost hint" id="hint">Voyelles +30 s</button></div>
+    <p class="status center" id="status" role="status"></p>
+    <div class="keyboard" id="keyboard" aria-label="Clavier"></div>
+  </div>
+
+  <div class="done" id="done" hidden>
+    <p class="small center" id="doneLabel">Trouvé</p>
+    <p class="board found" id="word"></p>
+    <p class="center result" id="summary"></p>
+    <p class="sentence" id="doneSentence" hidden></p>
+    <div class="card center cta">
+      <h2>Demain, un nouveau mot</h2>
+      <p class="muted">Dans l’appli, votre temps entre au classement du jour, votre série continue et vous défiez vos amis. Gratuit, sur iPhone et Android.</p>
+      <div class="buttons center">
+        <a class="button" href="https://apps.apple.com/app/id6823569042">App Store</a>
+        <a class="button" href="https://play.google.com/store/apps/details?id=com.poupoutch.cnsnn">Google Play</a>
+      </div>
+      <p class="small" id="next"></p>
+    </div>
+  </div>
+</section>
+
+<h2>Comment jouer au mot du jour</h2>
+<ul>
+  <li>Chaque jour, un nouveau mot français dont on a retiré toutes les voyelles : facile en début de semaine, plus coriace le week-end.</li>
+  <li>Tapez le mot complet, les accents ne comptent pas. Le chrono tourne : soyez rapide, et évitez les erreurs.</li>
+  <li>Vous séchez ? Les indices allument les voyelles, puis donnent une phrase, puis placent les voyelles une à une. Chaque indice ajoute du temps.</li>
+  <li>Le même mot pour tout le monde, sur le site et dans l’appli CNSNN.</li>
+</ul>
+<p class="muted">Un jeu de lettres et de vocabulaire en français, entre la devinette et l’énigme : deux minutes par jour pour faire travailler sa tête. Le classement, les séries, les défis entre amis et cinq autres modes de jeu sont dans l’appli.</p>
+<footer>CNSNN, une application créée par Poupoutch. <a href="/confidentialite">Confidentialité</a> · Contact : <a href="mailto:jeucnsnn@gmail.com">jeucnsnn@gmail.com</a></footer>
+</main>
+<script type="module" src="/mot-du-jour.js"></script>
+</body>
+</html>

@@ -190,8 +190,9 @@ service cloud.firestore {
   match /dailySessions/{id} {
    allow read: if owner(resource.data.userId) || admin();
    // Today's word, or (catchUp) a day of this week over everywhere that the player missed.
+   // `web`: played on the website (mot-du-jour.html) by a visitor without a profile: today only, never ranked.
    allow create: if active()
-    && request.resource.data.keys().hasOnly(['userId','day','cardId','startedAt','hintUsed','catchUp'])
+    && request.resource.data.keys().hasOnly(['userId','day','cardId','startedAt','hintUsed','catchUp','web'])
     && request.resource.data.userId == request.auth.uid
     && id == request.auth.uid + '_' + request.resource.data.day
     && (('catchUp' in request.resource.data)
@@ -199,7 +200,9 @@ service cloud.firestore {
      : isToday(request.resource.data.day))
     && request.resource.data.cardId is string && request.resource.data.cardId.size() <= 80
     && request.resource.data.startedAt == request.time && request.resource.data.hintUsed == false
-    && exists(at('users/' + request.auth.uid));
+    && (('web' in request.resource.data)
+     ? request.resource.data.web == true && !('catchUp' in request.resource.data)
+     : exists(at('users/' + request.auth.uid)));
    // Reveal each hint once (the vowels, the sentence, then the vowels placed one by one after the
    // sentence), register a guess, or finish once. Nothing can be rewound.
    allow update: if owner(resource.data.userId) && !('finishedAt' in resource.data) && (
@@ -313,6 +316,8 @@ service cloud.firestore {
    let catchUp = s.get('catchUp', false) == true;
    let revealed = s.get('revealed', false) == true;
    return r.keys().hasOnly(['userId','username','day','cardId','correct','usedHint','usedVowels','usedLetters','revealed','wrongAnswers','timeMs','scoreMs','rank','startedAt','finishedAt','catchUp'])
+    // A game played on the website stays out of every ranking.
+    && !('web' in s)
     && r.get('catchUp', false) == catchUp
     && r.userId == request.auth.uid && id == request.auth.uid + '_' + r.day
     && s.userId == r.userId && s.day == r.day && s.cardId == r.cardId && ('finishedAt' in s)

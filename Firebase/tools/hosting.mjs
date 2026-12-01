@@ -99,7 +99,7 @@ for (const name of await readdir(root)) {
   if (name === 'index.html' && !apk) content = Buffer.from(content.toString('utf8').replace(/<!--ANDROID-->[\s\S]*<!--\/ANDROID-->\n?/, ''));
   files.set('/' + name, content);
 }
-for (const name of ['Fraunces-Black.ttf', 'InstrumentSerif-Italic.ttf']) files.set('/fonts/' + name, await readFile(new URL(name, fonts)));
+for (const name of ['Fraunces-Black.ttf', 'InstrumentSerif-Italic.ttf', 'InstrumentSerif-Regular.ttf']) files.set('/fonts/' + name, await readFile(new URL(name, fonts)));
 if (apk) files.set('/cnsnn.apk', await readFile(apk));
 if (fingerprints.length) files.set('/.well-known/assetlinks.json', Buffer.from(JSON.stringify(assetLinks, null, 1) + '\n'));
 if (teamId) files.set('/.well-known/apple-app-site-association', Buffer.from(JSON.stringify(appSiteAssociation, null, 1) + '\n'));
