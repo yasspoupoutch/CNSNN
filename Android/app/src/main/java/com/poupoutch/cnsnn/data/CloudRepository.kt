@@ -841,7 +841,31 @@ class CloudRepository(
     suspend fun champions(): Champions {
         val d = db.collection("meta").document("champions").get().await()
         return Champions(d.getString("weekMonday") ?: "", d.getString("weekUid") ?: "", d.getString("weekName") ?: "",
-            d.getString("tournamentWeek") ?: "", d.getString("tournamentUid") ?: "", d.getString("tournamentName") ?: "")
+            d.getString("tournamentWeek") ?: "", d.getString("tournamentUid") ?: "", d.getString("tournamentName") ?: "",
+            (d.get("badges") as? Map<*, *>)?.mapNotNull { (k, v) -> (k as? String)?.let { key -> (v as? Number)?.let { key to it.toInt() } } }?.toMap() ?: emptyMap())
+    }
+
+    // ---- Le Mot d'or (core/GoldWord.kt, firestore.rules goldWords / goldResults)
+
+    /** The Mot d'or of a Sunday: consonants, category, hint. Null when it is not written. */
+    suspend fun goldPuzzle(sunday: String): GoldPuzzle? {
+        val d = db.collection("goldWords").document(sunday).get().await()
+        val consonants = d.getString("consonants") ?: return null
+        return GoldPuzzle(consonants, d.getString("category") ?: "", d.getString("hint") ?: "")
+    }
+    /** The player already found this Sunday's word (a missing result cannot be read: false). */
+    suspend fun goldFound(uid: String, sunday: String): Boolean =
+        runCatching { db.collection("goldResults").document(uid + "_" + sunday).get(Source.SERVER).await().exists() }.getOrDefault(false)
+    /** True: found. False: wrong word (the server refuses it). Throws when the network did not answer. */
+    suspend fun guessGold(uid: String, sunday: String, days: List<String>, answer: String): Boolean {
+        val ref = db.collection("goldResults").document(uid + "_" + sunday)
+        val data = mapOf("userId" to uid, "sunday" to sunday, "days" to days, "answer" to WordEngine.normalize(answer), "at" to FieldValue.serverTimestamp())
+        return try {
+            if (!awaitWrite(ref.set(data), 12_000)) throw CloudError(CloudError.Kind.OFFLINE)
+            true
+        } catch (error: Exception) {
+            if (CloudError.code(error) == CloudError.Code.PERMISSION_DENIED) false else throw error
+        }
     }
 
     // ---- Weekly tournament (Core/Tournament.kt, same documents as the iPhone app)
@@ -1177,8 +1201,14 @@ class CloudRepository(
  * The crowns: last week's number 1 of the Mot du jour (on the daily card) and the winner of the last
  * tournament (on the TOURNOI card). Written each morning by Firebase/tools/champions.mjs.
  */
+data class GoldPuzzle(val consonants: String, val category: String, val hint: String)
+
 data class Champions(val weekMonday: String, val weekUid: String, val weekName: String,
-                     val tournamentWeek: String, val tournamentUid: String, val tournamentName: String) {
+                     val tournamentWeek: String, val tournamentUid: String, val tournamentName: String,
+                     /** The Mot d'or badges, uid to code (core/GoldWord.decode). */
+                     val badges: Map<String, Int> = emptyMap()) {
+    /** A player's Mot d'or badge (1 Bronze … 6 Légende) and its sparkle, null without one. */
+    fun badge(uid: String): Pair<Int, Boolean>? = badges[uid]?.let { com.poupoutch.cnsnn.core.GoldWord.decode(it) }?.takeIf { it.first > 0 }
     /** Last week's number 1, only during the week after. */
     fun weekCrown(today: String): Pair<String, String>? {
         val week = com.poupoutch.cnsnn.core.DailyScore.weekIndex(weekMonday) ?: return null
@@ -1190,8 +1220,12 @@ data class Champions(val weekMonday: String, val weekUid: String, val weekName: 
         val start = com.poupoutch.cnsnn.core.TournamentRules.deadlineMs(tournamentWeek) ?: return null
         return if (tournamentUid.isNotEmpty() && nowMs - start < 21 * com.poupoutch.cnsnn.core.TournamentRules.DAY_MS) tournamentUid to tournamentName else null
     }
-    fun encode(): String = listOf(weekMonday, weekUid, weekName, tournamentWeek, tournamentUid, tournamentName).joinToString("\u0001")
+    fun encode(): String = listOf(weekMonday, weekUid, weekName, tournamentWeek, tournamentUid, tournamentName,
+        badges.entries.joinToString(",") { "${it.key}=${it.value}" }).joinToString("\u0001")
     companion object {
-        fun decode(text: String?): Champions? = text?.split("\u0001")?.takeIf { it.size == 6 }?.let { Champions(it[0], it[1], it[2], it[3], it[4], it[5]) }
+        fun decode(text: String?): Champions? = text?.split("\u0001")?.takeIf { it.size == 6 || it.size == 7 }?.let {
+            val badges = it.getOrNull(6)?.split(",")?.mapNotNull { pair -> pair.split("=").takeIf { p -> p.size == 2 }?.let { p -> p[1].toIntOrNull()?.let { n -> p[0] to n } } }?.toMap() ?: emptyMap()
+            Champions(it[0], it[1], it[2], it[3], it[4], it[5], badges)
+        }
     }
 }

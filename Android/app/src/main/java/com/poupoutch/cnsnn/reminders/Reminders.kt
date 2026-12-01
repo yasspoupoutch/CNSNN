@@ -12,6 +12,8 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import com.poupoutch.cnsnn.MainActivity
 import com.poupoutch.cnsnn.R
+import com.poupoutch.cnsnn.core.DailySchedule
+import com.poupoutch.cnsnn.core.GoldWord
 import com.poupoutch.cnsnn.data.LocalStore
 import java.time.Instant
 import java.time.LocalDate
@@ -49,7 +51,8 @@ object Reminders {
         val today = now.toLocalDate()
         val candidates = buildList {
             if (!played) add(Next(morning(today), false))
-            if (!played && streak > 0) add(Next(ZonedDateTime.of(today, LocalTime.of(20, 0), now.zone), true))
+            val gold = glance?.let { GoldWord.eveningText(it.gold(today.toString())) }
+            if (!played && (streak > 0 || gold != null)) add(Next(ZonedDateTime.of(today, LocalTime.of(20, 0), now.zone), true))
             add(Next(morning(today.plusDays(1)), false))
         }
         return candidates.filter { it.at.isAfter(now) }.minByOrNull { it.at }
@@ -72,9 +75,15 @@ object Reminders {
         if (store.remindersEnabled && glance?.playedToday(now) != true) {
             val streak = glance?.currentStreak(now) ?: 0
             val evening = ZonedDateTime.now().hour >= 20
-            val title = if (evening) "Votre série est en jeu" else "N’oubliez pas le mot du jour"
+            // The Mot d'or week first (no word, no letter, no hint: only the week), else the streak.
+            val gold = glance?.gold(DailySchedule.key(now))
+            val goldEvening = gold?.let { GoldWord.eveningText(it) }
+            val goldNoon = gold?.let { GoldWord.noonText(it) }
+            val title = if (evening) goldEvening?.first ?: "Votre série est en jeu" else "N’oubliez pas le mot du jour"
             val body = when {
+                evening && goldEvening != null -> goldEvening.second
                 evening -> "$streak jour${if (streak > 1) "s" else ""} d’affilée : le mot du jour s’arrête à minuit."
+                goldNoon != null -> goldNoon
                 streak > 0 -> "Gardez votre série de $streak jour${if (streak > 1) "s" else ""} : trouvez le mot avant ce soir."
                 else -> "Nouveau mot, nouveau classement. Serez-vous le numéro 1 aujourd’hui ?"
             }

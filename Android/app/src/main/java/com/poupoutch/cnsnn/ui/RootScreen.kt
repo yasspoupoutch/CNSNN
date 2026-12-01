@@ -309,15 +309,20 @@ private fun ReminderOffer(state: AppViewModel) {
         // offer never showed (and was marked as made). Leaving the home page during the pause keeps it pending.
         state.reminderPending = false
         state.local.reminderOffered = true
+        // Our own sentence first, then Android's prompt only after a yes (1.6).
+        asking = true
+    }
+    fun accept() {
+        asking = false
         if (Build.VERSION.SDK_INT >= 33 &&
             ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
             permission.launch(Manifest.permission.POST_NOTIFICATIONS)
-        } else asking = true
+        } else turnOn()
     }
     if (asking) AlertDialog({ asking = false },
-        title = { Text("Un rappel à 12h ?") },
-        text = { Text("Chaque jour à midi : « N’oubliez pas le mot du jour », sauf si vous l’avez déjà joué. Vous pourrez changer l’heure dans Profil.") },
-        confirmButton = { TextButton({ asking = false; turnOn() }) { Text("Oui, me le rappeler") } },
+        title = { Text("On vous prévient chaque jour ?") },
+        text = { Text("Un petit rappel à midi pour le mot du jour (sauf si vous l’avez déjà joué), pour garder votre série et débloquer le Mot d’or du dimanche. Vous pourrez changer l’heure dans Profil.") },
+        confirmButton = { TextButton({ accept() }) { Text("Oui, me le rappeler") } },
         dismissButton = { TextButton({ asking = false }) { Text("Non merci") } })
 }
 

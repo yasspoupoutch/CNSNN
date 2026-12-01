@@ -174,9 +174,10 @@ private fun GameContent(state: AppViewModel, game: GameViewModel, mode: GameMode
     // A found daily word: back on the home page, the 12h reminder first (once), else Google Play's
     // rating prompt (from the 3rd found daily word, once per version), like the iPhone.
     LaunchedEffect(result?.id) {
-        if (mode != GameMode.DAILY || game.catchUpDay != null || result?.correct != true) return@LaunchedEffect
+        // Any finished daily (found, missed or revealed) offers the reminder once (1.6: before, only a found one).
+        if (mode != GameMode.DAILY || game.catchUpDay != null || result == null) return@LaunchedEffect
         if (state.local.reminderOfferDue) state.reminderPending = true
-        else if (ReviewPrompt.isDue(state.progress.dailyWins, BuildConfig.VERSION_NAME, state.local.reviewAskedVersion)) state.reviewPending = true
+        else if (result.correct && ReviewPrompt.isDue(state.progress.dailyWins, BuildConfig.VERSION_NAME, state.local.reviewAskedVersion)) state.reviewPending = true
     }
 
     // A word just found here (not one loaded from earlier, not shown by a hint) bursts into letters first;

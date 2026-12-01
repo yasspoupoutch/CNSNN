@@ -334,7 +334,7 @@ private fun Leaderboard(state: AppViewModel, refreshToken: Int) {
             val mine = row.id == state.uid
             var menu by remember(row.id) { mutableStateOf(false) }
             Box {
-                RankRow(index, row.name, row.id, mine, row.detail, row.value, crown = row.crown, onLongPress = { if (!mine) { haptics.selection(); menu = true } })
+                RankRow(index, row.name, row.id, mine, row.detail, row.value, crown = row.crown, badge = state.champions?.badge(row.id), onLongPress = { if (!mine) { haptics.selection(); menu = true } })
                 DropdownMenu(menu, { menu = false }) {
                     DropdownMenuItem({ Text("Signaler ce pseudo") }, {
                         menu = false
@@ -387,7 +387,7 @@ private fun EmptyLine(loading: Boolean, text: String) {
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun RankRow(index: Int, name: String, id: String, mine: Boolean, detail: String?, value: String, valueColor: androidx.compose.ui.graphics.Color = Palette.foreground,
-                    extra: String? = null, crown: Boolean = false, onLongPress: () -> Unit) {
+                    extra: String? = null, crown: Boolean = false, badge: Pair<Int, Boolean>? = null, onLongPress: () -> Unit) {
     Row(Modifier.fillMaxWidth().background(if (mine) Palette.fill1 else androidx.compose.ui.graphics.Color.Transparent)
         .combinedClickable(onClick = {}, onLongClick = onLongPress, onLongClickLabel = "Options").heightIn(min = 56.dp).padding(horizontal = 16.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -398,6 +398,8 @@ private fun RankRow(index: Int, name: String, id: String, mine: Boolean, detail:
                 Text(name, fontWeight = if (mine) FontWeight.Bold else FontWeight.Medium, maxLines = 1)
                 // The Sprint record holder.
                 if (crown) Icon(CrownIcon, "détient le record", tint = Palette.accent, modifier = Modifier.padding(start = 6.dp).size(15.dp))
+                // The Mot d'or badge (meta/champions.badges).
+                if (badge != null) GoldBadge(badge.first, badge.second, 18.dp, Modifier.padding(start = 6.dp))
                 if (mine) Text("vous", fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = Palette.secondary, modifier = Modifier.padding(start = 6.dp))
             }
             if (!detail.isNullOrEmpty()) Text(detail, fontSize = 12.sp, color = Palette.tertiary, maxLines = 1)
@@ -493,7 +495,7 @@ private fun FriendsBoard(state: AppViewModel, refreshToken: Int) {
                     when { today == null -> "pas joué"; today.correct -> Format.clock(row.todayScoreMs ?: today.timeMs); else -> "raté" },
                     if (today?.correct == true) Palette.foreground else Palette.tertiary,
                     // Friend challenges: "2 victoires · 1 défaite" against this friend.
-                    extra = if (mine) null else state.challengeTally(row.uid).label) { if (!mine) menu = true }
+                    extra = if (mine) null else state.challengeTally(row.uid).label, badge = state.champions?.badge(row.uid)) { if (!mine) menu = true }
                 DropdownMenu(menu, { menu = false }) {
                     DropdownMenuItem({ Text("Retirer de mes amis", color = Palette.red) }, {
                         menu = false

@@ -765,7 +765,15 @@ struct Champions: Codable, Equatable {
     var tournamentWeek: String
     var tournamentUid: String
     var tournamentName: String
+    /// Mot d'or badges by uid (GoldWord.decode), counted each Monday from the complete weeks.
+    var badges: [String: Int]? = nil
 
+    /// A player's Mot d'or badge (1 Bronze to 6 Légende) and sparkle, nil without one.
+    func badge(_ uid: String) -> (badge: Int, sparkle: Bool)? {
+        guard let code = badges?[uid] else { return nil }
+        let decoded = GoldWord.decode(code)
+        return decoded.badge > 0 ? decoded : nil
+    }
     /// Last week's number 1, only during the week after.
     func weekCrown(today: String) -> (uid: String, name: String)? {
         guard !weekUid.isEmpty, let week = DailyScore.weekIndex(weekMonday), let now = DailyScore.weekIndex(today), week == now - 1 else { return nil }

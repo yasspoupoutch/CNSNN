@@ -40,6 +40,7 @@ struct HomeView: View {
                         .glassPanel(radius: 24, padding: 16).accessibilityIdentifier("home.serverFull")
                 }
                 dailyCard
+                if state.uid != nil { GoldWordCard(today: todayKey) }
                 modes
                 Label(syncLabel, systemImage: state.uid == nil ? "iphone" : "checkmark.icloud")
                     .font(.footnote).foregroundStyle(Palette.tertiary).padding(.top, 4)

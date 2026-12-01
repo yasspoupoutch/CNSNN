@@ -94,8 +94,10 @@ struct GameView: View {
         // In the tutorial, the real Indice moves the bubble on.
         .onChange(of: session.hintsTaken) { _, taken in if tutorial != nil && taken > 0 { demo.hintShown = true } }
         .onChange(of: session.result?.id) { _, _ in
-            guard mode == .daily, catchUpDay == nil, session.result?.correct == true else { return }
+            guard mode == .daily, catchUpDay == nil, let result = session.result else { return }
+            // Any finished daily (found, missed or revealed) offers the reminder once (1.6: before, only a found one).
             if ReminderOffer.shouldOffer() { state.reminderPending = true }
+            guard result.correct else { return }
             if ReviewPrompt.shouldAsk(dailyWins: state.progress.dailyWins) { state.reviewPending = true }
         }
         .overlayPreferenceValue(TutorialAnchors.self) { anchors in

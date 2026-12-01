@@ -118,11 +118,11 @@ struct MainShell: View {
         }
         .onChange(of: state.tutorialRequest) { _, _ in tab = .play; showTutorial = true }
         .onChange(of: state.leaderboardRequest) { _, _ in tab = .stats }
-        .alert("Un rappel à 12h ?", isPresented: $askReminder) {
+        .alert("On vous prévient chaque jour ?", isPresented: $askReminder) {
             Button("Oui, me le rappeler") { Task { await turnOnReminder() } }
             Button("Non merci", role: .cancel) {}
         } message: {
-            Text("Chaque jour à midi : « N’oubliez pas le mot du jour », sauf si vous l’avez déjà joué. Vous pourrez changer l’heure dans Profil.")
+            Text("Un petit rappel à midi pour le mot du jour (sauf si vous l’avez déjà joué), pour garder votre série et débloquer le Mot d’or du dimanche. Vous pourrez changer l’heure dans Profil.")
         }
         // "Proposer un mot" on the daily result: the form lives in Profil.
         .onChange(of: state.proposeRequest) { _, _ in tab = .profile }
@@ -170,9 +170,10 @@ struct MainShell: View {
         state.reminderPending = false
         Task {
             try? await Task.sleep(for: .seconds(0.8))
+            // Our own sentence first, then Apple's prompt only after a yes (1.6: Apple's prompt alone
+            // was often refused, and then could never be asked again).
             switch await ReminderOffer.start() {
-            case .systemPrompt: await turnOnReminder()
-            case .askInApp: askReminder = true
+            case .systemPrompt, .askInApp: askReminder = true
             case .unavailable: break
             }
         }

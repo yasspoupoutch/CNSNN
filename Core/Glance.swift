@@ -13,6 +13,8 @@ public struct Glance: Codable, Equatable, Sendable {
     /// Streak of found daily words, counted up to the last win.
     public var streak: Int
     public var lastWinKey: String?
+    /// The last two weeks' days whose Mot du jour was played on its own day (Mot d'or reminders).
+    public var onTimeDays: [String]? = nil
 
     public init(lastDailyKey: String? = nil, lastDailyCorrect: Bool = false, lastDailyTimeMs: Int = 0, streak: Int = 0, lastWinKey: String? = nil) {
         self.lastDailyKey = lastDailyKey; self.lastDailyCorrect = lastDailyCorrect; self.lastDailyTimeMs = lastDailyTimeMs
@@ -25,7 +27,10 @@ public struct Glance: Codable, Equatable, Sendable {
         let lastWin = progress.attempts.filter { $0.mode == .daily && $0.correct && $0.onTime }.compactMap(\.dailyKey).max()
         self.init(lastDailyKey: last?.dailyKey, lastDailyCorrect: last?.correct ?? false, lastDailyTimeMs: last?.timeMs ?? 0,
                   streak: streak, lastWinKey: lastWin)
+        onTimeDays = Array(Set(progress.attempts.filter { $0.mode == .daily && $0.onTime }.compactMap(\.dailyKey)).sorted().suffix(14))
     }
+    /// The way to the Mot d'or this week, as the reminders see it.
+    public func gold(today: String) -> GoldWord.Status { GoldWord.status(played: Set(onTimeDays ?? []), today: today) }
 
     /// Today's result, if the player already played today.
     public func playedToday(_ date: Date = Date()) -> Bool { lastDailyKey == DailySchedule.key(date) }
