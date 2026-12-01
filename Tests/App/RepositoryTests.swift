@@ -55,6 +55,25 @@ final class RepositoryTests: XCTestCase {
         XCTAssertEqual(state.progress.attempts[0].timeMs, 4300)
         XCTAssertEqual(state.progress.attempts[0].id, localID)
     }
+    @MainActor func testStreakFreezesMatchTheRules() {
+        // Same case as rules.test.mjs: a win two days after the last one spends one freeze.
+        let old = LeaderboardEntry(uid: "a", username: "Alice", played: 6, wins: 6, streak: 6, bestStreak: 6, bestTimeMs: 4000, lastWinDay: "2026-11-28", freezes: 1)
+        let win = FirebaseRepository.tally(old: old, uid: "a", username: "Alice", day: "2026-11-30", correct: true, timeMs: 5000, scoreMs: 5000)
+        XCTAssertEqual(win["streak"] as? Int, 7)
+        XCTAssertEqual(win["freezes"] as? Int, 1)
+        XCTAssertEqual(win["frozen"] as? [String], ["2026-11-29"])
+        XCTAssertEqual(old.frozenDays(today: "2026-11-30"), ["2026-11-29"])
+        XCTAssertEqual(old.frozenDays(today: "2026-11-30", lostToday: true), [])
+        XCTAssertEqual(Freeze.use(have: 2, lastWin: "2026-11-27", day: "2026-11-30"), 2)
+        XCTAssertEqual(Freeze.use(have: 1, lastWin: "2026-11-27", day: "2026-11-30"), 0)
+        XCTAssertEqual(Freeze.days(2, before: "2026-11-30"), ["2026-11-28", "2026-11-29"])
+        var older = old; older.freezes = nil
+        XCTAssertEqual(FirebaseRepository.tally(old: older, uid: "a", username: "Alice", day: "2026-11-30", correct: true, timeMs: 5000, scoreMs: 5000)["streak"] as? Int, 1)
+        XCTAssertEqual(Freeze.after(have: 2, use: 0, laterWin: true, streak: 14), 2)
+        let week = GoldWord.week(of: "2026-11-30")
+        XCTAssertFalse(GoldWord.status(played: [week[0], week[2]], today: week[2], frozen: [week[1]]).missed)
+        XCTAssertTrue(GoldWord.status(played: [week[0], week[2]], today: week[2]).missed)
+    }
     @MainActor func testLeaderboardTallyMatchesTheRules() {
         let first = FirebaseRepository.tally(old: nil, uid: "a", username: "Alice", day: "2026-10-12", correct: true, timeMs: 4000, scoreMs: 4000)
         XCTAssertNil(first["points"])

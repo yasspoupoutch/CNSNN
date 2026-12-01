@@ -59,10 +59,12 @@ struct GoldWeekPanel: View {
     let today: String
     @State private var found = false
     @State private var playing = false
+    @State private var reminderOn = Reminders.isEnabled
     private static let letters = ["L", "M", "M", "J", "V", "S", "D"]
 
     var body: some View {
-        let status = GoldWord.status(state.progress, today: today)
+        let lost = state.progress.attempts.contains { $0.mode == .daily && $0.dailyKey == today && $0.onTime && !$0.correct }
+        let status = GoldWord.status(state.progress, today: today, frozen: state.official?.frozenDays(today: today, lostToday: lost) ?? [])
         let played = Set(state.progress.attempts.filter { $0.mode == .daily && $0.onTime }.compactMap(\.dailyKey))
         VStack(alignment: .leading, spacing: 12) {
             Text("VERS LE MOT D’OR").font(Typo.kicker).tracking(1.4).foregroundStyle(Palette.accent)
@@ -71,7 +73,8 @@ struct GoldWeekPanel: View {
                 HStack(spacing: 0) {
                     ForEach(0..<7, id: \.self) { i in
                         if i > 0 { Spacer(minLength: 0) }
-                        day(i, played: status.week.indices.contains(i) && played.contains(status.week[i]), today: i == status.weekday - 1)
+                        let key = status.week.indices.contains(i) ? status.week[i] : ""
+                        day(i, played: played.contains(key), frozen: status.frozen.contains(key), today: i == status.weekday - 1)
                     }
                 }
             }
@@ -82,6 +85,7 @@ struct GoldWeekPanel: View {
                 }
             }.accessibilityHidden(true)
             Text(line(status)).scaledFont(15).foregroundStyle(Palette.secondary).fixedSize(horizontal: false, vertical: true)
+            footer
             if status.unlocked && !found {
                 Button { Haptics.selection(); playing = true } label: { Text("Jouer le Mot d’or") }
                     .buttonStyle(PrimaryPillStyle(height: 48)).accessibilityIdentifier("gold.play")
@@ -104,7 +108,40 @@ struct GoldWeekPanel: View {
         }
     }
 
-    @ViewBuilder private func day(_ i: Int, played: Bool, today: Bool) -> some View {
+    /// Item 1 of the 1.6 retention plan: when the next word comes, the reminder if it is off, the freezes in stock.
+    private var footer: some View {
+        HStack(spacing: 10) {
+            TimelineView(.periodic(from: .now, by: 30)) { context in
+                Text("Prochain mot dans \(Self.countdown(from: context.date))").scaledFont(13).monospacedDigit().foregroundStyle(Palette.tertiary)
+            }
+            Spacer(minLength: 0)
+            if let freezes = state.official?.freezes, freezes > 0 {
+                Label("\(freezes) gel\(freezes > 1 ? "s" : "")", systemImage: "snowflake").scaledFont(13).foregroundStyle(Palette.secondary)
+                    .accessibilityLabel("\(freezes) gel\(freezes > 1 ? "s" : "") de série : un jour manqué ne casse pas la série")
+            }
+            if !reminderOn {
+                Button {
+                    Haptics.selection()
+                    Task {
+                        guard await Reminders.enable() else { return }
+                        reminderOn = true
+                        state.remindersVersion += 1
+                        state.refreshGlance(force: true)
+                    }
+                } label: { Label("Me le rappeler", systemImage: "bell").scaledFont(13).foregroundStyle(Palette.accent) }
+                    .buttonStyle(PressStyle()).accessibilityIdentifier("gold.remind")
+            }
+        }
+    }
+    /// "5 h 12" or "12 min" until the next local midnight.
+    static func countdown(from date: Date) -> String {
+        let midnight = DailySchedule.calendar.startOfDay(for: date).addingTimeInterval(86_400)
+        let next = DailySchedule.calendar.nextDate(after: date, matching: DateComponents(hour: 0, minute: 0), matchingPolicy: .nextTime) ?? midnight
+        let minutes = max(1, Int(next.timeIntervalSince(date) / 60))
+        return minutes >= 60 ? String(format: "%d h %02d", minutes / 60, minutes % 60) : "\(minutes) min"
+    }
+
+    @ViewBuilder private func day(_ i: Int, played: Bool, frozen: Bool = false, today: Bool) -> some View {
         if i == 6 {
             Circle().fill(Palette.sheetBottom).frame(width: 36, height: 36)
                 .overlay(Circle().strokeBorder(Palette.accent, lineWidth: 2))
@@ -113,6 +150,7 @@ struct GoldWeekPanel: View {
             ZStack {
                 if today { Circle().strokeBorder(Palette.accent, lineWidth: 2).frame(width: 44, height: 44) }
                 Circle().fill(played ? Palette.accent : Color(white: 0.27)).frame(width: 36, height: 36)
+                if frozen && !played { Image(systemName: "snowflake").font(.system(size: 15, weight: .bold)).foregroundStyle(Palette.foreground) }
                 if played { Image(systemName: "checkmark").font(.system(size: 15, weight: .heavy)).foregroundStyle(Palette.onAccent) }
             }.frame(width: 36, height: 36)
         }
@@ -123,6 +161,11 @@ struct GoldWeekPanel: View {
         if found { text = AttributedString("Mot d’or trouvé ! Votre badge brillera toute la semaine prochaine ✨") }
         else if s.unlocked { text = AttributedString("7 jours sur 7 : votre cadeau est là, le Mot d’or.") }
         else if s.missed { text = AttributedString("Un jour manqué cette semaine : le prochain Mot d’or, c’est dimanche prochain.") }
+        else if s.weekday < 7 {
+            text = AttributedString("Jour \(s.weekday)/7 : revenez demain pour le jour \(s.weekday + 1). Dimanche, un cadeau vous attend : le ")
+            var gold = AttributedString("Mot d’or"); gold.foregroundColor = Palette.accent; gold.font = .system(size: 15, weight: .semibold)
+            text += gold + AttributedString(".")
+        }
         else {
             text = AttributedString("Jouez chaque jour jusqu’à dimanche : un cadeau vous attend, le ")
             var gold = AttributedString("Mot d’or"); gold.foregroundColor = Palette.accent; gold.font = .system(size: 15, weight: .semibold)

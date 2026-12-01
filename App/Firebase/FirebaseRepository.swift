@@ -47,9 +47,18 @@ struct LeaderboardEntry: Identifiable, Equatable {
         guard week > 0, week == DailyScore.weekIndex(day) else { return nil }
         return weekTally
     }
-    /// The stored streak only counts while the last win is today or yesterday.
+    /// Streak freezes (1.6, `Freeze`); nil on a line written by an older app.
+    var freezes: Int? = nil
+    /// Days saved by a spent freeze.
+    var frozen: [String] = []
+    /// The stored streak counts while the last win is today or yesterday, or a freeze can still cover the gap.
     func currentStreak(at date: Date = Date()) -> Int {
-        lastWinDay == DailySchedule.key(date) || lastWinDay == DailySchedule.key(DailySchedule.previousDay(date)) ? streak : 0
+        lastWinDay == DailySchedule.key(date) || lastWinDay == DailySchedule.key(DailySchedule.previousDay(date))
+            || Freeze.use(have: freezes ?? 0, lastWin: lastWinDay, day: DailySchedule.key(date)) > 0 ? streak : 0
+    }
+    /// Days counted as played for the Mot d'or: those saved by a freeze, and those a win today would save (`lostToday`: not any more).
+    func frozenDays(today: String, lostToday: Bool = false) -> Set<String> {
+        Set(frozen).union(lostToday ? [] : Freeze.days(Freeze.use(have: freezes ?? 0, lastWin: lastWinDay, day: today), before: today))
     }
     var successRate: Double { played == 0 ? 0 : Double(wins) / Double(played) }
 }
@@ -1346,7 +1355,7 @@ enum DailyGuesses {
                                 bestTimeMs: d["bestTimeMs"] as? Int, lastWinDay: d["lastWinDay"] as? String ?? "",
                                 month: d["month"] as? Int ?? 0, monthSaved: d["monthSaved"] as? Int ?? 0, monthPlayed: d["monthPlayed"] as? Int ?? 0,
                                 week: d["week"] as? Int ?? 0, weekFound: d["weekFound"] as? Int ?? 0, weekTimeMs: d["weekTimeMs"] as? Int ?? 0,
-                                weekPlayed: d["weekPlayed"] as? Int ?? 0)
+                                weekPlayed: d["weekPlayed"] as? Int ?? 0, freezes: d["freezes"] as? Int, frozen: d["frozen"] as? [String] ?? [])
     }
     /// Same arithmetic as the `tallies` rule in Firebase/firestore.rules.
     /// A caught-up day (`catchUp`) counts in the week only: the streak and the best time stay those of days played on time.
@@ -1354,7 +1363,9 @@ enum DailyGuesses {
         let lastWin = old?.lastWinDay ?? "", oldStreak = old?.streak ?? 0
         let laterWin = !catchUp && correct && day > lastWin
         let previous = DailySchedule.dayNumber(forKey: day).map { $0 - 1 } == DailySchedule.dayNumber(forKey: lastWin)
-        let streak = catchUp ? oldStreak : laterWin ? (previous ? oldStreak + 1 : 1) : (!correct && day > lastWin ? 0 : oldStreak)
+        let have = old?.freezes ?? 0
+        let use = laterWin ? Freeze.use(have: have, lastWin: lastWin, day: day) : 0
+        let streak = catchUp ? oldStreak : laterWin ? (previous || use > 0 ? oldStreak + 1 : 1) : (!correct && day > lastWin ? 0 : oldStreak)
         let best: Any = !catchUp && correct ? (min(old?.bestTimeMs ?? timeMs, timeMs) as Any) : (old?.bestTimeMs.map { $0 as Any } ?? NSNull())
         let month = DailyScore.tally(old: old?.monthTally ?? DailyScore.Month(month: 0, saved: 0, played: 0), day: day, scoreMs: scoreMs)
         // The month stays tallied for the apps from before the weekly ranking (iOS 1.0, Android).
@@ -1363,7 +1374,8 @@ enum DailyGuesses {
                 "month":month.month,"monthSaved":month.saved,"monthPlayed":month.played,"monthRank":month.rank,
                 "week":week.week,"weekFound":week.found,"weekTimeMs":week.timeMs,"weekPlayed":week.played,"weekRank":week.rank,
                 "wins":(old?.wins ?? 0) + (correct ? 1 : 0),"streak":streak,"bestStreak":max(old?.bestStreak ?? 0, streak),
-                "bestTimeMs":best,"lastWinDay":laterWin ? day : lastWin,"lastResult":day,"updatedAt":FieldValue.serverTimestamp()]
+                "bestTimeMs":best,"lastWinDay":laterWin ? day : lastWin,"lastResult":day,"updatedAt":FieldValue.serverTimestamp(),
+                "freezes":Freeze.after(have: have, use: use, laterWin: laterWin, streak: streak),"frozen":(old?.frozen ?? []) + Freeze.days(use, before: day)]
     }
     /// Milliseconds exactly as the rules' `timestamp.toMillis()`.
     nonisolated static func millis(_ t: Timestamp) -> Int { Int(t.seconds) * 1000 + Int(t.nanoseconds) / 1_000_000 }

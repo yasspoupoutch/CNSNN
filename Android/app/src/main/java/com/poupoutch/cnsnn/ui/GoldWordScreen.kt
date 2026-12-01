@@ -106,7 +106,15 @@ fun GoldBadge(badge: Int, sparkle: Boolean = false, size: Dp = 22.dp, modifier: 
 @Composable
 fun GoldWeekPanel(state: AppViewModel, today: String) {
     val haptics = rememberHaptics()
-    val status = GoldWord.status(state.progress, today)
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val lost = state.progress.attempts.any { it.mode == GameMode.DAILY && it.dailyKey == today && it.onTime && !it.correct }
+    val status = GoldWord.status(state.progress, today, state.official?.frozenDays(today, lost).orEmpty())
+    var reminderOn by remember { mutableStateOf(state.local.remindersEnabled) }
+    val permission = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) { reminderOn = true; state.local.remindersEnabled = true; state.refreshGlance(force = true) }
+    }
+    var now by remember { mutableStateOf(java.time.Instant.now()) }
+    LaunchedEffect(Unit) { while (true) { kotlinx.coroutines.delay(30_000); now = java.time.Instant.now() } }
     var found by remember(status.sunday) { mutableStateOf(false) }
     var playing by remember { mutableStateOf(false) }
     LaunchedEffect(status.sunday, status.unlocked, state.isAdmin) {
@@ -123,6 +131,7 @@ fun GoldWeekPanel(state: AppViewModel, today: String) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                     for (i in 0 until 7) {
                         val isPlayed = status.week.getOrNull(i)?.let { it in played } == true
+                        val isFrozen = status.week.getOrNull(i)?.let { it in status.frozen } == true
                         Box(Modifier.size(44.dp), contentAlignment = Alignment.Center) {
                             if (i == 6) {
                                 Box(Modifier.size(36.dp).background(Palette.surface, CircleShape).border(2.dp, Palette.accent, CircleShape), contentAlignment = Alignment.Center) {
@@ -132,6 +141,7 @@ fun GoldWeekPanel(state: AppViewModel, today: String) {
                                 if (i == status.weekday - 1) Box(Modifier.size(44.dp).border(2.dp, Palette.accent, CircleShape))
                                 Box(Modifier.size(36.dp).background(if (isPlayed) Palette.accent else dim, CircleShape), contentAlignment = Alignment.Center) {
                                     if (isPlayed) Text("✓", color = Palette.background, fontWeight = FontWeight.Black, fontSize = 16.sp)
+                                    else if (isFrozen) Text("❄", color = Palette.foreground, fontWeight = FontWeight.Bold, fontSize = 16.sp)
                                 }
                             }
                         }
@@ -142,6 +152,18 @@ fun GoldWeekPanel(state: AppViewModel, today: String) {
                 for (letter in listOf("L", "M", "M", "J", "V", "S", "D")) Text(letter, Modifier.width(44.dp), fontSize = 12.sp, color = Palette.tertiary, textAlign = TextAlign.Center)
             }
             Text(line(status, found), Modifier.padding(top = 10.dp), fontSize = 15.sp, color = Palette.secondary)
+            // Item 1 of the 1.6 retention plan: when the next word comes, the reminder if it is off, the freezes in stock.
+            Row(Modifier.fillMaxWidth().padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text("Prochain mot dans ${countdown(now)}", Modifier.weight(1f), fontSize = 13.sp, color = Palette.tertiary)
+                val freezes = state.official?.freezes ?: 0
+                if (freezes > 0) Text("❄ $freezes gel${if (freezes > 1) "s" else ""}", Modifier.padding(start = 10.dp), fontSize = 13.sp, color = Palette.secondary)
+                if (!reminderOn) TextButton({
+                    haptics.selection()
+                    if (android.os.Build.VERSION.SDK_INT >= 33 && androidx.core.content.ContextCompat.checkSelfPermission(context, android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED)
+                        permission.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+                    else { reminderOn = true; state.local.remindersEnabled = true; state.refreshGlance(force = true) }
+                }, Modifier.testTag("gold.remind")) { Text("🔔 Me le rappeler", fontSize = 13.sp, color = Palette.accent) }
+            }
             if (status.unlocked && !found) {
                 Spacer(Modifier.height(12.dp))
                 PrimaryButton("Jouer le Mot d’or", Modifier.testTag("gold.play")) { haptics.selection(); playing = true }
@@ -153,11 +175,22 @@ fun GoldWeekPanel(state: AppViewModel, today: String) {
     if (playing) GoldWordDialog(state, status.sunday, status.week, onFound = { found = true }, close = { playing = false })
 }
 
+/** "5 h 12" or "12 min" until the next local midnight. */
+internal fun countdown(now: java.time.Instant): String {
+    val minutes = maxOf(1L, java.time.Duration.between(now, com.poupoutch.cnsnn.core.DailySchedule.nextDay(now)).toMinutes())
+    return if (minutes >= 60) "%d h %02d".format(minutes / 60, minutes % 60) else "$minutes min"
+}
+
 private fun line(s: GoldWord.Status, found: Boolean): androidx.compose.ui.text.AnnotatedString = androidx.compose.ui.text.buildAnnotatedString {
     when {
         found -> append("Mot d’or trouvé ! Votre badge brillera toute la semaine prochaine ✨")
         s.unlocked -> append("7 jours sur 7 : votre cadeau est là, le Mot d’or.")
         s.missed -> append("Un jour manqué cette semaine : le prochain Mot d’or, c’est dimanche prochain.")
+        s.weekday < 7 -> {
+            append("Jour ${s.weekday}/7 : revenez demain pour le jour ${s.weekday + 1}. Dimanche, un cadeau vous attend : le ")
+            pushStyle(androidx.compose.ui.text.SpanStyle(color = Palette.accent, fontWeight = FontWeight.SemiBold)); append("Mot d’or"); pop()
+            append(".")
+        }
         else -> {
             append("Jouez chaque jour jusqu’à dimanche : un cadeau vous attend, le ")
             pushStyle(androidx.compose.ui.text.SpanStyle(color = Palette.accent, fontWeight = FontWeight.SemiBold)); append("Mot d’or"); pop()

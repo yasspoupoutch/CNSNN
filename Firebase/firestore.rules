@@ -56,6 +56,19 @@ service cloud.firestore {
   function isPreviousDay(previous, day) {
    return validDayKey(previous) && sameDate(dayDate(day) - duration.value(1, 'd'), previous);
   }
+  // Freezes a win on `day` spends: 1 when the last win was 2 days before, 2 when it was 3 days before.
+  function freezeUse(old, day, laterWin) {
+   let have = old.get('freezes', 0);
+   return !laterWin || !validDayKey(old.lastWinDay) || isPreviousDay(old.lastWinDay, day) ? 0
+    : have >= 1 && sameDate(dayDate(day) - duration.value(2, 'd'), old.lastWinDay) ? 1
+    : have >= 2 && sameDate(dayDate(day) - duration.value(3, 'd'), old.lastWinDay) ? 2 : 0;
+  }
+  // The frozen days: the old list, then the 1 or 2 days just before `day` that the win covered.
+  function frozenOk(o, f, day, use) {
+   return f is list && (use == 0 ? f == o
+    : f.size() == o.size() + use && (o.size() == 0 || f[0:o.size()] == o) && sameDate(dayDate(day) - duration.value(1, 'd'), f[o.size() + use - 1])
+      && (use == 1 ? true : sameDate(dayDate(day) - duration.value(2, 'd'), f[o.size()])));
+  }
   function larger(a, b) { return a > b ? a : b; }
   function smaller(a, b) { return a < b ? a : b; }
   // The Mot du jour is ranked on time: same rules as Core/GameRules.swift DailyScore. The vowels cost
@@ -358,9 +371,16 @@ service cloud.firestore {
    // A caught-up day counts in the week only: the streak and the best time stay those of days played on time.
    let onTime = r.get('catchUp', false) != true;
    let laterWin = onTime && r.correct && day > old.lastWinDay;
-   let streak = !onTime ? old.streak : laterWin ? (isPreviousDay(old.lastWinDay, day) ? old.streak + 1 : 1) : (!r.correct && day > old.lastWinDay ? 0 : old.streak);
+   // 1.6 streak freezes ('freezes' sent): a win after 1 (or 2) missed days keeps the streak going by
+   // spending 1 (or 2) freezes, the days spent are added to 'frozen'; every 7th day of a streak earns one,
+   // 2 at most. Apps before 1.6 send no 'freezes': the streak as before, the freezes start again from zero.
+   let freezes = 'freezes' in n;
+   let use = freezeUse(old, day, laterWin);
+   let streak = !onTime ? old.streak : laterWin ? (isPreviousDay(old.lastWinDay, day) || (freezes && use > 0) ? old.streak + 1 : 1) : (!r.correct && day > old.lastWinDay ? 0 : old.streak);
    return n.keys().hasOnly(['uid','username','played','wins','streak','bestStreak','bestTimeMs','lastWinDay','lastResult','updatedAt','month','monthSaved','monthPlayed','monthRank',
-     'week','weekFound','weekTimeMs','weekPlayed','weekRank'])
+     'week','weekFound','weekTimeMs','weekPlayed','weekRank','freezes','frozen'])
+    && (!freezes || (n.freezes == smaller(2, old.get('freezes', 0) - use + (laterWin && streak % 7 == 0 ? 1 : 0))
+      && frozenOk(old.get('frozen', []), n.get('frozen', []), day, use)))
     && validDayKey(day) && !exists(path) && existsAfter(path)
     && n.uid == uid && n.username == r.username && n.updatedAt == request.time
     && n.played == old.played + 1
@@ -475,7 +495,9 @@ service cloud.firestore {
   }
   function playedOnDay(uid, days, i, sunday) {
    return validDayKey(days[i]) && dayDate(days[i]) == dayDate(sunday) - duration.value(6 - i, 'd')
-    && get(at('dailyResults/' + uid + '_' + days[i])).data.get('catchUp', false) != true;
+    // A day covered by a streak freeze counts as played (leaderboard 'frozen', 1.6).
+    && (days[i] in get(at('leaderboard/' + uid)).data.get('frozen', [])
+     || get(at('dailyResults/' + uid + '_' + days[i])).data.get('catchUp', false) != true);
   }
   match /meta/cards {
    allow get: if signedIn();

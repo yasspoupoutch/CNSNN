@@ -192,7 +192,7 @@ class GameRulesTest {
         assertEquals(october * 100_000_000L + 596_000, first["monthRank"])
         // The keys the rules accept (updatedAt is added with the server time).
         assertEquals(setOf("uid", "username", "played", "wins", "streak", "bestStreak", "bestTimeMs", "lastWinDay", "lastResult", "month", "monthSaved", "monthPlayed", "monthRank",
-            "week", "weekFound", "weekTimeMs", "weekPlayed", "weekRank"), first.keys)
+            "week", "weekFound", "weekTimeMs", "weekPlayed", "weekRank", "freezes", "frozen"), first.keys)
         // Without the week fields the line would drop out of the week's ranking (iPhone and Android).
         val week = DailyScore.weekIndex("2026-10-14")!!
         assertEquals(week, first["week"]); assertEquals(1, first["weekFound"]); assertEquals(4000, first["weekTimeMs"]); assertEquals(1, first["weekPlayed"])
@@ -215,6 +215,24 @@ class GameRulesTest {
         val late = LeaderboardEntry.tally(ahead, "a", "A", "2026-10-31", true, 1000, 1000)
         assertEquals(october + 1, late["month"]); assertEquals(599_000, late["monthSaved"]); assertEquals(1, late["monthPlayed"])
         assertEquals((october + 1) * 100_000_000L + 599_000, late["monthRank"])
+    }
+    @Test fun streakFreezesFollowTheRules() {
+        // Same case as rules.test.mjs: a win two days after the last one spends one freeze.
+        val old = LeaderboardEntry("a", "A", 6, 6, 6, 6, 4000, "2026-11-28", freezes = 1)
+        val win = LeaderboardEntry.tally(old, "a", "A", "2026-11-30", true, 5000, 5000)
+        assertEquals(7, win["streak"]); assertEquals(1, win["freezes"]); assertEquals(listOf("2026-11-29"), win["frozen"])
+        assertEquals(6, old.currentStreak(java.time.LocalDate.parse("2026-11-30").atTime(12, 0).atZone(DailySchedule.zone).toInstant()))
+        assertEquals(setOf("2026-11-29"), old.frozenDays("2026-11-30")); assertEquals(emptySet<String>(), old.frozenDays("2026-11-30", lostToday = true))
+        // Two missed days need two freezes; three can never be covered.
+        assertEquals(2, Freeze.use(2, "2026-11-27", "2026-11-30")); assertEquals(0, Freeze.use(1, "2026-11-27", "2026-11-30"))
+        assertEquals(0, Freeze.use(2, "2026-11-26", "2026-11-30")); assertEquals(listOf("2026-11-28", "2026-11-29"), Freeze.days(2, "2026-11-30"))
+        // A line from an older app has none: the streak restarts. Earned on the 7th day, 2 at most.
+        assertEquals(1, LeaderboardEntry.tally(old.copy(freezes = null), "a", "A", "2026-11-30", true, 5000, 5000)["streak"])
+        assertEquals(2, Freeze.after(2, 0, true, 14)); assertEquals(1, Freeze.after(0, 0, true, 7)); assertEquals(0, Freeze.after(0, 0, false, 7))
+        // A frozen day counts for the Mot d'or week.
+        val week = GoldWord.week("2026-11-30")
+        assertFalse(GoldWord.status(setOf(week[0], week[2]), week[2], setOf(week[1])).missed)
+        assertTrue(GoldWord.status(setOf(week[0], week[2]), week[2]).missed)
     }
     @Test fun monthTotalOnlyForThisMonth() {
         val october = DailyScore.monthIndex("2026-10-14")!!

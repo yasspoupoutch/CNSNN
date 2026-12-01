@@ -22,12 +22,19 @@ data class LeaderboardEntry(
     /** Total time of the words found this week, hint minutes included. */
     val weekTimeMs: Int = 0,
     val weekPlayed: Int = 0,
+    /** Streak freezes (1.6, [Freeze]); null on a line written by an older app. */
+    val freezes: Int? = null,
+    /** Days saved by a spent freeze. */
+    val frozen: List<String> = emptyList(),
 ) {
-    /** The stored streak only counts while the last win is today or yesterday. */
+    /** The stored streak counts while the last win is today or yesterday, or a freeze can still cover the gap. */
     fun currentStreak(at: Instant = Instant.now()): Int {
         val today = DailySchedule.key(at)
-        return if (lastWinDay == today || lastWinDay == DailySchedule.shift(today, -1)) streak else 0
+        return if (lastWinDay == today || lastWinDay == DailySchedule.shift(today, -1) || Freeze.use(freezes ?: 0, lastWinDay, today) > 0) streak else 0
     }
+    /** Days counted as played for the Mot d'or: those saved by a freeze, and those a win today would save ([lostToday]: not any more). */
+    fun frozenDays(today: String, lostToday: Boolean = false): Set<String> =
+        frozen.toSet() + (if (lostToday) emptyList() else Freeze.days(Freeze.use(freezes ?: 0, lastWinDay, today), today))
     val successRate: Double get() = if (played == 0) 0.0 else wins.toDouble() / played
     val monthTally: DailyScore.Month get() = DailyScore.Month(month, monthSaved, monthPlayed)
     val weekTally: DailyScore.Week get() = DailyScore.Week(week, weekFound, weekTimeMs, weekPlayed)
@@ -52,7 +59,9 @@ data class LeaderboardEntry(
             val oldStreak = old?.streak ?: 0
             val laterWin = !catchUp && correct && day > lastWin
             val previous = lastWin.isNotEmpty() && DailySchedule.shift(day, -1) == lastWin
-            val streak = if (catchUp) oldStreak else if (laterWin) (if (previous) oldStreak + 1 else 1) else (if (!correct && day > lastWin) 0 else oldStreak)
+            val have = old?.freezes ?: 0
+            val use = if (laterWin) Freeze.use(have, lastWin, day) else 0
+            val streak = if (catchUp) oldStreak else if (laterWin) (if (previous || use > 0) oldStreak + 1 else 1) else (if (!correct && day > lastWin) 0 else oldStreak)
             val best: Int? = if (!catchUp && correct) minOf(old?.bestTimeMs ?: timeMs, timeMs) else old?.bestTimeMs
             val month = DailyScore.tally(old?.monthTally ?: DailyScore.Month(), day, scoreMs)
             // The week's ranking (`tallyWeek`): without it the line drops out of the week's ranking.
@@ -63,6 +72,7 @@ data class LeaderboardEntry(
                 "bestTimeMs" to best, "lastWinDay" to if (laterWin) day else lastWin, "lastResult" to day,
                 "month" to month.month, "monthSaved" to month.saved, "monthPlayed" to month.played, "monthRank" to month.rank,
                 "week" to week.week, "weekFound" to week.found, "weekTimeMs" to week.timeMs, "weekPlayed" to week.played, "weekRank" to week.rank,
+                "freezes" to Freeze.after(have, use, laterWin, streak), "frozen" to (old?.frozen.orEmpty() + Freeze.days(use, day)),
             )
         }
     }
