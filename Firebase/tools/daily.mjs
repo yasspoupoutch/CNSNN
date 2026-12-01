@@ -242,6 +242,42 @@ async function seed(dry) {
     await batch.commit();
   }
   console.log('Mots du jour publiés.');
+  await seedGold(db, privateKey, today, dry);
+}
+
+// ---- Mot d'or: one very hard word per Sunday (daily/gold.enc.json, never a Mot du jour nor a card),
+// for the players who played the Mot du jour on each day of that week. goldWords is read by the app,
+// goldSecrets (the answer) by nobody: firestore.rules compares the guess to it.
+export function nextSundays(day, count) {
+  const out = [];
+  let d = shiftDay(day, 1);
+  while (out.length < count) {
+    if (new Date(d + 'T12:00:00Z').getUTCDay() === 0) out.push(d);
+    d = shiftDay(d, 1);
+  }
+  return out;
+}
+export function scheduleGold(words, sundays, played = new Map()) {
+  const shuffled = shuffle(words, 'mot-dor');
+  const fresh = shuffled.filter((w) => !played.has(normalize(w.word)));
+  const again = shuffled.filter((w) => played.has(normalize(w.word)));
+  const queue = [...fresh, ...again];
+  return sundays.map((day, i) => ({ ...queue[i % queue.length], day }));
+}
+async function seedGold(db, privateKey, today, dry) {
+  const words = decrypt(JSON.parse(await readFile(new URL('gold.enc.json', listDir), 'utf8')), privateKey);
+  validate(words);
+  const past = (await db.collection('goldSecrets').get()).docs.filter((d) => d.id <= today);
+  const days = scheduleGold(words, nextSundays(today, 53), new Map(past.map((d) => [d.get('answer'), d.id])));
+  console.log(`Mot d'or : ${words.length} mots, ${days.length} dimanches à publier, du ${days[0].day} au ${days.at(-1).day}.`);
+  if (dry) return;
+  const batch = db.batch();
+  for (const d of days) {
+    batch.set(db.doc(`goldWords/${d.day}`), { consonants: consonants(d.word), category: d.category, hint: d.hint });
+    batch.set(db.doc(`goldSecrets/${d.day}`), { answer: normalize(d.word), word: d.word });
+  }
+  await batch.commit();
+  console.log('Mots d’or publiés.');
 }
 
 // The days still being played somewhere (the earliest time zone's today) and the next 14, with how many
@@ -303,7 +339,8 @@ async function replace() {
 // (the logs may become public); with a public key, the clashing words are printed encrypted for it.
 async function overlap(wordsFile, reportKeyFile) {
   const { private_key: privateKey } = await serviceAccount();
-  const files = (await readdir(listDir)).filter((name) => /^words.*\.enc\.json$/.test(name)).sort();
+  // The Mot d'or words are secret too.
+  const files = (await readdir(listDir)).filter((name) => /^(words.*|gold)\.enc\.json$/.test(name)).sort();
   const lists = await Promise.all(files.map(async (name) => decrypt(JSON.parse(await readFile(new URL(name, listDir), 'utf8')), privateKey)));
   const secret = new Set(combine(lists).words.map((w) => normalize(w.word)));
   const shipped = (await readFile(wordsFile, 'utf8')).split('\n').map((line) => line.trim().split(' ').at(-1)).filter(Boolean);
@@ -324,7 +361,7 @@ if (command === 'public-key') {
 } else if (command === 'encrypt') {
   const words = parseList(await readFile(arg, 'utf8'));
   const name = `${process.argv[4] ?? 'words'}.enc.json`;
-  if (!/^words[\w-]*\.enc\.json$/.test(name)) throw new Error('Le nom doit commencer par words');
+  if (!/^(words[\w-]*|gold)\.enc\.json$/.test(name)) throw new Error('Le nom doit commencer par words (ou être gold)');
   await writeFile(new URL(name, listDir), JSON.stringify(encrypt(words, await readFile(publicKeyFile, 'utf8')), null, 1) + '\n');
   console.log(`${words.length} mots chiffrés dans daily/${name}`);
 } else if (command === 'seed') {

@@ -45,9 +45,11 @@ const value = (f) => f == null ? undefined
   : 'doubleValue' in f ? f.doubleValue
   : 'booleanValue' in f ? f.booleanValue
   : 'timestampValue' in f ? Date.parse(f.timestampValue)
-  : 'nullValue' in f ? null : undefined;
+  : 'nullValue' in f ? null
+  : 'mapValue' in f ? Object.fromEntries(Object.entries(f.mapValue.fields ?? {}).map(([k, x]) => [k, value(x)])) : undefined;
 const plain = (doc) => Object.fromEntries(Object.entries(doc?.fields ?? {}).map(([k, f]) => [k, value(f)]));
-const field = (v) => v == null ? { nullValue: null } : typeof v === 'string' ? { stringValue: v } : Number.isInteger(v) ? { integerValue: String(v) } : { doubleValue: v };
+const field = (v) => v == null ? { nullValue: null }
+  : typeof v === 'object' ? { mapValue: { fields: Object.fromEntries(Object.entries(v).map(([k, x]) => [k, field(x)])) } } : typeof v === 'string' ? { stringValue: v } : Number.isInteger(v) ? { integerValue: String(v) } : { doubleValue: v };
 
 // ---- Pure helpers, tested in tests/champions.test.mjs.
 
@@ -72,6 +74,37 @@ export function weekWinner(results) {
   const best = [...by.values()].filter((u) => u.found > 0)
     .sort((a, b) => b.found - a.found || a.timeMs - b.timeMs || (a.uid < b.uid ? -1 : 1))[0];
   return best ? { uid: best.uid, name: best.name, found: best.found, timeMs: best.timeMs } : null;
+}
+
+// ---- Mot d'or badges (Core/GoldWord.swift): each player has a count of complete weeks (the Mot du jour
+// played on the 7 days of the week, each on its own day, found or not), and the badge follows from it:
+// Bronze 1, Argent 3, Or 5, Platine 10, Diamant 20, Légende 40 (Yasin, 2026-11-29). Each week (Yasin,
+// 2026-12-01): 7 days played = +1, 4 to 6 days = unchanged, 0 to 3 days = down one badge (the count goes
+// back to the previous badge's threshold, never below 0). Stored in meta/champions.badges as
+// uid -> weeks * 2 + 1 if the player found that week's Mot d'or (a sparkle during the next week).
+export const BADGE_WEEKS = [1, 3, 5, 10, 20, 40];
+export const BADGES_FROM_WEEK = weekIndex('2026-10-19');
+export const badgeOf = (weeks) => BADGE_WEEKS.filter((w) => weeks >= w).length;
+export function nextWeeks(weeks, daysPlayed) {
+  if (daysPlayed >= 7) return weeks + 1;
+  if (daysPlayed >= 4) return weeks;
+  const badge = badgeOf(weeks);
+  return badge <= 1 ? 0 : BADGE_WEEKS[badge - 2];
+}
+export function weekBadges(old, results, found = new Set()) {
+  const days = new Map();
+  for (const r of results) {
+    if (!r.userId || r.catchUp === true || r.suspended === true) continue;
+    if (!days.has(r.userId)) days.set(r.userId, new Set());
+    days.get(r.userId).add(r.day);
+  }
+  const out = {};
+  for (const uid of new Set([...Object.keys(old ?? {}), ...days.keys()])) {
+    const weeks = nextWeeks(Math.floor((old?.[uid] ?? 0) / 2), days.get(uid)?.size ?? 0);
+    const code = weeks * 2 + (weeks > 0 && found.has(uid) ? 1 : 0);
+    if (code > 0) out[uid] = code;
+  }
+  return out;
 }
 
 // The tournament calendar, as Core/Tournament.swift.
@@ -136,15 +169,30 @@ export async function run({ dryRun = false, project = PROJECT, now = Date.now() 
 
   // Last week's number 1, once the week is over (weeks end on Sunday at midnight, French time).
   const last = weekIndex(parisDay(now)) - 1;
+  const weekResults = async (week) => query(token, '', 'dailyResults', { compositeFilter: { op: 'AND', filters: [
+    { fieldFilter: { field: { fieldPath: 'day' }, op: 'GREATER_THAN_OR_EQUAL', value: field(mondayOf(week)) } },
+    { fieldFilter: { field: { fieldPath: 'day' }, op: 'LESS_THAN_OR_EQUAL', value: field(sundayOf(week)) } },
+  ] } }, ['userId', 'username', 'day', 'correct', 'scoreMs', 'suspended', 'catchUp'], 5000);
+  const cache = new Map();
+  const resultsOf = async (week) => { if (!cache.has(week)) cache.set(week, await weekResults(week)); return cache.get(week); };
   if (state.weekIndex !== last) {
-    const results = await query(token, '', 'dailyResults', { compositeFilter: { op: 'AND', filters: [
-      { fieldFilter: { field: { fieldPath: 'day' }, op: 'GREATER_THAN_OR_EQUAL', value: field(mondayOf(last)) } },
-      { fieldFilter: { field: { fieldPath: 'day' }, op: 'LESS_THAN_OR_EQUAL', value: field(sundayOf(last)) } },
-    ] } }, ['userId', 'username', 'day', 'correct', 'scoreMs', 'suspended'], 5000);
+    const results = await resultsOf(last);
     const winner = weekWinner(results);
     Object.assign(update, { weekIndex: last, weekMonday: mondayOf(last), weekUid: winner?.uid ?? '', weekName: winner?.name ?? '',
       weekFound: winner?.found ?? 0, weekTimeMs: winner?.timeMs ?? 0 });
     console.log(`Semaine du ${mondayOf(last)} : ${results.length} résultats, ${winner ? 'un numéro 1' : 'personne'}.`);
+  }
+
+  // Mot d'or badges: every week not counted yet, from the first one (past weeks count too).
+  let from = (state.badgesWeek ?? BADGES_FROM_WEEK - 1) + 1;
+  if (from <= last) {
+    let badges = state.badges ?? {};
+    for (let week = from; week <= last; week++) {
+      const found = new Set((await query(token, '', 'goldResults', eq('sunday', sundayOf(week)), ['userId'])).map((g) => g.userId));
+      badges = weekBadges(badges, await resultsOf(week), found);
+    }
+    Object.assign(update, { badges, badgesWeek: last });
+    console.log(`Badges Mot d'or : ${last - from + 1} semaine(s) comptée(s), ${Object.keys(badges).length} joueur(s) avec un badge.`);
   }
 
   // The last tournament over: this week's once its final has ended, otherwise last week's.
