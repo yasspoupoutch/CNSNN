@@ -23,7 +23,7 @@ xcodebuild archive \
   -archivePath "$root/CNSNN.xcarchive" \
   -derivedDataPath "$root/DerivedData" \
   CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY='' \
-  CURRENT_PROJECT_VERSION="$build" \
+  CURRENT_PROJECT_VERSION="$build" ${VERSION:+MARKETING_VERSION="$VERSION"} \
   > "$root/logs/archive.log" 2>&1 || { tail -80 "$root/logs/archive.log"; exit 1; }
 app="$root/CNSNN.xcarchive/Products/Applications/CNSNN.app"
 test -d "$app/PlugIns/CNSNNWidget.appex" || { echo 'Widget absent de l archive.'; exit 1; }
