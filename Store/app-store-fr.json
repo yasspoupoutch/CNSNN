@@ -1,6 +1,6 @@
 {
   "locale": "fr-FR",
-  "version": "1.5",
+  "version": "1.6",
   "name": "CNSNN : Consonne, jeu de mots",
   "subtitle": "Défi quotidien sans voyelles",
   "privacyPolicyUrl": "https://cnsnn-9ctosy.web.app/confidentialite",
@@ -48,5 +48,5 @@
       "subtitle": "Avec un code, sans réseau social"
     }
   },
-  "whatsNew": "Nouveau : plus de 2 000 nouvelles cartes, un Sprint qui s'enflamme quand vous enchaînez les mots, et un nouveau tableau pour le tournoi de la semaine.\nMaintenant en plein écran sur iPad.\nCorrections et améliorations."
+  "whatsNew": "Nouveau : le Mot d'or. Jouez les 7 mots du jour de la semaine pour débloquer un mot très difficile le dimanche et gagner des badges. Et des gels pour protéger votre série.\nCorrections et améliorations."
 }
