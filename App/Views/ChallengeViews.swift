@@ -72,7 +72,7 @@ struct ChallengeTile: View {
                 HStack(spacing: 14) {
                     if let featured, let uid = state.uid, !featured.challenge.isOpen {
                         let other = featured.challenge.theirs(uid)
-                        AvatarView(name: other.name, colorIndex: avatarIndex(other.uid), size: 40)
+                        AvatarView(name: other.name, colorIndex: state.avatar(of: other.uid), size: 40)
                     } else {
                         DuelGlyph()
                     }
@@ -428,7 +428,7 @@ struct ChallengeSheet: View {
                     if index > 0 { Rectangle().fill(Palette.line).frame(height: 1) }
                     let other = c.theirs(uid), status = c.state(for: uid, now: ChallengeClock.nowMs)
                     HStack(spacing: 12) {
-                        if c.isOpen { DuelGlyph(size: 34) } else { AvatarView(name: other.name, colorIndex: avatarIndex(other.uid), size: 34) }
+                        if c.isOpen { DuelGlyph(size: 34) } else { AvatarView(name: other.name, colorIndex: state.avatar(of: other.uid), size: 34) }
                         VStack(alignment: .leading, spacing: 1) {
                             Text(c.opponentName(uid)).scaledFont(15, .semibold).lineLimit(1)
                             Text(openLine(c, status: status, uid: uid)).scaledFont(12).foregroundStyle(Palette.tertiary).lineLimit(2)
@@ -472,7 +472,7 @@ struct ChallengeSheet: View {
                 let name = state.currentNames[friend.uid] ?? friend.name
                 if index > 0 { Rectangle().fill(Palette.line).frame(height: 1) }
                 HStack(spacing: 12) {
-                    AvatarView(name: name, colorIndex: avatarIndex(friend.uid), size: 34)
+                    AvatarView(name: name, colorIndex: state.avatar(of: friend.uid), size: 34)
                     VStack(alignment: .leading, spacing: 1) {
                         Text(name).scaledFont(15, .semibold).lineLimit(1)
                         Text(state.challengeTally(friend: friend.uid).label ?? "Aucun défi pour l’instant")

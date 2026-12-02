@@ -41,6 +41,7 @@ struct ProfileView: View {
                     Text("Niveau \(state.progress.level) · \(Format.number(state.progress.correctAnswers)) " + (state.progress.correctAnswers > 1 ? "mots trouvés" : "mot trouvé"))
                         .scaledFont(15).foregroundStyle(Palette.secondary).padding(.top, 4)
                     AvatarPicker(selection: $avatar).padding(.top, 18)
+                        .onChange(of: avatar) { _, color in state.publishAvatar(color) }
                     Button(NameFilter.isAutomatic(state.progress.username) ? "Choisir mon pseudo" : "Modifier le pseudo") { needingRules(.rename) }
                         .buttonStyle(GlassPillStyle(height: 48)).padding(.top, 18)
                 }.frame(maxWidth: .infinity).glassCard(radius: 34, padding: 22)

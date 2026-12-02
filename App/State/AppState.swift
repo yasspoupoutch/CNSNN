@@ -229,6 +229,8 @@ import CNSNNCore
         progress.username = profile.username
         persist()
         await refreshAll()
+        // The colour chosen on the account's other phone, published with its totals.
+        if let color = official?.avatar { UserDefaults.standard.set(color, forKey: CNSNNTheme.avatarKey) }
     }
     /// Deletes the account and everything stored for it, online and on this iPhone.
     func deleteAccount(password: String?) async throws {
@@ -420,6 +422,34 @@ import CNSNNCore
             forgetFriendsRanking()
             friendInviteResult = name + " fait partie de vos amis."
         } catch { friendInviteResult = CloudError.message(error) }
+    }
+    /// The colour of a player's avatar: the one chosen in Profil (mine at once, the others' as published with
+    /// their lines), or one drawn from the id for a player whose app does not publish it yet.
+    func avatar(of player: String, published: Int? = nil) -> Int {
+        if player == uid { return CNSNNTheme.savedAvatar }
+        if let published { return published }
+        if let known = knownAvatars[player] { return known }
+        return avatarIndex(player)
+    }
+    /// The colours read with the rankings already on this iPhone (no extra read), for challenges and duels.
+    private var knownAvatars: [String: Int] {
+        var colors: [String: Int] = [:]
+        for entry in rankings.fastest + rankings.players { if let a = entry.avatar { colors[entry.uid] = a } }
+        for line in rankings.today { if let a = line.avatar { colors[line.uid] = a } }
+        for record in rankings.sprint { if let a = record.avatar { colors[record.uid] = a } }
+        for friend in rankings.friends { if let a = friend.avatar { colors[friend.uid] = a } }
+        return colors
+    }
+    private var avatarSync: Task<Void, Never>?
+    /// A new colour in Profil: onto the public lines once the player stops tapping (a few small writes, no read).
+    func publishAvatar(_ index: Int) {
+        avatarSync?.cancel()
+        guard let cloud, let uid, !isServerFull else { return }
+        avatarSync = Task {
+            try? await Task.sleep(for: .seconds(2))
+            guard !Task.isCancelled else { return }
+            cloud.setAvatar(uid: uid, index: index)
+        }
     }
     func forgetFriendsRanking() { rankings.readAt = rankings.readAt.filter { !$0.key.hasPrefix("friends-") } }
     /// Current pseudos, by player: the totals (leaderboard) are renamed with the profile, whereas a

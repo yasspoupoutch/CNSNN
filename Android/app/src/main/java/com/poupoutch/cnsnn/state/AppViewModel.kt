@@ -63,7 +63,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     var official by mutableStateOf<LeaderboardEntry?>(null); private set
     /** True while a returning player's profile is fetched at launch: onboarding stays hidden meanwhile. */
     var isRestoring by mutableStateOf(false); private set
-    var avatar by mutableStateOf(local.avatar); private set
+    var avatar by mutableStateOf(local.avatar.also { cloud.avatar = it }); private set
     var hiddenPlayers by mutableStateOf(local.hiddenPlayers); private set
     /** Friend challenges sent and received (see core Challenge.kt). */
     var challenges by mutableStateOf<List<Challenge>>(emptyList()); private set
@@ -182,7 +182,35 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     // ---- Session
 
-    fun chooseAvatar(index: Int) { avatar = index; local.avatar = index }
+    fun chooseAvatar(index: Int) { avatar = index; local.avatar = index; cloud.avatar = index }
+    private var avatarSync: Job? = null
+    /** A new colour in Profil: onto the public lines once the player stops tapping (a few small writes, no read). */
+    fun pickAvatar(index: Int) {
+        chooseAvatar(index)
+        avatarSync?.cancel()
+        val user = uid ?: return
+        if (isServerFull) return
+        avatarSync = viewModelScope.launch { delay(2000); cloud.setAvatar(user, index) }
+    }
+    /**
+     * The colour of a player's avatar: the one chosen in Profil (mine at once, the others' as published with
+     * their lines), or one drawn from the id for a player whose app does not publish it yet.
+     */
+    fun avatarOf(player: String, published: Int? = null): Int {
+        if (player == uid) return avatar
+        published?.let { return it }
+        knownAvatars[player]?.let { return it }
+        return player.sumOf { it.code }
+    }
+    /** The colours read with the rankings already on this phone (no extra read), for challenges and duels. */
+    private val knownAvatars: Map<String, Int> get() {
+        val colors = mutableMapOf<String, Int>()
+        (rankings.fastest + rankings.players).forEach { e -> e.avatar?.let { colors[e.uid] = it } }
+        rankings.today.forEach { r -> r.avatar?.let { colors[r.uid] = it } }
+        rankings.sprint.forEach { r -> r.avatar?.let { colors[r.uid] = it } }
+        rankings.friends.forEach { f -> f.avatar?.let { colors[f.uid] = it } }
+        return colors
+    }
 
     /**
      * First launch: no question, the player plays at once under an automatic pseudo ("Joueur4821"),
@@ -295,6 +323,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         progress = progress.merged(guestPractice).copy(username = profile.username)
         persist()
         refreshAll()
+        // The colour chosen on the account's other phone, published with its totals.
+        official?.avatar?.let { chooseAvatar(it) }
     }
     /** Deletes the account and everything stored for it, online and on this phone. */
     suspend fun deleteAccount(password: String?) {

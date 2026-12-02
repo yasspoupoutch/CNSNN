@@ -94,6 +94,11 @@ final class RepositoryTests: XCTestCase {
         XCTAssertEqual(next["monthSaved"] as? Int, 596_000 + 531_000)
         XCTAssertEqual(next["monthPlayed"] as? Int, 2)
         let gap = FirebaseRepository.tally(old: old, uid: "a", username: "Alice", day: "2026-10-15", correct: true, timeMs: 9000, scoreMs: 9000)
+        // 1.7: the colour chosen in Profil goes with the totals; a line that has one keeps it.
+        XCTAssertEqual(FirebaseRepository.tally(old: old, uid: "a", username: "Alice", day: "2026-10-15", correct: true, timeMs: 9000, scoreMs: 9000, avatar: 3)["avatar"] as? Int, 3)
+        var colored = old; colored.avatar = 2
+        XCTAssertEqual(FirebaseRepository.tally(old: colored, uid: "a", username: "Alice", day: "2026-10-15", correct: true, timeMs: 9000, scoreMs: 9000)["avatar"] as? Int, 2)
+        XCTAssertNil(gap["avatar"])
         XCTAssertEqual(gap["streak"] as? Int, 1)
         let lost = FirebaseRepository.tally(old: old, uid: "a", username: "Alice", day: "2026-10-13", correct: false, timeMs: 9000, scoreMs: 600_000)
         XCTAssertEqual(lost["streak"] as? Int, 0)

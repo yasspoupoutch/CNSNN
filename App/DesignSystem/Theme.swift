@@ -49,6 +49,8 @@ enum CNSNNTheme {
     static let spring = Animation.spring(response: 0.32, dampingFraction: 0.84)
     static let ease = Animation.timingCurve(0.2, 0.9, 0.25, 1, duration: 0.45)
     static let avatarKey = "cnsnn.avatarIndex"
+    /// The colour chosen in Profil (the first one until the player picks another), published with the rankings.
+    static var savedAvatar: Int { UserDefaults.standard.integer(forKey: avatarKey) }
     /// Widest the content gets: on a wide screen (the unfolded iPhone Duo) it stays phone-shaped, centered.
     static let readableWidth: CGFloat = 560
     /// On an iPad (or any wide window), the column grows: the game fills more of the screen

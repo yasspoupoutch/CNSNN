@@ -96,6 +96,17 @@ test('everyone signed in reads the top 10 on one field; a rename follows the pro
   await assertFails(updateDoc(doc(user('alice'), 'sprintRecords/alice'), { username: 'Alicia', best: 50 }));
 });
 
+test('profile colour (1.7): with the record, then changed alone by its owner', async () => {
+  await players();
+  const start = await startedAgo('alice', 91000);
+  await assertFails(setDoc(doc(user('alice'), 'sprintRecords/alice'), line('alice', 'Alice', 14, start, { avatar: 99 })));
+  await assertSucceeds(setDoc(doc(user('alice'), 'sprintRecords/alice'), line('alice', 'Alice', 14, start, { avatar: 2 })));
+  await assertSucceeds(updateDoc(doc(user('alice'), 'sprintRecords/alice'), { avatar: 4 }));
+  assert.equal((await read('sprintRecords/alice')).avatar, 4);
+  await assertFails(updateDoc(doc(user('alice'), 'sprintRecords/alice'), { avatar: 1, best: 50 }));
+  await assertFails(updateDoc(doc(user('bob'), 'sprintRecords/alice'), { avatar: 1 }));
+});
+
 test('a suspended player cannot play ranked; a moderator hides and shows the line; the owner deletes it', async () => {
   await players();
   const start = await startedAgo('alice', 91000);

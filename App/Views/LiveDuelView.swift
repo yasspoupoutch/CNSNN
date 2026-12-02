@@ -210,7 +210,7 @@ struct LiveDuelView: View {
     }
     private func track(name: String, uid: String, done: Int, finished: Bool, quit: Bool) -> some View {
         HStack(spacing: 10) {
-            AvatarView(name: name, colorIndex: avatarIndex(uid), size: 24)
+            AvatarView(name: name, colorIndex: state.avatar(of: uid), size: 24)
             Text(name).scaledFont(13, .semibold).lineLimit(1).frame(width: 86, alignment: .leading)
             HStack(spacing: 4) {
                 ForEach(0..<ChallengeRules.words, id: \.self) { index in

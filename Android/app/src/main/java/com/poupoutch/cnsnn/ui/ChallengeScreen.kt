@@ -168,7 +168,7 @@ fun ChallengeTile(state: AppViewModel, open: () -> Unit, play: (Challenge) -> Un
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
             if (featured != null && uid != null && !featured.first.isOpen) {
                 val other = featured.first.theirs(uid)
-                Avatar(other.name, colorIndex(other.uid), 42.dp)
+                Avatar(other.name, state.avatarOf(other.uid), 42.dp)
             } else DuelGlyph()
             Column(Modifier.weight(1f)) {
                 Text(title, fontSize = 17.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -299,7 +299,7 @@ fun ChallengeSheet(state: AppViewModel, play: (Challenge) -> Unit, live: (String
                                 val other = c.theirs(uid)
                                 val status = c.state(uid, now)
                                 val code = c.code
-                                PersonRow(c.opponentName(uid), other.uid, openLine(c, status, uid, now), link = c.isOpen) {
+                                PersonRow(c.opponentName(uid), state.avatarOf(other.uid), openLine(c, status, uid, now), link = c.isOpen) {
                                     if (status == Challenge.State.YourTurn || status == Challenge.State.Playing)
                                         DuelButton(if (status == Challenge.State.Playing) "Reprendre" else "Jouer") { play(c) }
                                     else if (c.isOpen && code != null) DuelButton("Partager") { Share.plain(context, ChallengeInvite.shareText(code)) }
@@ -341,7 +341,7 @@ private fun LaterChallenges(state: AppViewModel, uid: String, now: Long, friends
             // The friend's current pseudo when known (the list keeps the one saved when added).
             val shown = names[friend] ?: name
             if (index > 0) Divider()
-            PersonRow(shown, friend, state.challengeTally(friend).label ?: "Aucun défi pour l’instant", detailColor = Duel.soft.copy(alpha = 0.85f)) {
+            PersonRow(shown, state.avatarOf(friend), state.challengeTally(friend).label ?: "Aucun défi pour l’instant", detailColor = Duel.soft.copy(alpha = 0.85f)) {
                 DuelButton("Défier", Modifier.semantics { contentDescription = "Défier $shown" }, enabled = sending == null, busy = sending == friend) {
                     haptics.selection(); setSending(friend); setMessage(null)
                     scope.launch {
@@ -536,10 +536,10 @@ private fun tournamentStatus(state: AppViewModel): Pair<String, Boolean> {
 private fun isTesting(): Boolean = runCatching { Class.forName("androidx.test.espresso.Espresso"); true }.getOrDefault(false)
 
 @Composable
-private fun PersonRow(name: String, id: String, detail: String, detailColor: Color = Palette.tertiary, link: Boolean = false, action: @Composable () -> Unit) {
+private fun PersonRow(name: String, color: Int, detail: String, detailColor: Color = Palette.tertiary, link: Boolean = false, action: @Composable () -> Unit) {
     Row(Modifier.fillMaxWidth().heightIn(min = 60.dp).padding(horizontal = 14.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        if (link) DuelGlyph(34) else Avatar(name, colorIndex(id), 34.dp)
+        if (link) DuelGlyph(34) else Avatar(name, color, 34.dp)
         Column(Modifier.weight(1f)) {
             Text(name, fontWeight = FontWeight.SemiBold, maxLines = 1)
             Text(detail, fontSize = 12.sp, color = detailColor, maxLines = 2)
