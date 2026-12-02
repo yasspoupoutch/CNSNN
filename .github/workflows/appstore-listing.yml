@@ -35,9 +35,12 @@ jobs:
       - name: Récupérer les captures
         env:
           APPEARANCE: ${{ inputs.appearance || 'dark' }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          git fetch --depth=1 origin store-screenshots
+          # Dépôt privé : le checkout ne garde pas d'identifiants, on passe le jeton pour cette seule lecture.
+          git -c "http.extraheader=AUTHORIZATION: basic $(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)" \
+            fetch --depth=1 origin store-screenshots
           mkdir -p "$RUNNER_TEMP/shots"
           git archive FETCH_HEAD "ios/$APPEARANCE" | tar -x -C "$RUNNER_TEMP/shots"
           ls -l "$RUNNER_TEMP/shots/ios/$APPEARANCE"
