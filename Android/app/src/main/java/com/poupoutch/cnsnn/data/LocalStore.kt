@@ -70,6 +70,11 @@ class LocalStore(context: Context) {
         get() = Champions.decode(prefs.getString("champions", null))
         set(value) { prefs.edit().putString("champions", value?.encode()).apply() }
 
+    /** The home TOURNOI card's last line ("week|1|line"), shown at launch until the tournament is read. */
+    var tournamentCardLine: String
+        get() = prefs.getString("tournament.cardLine", "") ?: ""
+        set(value) { prefs.edit().putString("tournament.cardLine", value).apply() }
+
     var remindersEnabled: Boolean
         get() = prefs.getBoolean("reminders.enabled", false)
         set(value) { prefs.edit().putBoolean("reminders.enabled", value).apply() }

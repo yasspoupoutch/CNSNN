@@ -18,6 +18,9 @@ import CNSNNCore
     private(set) var currentLoaded = false
     private(set) var runs: [TournamentRun] = []
     private(set) var loading = false
+    /// The home card's line can be trusted: my week, my match and its runs have been read once
+    /// (before that, the card shows the last line it showed, so it does not change three times at launch).
+    private(set) var ready = false
     var message: String?
     private var readAt: Date?
     private var runsReadAt: Date?
@@ -31,7 +34,7 @@ import CNSNNCore
     private var demoNowMs: Int?
     private func showDemo(me: String, name: String) {
         let data = TournamentDemo.make(me: me, name: name)
-        demoUID = me; uid = me; demoNowMs = data.nowMs
+        demoUID = me; uid = me; demoNowMs = data.nowMs; ready = true
         currentWeek = TournamentDemo.week; current = data.players; currentLoaded = true; currentMine = true; runs = data.runs
         nextWeek = TournamentRules.nextWeek(nowMs: data.nowMs); nextCount = 4; nextMine = false
     }
@@ -47,7 +50,7 @@ import CNSNNCore
         let now = nowMs
         let next = TournamentRules.nextWeek(nowMs: now), week = TournamentRules.currentWeek(nowMs: now)
         if uid != self.uid || week != currentWeek {
-            self.uid = uid; currentWeek = week; current = []; currentLoaded = false; runs = []; settled = 0; runsReadAt = nil; readAt = nil
+            self.uid = uid; currentWeek = week; current = []; currentLoaded = false; runs = []; settled = 0; runsReadAt = nil; readAt = nil; ready = false
         }
         if !force, next == nextWeek, let readAt, Date().timeIntervalSince(readAt) < 60 { return }
         loading = true; defer { loading = false }
@@ -59,6 +62,7 @@ import CNSNNCore
             readAt = Date()
             failures = 0; message = nil
             if currentMine || currentLoaded { await loadBracket(state: state, force: force) }
+            ready = true
         } catch {
             // A read in the background: try again a little later instead of showing an error.
             failures += 1
@@ -67,6 +71,7 @@ import CNSNNCore
                 await refresh(state: state, force: true)
                 return
             }
+            ready = true
         }
         TournamentAlarms.update(self)
     }

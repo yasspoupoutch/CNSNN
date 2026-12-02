@@ -38,6 +38,9 @@ class TournamentStore {
     var currentLoaded by mutableStateOf(false); private set
     var runs by mutableStateOf<List<TournamentRun>>(emptyList()); private set
     var loading by mutableStateOf(false); private set
+    /** The home card's line can be trusted: my week, my match and its runs have been read once
+     *  (before that, the card shows the last line it showed, so it does not change three times at launch). */
+    var ready by mutableStateOf(false); private set
     var message by mutableStateOf<String?>(null)
     private var readAt = 0L
     private var runsReadAt = 0L
@@ -51,7 +54,7 @@ class TournamentStore {
     private var demoNowMs: Long? = null
     fun showDemo(me: String, name: String) {
         val data = TournamentDemo.make(me, name)
-        demo = true; uid = me; demoNowMs = data.nowMs
+        demo = true; uid = me; demoNowMs = data.nowMs; ready = true
         currentWeek = TournamentDemo.WEEK; current = data.players; currentLoaded = true; currentMine = true; runs = data.runs
         nextWeek = TournamentRules.nextWeek(data.nowMs); nextCount = 4; nextMine = false
     }
@@ -67,7 +70,7 @@ class TournamentStore {
         val next = TournamentRules.nextWeek(now)
         val week = TournamentRules.currentWeek(now)
         if (me != uid || week != currentWeek) {
-            uid = me; currentWeek = week; current = emptyList(); currentLoaded = false; runs = emptyList(); settled = 0; runsReadAt = 0; readAt = 0
+            uid = me; currentWeek = week; current = emptyList(); currentLoaded = false; runs = emptyList(); settled = 0; runsReadAt = 0; readAt = 0; ready = false
         }
         if (!force && next == nextWeek && now - readAt < 60_000) return
         loading = true
@@ -82,6 +85,7 @@ class TournamentStore {
             readAt = now
             failures = 0; message = null
             if (currentMine || currentLoaded) loadBracket(state, force)
+            ready = true
         } catch (e: Exception) {
             if (e is kotlinx.coroutines.CancellationException) throw e
             // A read in the background: try again a little later instead of showing an error.
@@ -92,6 +96,7 @@ class TournamentStore {
                 refresh(state, force = true)
                 return
             }
+            ready = true
         } finally { loading = false }
         changed()
     }
