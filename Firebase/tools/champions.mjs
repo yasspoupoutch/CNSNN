@@ -91,13 +91,15 @@ export function nextWeeks(weeks, daysPlayed) {
   const badge = badgeOf(weeks);
   return badge <= 1 ? 0 : BADGE_WEEKS[badge - 2];
 }
-export function weekBadges(old, results, found = new Set()) {
+/** `frozen`: uid -> days saved by a streak freeze (leaderboard.frozen, 1.6), counted as played. */
+export function weekBadges(old, results, found = new Set(), frozen = new Map(), week = null) {
   const days = new Map();
+  const add = (uid, day) => { if (!days.has(uid)) days.set(uid, new Set()); days.get(uid).add(day); };
   for (const r of results) {
     if (!r.userId || r.catchUp === true || r.suspended === true) continue;
-    if (!days.has(r.userId)) days.set(r.userId, new Set());
-    days.get(r.userId).add(r.day);
+    add(r.userId, r.day);
   }
+  if (week != null) for (const [uid, list] of frozen) for (const day of list ?? []) if (day >= mondayOf(week) && day <= sundayOf(week)) add(uid, day);
   const out = {};
   for (const uid of new Set([...Object.keys(old ?? {}), ...days.keys()])) {
     const weeks = nextWeeks(Math.floor((old?.[uid] ?? 0) / 2), days.get(uid)?.size ?? 0);
@@ -187,9 +189,12 @@ export async function run({ dryRun = false, project = PROJECT, now = Date.now() 
   let from = (state.badgesWeek ?? BADGES_FROM_WEEK - 1) + 1;
   if (from <= last) {
     let badges = state.badges ?? {};
+    // Streak freezes (1.6): only the lines written by a 1.6 app carry them.
+    const frozen = new Map((await query(token, '', 'leaderboard', { fieldFilter: { field: { fieldPath: 'freezes' }, op: 'GREATER_THAN_OR_EQUAL', value: field(0) } },
+      ['uid', 'frozen'], 5000)).filter((l) => l.uid && l.frozen?.length).map((l) => [l.uid, l.frozen]));
     for (let week = from; week <= last; week++) {
       const found = new Set((await query(token, '', 'goldResults', eq('sunday', sundayOf(week)), ['userId'])).map((g) => g.userId));
-      badges = weekBadges(badges, await resultsOf(week), found);
+      badges = weekBadges(badges, await resultsOf(week), found, frozen, week);
     }
     Object.assign(update, { badges, badgesWeek: last });
     console.log(`Badges Mot d'or : ${last - from + 1} semaine(s) comptée(s), ${Object.keys(badges).length} joueur(s) avec un badge.`);

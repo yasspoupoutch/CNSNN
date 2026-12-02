@@ -87,4 +87,10 @@ test('Mot d\'or badges: 7 days climb, 4-6 keep, 0-3 go down one badge, catch-ups
   const played = (uid, days, catchUp) => days.map((day) => ({ userId: uid, day, ...(day === catchUp ? { catchUp: true } : {}) }));
   const badges = weekBadges({ d: 8 }, [...played('a', week), ...played('b', week, week[0]), ...played('c', week.slice(0, 2))], new Set(['a', 'b']));
   assert.deepEqual(badges, { a: 3, b: 0, d: 2 }.b === 0 ? { a: 3, d: 2 } : null);
+  // A day saved by a streak freeze (1.6) counts as played, only in its own week.
+  const index = (Date.parse('2026-11-23') / 86_400_000 + 3) / 7;
+  assert.equal(tool.mondayOf(index), '2026-11-23');
+  const frozen = new Map([['e', ['2026-11-25', '2026-11-16']]]);
+  assert.deepEqual(weekBadges({}, played('e', week.filter((d) => d !== '2026-11-25')), new Set(), frozen, index), { e: 2 });
+  assert.deepEqual(weekBadges({}, played('e', week.filter((d) => d !== '2026-11-25')), new Set(), new Map(), index), {});
 });

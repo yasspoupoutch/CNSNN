@@ -455,6 +455,32 @@ test('a win after yesterday extends the streak',async()=>{
  const board=await read('leaderboard/alice');
  assert.equal(board.streak,2); assert.equal(board.monthPlayed,2); assert.equal(board.monthSaved,591000+600000-r.scoreMs);
 });
+test('a streak freeze covers one missed day (1.6), and the apps before it keep the old streak',async()=>{
+ await signUp();
+ const day=parisKey(),twoDays=shiftKey(day,-2),missed=shiftKey(day,-1);
+ await seed('leaderboard/alice',{uid:'alice',username:'Alice',played:6,wins:6,streak:6,bestStreak:6,bestTimeMs:9000,lastWinDay:twoDays,lastResult:twoDays,
+  freezes:1,frozen:[],updatedAt:Timestamp.now()});
+ await startDaily(); await finishDaily();
+ const r=await resultFor('alice',day),old=await read('leaderboard/alice');
+ // The freeze is spent, the 7th day earns a new one; the missed day must be the one written.
+ await assertFails(publish('alice',r,old,{streak:7,bestStreak:7,freezes:1,frozen:[twoDays]}));
+ await assertFails(publish('alice',r,old,{streak:7,bestStreak:7,freezes:2,frozen:[missed]}));
+ await assertFails(publish('alice',r,old,{streak:1,bestStreak:6,freezes:1,frozen:[]}));
+ await assertSucceeds(publish('alice',r,old,{streak:7,bestStreak:7,freezes:1,frozen:[missed]}));
+ const board=await read('leaderboard/alice');
+ assert.equal(board.streak,7); assert.deepEqual(board.frozen,[missed]);
+});
+test('an app before 1.6 (no freezes sent) restarts the streak after a missed day',async()=>{
+ await signUp();
+ const day=parisKey(),twoDays=shiftKey(day,-2);
+ await seed('leaderboard/alice',{uid:'alice',username:'Alice',played:6,wins:6,streak:6,bestStreak:6,bestTimeMs:9000,lastWinDay:twoDays,lastResult:twoDays,
+  freezes:1,frozen:[],updatedAt:Timestamp.now()});
+ await startDaily(); await finishDaily();
+ const r=await resultFor('alice',day),old=await read('leaderboard/alice');
+ // tally() writes the line as the apps before 1.6 do: no 'freezes', so the old streak.
+ await assertSucceeds(publish('alice',r,old));
+ assert.equal((await read('leaderboard/alice')).streak,1);
+});
 test('the month total starts again each month and ignores a late day from an older month',async()=>{
  await signUp();
  const day=parisKey(),yesterday=shiftKey(day,-1),m=monthIndex(day);

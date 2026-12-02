@@ -23,6 +23,8 @@ import CNSNNCore
     private var runsReadAt: Date?
     /// The last round whose runs can no longer change (its 24 hours were over when they were read).
     private var settled = 0
+    /// Reads that failed in a row: the screen reads again by itself, quietly (no "Pas de connexion" nor raw text).
+    private var failures = 0
 
     /// Pictures only (`--duel-demo`): an invented tournament (TournamentDemo), never read from the server.
     private(set) var demoUID: String?
@@ -55,8 +57,17 @@ import CNSNNCore
             nextCount = try await cloud.tournamentCount(week: next)
             if !currentLoaded { currentMine = try await cloud.isSignedUp(week: week, uid: uid) }
             readAt = Date()
+            failures = 0; message = nil
             if currentMine || currentLoaded { await loadBracket(state: state, force: force) }
-        } catch { message = CloudError.message(error) }
+        } catch {
+            // A read in the background: try again a little later instead of showing an error.
+            failures += 1
+            if failures <= 3 {
+                try? await Task.sleep(for: .seconds(2 * failures))
+                await refresh(state: state, force: true)
+                return
+            }
+        }
         TournamentAlarms.update(self)
     }
 
@@ -81,7 +92,9 @@ import CNSNNCore
             runsReadAt = Date()
             settled = max(settled, (1...total).last { (TournamentRules.roundEndMs(week: currentWeek, round: $0) ?? .max) <= now } ?? 0)
             TournamentAlarms.update(self)
-        } catch { message = CloudError.message(error) }
+        } catch {
+            // Read again quietly next time (runsReadAt unchanged): no message for a background read.
+        }
     }
 
     func signUp(state: AppState) async {

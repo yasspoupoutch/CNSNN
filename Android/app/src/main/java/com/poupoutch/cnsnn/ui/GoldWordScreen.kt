@@ -11,6 +11,17 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material3.AssistChip
+import androidx.compose.material3.AssistChipDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.Surface
+import androidx.compose.runtime.mutableIntStateOf
+import com.poupoutch.cnsnn.core.TypedAnswer
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -91,12 +102,19 @@ fun GoldBadge(badge: Int, sparkle: Boolean = false, size: Dp = 22.dp, modifier: 
     }
 }
 
-/** On the home page, under the Mot du jour: the week's way to the Mot d'or, then the word on Sunday. */
+/** On the Mot du jour's result, in place of the duel prompt (notes/mot-dor/C-ecran-de-fin-vrai-design.png). */
 @Composable
-fun GoldWordCard(state: AppViewModel, today: String) {
+fun GoldWeekPanel(state: AppViewModel, today: String) {
     val haptics = rememberHaptics()
-    val status = GoldWord.status(state.progress, today)
-    val mine = state.uid?.let { state.champions?.badge(it) }
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val lost = state.progress.attempts.any { it.mode == GameMode.DAILY && it.dailyKey == today && it.onTime && !it.correct }
+    val status = GoldWord.status(state.progress, today, state.official?.frozenDays(today, lost).orEmpty())
+    var reminderOn by remember { mutableStateOf(state.local.remindersEnabled) }
+    val permission = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) { reminderOn = true; state.local.remindersEnabled = true; state.refreshGlance(force = true) }
+    }
+    var now by remember { mutableStateOf(java.time.Instant.now()) }
+    LaunchedEffect(Unit) { while (true) { kotlinx.coroutines.delay(30_000); now = java.time.Instant.now() } }
     var found by remember(status.sunday) { mutableStateOf(false) }
     var playing by remember { mutableStateOf(false) }
     LaunchedEffect(status.sunday, status.unlocked, state.isAdmin) {
@@ -104,108 +122,160 @@ fun GoldWordCard(state: AppViewModel, today: String) {
         if (uid != null && (status.unlocked || state.isAdmin)) found = state.cloud.goldFound(uid, status.sunday)
     }
     val played = state.progress.attempts.filter { it.mode == GameMode.DAILY && it.onTime }.mapNotNull { it.dailyKey }.toSet()
-    SectionCard(Modifier.testTag("home.gold"), radius = 24.dp, padding = 16.dp) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            if (mine != null) GoldBadge(mine.first, mine.second, 30.dp)
-            Column(Modifier.weight(1f)) {
-                Kicker("MOT D’OR", color = Palette.accent)
-                Text(line(status, mine?.first, found), fontSize = 14.sp, color = Palette.secondary)
-            }
-            if (!status.unlocked) Text("${status.played}/7", fontSize = 15.sp, fontWeight = FontWeight.Bold,
-                color = if (status.missed) Palette.tertiary else Palette.accent)
-        }
-        Spacer(Modifier.height(12.dp))
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-            for (i in 0 until 7) {
-                val color = when {
-                    status.week.getOrNull(i)?.let { it in played } == true -> Palette.accent
-                    i < status.weekday - 1 -> Palette.red.copy(alpha = 0.45f)
-                    else -> Palette.fill2
+    val dim = Color(0xFF454752)
+    Surface(Modifier.fillMaxWidth().testTag("result.gold"), shape = RoundedCornerShape(26.dp), color = Palette.fill1) {
+        Column(Modifier.padding(16.dp)) {
+            Kicker("VERS LE MOT D’OR", color = Palette.accent)
+            Box(Modifier.fillMaxWidth().padding(top = 12.dp), contentAlignment = Alignment.Center) {
+                Box(Modifier.fillMaxWidth().padding(horizontal = 18.dp).height(2.dp).background(dim))
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                    for (i in 0 until 7) {
+                        val isPlayed = status.week.getOrNull(i)?.let { it in played } == true
+                        val isFrozen = status.week.getOrNull(i)?.let { it in status.frozen } == true
+                        Box(Modifier.size(44.dp), contentAlignment = Alignment.Center) {
+                            if (i == 6) {
+                                Box(Modifier.size(36.dp).background(Palette.surface, CircleShape).border(2.dp, Palette.accent, CircleShape), contentAlignment = Alignment.Center) {
+                                    PictoIcon(Picto.GIFT, Palette.foreground, 24.dp)
+                                }
+                            } else {
+                                if (i == status.weekday - 1) Box(Modifier.size(44.dp).border(2.dp, Palette.accent, CircleShape))
+                                Box(Modifier.size(36.dp).background(if (isPlayed) Palette.accent else dim, CircleShape), contentAlignment = Alignment.Center) {
+                                    if (isPlayed) Text("✓", color = Palette.background, fontWeight = FontWeight.Black, fontSize = 16.sp)
+                                    else if (isFrozen) Text("❄", color = Palette.foreground, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                                }
+                            }
+                        }
+                    }
                 }
-                Box(Modifier.weight(1f).height(6.dp).background(color, RoundedCornerShape(50)))
             }
-        }
-        if (status.unlocked && !found) {
-            Spacer(Modifier.height(12.dp))
-            PrimaryButton("Jouer le Mot d’or", Modifier.testTag("gold.play")) { haptics.selection(); playing = true }
-        } else if (state.isAdmin && !found) {
-            TextButton({ playing = true }) { Text("Tester le Mot d’or (admin)", fontSize = 13.sp, color = Palette.tertiary) }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                for (letter in listOf("L", "M", "M", "J", "V", "S", "D")) Text(letter, Modifier.width(44.dp), fontSize = 12.sp, color = Palette.tertiary, textAlign = TextAlign.Center)
+            }
+            Text(line(status, found), Modifier.padding(top = 10.dp), fontSize = 15.sp, color = Palette.secondary)
+            // Item 1 of the 1.6 retention plan: when the next word comes, the reminder if it is off, the freezes in stock.
+            Row(Modifier.fillMaxWidth().padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text("Prochain mot dans ${countdown(now)}", Modifier.weight(1f), fontSize = 13.sp, color = Palette.tertiary)
+                val freezes = state.official?.freezes ?: 0
+                if (freezes > 0) Text("❄ $freezes gel${if (freezes > 1) "s" else ""}", Modifier.padding(start = 10.dp), fontSize = 13.sp, color = Palette.secondary)
+                if (!reminderOn) TextButton({
+                    haptics.selection()
+                    if (android.os.Build.VERSION.SDK_INT >= 33 && androidx.core.content.ContextCompat.checkSelfPermission(context, android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED)
+                        permission.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+                    else { reminderOn = true; state.local.remindersEnabled = true; state.refreshGlance(force = true) }
+                }, Modifier.testTag("gold.remind")) { Text("🔔 Me le rappeler", fontSize = 13.sp, color = Palette.accent) }
+            }
+            if (status.unlocked && !found) {
+                Spacer(Modifier.height(12.dp))
+                PrimaryButton("Jouer le Mot d’or", Modifier.testTag("gold.play")) { haptics.selection(); playing = true }
+            } else if (state.isAdmin && !found) {
+                TextButton({ playing = true }) { Text("Tester le Mot d’or (admin)", fontSize = 13.sp, color = Palette.tertiary) }
+            }
         }
     }
     if (playing) GoldWordDialog(state, status.sunday, status.week, onFound = { found = true }, close = { playing = false })
 }
 
-private fun line(s: GoldWord.Status, mine: Int?, found: Boolean): String = when {
-    found -> "Trouvé ! Votre badge brillera toute la semaine prochaine ✨"
-    s.unlocked -> "Débloqué : un mot très dur, rien que pour vous."
-    s.missed -> if (mine == null) "Un jour manqué : rendez-vous lundi." else "Un jour manqué cette semaine."
-    s.weekday == 7 -> "Jouez le mot du jour pour débloquer le Mot d’or."
-    else -> "Jouez le mot du jour chaque jour : le Mot d’or s’ouvre dimanche."
+/** "5 h 12" or "12 min" until the next local midnight. */
+internal fun countdown(now: java.time.Instant): String {
+    val minutes = maxOf(1L, java.time.Duration.between(now, com.poupoutch.cnsnn.core.DailySchedule.nextDay(now)).toMinutes())
+    return if (minutes >= 60) "%d h %02d".format(minutes / 60, minutes % 60) else "$minutes min"
 }
 
-/** The Mot d'or itself: the consonants, a category, a hint on demand, as many guesses as needed. */
+private fun line(s: GoldWord.Status, found: Boolean): androidx.compose.ui.text.AnnotatedString = androidx.compose.ui.text.buildAnnotatedString {
+    when {
+        found -> append("Mot d’or trouvé ! Votre badge brillera toute la semaine prochaine ✨")
+        s.unlocked -> append("7 jours sur 7 : votre cadeau est là, le Mot d’or.")
+        s.missed -> append("Un jour manqué cette semaine : le prochain Mot d’or, c’est dimanche prochain.")
+        s.weekday < 7 -> {
+            append("Jour ${s.weekday}/7 : revenez demain pour le jour ${s.weekday + 1}. Dimanche, un cadeau vous attend : le ")
+            pushStyle(androidx.compose.ui.text.SpanStyle(color = Palette.accent, fontWeight = FontWeight.SemiBold)); append("Mot d’or"); pop()
+            append(".")
+        }
+        else -> {
+            append("Jouez chaque jour jusqu’à dimanche : un cadeau vous attend, le ")
+            pushStyle(androidx.compose.ui.text.SpanStyle(color = Palette.accent, fontWeight = FontWeight.SemiBold)); append("Mot d’or"); pop()
+            append(".")
+        }
+    }
+}
+
+/** The Mot d'or itself, like the game screen (notes/mot-dor/fenetre-mot-dor.png): no clock, as many guesses as needed. */
 @Composable
 private fun GoldWordDialog(state: AppViewModel, sunday: String, days: List<String>, onFound: () -> Unit, close: () -> Unit) {
     val haptics = rememberHaptics()
     val scope = rememberCoroutineScope()
     var puzzle by remember { mutableStateOf<GoldPuzzle?>(null) }
     var loading by remember { mutableStateOf(true) }
-    var guess by remember { mutableStateOf("") }
+    var typed by remember { mutableStateOf(TypedAnswer("")) }
     var message by remember { mutableStateOf<String?>(null) }
     var showHint by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
     var found by remember { mutableStateOf(false) }
-    val focus = remember { FocusRequester() }
+    var mistakes by remember { mutableIntStateOf(0) }
     LaunchedEffect(sunday) {
         puzzle = runCatching { state.cloud.goldPuzzle(sunday) }.getOrNull()
         loading = false
     }
+    fun edit(change: (TypedAnswer) -> TypedAnswer) { if (!busy) { typed = change(typed); message = null } }
     fun submit() {
         val uid = state.uid ?: return
-        if (busy || WordEngine.normalize(guess).length < 3) return
+        if (busy || WordEngine.normalize(typed.text).length < 3) return
         busy = true; message = null
         scope.launch {
             try {
-                if (state.cloud.guessGold(uid, sunday, days, guess)) { haptics.success(); found = true; onFound() }
-                else { haptics.retry(); message = "Ce n’est pas le mot. Essayez encore !" }
+                if (state.cloud.guessGold(uid, sunday, days, typed.text)) { haptics.success(); found = true; onFound() }
+                else { haptics.retry(); mistakes++; message = "Ce n’est pas le mot. Essayez encore !" }
             } catch (e: Exception) {
                 message = "Pas de connexion. Réessayez dans un instant."
             }
             busy = false
         }
     }
-    Dialog(close, DialogProperties(usePlatformDefaultWidth = false)) {
-        Column(Modifier.fillMaxSize().background(Palette.background).statusBarsPadding().imePadding().padding(24.dp).testTag("gold.screen"),
-            horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(18.dp)) {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Kicker("MOT D’OR", color = Palette.accent, modifier = Modifier.weight(1f))
-                TextButton(close) { Text("Fermer", color = Palette.secondary) }
-            }
-            val p = puzzle
-            when {
-                p != null -> {
-                    Kicker(p.category.uppercase(), color = Palette.tertiary)
-                    Text(p.consonants.toList().joinToString(" "), style = Type.wordmark(40), color = Palette.foreground, maxLines = 1, textAlign = TextAlign.Center,
-                        modifier = Modifier.semantics { contentDescription = "Consonnes : " + p.consonants })
-                    if (found) {
-                        Text("Bravo, vous avez trouvé le Mot d’or !", style = Type.serifItalic(24), color = Palette.accent, textAlign = TextAlign.Center)
-                        Text("Votre badge brillera d’une étincelle ✨ toute la semaine prochaine.", fontSize = 15.sp, color = Palette.secondary, textAlign = TextAlign.Center)
-                        PrimaryButton("Fermer") { close() }
-                    } else {
-                        if (showHint) Text(p.hint, fontSize = 15.sp, color = Palette.secondary, textAlign = TextAlign.Center)
-                        else TonalButton("💡 Indice") { haptics.selection(); showHint = true }
-                        OutlinedTextField(guess, { guess = it.take(40) }, Modifier.fillMaxWidth().focusRequester(focus).testTag("gold.field"),
-                            placeholder = { Text("Le mot") }, singleLine = true,
-                            textStyle = androidx.compose.ui.text.TextStyle(fontSize = 22.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center, color = Palette.foreground),
-                            keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Characters, autoCorrectEnabled = false, imeAction = ImeAction.Done),
-                            keyboardActions = KeyboardActions(onDone = { submit() }))
-                        message?.let { Text(it, fontSize = 14.sp, color = Palette.red) }
-                        PrimaryButton(if (busy) "Vérification…" else "Valider", enabled = !busy && WordEngine.normalize(guess).length >= 3) { submit() }
-                        LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
+    Dialog(close, DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
+        Box(Modifier.fillMaxSize().background(Palette.background)) {
+            AmbientBackground(dimmed = !found)
+            Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().testTag("gold.screen"), horizontalAlignment = Alignment.CenterHorizontally) {
+                Box(Modifier.fillMaxWidth().height(56.dp)) {
+                    IconButton(close, Modifier.align(Alignment.CenterStart)) { Icon(Icons.Filled.Close, "Fermer") }
+                    Column(Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text("Mot d’or", fontWeight = FontWeight.SemiBold, fontSize = 16.sp, color = Palette.accent)
+                        Text("Dimanche · essais illimités", fontSize = 12.sp, color = Palette.tertiary)
                     }
+                    Box(Modifier.align(Alignment.CenterEnd).padding(end = 12.dp).background(Palette.accent.copy(alpha = 0.14f), RoundedCornerShape(50))
+                        .padding(horizontal = 14.dp, vertical = 6.dp)) { PictoIcon(Picto.GIFT, Palette.foreground, 24.dp) }
                 }
-                loading -> CircularProgressIndicator(Modifier.padding(top = 40.dp), color = Palette.accent)
-                else -> Text("Le Mot d’or n’est pas disponible pour le moment.", fontSize = 15.sp, color = Palette.secondary)
+                val p = puzzle
+                when {
+                    p != null -> {
+                        Box(Modifier.padding(top = 40.dp).padding(horizontal = 24.dp)
+                            .background(Brush.radialGradient(listOf(Palette.accent.copy(alpha = 0.22f), Color.Transparent))), contentAlignment = Alignment.Center) {
+                            androidx.compose.runtime.CompositionLocalProvider(androidx.compose.material3.LocalContentColor provides Palette.accent) {
+                                BoardLetters(p.consonants, if (p.consonants.length > 5) 64 else 88,
+                                    Modifier.semantics { contentDescription = "Consonnes : " + WordEngine.spoken(p.consonants) })
+                            }
+                        }
+                        Box(Modifier.padding(top = 22.dp).width(36.dp).height(1.5.dp).background(Palette.tertiary))
+                        if (showHint || found) Text("« ${p.hint} »", Modifier.padding(horizontal = 24.dp).padding(top = 22.dp), style = Type.serifItalic(20), textAlign = TextAlign.Center)
+                        Text("Thème : " + p.category, Modifier.padding(top = 10.dp), fontSize = 12.sp, color = Palette.tertiary)
+                        message?.let { Text(it, Modifier.padding(top = 6.dp, start = 24.dp, end = 24.dp), fontSize = 12.sp, color = Palette.secondary, textAlign = TextAlign.Center) }
+                        Spacer(Modifier.weight(1f))
+                        if (found) {
+                            Text("Bravo, vous avez trouvé le Mot d’or !", Modifier.padding(horizontal = 24.dp), style = Type.serifItalic(26), color = Palette.accent, textAlign = TextAlign.Center)
+                            Text("Votre badge brillera d’une étincelle ✨ toute la semaine prochaine.", Modifier.padding(24.dp, 8.dp), fontSize = 15.sp, color = Palette.secondary, textAlign = TextAlign.Center)
+                            Spacer(Modifier.weight(1f))
+                            PrimaryButton("Terminer", Modifier.padding(24.dp)) { close() }
+                        } else {
+                            AnswerLine(typed.text, mistakes, active = !busy, wrong = message != null && !busy, cursor = typed.inside)
+                            AssistChip({ haptics.selection(); showHint = true }, { Text(if (showHint) "Indice révélé" else "Indice", fontWeight = FontWeight.Bold) },
+                                Modifier.padding(vertical = 8.dp), enabled = !showHint, shape = RoundedCornerShape(50),
+                                colors = AssistChipDefaults.assistChipColors(containerColor = Palette.fill1))
+                            LetterKeyboard(press = { l -> edit { it.insert(l) } }, delete = { edit { it.deleteBackward() } }, submit = { submit() }, enabled = !busy,
+                                moveCursor = { steps -> edit { it.move(steps) } })
+                        }
+                    }
+                    loading -> { Spacer(Modifier.weight(1f)); CircularProgressIndicator(color = Palette.accent); Spacer(Modifier.weight(1f)) }
+                    else -> { Spacer(Modifier.weight(1f)); Text("Le Mot d’or n’est pas disponible pour le moment.", Modifier.padding(24.dp), fontSize = 15.sp, color = Palette.secondary); Spacer(Modifier.weight(1f)) }
+                }
             }
         }
     }

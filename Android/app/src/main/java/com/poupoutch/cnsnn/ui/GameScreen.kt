@@ -620,8 +620,10 @@ private fun ResultSheet(state: AppViewModel, result: Attempt, card: Card?, mode:
             else if (mode == GameMode.DAILY && ranked) OfficialLine(result, standing, pending)
             else if (!catchUp && result.correct && result.timeMs == state.progress.bestTimeMs)
                 Text("🏆 Votre meilleur temps", color = Palette.mint, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 12.dp))
-            if (mode == GameMode.DAILY && !catchUp && state.uid != null) Box(Modifier.padding(top = 18.dp)) {
-                ChallengePrompt(result.correct) { state.challengeRequest++; close() }
+            // The week's way to the Mot d'or (1.6, in place of the duel prompt).
+            val goldDay = result.dailyKey
+            if (mode == GameMode.DAILY && !catchUp && state.uid != null && goldDay != null) Box(Modifier.padding(top = 18.dp)) {
+                GoldWeekPanel(state, goldDay)
             }
             Row(Modifier.padding(top = 20.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 if (!catchUp) FilledTonalButton({ Share.result(context, result, card, mode) }, Modifier.height(56.dp), shape = RoundedCornerShape(28.dp)) {

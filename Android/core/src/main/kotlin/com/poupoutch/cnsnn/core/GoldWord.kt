@@ -24,20 +24,23 @@ object GoldWord {
         return (0L until 7L).map { monday.plusDays(it).toString() }
     }
 
-    data class Status(val played: Int, val missed: Boolean, val weekday: Int, val week: List<String>) {
+    /** [frozen]: days of this week saved by a freeze (shown with a snowflake). */
+    data class Status(val played: Int, val missed: Boolean, val weekday: Int, val week: List<String>, val frozen: Set<String> = emptySet()) {
         val sunday: String get() = week.lastOrNull() ?: ""
         /** Sunday, all 7 played: the word is open. */
         val unlocked: Boolean get() = played == 7
         val left: Int get() = 7 - played
     }
-    fun status(progress: Progress, today: String): Status =
-        status(progress.attempts.filter { it.mode == GameMode.DAILY && it.onTime }.mapNotNull { it.dailyKey }.toSet(), today)
+    fun status(progress: Progress, today: String, frozen: Set<String> = emptySet()): Status =
+        status(progress.attempts.filter { it.mode == GameMode.DAILY && it.onTime }.mapNotNull { it.dailyKey }.toSet(), today, frozen)
     /** From the days whose Mot du jour was played on its own day. */
-    fun status(played: Set<String>, today: String): Status {
+    /** [frozen]: days covered by a freeze, spent or still coverable by a win today (count as played). */
+    fun status(played: Set<String>, today: String, frozen: Set<String> = emptySet()): Status {
+        @Suppress("NAME_SHADOWING") val played = played + frozen
         val week = week(today)
         val weekday = week.indexOf(today).coerceAtLeast(0) + 1
         val missed = week.take(weekday - 1).any { it !in played }
-        return Status(week.count { it in played }, missed, weekday, week)
+        return Status(week.count { it in played }, missed, weekday, week, frozen.intersect(week.toSet()))
     }
 
     /** The reminders' words (no word, no letter, no hint: only the week). Noon: null keeps the usual text. */
@@ -52,4 +55,25 @@ object GoldWord {
         return "Votre Mot d’or est en jeu" to (if (s.weekday == 7) "Jouez le mot du jour avant minuit pour débloquer le Mot d’or."
         else "Jour ${s.weekday}/7 : le mot du jour s’arrête à minuit.")
     }
+}
+
+/**
+ * Gels de série (1.6), as Core/GoldWord.swift `Freeze`: one more each 7th day of a streak, 2 at most. A win
+ * after one or two missed days spends one per missed day: the streak goes on and those days count as
+ * played for the Mot d'or. Same arithmetic as firestore.rules `freezeUse` / `frozenOk` / `tallies`.
+ */
+object Freeze {
+    const val MAX = 2
+    /** Missed days a win on [day] would cover: 0, 1 or 2. */
+    fun use(have: Int, lastWin: String, day: String): Int {
+        val d = DailySchedule.dayNumber(day) ?: return 0
+        val last = DailySchedule.dayNumber(lastWin) ?: return 0
+        val gap = d - last - 1
+        return if (gap in 1..minOf(have, MAX)) gap else 0
+    }
+    /** The days [use] freezes cover before [day], oldest first. */
+    fun days(use: Int, day: String): List<String> = (use downTo 1).map { DailySchedule.shift(day, -it.toLong()) }
+    /** Freezes after a result: earned on each 7th day of the streak, spent on the covered days. */
+    fun after(have: Int, use: Int, laterWin: Boolean, streak: Int): Int =
+        minOf(MAX, have - use + (if (laterWin && streak % 7 == 0) 1 else 0))
 }

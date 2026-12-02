@@ -52,33 +52,40 @@ struct GoldBadge: View {
     }
 }
 
-/// On the home page, under the Mot du jour: the week's way to the Mot d'or, then the word on Sunday.
-struct GoldWordCard: View {
+/// On the Mot du jour's result, in place of the duel prompt (notes/mot-dor/C-ecran-de-fin-vrai-design.png):
+/// the week's way to the Mot d'or, the gift on Sunday, and the word itself once the 7 days are played.
+struct GoldWeekPanel: View {
     @Environment(AppState.self) private var state
     let today: String
     @State private var found = false
     @State private var playing = false
+    @State private var reminderOn = Reminders.isEnabled
+    private static let letters = ["L", "M", "M", "J", "V", "S", "D"]
 
     var body: some View {
-        let status = GoldWord.status(state.progress, today: today)
-        let mine = state.uid.flatMap { state.champions?.badge($0) }
+        let lost = state.progress.attempts.contains { $0.mode == .daily && $0.dailyKey == today && $0.onTime && !$0.correct }
+        let status = GoldWord.status(state.progress, today: today, frozen: state.official?.frozenDays(today: today, lostToday: lost) ?? [])
+        let played = Set(state.progress.attempts.filter { $0.mode == .daily && $0.onTime }.compactMap(\.dailyKey))
         VStack(alignment: .leading, spacing: 12) {
-            HStack(spacing: 10) {
-                if let mine { GoldBadge(badge: mine.badge, sparkle: mine.sparkle, size: 30) }
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("MOT D’OR").font(Typo.kicker).tracking(1.2).foregroundStyle(Palette.accent)
-                    Text(line(status, mine: mine?.badge)).scaledFont(14).foregroundStyle(Palette.secondary)
-                }
-                Spacer(minLength: 0)
-                if !status.unlocked {
-                    Text("\(status.played)/7").scaledFont(15, .bold).monospacedDigit().foregroundStyle(status.missed ? Palette.tertiary : Palette.accent)
+            Text("VERS LE MOT D’OR").font(Typo.kicker).tracking(1.4).foregroundStyle(Palette.accent)
+            ZStack {
+                Rectangle().fill(Color(white: 0.27)).frame(height: 2).padding(.horizontal, 18)
+                HStack(spacing: 0) {
+                    ForEach(0..<7, id: \.self) { i in
+                        if i > 0 { Spacer(minLength: 0) }
+                        let key = status.week.indices.contains(i) ? status.week[i] : ""
+                        day(i, played: played.contains(key), frozen: status.frozen.contains(key), today: i == status.weekday - 1)
+                    }
                 }
             }
-            HStack(spacing: 5) {
+            HStack(spacing: 0) {
                 ForEach(0..<7, id: \.self) { i in
-                    Capsule().fill(fill(status, day: i)).frame(height: 6)
+                    if i > 0 { Spacer(minLength: 0) }
+                    Text(Self.letters[i]).scaledFont(12).foregroundStyle(Palette.tertiary).frame(width: 36)
                 }
             }.accessibilityHidden(true)
+            Text(line(status)).scaledFont(15).foregroundStyle(Palette.secondary).fixedSize(horizontal: false, vertical: true)
+            footer
             if status.unlocked && !found {
                 Button { Haptics.selection(); playing = true } label: { Text("Jouer le Mot d’or") }
                     .buttonStyle(PrimaryPillStyle(height: 48)).accessibilityIdentifier("gold.play")
@@ -87,32 +94,89 @@ struct GoldWordCard: View {
                     .buttonStyle(PressStyle()).foregroundStyle(Palette.tertiary)
             }
         }
-        .glassPanel(radius: 24, padding: 16)
-        .accessibilityElement(children: .contain).accessibilityIdentifier("home.gold")
+        .padding(16)
+        .background(RoundedRectangle(cornerRadius: 26, style: .continuous).fill(Palette.fill1))
+        .overlay(RoundedRectangle(cornerRadius: 26, style: .continuous).strokeBorder(Palette.line, lineWidth: 1))
+        .accessibilityElement(children: .contain).accessibilityIdentifier("result.gold")
+        .accessibilityLabel("Vers le Mot d’or : \(status.played) jours sur 7")
         .task(id: status.sunday) {
             guard let cloud = state.cloud, let uid = state.uid, status.unlocked || state.isAdmin else { return }
             found = await cloud.goldFound(uid: uid, sunday: status.sunday)
         }
-        .sheet(isPresented: $playing) {
+        .fullScreenCover(isPresented: $playing) {
             GoldWordView(sunday: status.sunday, days: status.week) { found = true }
-                .presentationDetents([.large]).presentationBackground(.ultraThinMaterial)
         }
     }
 
-    private func line(_ s: GoldWord.Status, mine: Int?) -> String {
-        if found { return "Trouvé ! Votre badge brillera toute la semaine prochaine ✨" }
-        if s.unlocked { return "Débloqué : un mot très dur, rien que pour vous." }
-        if s.missed { return mine == nil ? "Un jour manqué : rendez-vous lundi." : "Un jour manqué cette semaine." }
-        return s.weekday == 7 ? "Jouez le mot du jour pour débloquer le Mot d’or." : "Jouez le mot du jour chaque jour : le Mot d’or s’ouvre dimanche."
+    /// Item 1 of the 1.6 retention plan: when the next word comes, the reminder if it is off, the freezes in stock.
+    private var footer: some View {
+        HStack(spacing: 10) {
+            TimelineView(.periodic(from: .now, by: 30)) { context in
+                Text("Prochain mot dans \(Self.countdown(from: context.date))").scaledFont(13).monospacedDigit().foregroundStyle(Palette.tertiary)
+            }
+            Spacer(minLength: 0)
+            if let freezes = state.official?.freezes, freezes > 0 {
+                Label("\(freezes) gel\(freezes > 1 ? "s" : "")", systemImage: "snowflake").scaledFont(13).foregroundStyle(Palette.secondary)
+                    .accessibilityLabel("\(freezes) gel\(freezes > 1 ? "s" : "") de série : un jour manqué ne casse pas la série")
+            }
+            if !reminderOn {
+                Button {
+                    Haptics.selection()
+                    Task {
+                        guard await Reminders.enable() else { return }
+                        reminderOn = true
+                        state.remindersVersion += 1
+                        state.refreshGlance(force: true)
+                    }
+                } label: { Label("Me le rappeler", systemImage: "bell").scaledFont(13).foregroundStyle(Palette.accent) }
+                    .buttonStyle(PressStyle()).accessibilityIdentifier("gold.remind")
+            }
+        }
     }
-    private func fill(_ s: GoldWord.Status, day: Int) -> Color {
-        let played = Set(state.progress.attempts.filter { $0.mode == .daily && $0.onTime }.compactMap(\.dailyKey))
-        if s.week.indices.contains(day), played.contains(s.week[day]) { return Palette.accent }
-        return day < s.weekday - 1 ? Palette.red.opacity(0.45) : Palette.fill2
+    /// "5 h 12" or "12 min" until the next local midnight.
+    static func countdown(from date: Date) -> String {
+        let midnight = DailySchedule.calendar.startOfDay(for: date).addingTimeInterval(86_400)
+        let next = DailySchedule.calendar.nextDate(after: date, matching: DateComponents(hour: 0, minute: 0), matchingPolicy: .nextTime) ?? midnight
+        let minutes = max(1, Int(next.timeIntervalSince(date) / 60))
+        return minutes >= 60 ? String(format: "%d h %02d", minutes / 60, minutes % 60) : "\(minutes) min"
+    }
+
+    @ViewBuilder private func day(_ i: Int, played: Bool, frozen: Bool = false, today: Bool) -> some View {
+        if i == 6 {
+            Circle().fill(Palette.sheetBottom).frame(width: 36, height: 36)
+                .overlay(Circle().strokeBorder(Palette.accent, lineWidth: 2))
+                .overlay(PictoView(picto: .gift, tint: Palette.foreground, size: 24))
+        } else {
+            ZStack {
+                if today { Circle().strokeBorder(Palette.accent, lineWidth: 2).frame(width: 44, height: 44) }
+                Circle().fill(played ? Palette.accent : Color(white: 0.27)).frame(width: 36, height: 36)
+                if frozen && !played { Image(systemName: "snowflake").font(.system(size: 15, weight: .bold)).foregroundStyle(Palette.foreground) }
+                if played { Image(systemName: "checkmark").font(.system(size: 15, weight: .heavy)).foregroundStyle(Palette.onAccent) }
+            }.frame(width: 36, height: 36)
+        }
+    }
+
+    private func line(_ s: GoldWord.Status) -> AttributedString {
+        var text: AttributedString
+        if found { text = AttributedString("Mot d’or trouvé ! Votre badge brillera toute la semaine prochaine ✨") }
+        else if s.unlocked { text = AttributedString("7 jours sur 7 : votre cadeau est là, le Mot d’or.") }
+        else if s.missed { text = AttributedString("Un jour manqué cette semaine : le prochain Mot d’or, c’est dimanche prochain.") }
+        else if s.weekday < 7 {
+            text = AttributedString("Jour \(s.weekday)/7 : revenez demain pour le jour \(s.weekday + 1). Dimanche, un cadeau vous attend : le ")
+            var gold = AttributedString("Mot d’or"); gold.foregroundColor = Palette.accent; gold.font = .system(size: 15, weight: .semibold)
+            text += gold + AttributedString(".")
+        }
+        else {
+            text = AttributedString("Jouez chaque jour jusqu’à dimanche : un cadeau vous attend, le ")
+            var gold = AttributedString("Mot d’or"); gold.foregroundColor = Palette.accent; gold.font = .system(size: 15, weight: .semibold)
+            text += gold + AttributedString(".")
+        }
+        return text
     }
 }
 
-/// The Mot d'or itself: the consonants, a category, a hint on demand, as many guesses as needed.
+/// The Mot d'or itself, like the game screen (notes/mot-dor/fenetre-mot-dor.png): its consonants in gold,
+/// the theme, the hint on demand, the game's keyboard, as many guesses as needed and no clock.
 struct GoldWordView: View {
     @Environment(AppState.self) private var state
     @Environment(\.dismiss) private var dismiss
@@ -121,71 +185,109 @@ struct GoldWordView: View {
     var onFound: () -> Void
     @State private var puzzle: GoldPuzzle?
     @State private var loading = true
-    @State private var guess = ""
+    @State private var answer = ""
+    @State private var cursor: Int?
     @State private var message: String?
     @State private var showHint = false
     @State private var busy = false
     @State private var found = false
-    @FocusState private var focused: Bool
+    @State private var shakes: CGFloat = 0
 
     var body: some View {
-        VStack(spacing: 18) {
-            HStack {
-                Text("MOT D’OR").font(Typo.kicker).tracking(1.4).foregroundStyle(Palette.accent)
-                Spacer()
-                Button { dismiss() } label: { Image(systemName: "xmark").scaledFont(15, .semibold) }
-                    .buttonStyle(PressStyle()).foregroundStyle(Palette.secondary).accessibilityLabel("Fermer")
-            }
-            if let puzzle {
-                Text(puzzle.category.uppercased()).font(Typo.kicker).tracking(1.2).foregroundStyle(Palette.tertiary)
-                Text(spaced(puzzle.consonants)).font(Typo.wordmark(44)).foregroundStyle(Palette.foreground)
-                    .minimumScaleFactor(0.5).lineLimit(1).accessibilityLabel("Consonnes : " + puzzle.consonants)
-                if found {
-                    Text("Bravo, vous avez trouvé le Mot d’or !").font(Typo.serifItalic(24)).foregroundStyle(Palette.accent).multilineTextAlignment(.center)
-                    Text("Votre badge brillera d’une étincelle ✨ toute la semaine prochaine.").scaledFont(15).foregroundStyle(Palette.secondary).multilineTextAlignment(.center)
-                    Button("Fermer") { dismiss() }.buttonStyle(PrimaryPillStyle())
-                } else {
-                    if showHint {
-                        Text(puzzle.hint).scaledFont(15).foregroundStyle(Palette.secondary).multilineTextAlignment(.center)
-                    } else {
-                        Button { Haptics.selection(); showHint = true } label: { Label("Indice", systemImage: "lightbulb") }
-                            .buttonStyle(GlassPillStyle(height: 40)).fixedSize()
-                    }
-                    TextField("Le mot", text: $guess)
-                        .textInputAutocapitalization(.characters).autocorrectionDisabled().submitLabel(.done)
-                        .focused($focused).onSubmit { Task { await submit() } }
-                        .scaledFont(22, .semibold).multilineTextAlignment(.center)
-                        .padding(.vertical, 12).glassPanel(radius: 18, padding: 6)
-                        .accessibilityIdentifier("gold.field")
-                    if let message { Text(message).scaledFont(14).foregroundStyle(Palette.red) }
-                    Button { Task { await submit() } } label: { Text(busy ? "Vérification…" : "Valider") }
-                        .buttonStyle(PrimaryPillStyle()).disabled(busy || WordEngine.normalize(guess).count < 3)
+        ZStack {
+            AmbientBackground(dimmed: !found)
+            VStack(spacing: 0) {
+                HStack {
+                    CircleIconButton(symbol: "xmark", label: "Fermer") { dismiss() }
+                    Spacer()
+                    PictoView(picto: .gift, tint: Palette.foreground, size: 24)
+                        .padding(.horizontal, 14).frame(minHeight: 36).background(Capsule().fill(Palette.accent.opacity(0.14)))
                 }
-            } else if loading {
-                ProgressView().padding(.top, 40)
-            } else {
-                Text("Le Mot d’or n’est pas disponible pour le moment.").scaledFont(15).foregroundStyle(Palette.secondary)
+                .overlay {
+                    VStack(spacing: 1) {
+                        Text("Mot d’or").scaledFont(16, .semibold).foregroundStyle(Palette.accent)
+                        Text("Dimanche · essais illimités").scaledFont(12).foregroundStyle(Palette.tertiary)
+                    }.lineLimit(1).accessibilityElement(children: .combine).accessibilityAddTraits(.isHeader)
+                }
+                .frame(minHeight: 48).padding(.horizontal, 16)
+                if let puzzle {
+                    BoardLetters(text: puzzle.consonants, size: puzzle.consonants.count > 5 ? 64 : 88)
+                        .foregroundStyle(Palette.accent)
+                        .background(RadialGradient(colors: [Palette.accent.opacity(0.25), .clear], center: .center, startRadius: 0, endRadius: 170).padding(-60))
+                        .padding(.top, 40)
+                        .accessibilityLabel("Consonnes : " + WordEngine.spoken(puzzle.consonants))
+                    Rectangle().fill(Palette.tertiary).frame(width: 36, height: 1.5).padding(.top, 22)
+                    if showHint || found {
+                        Text("« \(puzzle.hint) »").font(Typo.serifItalic(20)).multilineTextAlignment(.center)
+                            .padding(.horizontal, 24).padding(.top, 22)
+                    }
+                    Text("Thème : " + puzzle.category).scaledFont(12).foregroundStyle(Palette.tertiary).padding(.top, 10)
+                    if let message { Text(message).scaledFont(12).foregroundStyle(found ? Palette.accent : Palette.secondary).multilineTextAlignment(.center).padding(.top, 6).padding(.horizontal, 24) }
+                    Spacer(minLength: 12)
+                    if found {
+                        Text("Bravo, vous avez trouvé le Mot d’or !").font(Typo.serifItalic(26)).foregroundStyle(Palette.accent).multilineTextAlignment(.center)
+                        Text("Votre badge brillera d’une étincelle ✨ toute la semaine prochaine.").scaledFont(15).foregroundStyle(Palette.secondary)
+                            .multilineTextAlignment(.center).padding(.top, 8).padding(.horizontal, 24)
+                        Spacer(minLength: 12)
+                        Button("Terminer") { dismiss() }.buttonStyle(PrimaryPillStyle()).padding(.horizontal, 24).padding(.bottom, 24)
+                    } else {
+                        answerLine
+                        Button {
+                            Haptics.selection(); withAnimation(CNSNNTheme.ease) { showHint = true }
+                        } label: {
+                            Text(showHint ? "Indice révélé" : "Indice").fontWeight(.bold).scaledFont(13, .medium).foregroundStyle(Palette.foreground)
+                                .padding(.horizontal, 16).frame(minHeight: 36).glassCapsule().hitTarget()
+                        }.buttonStyle(PressStyle()).disabled(showHint).opacity(showHint ? 0.5 : 1).padding(.vertical, 12)
+                        LetterKeyboard(press: { letter in edit { $0.insert(letter) } }, delete: { edit { $0.deleteBackward() } },
+                                       moveCursor: { steps in edit { $0.move(by: steps) } }, submit: { Task { await submit() } })
+                    }
+                } else if loading {
+                    Spacer(); ProgressView().tint(Palette.secondary).controlSize(.large); Spacer()
+                } else {
+                    Spacer()
+                    Text("Le Mot d’or n’est pas disponible pour le moment.").scaledFont(15).foregroundStyle(Palette.secondary).padding(24)
+                    Spacer()
+                }
             }
-            Spacer()
         }
-        .padding(24)
         .task {
             puzzle = try? await state.cloud?.goldPuzzle(sunday: sunday)
             loading = false
-            focused = puzzle != nil
         }
     }
 
-    private func spaced(_ text: String) -> String { text.map(String.init).joined(separator: " ") }
+    private var answerLine: some View {
+        HStack(spacing: 2) {
+            if answer.isEmpty { Text("le Mot d’or").font(Typo.serifItalic(22)).foregroundStyle(Palette.tertiary) }
+            else { AnswerLetters(answer: answer, wrong: message != nil && !busy, cursor: cursor) }
+            if TypedAnswer(text: answer, cursor: cursor).inside == nil { Caret() }
+        }
+        .lineLimit(1).minimumScaleFactor(0.3)
+        .frame(maxWidth: .infinity, minHeight: 56)
+        .overlay(alignment: .bottom) { Rectangle().fill(Palette.tertiary).frame(height: 1) }
+        .padding(.horizontal, 24)
+        .modifier(Shake(animatableData: shakes))
+        .accessibilityElement(children: .ignore).accessibilityLabel("Votre réponse").accessibilityValue(answer.isEmpty ? "vide" : answer)
+    }
+
+    private func edit(_ change: (inout TypedAnswer) -> Void) {
+        guard !busy else { return }
+        var typed = TypedAnswer(text: answer, cursor: cursor)
+        change(&typed)
+        answer = typed.text; cursor = typed.cursor
+        message = nil
+    }
+
     private func submit() async {
-        guard !busy, let cloud = state.cloud, let uid = state.uid else { return }
-        busy = true; message = nil
+        guard !busy, let cloud = state.cloud, let uid = state.uid, WordEngine.normalize(answer).count >= 3 else { return }
+        busy = true
         defer { busy = false }
         do {
-            if try await cloud.guessGold(uid: uid, sunday: sunday, days: days, answer: guess) {
-                Haptics.success(); found = true; focused = false; onFound()
+            if try await cloud.guessGold(uid: uid, sunday: sunday, days: days, answer: answer) {
+                Haptics.success(); found = true; message = nil; onFound()
             } else {
                 Haptics.failure(); message = "Ce n’est pas le mot. Essayez encore !"
+                withAnimation(.linear(duration: 0.4)) { shakes += 1 }
             }
         } catch {
             message = "Pas de connexion. Réessayez dans un instant."

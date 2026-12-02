@@ -1148,7 +1148,8 @@ class CloudRepository(
         fun int(key: String) = (d[key] as? Number)?.toInt() ?: 0
         return LeaderboardEntry(uid, d["username"] as? String ?: "Joueur", int("played"), int("wins"), int("streak"), int("bestStreak"),
             (d["bestTimeMs"] as? Number)?.toInt(), d["lastWinDay"] as? String ?: "", int("month"), int("monthSaved"), int("monthPlayed"),
-            int("week"), int("weekFound"), int("weekTimeMs"), int("weekPlayed"))
+            int("week"), int("weekFound"), int("weekTimeMs"), int("weekPlayed"),
+            (d["freezes"] as? Number)?.toInt(), (d["frozen"] as? List<*>)?.filterIsInstance<String>().orEmpty())
     }
 
     companion object {

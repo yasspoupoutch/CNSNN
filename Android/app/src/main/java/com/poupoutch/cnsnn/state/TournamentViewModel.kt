@@ -43,6 +43,8 @@ class TournamentStore {
     private var runsReadAt = 0L
     /** The last round whose runs can no longer change (its 24 hours were over when they were read). */
     private var settled = 0
+    /** Reads that failed in a row: the screen reads again by itself, quietly (no "Pas de connexion" nor raw text). */
+    private var failures = 0
 
     /** Pictures only: an invented tournament ([TournamentDemo]), never read from or sent to the server. */
     var demo = false; private set
@@ -78,9 +80,18 @@ class TournamentStore {
             nextWeek = next; nextMine = mine; nextCount = count
             if (!currentLoaded) currentMine = playing
             readAt = now
+            failures = 0; message = null
             if (currentMine || currentLoaded) loadBracket(state, force)
         } catch (e: Exception) {
-            message = CloudError.message(e)
+            if (e is kotlinx.coroutines.CancellationException) throw e
+            // A read in the background: try again a little later instead of showing an error.
+            failures++
+            if (failures <= 3) {
+                loading = false
+                kotlinx.coroutines.delay(2_000L * failures)
+                refresh(state, force = true)
+                return
+            }
         } finally { loading = false }
         changed()
     }
@@ -110,7 +121,8 @@ class TournamentStore {
             settled = maxOf(settled, (1..total).lastOrNull { (TournamentRules.roundEndMs(currentWeek, it) ?: Long.MAX_VALUE) <= now } ?: 0)
             changed()
         } catch (e: Exception) {
-            message = CloudError.message(e)
+            if (e is kotlinx.coroutines.CancellationException) throw e
+            // Read again quietly next time (runsReadAt unchanged): no message for a background read.
         }
     }
 

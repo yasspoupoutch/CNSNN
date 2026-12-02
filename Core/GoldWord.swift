@@ -34,21 +34,25 @@ public enum GoldWord {
         /// 1 (Monday) to 7 (Sunday).
         public var weekday: Int
         public var week: [String]
+        /// Days of this week saved by a freeze (shown with a snowflake).
+        public var frozen: Set<String> = []
         public var sunday: String { week.last ?? "" }
         /// Sunday, all 7 played: the word is open.
         public var unlocked: Bool { played == 7 }
         /// Days left to play, today included, to open the word.
         public var left: Int { 7 - played }
     }
-    public static func status(_ progress: Progress, today: String) -> Status {
-        status(played: Set(progress.attempts.filter { $0.mode == .daily && $0.onTime }.compactMap(\.dailyKey)), today: today)
+    public static func status(_ progress: Progress, today: String, frozen: Set<String> = []) -> Status {
+        status(played: Set(progress.attempts.filter { $0.mode == .daily && $0.onTime }.compactMap(\.dailyKey)), today: today, frozen: frozen)
     }
     /// From the days whose Mot du jour was played on its own day.
-    public static func status(played: Set<String>, today: String) -> Status {
+    /// `frozen`: days covered by a freeze, spent or still coverable by a win today (count as played).
+    public static func status(played: Set<String>, today: String, frozen: Set<String> = []) -> Status {
+        let played = played.union(frozen)
         let week = week(of: today)
         let weekday = (week.firstIndex(of: today) ?? 0) + 1
         let missed = week.prefix(weekday - 1).contains { !played.contains($0) }
-        return Status(played: week.filter(played.contains).count, missed: missed, weekday: weekday, week: week)
+        return Status(played: week.filter(played.contains).count, missed: missed, weekday: weekday, week: week, frozen: frozen.intersection(week))
     }
 
     /// The reminders' words (no word, no letter, no hint: only the week).
@@ -62,5 +66,27 @@ public enum GoldWord {
         guard !s.missed, s.weekday >= 2 else { return nil }
         return ("Votre Mot d’or est en jeu", s.weekday == 7 ? "Jouez le mot du jour avant minuit pour débloquer le Mot d’or."
             : "Jour \(s.weekday)/7 : le mot du jour s’arrête à minuit.")
+    }
+}
+
+/// Gels de série (1.6): one more each 7th day of a streak, 2 at most. A win after one or two missed days
+/// spends one per missed day: the streak goes on and those days count as played for the Mot d'or.
+/// Same arithmetic as firestore.rules `freezeUse` / `frozenOk` / `tallies`.
+public enum Freeze {
+    public static let max = 2
+    /// Missed days a win on `day` would cover: 0, 1 or 2.
+    public static func use(have: Int, lastWin: String, day: String) -> Int {
+        guard let d = DailySchedule.dayNumber(forKey: day), let last = DailySchedule.dayNumber(forKey: lastWin) else { return 0 }
+        let gap = d - last - 1
+        return gap >= 1 && gap <= min(have, max) ? gap : 0
+    }
+    /// The days `use` freezes cover before `day`, oldest first.
+    public static func days(_ use: Int, before day: String) -> [String] {
+        guard use > 0, let d = DailySchedule.dayNumber(forKey: day) else { return [] }
+        return (1...use).reversed().map { GoldWord.key(dayNumber: d - $0) }
+    }
+    /// Freezes after a result: earned on each 7th day of the streak, spent on the covered days.
+    public static func after(have: Int, use: Int, laterWin: Bool, streak: Int) -> Int {
+        min(max, have - use + (laterWin && streak % 7 == 0 ? 1 : 0))
     }
 }

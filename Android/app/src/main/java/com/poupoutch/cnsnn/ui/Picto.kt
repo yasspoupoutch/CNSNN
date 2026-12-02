@@ -18,7 +18,7 @@ import androidx.compose.ui.unit.dp
  * They replace the Material icons of the game's own ideas (modes, duel, tournament), so the whole app speaks
  * with one hand. Utility icons (close, back, share) stay standard. Same points as the iOS PictoView.
  */
-enum class Picto { DUEL, TOURNAMENT, RANKING, PLAY, STATS, FRIENDS, PROFILE, SHARE, STREAK, CLASSIC, SPRINT, SURVIVAL, DUO }
+enum class Picto { DUEL, TOURNAMENT, RANKING, PLAY, STATS, FRIENDS, PROFILE, SHARE, STREAK, CLASSIC, SPRINT, SURVIVAL, DUO, GIFT }
 
 enum class PictoRole { TINT, GOLD, FAINT }
 
@@ -124,5 +124,13 @@ val Picto.strokes: List<PictoStroke> get() = when (this) {
         PictoStroke(PictoRole.TINT, false, floatArrayOf(21.5f, 5.5f, 26f, 10f, 21.5f, 14.5f)),
         PictoStroke(PictoRole.GOLD, false, floatArrayOf(27f, 22f, 6f, 22f)),
         PictoStroke(PictoRole.GOLD, false, floatArrayOf(10.5f, 17.5f, 6f, 22f, 10.5f, 26.5f))
+    )
+    // The Mot d'or's gift (notes/mot-dor/emplacement-C-cadeau.png): the box, its gold ribbon and bow.
+    Picto.GIFT -> listOf(
+        PictoStroke(PictoRole.TINT, true, floatArrayOf(6f, 14f, 26f, 14f, 26f, 27f, 6f, 27f)),
+        PictoStroke(PictoRole.TINT, true, floatArrayOf(4.5f, 9.5f, 27.5f, 9.5f, 27.5f, 14f, 4.5f, 14f)),
+        PictoStroke(PictoRole.GOLD, false, floatArrayOf(16f, 9.5f, 16f, 27f)),
+        PictoStroke(PictoRole.GOLD, false, floatArrayOf(16f, 9.5f, 13.5f, 6.5f, 11.5f, 5f, 9.8f, 5.6f, 9.6f, 7.4f, 11.5f, 8.8f, 16f, 9.5f)),
+        PictoStroke(PictoRole.GOLD, false, floatArrayOf(16f, 9.5f, 18.5f, 6.5f, 20.5f, 5f, 22.2f, 5.6f, 22.4f, 7.4f, 20.5f, 8.8f, 16f, 9.5f)),
     )
 }
