@@ -16,6 +16,11 @@ on:
         required: false
         type: boolean
         default: false
+      publier:
+        description: Mettre en vente la version validée par Apple (en attente de publication)
+        required: false
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -41,6 +46,7 @@ jobs:
           ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
           APPLY_INPUT: ${{ inputs.apply }}
           SUBMIT_INPUT: ${{ inputs.submit }}
+          PUBLISH_INPUT: ${{ inputs.publier }}
         run: |
           set -euo pipefail
           python3 -m pip install --quiet --break-system-packages cryptography 2>/dev/null || python3 -m pip install --quiet cryptography
@@ -50,5 +56,6 @@ jobs:
           flag=''
           if [ "$APPLY_INPUT" = 'true' ]; then flag='--apply'; fi
           if [ "$SUBMIT_INPUT" = 'true' ]; then flag='--submit'; fi
+          if [ "$PUBLISH_INPUT" = 'true' ]; then flag='--publish'; fi
           python3 Scripts/asc_release.py "$ASC_KEY_ID" "$ASC_ISSUER_ID" "$key" com.poupoutch.cnsnn $flag \
             | tee -a "$GITHUB_STEP_SUMMARY"

@@ -2,8 +2,10 @@
 """Shows, then optionally sets, what the version being prepared still needs before review:
 build, age rating and price. Submits to Apple review only with --submit (Yasin asked for it).
 
-Usage: asc_release.py KEY_ID ISSUER_ID KEY_PATH BUNDLE_ID [--apply] [--submit]
-Without --apply it only reads and prints the current state. --submit implies --apply.
+Usage: asc_release.py KEY_ID ISSUER_ID KEY_PATH BUNDLE_ID [--apply] [--submit] [--publish]
+Without --apply it only reads and prints the current state. --submit implies --apply. --apply also sets the
+version to go on sale automatically once Apple approves it. --publish puts on sale a version that Apple approved
+and that waits for a manual release (PENDING_DEVELOPER_RELEASE), then stops.
 """
 import base64, json, sys, time, urllib.error, urllib.parse, urllib.request
 from cryptography.hazmat.primitives import hashes, serialization
@@ -11,6 +13,7 @@ from cryptography.hazmat.primitives.asymmetric import ec
 from cryptography.hazmat.primitives.asymmetric.utils import decode_dss_signature
 
 key_id, issuer, key_path, bundle = sys.argv[1:5]
+PUBLISH = '--publish' in sys.argv[5:]
 SUBMIT = '--submit' in sys.argv[5:]
 APPLY = SUBMIT or '--apply' in sys.argv[5:]
 API = 'https://api.appstoreconnect.apple.com'
@@ -66,11 +69,31 @@ def state(item):
 
 app = call('GET', f'/v1/apps?filter[bundleId]={bundle}')['data'][0]
 versions = call('GET', f"/v1/apps/{app['id']}/appStoreVersions?filter[platform]=IOS&limit=20")['data']
-version = next(v for v in versions if state(v) in EDITABLE)
+print('Versions : ' + ', '.join(f"{v['attributes']['versionString']} {state(v)}" for v in versions[:4]))
+if PUBLISH:
+    # Approved by Apple, waiting for "Publier cette version": put it on sale now.
+    waiting = next((v for v in versions if state(v) == 'PENDING_DEVELOPER_RELEASE'), None)
+    if waiting is None:
+        print('Aucune version validée en attente de publication : rien à publier.')
+        sys.exit(0)
+    if call('POST', '/v1/appStoreVersionReleaseRequests', {'data': {
+            'type': 'appStoreVersionReleaseRequests', 'relationships': {
+                'appStoreVersion': {'data': {'type': 'appStoreVersions', 'id': waiting['id']}}}}}) is None:
+        sys.exit('::error::Apple a refusé la publication (voir l’avertissement ci-dessus).')
+    print(f"Version {waiting['attributes']['versionString']} publiée sur l’App Store.")
+    sys.exit(0)
+version = next((v for v in versions if state(v) in EDITABLE), None)
+if version is None:
+    print('Aucune version en préparation : rien à régler.')
+    sys.exit(0)
 infos = call('GET', f"/v1/apps/{app['id']}/appInfos")['data']
 info = next((i for i in infos if state(i) in EDITABLE), infos[0])
 print(f"Mode : {'application des réglages' if APPLY else 'lecture seule'}")
 print(f"Version {version['attributes']['versionString']} ({state(version)})")
+print(f"Publication : {version['attributes'].get('releaseType')}")
+if APPLY and version['attributes'].get('releaseType') != 'AFTER_APPROVAL' and call('PATCH', f"/v1/appStoreVersions/{version['id']}", {'data': {
+        'type': 'appStoreVersions', 'id': version['id'], 'attributes': {'releaseType': 'AFTER_APPROVAL'}}}) is not None:
+    print('Publication automatique dès la validation d’Apple.')
 
 # Build.
 current = (call('GET', f"/v1/appStoreVersions/{version['id']}/build") or {}).get('data')
