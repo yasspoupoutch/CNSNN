@@ -138,12 +138,15 @@ struct DuelTournamentCards: View {
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var pulse = false
+    /// The card's last line ("week|1|line"), shown at launch until the tournament is read (TournamentStore.ready).
+    @AppStorage("tournament.cardLine") private var savedLine = ""
     var duel: () -> Void
     var tournament: () -> Void
 
     var body: some View {
         let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 12)) : AnyLayout(HStackLayout(spacing: 12))
-        let status = tournamentStatus
+        let live = tournamentStatus
+        let status = state.tournament.ready || state.uid == nil ? live : saved ?? ("Tournoi de la semaine", false)
         let crown = state.champions?.tournamentCrown(nowMs: state.tournament.nowMs)
         let mine = crown != nil && crown?.uid == (state.uid ?? state.tournament.demoUID)
         layout {
@@ -151,6 +154,15 @@ struct DuelTournamentCards: View {
             card(picto: .tournament, tint: Palette.foreground, title: "Tournoi", line: status.line, id: "tournamentCard", toPlay: status.toPlay,
                  crowned: mine, footer: crown.map(\.name), footerMine: mine, action: tournament)
         }.fixedSize(horizontal: false, vertical: true)
+        .onChange(of: state.tournament.ready ? "\(live.toPlay)\(live.line)" : "") { _, key in
+            if !key.isEmpty { savedLine = "\(TournamentRules.currentWeek(nowMs: state.tournament.nowMs))|\(live.toPlay ? 1 : 0)|\(live.line)" }
+        }
+    }
+    /// The saved line, only for the week under way.
+    private var saved: (line: String, toPlay: Bool)? {
+        let parts = savedLine.split(separator: "|", maxSplits: 2).map(String.init)
+        guard parts.count == 3, parts[0] == TournamentRules.currentWeek(nowMs: state.tournament.nowMs) else { return nil }
+        return (parts[2], parts[1] == "1")
     }
 
     private func championLine(_ name: String) -> AttributedString {

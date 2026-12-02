@@ -424,7 +424,12 @@ private fun DuelChoice(icon: ImageVector, title: String, line: String, modifier:
 @Composable
 fun DuelTournamentCards(state: AppViewModel, duel: () -> Unit, tournament: () -> Unit) {
     val store = state.tournament
-    val (tournamentLine, toPlay) = tournamentStatus(state)
+    val live = tournamentStatus(state)
+    val week = TournamentRules.currentWeek(store.nowMs)
+    // Until the tournament is read, the line it showed last time (same week), so it does not change three times at launch.
+    val saved = state.local.tournamentCardLine.split("|", limit = 3).takeIf { it.size == 3 && it[0] == week }?.let { it[2] to (it[1] == "1") }
+    val (tournamentLine, toPlay) = if (store.ready || state.uid == null) live else saved ?: ("Tournoi de la semaine" to false)
+    LaunchedEffect(store.ready, live) { if (store.ready) state.local.tournamentCardLine = "$week|${if (live.second) 1 else 0}|${live.first}" }
     val crown = state.champions?.tournamentCrown(store.nowMs)
     val me = state.uid
     val crowned = crown != null && crown.first == me
