@@ -85,7 +85,7 @@ if version is None:
     print(f'Version {wanted} créée.')
 print(f"Version {version['attributes']['versionString']} ({state(version)})")
 call('PATCH', f"/v1/appStoreVersions/{version['id']}", {'data': {
-    'type': 'appStoreVersions', 'id': version['id'], 'attributes': {'copyright': listing['copyright']}}})
+    'type': 'appStoreVersions', 'id': version['id'], 'attributes': {'copyright': listing['copyright'], 'releaseType': 'AFTER_APPROVAL'}}})
 
 # App-level texts (name, subtitle, privacy policy) and the category, on the editable app info.
 infos = call('GET', f"/v1/apps/{app['id']}/appInfos")['data']
