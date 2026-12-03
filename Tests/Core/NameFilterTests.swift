@@ -2,12 +2,12 @@ import XCTest
 @testable import CNSNNCore
 final class NameFilterTests: XCTestCase {
     func testOffensivePseudosAreRefused() {
-        for name in ["Connard", "gros c0nnard", "P.U.T.A.I.N", "Bâtard 93", "FDP", "pute", "Nazi", "S4lope"] {
+        for name in ["Connard", "gros c0nnard", "P.U.T.A.I.N", "Bâtard 93", "FDP", "pute", "Nazi", "S4lope", "ta gueule", "TA GUEULE", "t@ gueul3", "Ta mère", "Débile", "tg"] {
             XCTAssertFalse(NameFilter.isAllowed(name), name)
         }
     }
     func testOrdinaryPseudosStay() {
-        for name in ["Monique", "Computer", "Nazim", "Constance", "Pedro", "Yasin", "Poupoutch", "Violette", "Montenegro", "Alexandre"] {
+        for name in ["Monique", "Computer", "Nazim", "Constance", "Pedro", "Yasin", "Poupoutch", "Violette", "Montenegro", "Alexandre", "Gueuleton", "Culture", "Tamara", "Raton laveur", "Constantin"] {
             XCTAssertTrue(NameFilter.isAllowed(name), name)
         }
     }

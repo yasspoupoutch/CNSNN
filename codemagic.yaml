@@ -169,3 +169,49 @@ workflows:
           set -euo pipefail
           if [ -z "${FIREBASE_SERVICE_ACCOUNT:-}" ]; then echo 'Le groupe de variables "firebase" (FIREBASE_SERVICE_ACCOUNT) est absent.'; exit 1; fi
           node Firebase/tools/champions.mjs
+
+  # Offensive pseudos already taken (Firebase/tools/pseudos.mjs). Started by hand in Codemagic (Start new
+  # build, this branch). "liste" only reads and prints the pseudos to look at; "renommer" renames to
+  # "PseudoAChanger…" the players named in Firebase/tools/pseudos-a-renommer.txt (chosen by Yasin).
+  # Reads the key from the variable group "firebase" (FIREBASE_SERVICE_ACCOUNT, JSON or base64). ~2 min.
+  pseudos-liste:
+    name: Pseudos - liste à vérifier
+    <<: *mac
+    max_build_duration: 10
+    environment:
+      # Without an explicit Xcode, free-plan builds stayed "waiting" for a machine.
+      xcode: latest
+      groups:
+        - firebase
+      node: 22
+    scripts:
+      - &pseudos_key
+        name: Préparer la clé Firebase
+        script: |
+          set -euo pipefail
+          mkdir -p "$HOME/cnsnn-tmp" && chmod 700 "$HOME/cnsnn-tmp"
+          case "$FIREBASE_SERVICE_ACCOUNT" in "{"*) printf '%s' "$FIREBASE_SERVICE_ACCOUNT" ;; *) printf '%s' "$FIREBASE_SERVICE_ACCOUNT" | base64 --decode ;; esac > "$HOME/cnsnn-tmp/sa.json"
+          node -e "const k=require(process.argv[1]);if(k.project_id!=='cnsnn-9ctosy'){console.error('Clé pour un autre projet');process.exit(1)}" "$HOME/cnsnn-tmp/sa.json"
+          cd Firebase && (npm ci --no-audit --no-fund || npm install --no-audit --no-fund) > /dev/null
+      - name: Pseudos à vérifier
+        script: |
+          set -euo pipefail
+          trap 'rm -rf "$HOME/cnsnn-tmp"' EXIT
+          cd Firebase && GOOGLE_APPLICATION_CREDENTIALS="$HOME/cnsnn-tmp/sa.json" node tools/pseudos.mjs liste
+
+  pseudos-renommer:
+    name: Pseudos - renommer ceux choisis
+    <<: *mac
+    max_build_duration: 10
+    environment:
+      xcode: latest
+      groups:
+        - firebase
+      node: 22
+    scripts:
+      - *pseudos_key
+      - name: Renommer en PseudoAChanger
+        script: |
+          set -euo pipefail
+          trap 'rm -rf "$HOME/cnsnn-tmp"' EXIT
+          cd Firebase && GOOGLE_APPLICATION_CREDENTIALS="$HOME/cnsnn-tmp/sa.json" node tools/pseudos.mjs renommer tools/pseudos-a-renommer.txt

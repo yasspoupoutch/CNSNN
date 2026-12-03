@@ -7,9 +7,14 @@ public enum NameFilter {
     static let anywhere = ["putain", "salope", "salaud", "encul", "niquer", "niquetamere", "niktamer", "connard", "connasse", "conasse",
                            "batard", "merde", "couille", "pedophile", "pedo", "hitler", "negre", "bougnoul", "youpin", "bicot",
                            "tapette", "tafiole", "gouine", "porno", "sexe", "fuck", "shit", "bitch", "cunt", "nigg", "whore", "slut",
-                           "enfoir", "filsdepute", "fdp", "daech"]
+                           "enfoir", "filsdepute", "fdp", "daech",
+                           "tagueule", "tamere", "niquetoi", "niktoi", "petasse", "pouffiasse", "poufiasse", "trouduc", "branleu",
+                           "branlette", "suceuse", "suceur", "tarlouze", "fiotte", "teub", "nichon", "chinetoque", "chintok", "bamboula",
+                           "siegheil", "asshole", "bastard", "killyourself", "violeur", "abruti", "debile", "imbecile", "cretin", "salopard"]
     /// Refused only as the whole pseudo: too common inside ordinary names (Computer, Monique, Nazim).
-    static let whole = ["pute", "lapute", "con", "lecon", "nazi", "bite", "pd", "ntm", "nique", "pede", "viol", "suce", "sucemoi"]
+    static let whole = ["pute", "lapute", "con", "lecon", "nazi", "bite", "pd", "ntm", "nique", "pede", "viol", "suce", "sucemoi",
+                         "gueule", "conne", "cons", "mongol", "attarde", "retard", "cul", "chatte", "zob", "dick", "kys", "kkk", "raton",
+                         "tg", "ftg", "nik", "idiot"]
 
     /// The pseudo a new player gets at first launch, until they choose one in Profil ("Joueur4821").
     public static func automatic() -> String { "Joueur\(Int.random(in: 1000...99999))" }
