@@ -141,6 +141,20 @@ workflows:
     name: Lecture - Sprint + pseudos à vérifier
     <<: *mac
     max_build_duration: 10
+    # Started without anyone opening Codemagic: a push to this branch that changes Run/sprint.txt.
+    # The result is pushed back to this branch as Run/sprint-resultat.txt (read-only on Firebase).
+    triggering:
+      events:
+        - push
+      branch_patterns:
+        - pattern: 'claude/project-thread-m2259s'
+          include: true
+          source: true
+      cancel_previous_builds: true
+    when:
+      changeset:
+        includes:
+          - 'Run/sprint.txt'
     environment:
       xcode: latest
       groups:
@@ -148,13 +162,21 @@ workflows:
       node: 22
     scripts:
       - *pseudos_key
-      - name: Classement des parties de Sprint
+      - name: Classement des parties de Sprint et pseudos à vérifier
         script: |
-          set -euo pipefail
-          cd Firebase && GOOGLE_APPLICATION_CREDENTIALS="$HOME/cnsnn-tmp/sa.json" node tools/sprint-games.mjs 30
-      # Same build also lists the pseudos to look at (one Codemagic build at a time on the free plan).
-      - name: Pseudos à vérifier
-        script: |
-          set -euo pipefail
+          set -uo pipefail
           trap 'rm -rf "$HOME/cnsnn-tmp"' EXIT
-          cd Firebase && GOOGLE_APPLICATION_CREDENTIALS="$HOME/cnsnn-tmp/sa.json" node tools/pseudos.mjs liste
+          OUT="$CM_BUILD_DIR/Run/sprint-resultat.txt"
+          { echo "Lecture du $(TZ=Europe/Paris date '+%d/%m/%Y %H:%M') (heure de Paris)"
+            (cd Firebase && GOOGLE_APPLICATION_CREDENTIALS="$HOME/cnsnn-tmp/sa.json" node tools/sprint-games.mjs 30) 2>&1
+            echo; echo "=== Pseudos à vérifier ==="
+            (cd Firebase && GOOGLE_APPLICATION_CREDENTIALS="$HOME/cnsnn-tmp/sa.json" node tools/pseudos.mjs liste) 2>&1
+          } | tee "$OUT"
+      - name: Renvoyer le résultat sur la branche
+        script: |
+          set -uo pipefail
+          cd "$CM_BUILD_DIR"
+          git config user.name "Codemagic CNSNN"; git config user.email "noreply@codemagic.io"
+          git add Run/sprint-resultat.txt && git commit -q -m "Résultat de la lecture Sprint [skip ci]" \
+            && git push origin HEAD:refs/heads/claude/project-thread-m2259s \
+            || echo "Envoi sur GitHub impossible : le résultat est seulement dans ce journal."
