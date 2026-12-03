@@ -6,6 +6,6 @@
   "contactWebsite": "https://cnsnn-9ctosy.web.app",
   "releaseName": "1.0",
   "releaseNotes": "Première version de CNSNN sur Android.",
-  "productionName": "1.6",
-  "productionNotes": "Nouveau : le Mot d'or. Jouez les 7 mots du jour de la semaine pour débloquer un mot très difficile le dimanche et gagner des badges. Et des gels pour protéger votre série.\nCorrections et améliorations."
+  "productionName": "1.6.1",
+  "productionNotes": "Nouveau : le Mot d'or. Jouez les 7 mots du jour de la semaine pour débloquer un mot très difficile le dimanche et gagner des badges. Et des gels pour protéger votre série.\n1.6.1 : corrige le plantage à l'ouverture."
 }
