@@ -57,6 +57,8 @@ async function main() {
     const matches = users.filter((u) => u.uid.startsWith(id));
     if (matches.length !== 1) { console.log(`${id} : ${matches.length ? 'plusieurs joueurs, donne plus de caractères' : 'aucun joueur'} -> ignoré`); continue; }
     const { uid, name: old } = matches[0];
+    // Safe to run again: a player already renamed, or who chose an accepted pseudo since, is left alone.
+    if (isAllowed(old)) { console.log(`${uid.slice(0, 6)} : « ${old} » est accepté -> laissé tel quel`); continue; }
     let name;
     do name = replacementName(); while (taken.has(name.toLowerCase()) || (await db.doc(`usernames/${name.toLowerCase()}`).get()).exists);
     taken.add(name.toLowerCase());
