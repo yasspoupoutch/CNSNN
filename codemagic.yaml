@@ -132,7 +132,7 @@ workflows:
           if ! "$ANDROID_SDK_ROOT/emulator/emulator" -list-avds | grep -qx emulator; then
             # "yes" ends on SIGPIPE (141) once sdkmanager stops reading: not a failure (pipefail would stop the build).
             { yes || true; } | "$ANDROID_SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" "system-images;android-33;google_apis;arm64-v8a" > /dev/null
-            echo no | "$ANDROID_SDK_ROOT/cmdline-tools/latest/bin/avdmanager" create avd -n emulator -k "system-images;android-33;google_apis;arm64-v8a" -d pixel_2
+            echo no | "$ANDROID_SDK_ROOT/cmdline-tools/latest/bin/avdmanager" create avd --force -n emulator -k "system-images;android-33;google_apis;arm64-v8a" -d pixel_2
           fi
           nohup "$ANDROID_SDK_ROOT/emulator/emulator" -avd emulator -no-snapshot -no-window -noaudio -no-boot-anim > "$CM_BUILD_DIR/avd.log" 2>&1 &
           adb wait-for-device
@@ -279,7 +279,7 @@ workflows:
           if ! "$ANDROID_SDK_ROOT/emulator/emulator" -list-avds | grep -qx emulator; then
             # "yes" ends on SIGPIPE (141) once sdkmanager stops reading: not a failure (pipefail would stop the build).
             { yes || true; } | "$ANDROID_SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" "system-images;android-33;google_apis;arm64-v8a" > /dev/null
-            echo no | "$ANDROID_SDK_ROOT/cmdline-tools/latest/bin/avdmanager" create avd -n emulator -k "system-images;android-33;google_apis;arm64-v8a" -d pixel_2
+            echo no | "$ANDROID_SDK_ROOT/cmdline-tools/latest/bin/avdmanager" create avd --force -n emulator -k "system-images;android-33;google_apis;arm64-v8a" -d pixel_2
           fi
           nohup "$ANDROID_SDK_ROOT/emulator/emulator" -avd emulator -no-snapshot -no-window -noaudio -no-boot-anim > "$CM_BUILD_DIR/avd.log" 2>&1 &
           adb wait-for-device
