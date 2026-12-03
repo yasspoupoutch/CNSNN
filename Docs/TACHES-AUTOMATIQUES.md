@@ -10,3 +10,4 @@ Les tâches programmées de GitHub Actions ne tournent plus quand les minutes gr
 | new-pseudos.yml | chaque matin | déjà désactivé | aucun |
 
 Le tournoi du lundi, le mot du jour et les rappels de notifications ne dépendent d'aucun workflow GitHub.
+- Le workflow Codemagic précise `xcode: latest` : sans version Xcode, un build reste en attente sur le compte gratuit.
