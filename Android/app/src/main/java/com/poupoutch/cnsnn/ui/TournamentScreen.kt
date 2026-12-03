@@ -237,7 +237,53 @@ private fun Bracket(store: TournamentStore, uid: String?) {
         return
     }
     Text("Résultats au fil de la journée : les temps s’affichent quand le match est fini.", fontSize = 12.sp, color = Palette.tertiary)
-    TournamentTree(store, bracket, uid)
+    TournamentRounds(store, bracket, uid)
+}
+
+/**
+ * 1.7: one tab per round (Tour 1 … Finale), opening on the round being played; under it, that round's matches
+ * one under the other, mine first, readable without scrolling sideways (Yasin found the whole tree unreadable:
+ * it opened off to the side and looked empty). Same as the iPhone's TournamentTree.rounds.
+ */
+@Composable
+private fun TournamentRounds(store: TournamentStore, bracket: TournamentBracket, me: String?) {
+    val total = bracket.rounds.size
+    if (total == 0) return
+    val haptics = rememberHaptics()
+    val current = remember(bracket, me) {
+        val mine = me?.let { uid -> bracket.rounds.indexOfLast { round -> round.any { it.has(uid) } } } ?: -1
+        val open = bracket.rounds.indexOfFirst { round -> round.any { !it.decided } }
+        when { mine >= 0 -> mine + 1; open >= 0 -> open + 1; else -> total }
+    }
+    var chosen by remember { mutableStateOf<Int?>(null) }
+    val round = (chosen ?: current).coerceIn(1, total)
+    val matches = bracket.rounds[round - 1]
+    val order = matches.indices.sortedWith(compareBy({ if (me != null && matches[it].has(me)) 0 else 1 }, { it }))
+    val scroll = rememberScrollState()
+    Column(Modifier.fillMaxWidth().testTag("tournamentTree"), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(Modifier.fillMaxWidth().bleed(20.dp).horizontalScroll(scroll).padding(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            for (r in 1..total) {
+                val on = r == round
+                Text(Tree.shortName(r, total), fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1,
+                    color = if (on) Color.White else if (r < current) Palette.mint else Palette.tertiary,
+                    modifier = Modifier.clip(RoundedCornerShape(50)).background(if (on) Duel.color else Color.White.copy(alpha = 0.06f))
+                        .border(1.dp, if (on) Duel.text.copy(alpha = 0.8f) else Color.White.copy(alpha = 0.08f), RoundedCornerShape(50))
+                        .clickable(role = Role.Tab) { chosen = r; haptics.selection() }
+                        .heightIn(min = 36.dp).padding(horizontal = 14.dp, vertical = 9.dp))
+            }
+        }
+        if (round == total) {
+            val champion = bracket.champion
+            Column(Modifier.fillMaxWidth().semantics(mergeDescendants = true) { contentDescription = champion?.let { "Champion : ${it.name}" } ?: "Le vainqueur n’est pas encore connu" },
+                horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Icon(if (champion == null) Icons.Filled.EmojiEvents else CrownIcon, null, Modifier.size(32.dp), tint = Palette.accent)
+                Text(champion?.name ?: "Vainqueur ?", fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    color = if (champion == null) Palette.tertiary else Palette.accent)
+            }
+        }
+        Kicker(TournamentFormat.roundName(round, total), Duel.text)
+        for (index in order) TreeCard(store, matches[index], round, round == total, me, Modifier.fillMaxWidth())
+    }
 }
 
 /** Sizes of the bracket drawn like a football one (same as the iPhone's TournamentTree). */

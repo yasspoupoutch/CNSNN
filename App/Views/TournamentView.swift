@@ -171,7 +171,6 @@ struct TournamentView: View {
                 Text("Résultats au fil de la journée : les temps s’affichent quand le match est fini.")
                     .scaledFont(12).foregroundStyle(Palette.tertiary).fixedSize(horizontal: false, vertical: true)
                 TournamentTree(bracket: bracket, store: store, me: state.uid ?? store.demoUID)
-                    .padding(.horizontal, -20)
             }
         } else if store.loading {
             ProgressView().tint(Palette.secondary).frame(maxWidth: .infinity)
@@ -201,7 +200,62 @@ struct TournamentTree: View {
     static func height(_ slots: Int) -> CGFloat { pad * 2 + CGFloat(slots) * slotHeight }
     static func x(_ column: Int) -> CGFloat { margin + CGFloat(column) * (cardWidth + columnGap) }
 
-    var body: some View {
+    /// 1.7: the round tabs (Yasin found the whole tree unreadable: it opened off to the side and looked empty).
+    @State private var chosen: Int?
+
+    var body: some View { rounds }
+
+    /// The round being played: my latest match's, otherwise the first one not over, otherwise the final.
+    private var current: Int {
+        let total = bracket.rounds.count
+        if let me, let mine = bracket.rounds.indices.last(where: { bracket.rounds[$0].contains { $0.has(me) } }) { return mine + 1 }
+        if let open = bracket.rounds.firstIndex(where: { $0.contains { !$0.decided } }) { return open + 1 }
+        return max(1, total)
+    }
+
+    /// One tab per round (Tour 1 … Finale), opening on the round being played; under it, that round's
+    /// matches one under the other, mine first, readable without scrolling sideways.
+    private var rounds: some View {
+        let total = bracket.rounds.count
+        let round = min(max(1, chosen ?? current), max(1, total))
+        let matches = total == 0 ? [] : bracket.rounds[round - 1]
+        let order = matches.indices.sorted { a, b in
+            let ma = me.map(matches[a].has) ?? false, mb = me.map(matches[b].has) ?? false
+            return ma != mb ? ma : a < b
+        }
+        return VStack(alignment: .leading, spacing: 10) {
+            ScrollViewReader { proxy in
+                ScrollView(.horizontal) {
+                    HStack(spacing: 6) {
+                        ForEach(1...max(1, total), id: \.self) { r in
+                            let on = r == round
+                            Button { chosen = r; Haptics.selection() } label: {
+                                Text(Self.shortName(r, of: total)).scaledFont(13, .bold).lineLimit(1)
+                                    .foregroundStyle(on ? Color.white : r < current ? Palette.mint : Palette.tertiary)
+                                    .padding(.horizontal, 14).frame(minHeight: 36)
+                                    .background(Capsule().fill(on ? Palette.duel : Color.white.opacity(0.06)))
+                                    .overlay(Capsule().strokeBorder(on ? Palette.duelText.opacity(0.8) : Color.white.opacity(0.08), lineWidth: 1))
+                            }
+                            .buttonStyle(PressStyle(scale: 0.96)).id(r)
+                            .accessibilityAddTraits(on ? .isSelected : [])
+                        }
+                    }.padding(.horizontal, 20)
+                }
+                .scrollIndicators(.hidden)
+                .onAppear { DispatchQueue.main.async { proxy.scrollTo(round, anchor: .center) } }
+            }
+            .padding(.horizontal, -20)
+            if round == total { trophy(bracket.champion).frame(maxWidth: .infinity).padding(.vertical, 6) }
+            SectionKicker(text: TournamentFormat.roundName(round, of: total), color: Palette.duelText)
+            ForEach(order, id: \.self) { index in
+                card(matches[index], round: round, final: round == total)
+                    .frame(maxWidth: .infinity)
+            }
+        }
+        .accessibilityIdentifier("tournamentTree")
+    }
+
+    @ViewBuilder private var tree: some View {
         let layout = TournamentLayout(bracket, height: { Double(Self.height($0)) }, gap: Double(Self.gap))
         let total = bracket.rounds.count
         let width = Self.x(layout.columns) - Self.columnGap + Self.margin
