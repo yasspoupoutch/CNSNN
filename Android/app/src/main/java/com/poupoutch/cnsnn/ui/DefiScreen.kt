@@ -133,9 +133,12 @@ enum class Holiday(val key: String, val title: String, val warm: Color, val cool
         Spot.PARTICLE to R.drawable.noel_particule, Spot.TAB to R.drawable.noel_onglet, Spot.GIFT to R.drawable.noel_cadeau)),
     NOUVEL_AN("nouvelan", "Nouvel An", Color(0xFF9E751F), Color(0xFF33389E), mapOf(
         Spot.EDGE to R.drawable.nouvelan_bord, Spot.CORNER to R.drawable.nouvelan_coin, Spot.CORNER2 to R.drawable.nouvelan_coin2,
-        Spot.SCENE to R.drawable.nouvelan_scene, Spot.BRANCH to R.drawable.nouvelan_branche, Spot.HANGING to R.drawable.nouvelan_suspendu,
+        Spot.SCENE to R.drawable.nouvelan_scene, Spot.BRANCH to R.drawable.nouvelan_branche,
         Spot.PARTICLE to R.drawable.nouvelan_particule, Spot.TAB to R.drawable.nouvelan_onglet, Spot.GIFT to R.drawable.nouvelan_cadeau, Spot.YEAR to R.drawable.nouvelan_annee)),
-    EPIPHANIE("epiphanie", "Épiphanie", Color(0xFFA8701A), Color(0xFF6B338F), emptyMap());
+    EPIPHANIE("epiphanie", "Épiphanie", Color(0xFFA8701A), Color(0xFF6B338F), mapOf(
+        Spot.EDGE to R.drawable.epiphanie_bord, Spot.CORNER to R.drawable.epiphanie_coin, Spot.CORNER2 to R.drawable.epiphanie_coin2,
+        Spot.SCENE to R.drawable.epiphanie_scene, Spot.BRANCH to R.drawable.epiphanie_branche, Spot.HANGING to R.drawable.epiphanie_suspendu,
+        Spot.PARTICLE to R.drawable.epiphanie_particule, Spot.TAB to R.drawable.epiphanie_onglet, Spot.GIFT to R.drawable.epiphanie_cadeau));
 
     /** Edge: along a card's top (snow). Corner, corner 2: over the main card's top corners (hat, holly). Scene: its
      *  bottom right (village). Branch, hanging, particle: the top of the home page. Tab: the Défi tab. Gift: Sprint. */
@@ -215,7 +218,7 @@ fun DefiScreen(state: AppViewModel, playDaily: () -> Unit, play: (DefiKind) -> U
     Box(Modifier.fillMaxSize()) {
         if (holiday == Holiday.NOEL) SnowFall(Modifier.fillMaxWidth().height(420.dp))
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).statusBarsPadding().padding(horizontal = 20.dp)
-            .holidayPicture(holiday, Holiday.Spot.YEAR, 110.dp, Alignment.TopCenter, x = 30.dp, y = (-36).dp),
+            .holidayPicture(holiday, Holiday.Spot.YEAR, 250.dp, Alignment.TopCenter, x = 50.dp, y = (-58).dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)) {
             // Header: the date, the title, the streak.
             Row(Modifier.padding(top = 14.dp), verticalAlignment = Alignment.Top) {

@@ -105,7 +105,7 @@ struct DefiView: View {
                 ForEach(order, id: \.self) { step in card(step) }
                 reward
             }.padding(.horizontal, 20).padding(.top, 8)
-            .background(alignment: .top) { if let holiday { HolidayPicture(holiday: holiday, spot: .year, width: 110).offset(x: 30, y: -44) } }
+            .background(alignment: .top) { if let holiday { HolidayPicture(holiday: holiday, spot: .year, width: 250).offset(x: 50, y: -64) } }
         }
         .tabBarInset().scrollIndicators(.hidden)
         .background(alignment: .top) { if holiday == .noel { SnowFall().frame(height: 420).allowsHitTesting(false) } }

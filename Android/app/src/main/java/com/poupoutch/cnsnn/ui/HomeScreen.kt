@@ -142,7 +142,7 @@ fun HomeScreen(state: AppViewModel, play: (GameMode, Category?, Difficulty?) -> 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).statusBarsPadding().padding(horizontal = 20.dp)
         .holidayPicture(holiday, Holiday.Spot.BRANCH, 150.dp, Alignment.TopStart, x = (-38).dp, y = (-34).dp)
         .holidayPicture(holiday, Holiday.Spot.HANGING, 40.dp, Alignment.TopEnd, x = (-4).dp, y = (-40).dp)
-        .holidayPicture(holiday, Holiday.Spot.YEAR, 110.dp, Alignment.TopCenter, x = 20.dp, y = (-36).dp)
+        .holidayPicture(holiday, Holiday.Spot.YEAR, 250.dp, Alignment.TopCenter, x = 50.dp, y = (-58).dp)
         .holidayPicture(holiday, Holiday.Spot.PARTICLE, 24.dp, Alignment.TopCenter, x = 10.dp, y = (-18).dp, alpha = 0.7f)
         .holidayPicture(holiday, Holiday.Spot.PARTICLE, 18.dp, Alignment.TopCenter, x = 70.dp, y = 10.dp, alpha = 0.55f),
         verticalArrangement = Arrangement.spacedBy(12.dp)) {
