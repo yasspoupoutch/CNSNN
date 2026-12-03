@@ -106,7 +106,11 @@ workflows:
           set -euo pipefail
           mkdir -p "$HOME/cnsnn-tmp" && chmod 700 "$HOME/cnsnn-tmp"
           trap 'rm -rf "$HOME/cnsnn-tmp"' EXIT
-          printf '%s' "$FIREBASE_SERVICE_ACCOUNT" > "$HOME/cnsnn-tmp/sa.json"
+          # Pasted JSON, or the .json file uploaded in Codemagic (then stored base64 encoded).
+          case "$FIREBASE_SERVICE_ACCOUNT" in
+            "{"*) printf '%s' "$FIREBASE_SERVICE_ACCOUNT" > "$HOME/cnsnn-tmp/sa.json" ;;
+            *) printf '%s' "$FIREBASE_SERVICE_ACCOUNT" | base64 --decode > "$HOME/cnsnn-tmp/sa.json" ;;
+          esac
           export GOOGLE_APPLICATION_CREDENTIALS="$HOME/cnsnn-tmp/sa.json"
           node -e "const k=require(process.argv[1]);if(k.project_id!=='cnsnn-9ctosy'){console.error('Clé pour un autre projet');process.exit(1)}" "$GOOGLE_APPLICATION_CREDENTIALS"
           cd Firebase && (npm ci || npm install --no-audit --no-fund) && node tools/daily.mjs replace
