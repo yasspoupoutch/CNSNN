@@ -38,6 +38,8 @@ import androidx.compose.material.icons.outlined.NotificationsActive
 import androidx.compose.material.icons.outlined.AddComment
 import androidx.compose.material.icons.outlined.PrivacyTip
 import androidx.compose.material.icons.outlined.Shield
+import androidx.compose.material.icons.outlined.Group
+import androidx.compose.material.icons.outlined.Palette as PaletteIcon
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
@@ -110,6 +112,8 @@ fun ProfileScreen(state: AppViewModel) {
     var attendance by rememberSaveable { mutableStateOf(false) }
     var privacy by rememberSaveable { mutableStateOf(false) }
     var rules by rememberSaveable { mutableStateOf(false) }
+    var friends by rememberSaveable { mutableStateOf(false) }
+    var colors by rememberSaveable { mutableStateOf(false) }
     val context = LocalContext.current
     LaunchedEffect(Unit) { state.refreshModeration() }
 
@@ -128,6 +132,10 @@ fun ProfileScreen(state: AppViewModel) {
             }
         }
         SectionCard(padding = 0.dp, radius = 24.dp) {
+            NavRow("Mes amis", Icons.Outlined.Group, Modifier.testTag("profile.friends")) { friends = true }
+            Divider()
+            NavRow("Couleur des voyelles", Icons.Outlined.PaletteIcon, Modifier.testTag("profile.colors")) { colors = true }
+            Divider()
             NavRow(if (state.isAnonymous) "Sauvegarder mon compte" else "Mon compte", Icons.Outlined.AccountCircle) { account = true }
             Divider()
             NavRow("Proposer un mot", Icons.Outlined.AddComment, Modifier.testTag("profile.propose")) { needingRules("propose") }
@@ -168,6 +176,8 @@ fun ProfileScreen(state: AppViewModel) {
     if (editingName) RenameDialog(state.progress.username.takeUnless { NameFilter.isAutomatic(it) } ?: "", { editingName = false }) { state.rename(it); editingName = false }
     if (account) FullScreen("Votre compte", { account = false }) { AccountContent(state) { account = false } }
     if (propose) FullScreen("Proposer un mot", { propose = false }) { ProposeScreen(state, inSheet = true) }
+    if (friends) FullScreen("Mes amis", { friends = false }) { FriendsScreen(state) }
+    if (colors) FullScreen("Mes couleurs", { colors = false }) { VowelColorsContent(state) { colors = false } }
     if (moderation) FullScreen("Modération", { moderation = false }) { ModerationContent(state) }
     if (attendance) FullScreen("Fréquentation", { attendance = false }) { AttendanceContent(state) }
     if (privacy) FullScreen("Confidentialité", { privacy = false }) { PrivacyContent() }

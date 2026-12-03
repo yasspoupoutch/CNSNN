@@ -284,7 +284,7 @@ fun WordCelebration(word: String, from: String, origin: androidx.compose.ui.geom
 private fun burstSymbols(measurer: androidx.compose.ui.text.TextMeasurer, letters: List<Char>, sizeSp: androidx.compose.ui.unit.TextUnit): Map<String, TextLayoutResult> {
     val map = HashMap<String, TextLayoutResult>()
     letters.forEachIndexed { i, c ->
-        if (!c.isWhitespace()) map["w$i"] = measurer.measure(c.toString(), TextStyle(fontFamily = Fonts.serif, fontSize = sizeSp, color = if (isVowel(c)) Palette.accent else Palette.foreground), softWrap = false)
+        if (!c.isWhitespace()) map["w$i"] = measurer.measure(c.toString(), TextStyle(fontFamily = Fonts.serif, fontSize = sizeSp, color = if (isVowel(c)) Palette.vowel else Palette.foreground), softWrap = false)
     }
     letters.filter { !it.isWhitespace() }.map { it.toString() }.toSet().forEach { c ->
         burstColors.forEachIndexed { ci, color -> map["s$c$ci"] = measurer.measure(c, TextStyle(fontFamily = Fonts.serif, fontSize = 24.sp, color = color), softWrap = false) }

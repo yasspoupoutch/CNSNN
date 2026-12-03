@@ -223,7 +223,7 @@ private fun ModeRecordsCard(state: AppViewModel) {
     }
 }
 
-private enum class Board(val label: String) { TODAY("Aujourd’hui"), WEEK("Semaine"), SPRINT("Sprint") }
+private enum class Board(val label: String) { TODAY("Aujourd’hui"), GRID("Grille"), PHRASE("Phrase"), WEEK("Semaine"), SPRINT("Sprint") }
 
 /** "4/6 jours": words found this week out of the days gone (Monday is day 1). */
 private fun weekDays(week: DailyScore.Week, day: String = DailySchedule.key()): String =
@@ -258,7 +258,7 @@ private fun Leaderboard(state: AppViewModel, refreshToken: Int) {
         val force = !arrived || pulled
         seenToken = refreshToken; arrived = true
         val day = DailySchedule.key()
-        val key = when (board) { Board.TODAY -> "today-$day"; Board.WEEK -> "week-$day"; Board.SPRINT -> "sprint" }
+        val key = when (board) { Board.TODAY -> "today-$day"; Board.GRID -> "grille-$day"; Board.PHRASE -> "phrase-$day"; Board.WEEK -> "week-$day"; Board.SPRINT -> "sprint" }
         // The Sprint ranking keeps its own 5 minutes (see AppViewModel.sprintRankingIsStale).
         val stale = { if (board == Board.SPRINT) state.sprintRankingIsStale(pulled) else state.rankingIsStale(key, force) }
         val summary = state.rankingIsStale("summary", force)
@@ -276,6 +276,8 @@ private fun Leaderboard(state: AppViewModel, refreshToken: Int) {
             if (stale()) {
                 when (board) {
                     Board.TODAY -> { val rows = state.cloud.dailyRanking(day); state.rankings = state.rankings.copy(today = rows) }
+                    Board.GRID -> state.refreshDefiRanking(com.poupoutch.cnsnn.core.DefiKind.GRID, force = true)
+                    Board.PHRASE -> state.refreshDefiRanking(com.poupoutch.cnsnn.core.DefiKind.PHRASE, force = true)
                     Board.WEEK -> { val rows = state.cloud.weekPlayers(day); state.rankings = state.rankings.copy(players = rows) }
                     Board.SPRINT -> {
                         val top = state.cloud.sprintTop()
@@ -312,7 +314,8 @@ private fun Leaderboard(state: AppViewModel, refreshToken: Int) {
     if (state.isServerFull) Text(CloudError.serverFull(), fontSize = 13.sp, color = Palette.secondary, modifier = Modifier.padding(horizontal = 4.dp))
     message?.let { Text(it, fontSize = 13.sp, color = Palette.secondary) }
     // The rankings show only their first lines: says how many, so nobody looks for a missing name.
-    Text(when (board) { Board.TODAY -> "Top 25 des plus rapides du jour"; Board.WEEK -> "Top 50 de la semaine"; Board.SPRINT -> "Top 10 du Sprint : le plus de mots en 90 secondes" },
+    Text(when (board) { Board.TODAY -> "Top 25 des plus rapides du jour"; Board.GRID -> "Top 25 de la Grille du jour (indices compris)"
+        Board.PHRASE -> "Top 25 de la Phrase du jour (indices compris)"; Board.WEEK -> "Top 50 de la semaine"; Board.SPRINT -> "Top 10 du Sprint : le plus de mots en 90 secondes" },
         fontSize = 13.sp, color = Palette.secondary, modifier = Modifier.padding(horizontal = 4.dp))
     val hidden = state.hiddenPlayers
     val rows = when (board) {
@@ -322,12 +325,15 @@ private fun Leaderboard(state: AppViewModel, refreshToken: Int) {
         Board.TODAY -> state.currentNames.let { names -> today.map { Line(it.uid, names[it.uid] ?: it.username, Format.clock(if (it.revealed) it.timeMs else it.scoreMs),
             if (it.revealed) "mot révélé" else Mistakes.text(it.wrongAnswers) + hintDetail(it.usedHint, it.usedVowels, it.usedLetters), avatar = it.avatar, sign = it.sign) } }
         // The most words found this week first, then the lowest total time.
+        Board.GRID, Board.PHRASE -> (state.defiTop[(if (board == Board.GRID) "grille-" else "phrase-") + DailySchedule.key()] ?: emptyList()).map {
+            Line(it.uid, it.username, Format.clock(it.timeMs), if (it.hints > 1) "${it.hints} indices" else if (it.hints == 1) "1 indice" else null, avatar = it.avatar, sign = it.sign) }
         Board.WEEK -> players.map { p -> val week = p.thisWeek() ?: DailyScore.Week(); Line(p.uid, p.username, Format.clock(week.timeMs), weekDays(week) + " trouvés", avatar = p.avatar, sign = p.sign) }
         Board.SPRINT -> state.rankings.sprint.mapIndexed { index, it -> Line(it.uid, it.username, words(it.best), crown = index == 0, avatar = it.avatar, sign = it.sign) }
     }.filter { it.id !in hidden }
     SectionCard(padding = 0.dp, radius = 24.dp) {
         if (rows.isEmpty()) EmptyLine(loading, if (failed) unavailable(state) else
-            when (board) { Board.TODAY -> "Personne n’a encore trouvé le mot du jour."; Board.WEEK -> "Personne n’a encore joué cette semaine."
+            when (board) { Board.TODAY -> "Personne n’a encore trouvé le mot du jour."; Board.GRID -> "Personne n’a encore fini la Grille du jour."
+                Board.PHRASE -> "Personne n’a encore trouvé la Phrase du jour."; Board.WEEK -> "Personne n’a encore joué cette semaine."
                 Board.SPRINT -> "Aucun record pour le moment. Jouez un Sprint pour entrer au classement." })
         rows.forEachIndexed { index, row ->
             if (index > 0) Divider()
@@ -409,35 +415,18 @@ private fun RankRow(index: Int, name: String, color: Int, sign: String?, mine: B
     }
 }
 
-/** The Amis tab: challenges, the friend code, and the friends ranked on today's Mot du jour. */
-@OptIn(ExperimentalMaterial3Api::class)
+/**
+ * Profil > Mes amis (1.7: the Amis tab gave its place to Défi): the friend code and the friends ranked on
+ * today's Mot du jour. Challenges stay on the home page.
+ */
 @Composable
-fun FriendsScreen(state: AppViewModel, playChallenge: (String) -> Unit) {
+fun FriendsScreen(state: AppViewModel) {
     var refreshToken by remember { mutableIntStateOf(0) }
-    var refreshing by remember { mutableStateOf(false) }
-    var challenges by rememberSaveable { mutableStateOf(false) }
-    val scope = rememberCoroutineScope()
-    PullToRefreshBox(refreshing, { scope.launch { refreshing = true; refreshToken++; refreshing = false } }, Modifier.fillMaxSize()) {
-        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).statusBarsPadding().padding(horizontal = 20.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            ScreenTitle("Amis", Modifier.padding(top = 8.dp))
-            if (state.uid == null) SectionCard(Modifier.testTag("friends.offline")) { Text("Connectez-vous à Internet pour ajouter vos amis et les défier.", color = Palette.secondary) }
-            else {
-                ChallengeTile(state, { challenges = true }) { playChallenge(it.id) }
-                FriendsBoard(state, refreshToken)
-            }
-            Spacer(Modifier.height(16.dp))
-        }
-    }
-    if (challenges) {
-        val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-        ModalBottomSheet({ challenges = false }, sheetState = sheet, containerColor = Palette.surfaceHigh) {
-            ChallengeSheet(state, { c ->
-                scope.launch { sheet.hide() }.invokeOnCompletion { challenges = false; playChallenge(c.id) }
-            }, { start ->
-                scope.launch { sheet.hide() }.invokeOnCompletion { challenges = false; state.liveDuelRequest = start }
-            })
-        }
+    Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        if (state.uid == null) SectionCard(Modifier.testTag("friends.offline")) { Text("Connectez-vous à Internet pour ajouter vos amis et les défier.", color = Palette.secondary) }
+        else FriendsBoard(state, refreshToken)
+        Spacer(Modifier.height(24.dp))
     }
 }
 

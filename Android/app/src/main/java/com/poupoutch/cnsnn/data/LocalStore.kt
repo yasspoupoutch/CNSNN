@@ -50,6 +50,29 @@ class LocalStore(context: Context) {
     var sign: String?
         get() = prefs.getString("avatar.sign", null)
         set(value) { prefs.edit().putString("avatar.sign", value).apply() }
+    /** The vowels' colour chosen in Profil (VowelColor key), gold when absent (1.7). */
+    var vowelColor: String?
+        get() = prefs.getString("vowelColor", null)
+        set(value) { prefs.edit().putString("vowelColor", value).apply() }
+    /** 1.7: the Défi tab shown once with a halo; the grid tutorial played once. */
+    var defiIntroSeen: Boolean
+        get() = prefs.getBoolean("defiIntroSeen", false)
+        set(value) { prefs.edit().putBoolean("defiIntroSeen", value).apply() }
+    var gridTutorialSeen: Boolean
+        get() = prefs.getBoolean("gridTutorialSeen", false)
+        set(value) { prefs.edit().putBoolean("gridTutorialSeen", value).apply() }
+    /** A Grille or Phrase in progress: "day|startedAtMs|hints|found,found…", so leaving does not restart the clock. */
+    fun loadDefiRun(kind: com.poupoutch.cnsnn.core.DefiKind, day: String): DefiRun {
+        val parts = prefs.getString("defiRun.${kind.key}", null)?.split("|")
+        if (parts != null && parts.size == 4 && parts[0] == day) {
+            return DefiRun(day, parts[1].toLongOrNull() ?: System.currentTimeMillis(), parts[2].toIntOrNull() ?: 0,
+                parts[3].split(",").mapNotNull { it.toIntOrNull() })
+        }
+        return DefiRun(day, System.currentTimeMillis()).also { saveDefiRun(kind, it) }
+    }
+    fun saveDefiRun(kind: com.poupoutch.cnsnn.core.DefiKind, run: DefiRun) {
+        prefs.edit().putString("defiRun.${kind.key}", "${run.day}|${run.startedAt}|${run.hints}|${run.found.joinToString(",")}").apply()
+    }
     /** Players this phone chose to hide from the leaderboards. */
     /** Challenges by link whose joiner was added to the friends (so it is done once). */
     fun befriended(uid: String): Set<String> = prefs.getStringSet("challenge.befriended.$uid", emptySet())!!.toSet()
@@ -197,4 +220,11 @@ data class ModeRun(
     val finished: Boolean get() = sprint?.finished ?: survival?.finished ?: duo?.finished ?: true
     /** The game time once reopened: the Sprint and Double sens clocks never stop, time away included. */
     fun resumedElapsedMs(now: Long = System.currentTimeMillis()): Int = elapsedMs + maxOf(0L, now - savedAt).coerceAtMost(Int.MAX_VALUE.toLong() / 2).toInt()
+}
+
+/** A Grille or Phrase in progress (see LocalStore.loadDefiRun). */
+data class DefiRun(val day: String, val startedAt: Long, val hints: Int = 0, val found: List<Int> = emptyList()) {
+    fun elapsedMs(now: Long = System.currentTimeMillis()): Int = (now - startedAt).coerceIn(0L, Int.MAX_VALUE.toLong() / 2).toInt()
+    /** The time counted: the clock plus 20 s per hint. */
+    fun totalMs(now: Long = System.currentTimeMillis()): Int = elapsedMs(now) + hints * com.poupoutch.cnsnn.core.DefiSchedule.HINT_MS
 }

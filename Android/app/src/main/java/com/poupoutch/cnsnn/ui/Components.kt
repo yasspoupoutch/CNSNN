@@ -32,6 +32,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
@@ -93,7 +94,7 @@ fun rememberReduceMotion(): Boolean {
 }
 
 /** A word whose vowels are gold. */
-fun highlighted(word: String, vowel: Color = Palette.accent, other: Color = Palette.foreground): AnnotatedString = buildAnnotatedString {
+fun highlighted(word: String, vowel: Color = Palette.vowel, other: Color = Palette.foreground): AnnotatedString = buildAnnotatedString {
     for (c in word) withStyle(SpanStyle(color = if (isVowel(c)) vowel else other)) { append(c) }
 }
 
@@ -157,8 +158,8 @@ object AvatarSign {
     val pictos = mapOf("streak" to Picto.STREAK, "tournament" to Picto.TOURNAMENT, "gift" to Picto.GIFT, "sprint" to Picto.SPRINT)
     /** A sign this app knows how to draw (an unknown one, from a newer app, shows the initial). */
     fun valid(id: String?): String? = id?.takeIf { v -> all.any { it.id == v } }
-    /** Défis du jour completed: the Défi du jour is not there yet, so only the free signs are open. */
-    val defisDone: Int get() = 0
+    /** Défis du jour completed (the three steps of a day), kept up to date by AppViewModel. */
+    var defisDone by androidx.compose.runtime.mutableIntStateOf(0)
 }
 
 @Composable

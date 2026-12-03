@@ -1,0 +1,729 @@
+package com.poupoutch.cnsnn.ui
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ClipOp
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.poupoutch.cnsnn.R
+import com.poupoutch.cnsnn.core.DailySchedule
+import com.poupoutch.cnsnn.core.DefiGrid
+import com.poupoutch.cnsnn.core.DefiKind
+import com.poupoutch.cnsnn.core.DefiProgress
+import com.poupoutch.cnsnn.core.DefiResult
+import com.poupoutch.cnsnn.core.DefiSchedule
+import com.poupoutch.cnsnn.core.Format
+import com.poupoutch.cnsnn.core.GameMode
+import com.poupoutch.cnsnn.core.VowelColor
+import com.poupoutch.cnsnn.core.WordEngine
+import com.poupoutch.cnsnn.data.DefiRun
+import com.poupoutch.cnsnn.state.AppViewModel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import java.time.Duration
+import java.time.Instant
+import kotlin.math.atan2
+import kotlin.math.hypot
+import kotlin.math.roundToInt
+import kotlin.math.sin
+
+/** Noël (1.7): the decor of notes/grille-6x6/fetes/decors, the 24 and 25 December (an admin can preview it). */
+object Holiday {
+    var preview by mutableStateOf(false)
+    fun isNoel(day: String): Boolean = day.endsWith("-12-24") || day.endsWith("-12-25") || preview
+}
+
+/** "12e / 55 joueurs". */
+fun placeText(place: Pair<Int?, Int>?): String? {
+    val rank = place?.first ?: return null
+    return Format.ordinal(rank) + " / " + Format.number(place.second) + if (place.second > 1) " joueurs" else " joueur"
+}
+
+private val stepTitles = listOf("Mot du jour", "Grille du jour", "Phrase du jour")
+
+/**
+ * The Défi tab (1.7, notes/defi-onglet/onglet-defi-final.png): today's three steps, the week, the streak and the
+ * next colour to unlock. A finished step folds into one line with its result and its place.
+ */
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+@Composable
+fun DefiScreen(state: AppViewModel, playDaily: () -> Unit, play: (DefiKind) -> Unit) {
+    var today by remember { mutableStateOf(DailySchedule.key()) }
+    var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(Unit) { while (true) { delay(30_000); now = System.currentTimeMillis(); today = DailySchedule.key() } }
+    var colors by rememberSaveable { mutableStateOf(false) }
+    val steps = DefiProgress.steps(state.progress, today)
+    val noel = Holiday.isNoel(today)
+    LaunchedEffect(today, state.uid) {
+        state.refreshHomeDayRank()
+        state.refreshDefiPlace(DefiKind.GRID, today)
+        state.refreshDefiPlace(DefiKind.PHRASE, today)
+    }
+    val haptics = rememberHaptics()
+    Box(Modifier.fillMaxSize()) {
+        if (noel) SnowFall(Modifier.fillMaxWidth().height(420.dp))
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).statusBarsPadding().padding(horizontal = 20.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            // Header: the date, the title, the streak.
+            Row(Modifier.padding(top = 14.dp), verticalAlignment = Alignment.Top) {
+                Column(Modifier.weight(1f)) {
+                    Text(Format.day(today), color = Palette.secondary, fontSize = 15.sp)
+                    Text("Défi du jour", style = MaterialTheme.typography.headlineLarge,
+                        modifier = Modifier.combinedClickable(onClick = {}, onLongClick = { if (state.isAdmin) { Holiday.preview = !Holiday.preview; haptics.selection() } }))
+                }
+                val streak = DefiProgress.streak(state.progress, today)
+                if (streak > 0) Row(Modifier.background(Palette.fill1, RoundedCornerShape(50)).border(1.dp, Palette.border, RoundedCornerShape(50))
+                    .padding(horizontal = 14.dp, vertical = 9.dp).semantics(mergeDescendants = true) { contentDescription = "Série de $streak défis" },
+                    verticalAlignment = Alignment.CenterVertically) {
+                    PictoIcon(Picto.STREAK, Palette.foreground, 18.dp)
+                    Text(if (streak > 1) "$streak jours" else "1 jour", fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 6.dp))
+                }
+            }
+            WeekStrip(state, today)
+            val done = steps.count { it }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(buildAnnotatedString {
+                    withStyle(SpanStyle(fontWeight = FontWeight.Bold, color = Palette.foreground)) { append("$done") }
+                    append(if (done == 3) " sur 3, bravo !" else " sur 3 aujourd’hui")
+                }, color = Palette.secondary, fontSize = 15.sp, modifier = Modifier.weight(1f))
+                val seconds = Duration.between(Instant.ofEpochMilli(now), DailySchedule.nextDay(Instant.ofEpochMilli(now))).seconds
+                Text("Nouveau défi dans " + Format.nextWord(seconds), color = Palette.secondary, fontSize = 15.sp, maxLines = 1)
+            }
+            val order = (0..2).filter { steps[it] } + (0..2).filter { !steps[it] }
+            val firstOpen = order.firstOrNull { !steps[it] }
+            order.forEach { step ->
+                val open = { when (step) { 0 -> playDaily(); 1 -> play(DefiKind.GRID); else -> play(DefiKind.PHRASE) } }
+                if (steps[step]) DoneRow(state, step, today, if (step == 0) null else open)
+                else OpenCard(step, today, noel, noel && step == firstOpen) { haptics.selection(); open() }
+            }
+            RewardLine(state, steps.all { it }) { colors = true }
+            Spacer(Modifier.height(16.dp))
+        }
+    }
+    if (colors) FullScreen("Mes couleurs", { colors = false }) { VowelColorsContent(state) { colors = false } }
+}
+
+@Composable
+private fun WeekStrip(state: AppViewModel, today: String) {
+    val letters = listOf("L", "M", "M", "J", "V", "S", "D")
+    Row(Modifier.fillMaxWidth()) {
+        DefiProgress.week(today).forEachIndexed { index, day ->
+            val done = DefiProgress.steps(state.progress, day)
+            val isToday = day == today
+            Column(Modifier.weight(1f).semantics(mergeDescendants = true) { contentDescription = Format.weekday(day) + ", ${done.count { it }} sur 3" },
+                horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(letters[index], fontSize = 13.sp, fontWeight = if (isToday) FontWeight.Bold else FontWeight.Normal,
+                    color = if (isToday) Palette.foreground else Palette.tertiary)
+                Row(Modifier.padding(top = 6.dp).border(1.5.dp, if (isToday) Palette.accent else Color.Transparent, RoundedCornerShape(50))
+                    .padding(horizontal = 5.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                    done.forEach { Box(Modifier.size(7.dp).background(if (it) Palette.mint else Palette.fill2, CircleShape)) }
+                }
+            }
+        }
+    }
+}
+
+/** Title, the word or phrase found, and "0:51 · 12e / 55 joueurs". */
+@Composable
+private fun DoneRow(state: AppViewModel, step: Int, today: String, open: (() -> Unit)?) {
+    val (detail, line) = when (step) {
+        0 -> {
+            val attempt = state.progress.attempts.firstOrNull { it.mode == GameMode.DAILY && it.dailyKey == today && it.onTime }
+            val word = attempt?.let { state.card(it.cardID)?.wordFull?.uppercase() }
+            val time = attempt?.let { if (it.correct) Format.clock(it.timeMs) else "Raté" }
+            word to listOfNotNull(time, placeText(state.homeDayRank(today))).joinToString(" · ")
+        }
+        1 -> DefiSchedule.grid(today).mystery.uppercase() to listOfNotNull(state.defiResult(DefiKind.GRID, today)?.let { Format.clock(it.timeMs) },
+            placeText(state.defiPlace(DefiKind.GRID, today)?.let { it.first to it.second })).joinToString(" · ")
+        else -> DefiSchedule.phrase(today).text.uppercase() to listOfNotNull(state.defiResult(DefiKind.PHRASE, today)?.let { Format.clock(it.timeMs) },
+            placeText(state.defiPlace(DefiKind.PHRASE, today)?.let { it.first to it.second })).joinToString(" · ")
+    }
+    Surface(Modifier.fillMaxWidth().testTag("defi.done.$step").then(if (open != null) Modifier.clickable(onClick = open) else Modifier),
+        shape = RoundedCornerShape(24.dp), color = Palette.surface.copy(alpha = 0.82f), contentColor = Palette.foreground,
+        border = androidx.compose.foundation.BorderStroke(1.dp, Palette.border)) {
+        Row(Modifier.padding(horizontal = 18.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Filled.Check, null, tint = Palette.mint, modifier = Modifier.size(20.dp))
+            Column(Modifier.weight(1f).padding(start = 12.dp)) {
+                Text(stepTitles[step], fontWeight = FontWeight.Bold, fontSize = 17.sp)
+                if (detail != null) Text(detail, fontSize = 13.sp, color = Palette.secondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+            Text(line, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = Palette.foreground.copy(alpha = 0.85f), maxLines = 1,
+                modifier = Modifier.padding(start = 8.dp))
+        }
+    }
+}
+
+@Composable
+private fun OpenCard(step: Int, today: String, noel: Boolean, hat: Boolean, open: () -> Unit) {
+    Box(Modifier.fillMaxWidth()) {
+        SectionCard(Modifier.clickable(onClick = open).testTag("defi.open.$step"), radius = 30.dp) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Kicker(stepTitles[step], Palette.foreground, Modifier.weight(1f))
+                Text("À jouer", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = Palette.onAccent,
+                    modifier = Modifier.background(Palette.accent, RoundedCornerShape(50)).padding(horizontal = 12.dp, vertical = 5.dp))
+            }
+            when (step) {
+                0 -> {
+                    Text("Un mot à retrouver", fontSize = 24.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 14.dp))
+                    Text("Les voyelles ont disparu : à vous de les remettre.", color = Palette.secondary, fontSize = 15.sp, modifier = Modifier.padding(top = 6.dp))
+                }
+                1 -> {
+                    val grid = DefiSchedule.grid(today)
+                    Row(Modifier.padding(top = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text("${grid.words.size} mots cachés", fontSize = 24.sp, fontWeight = FontWeight.Bold)
+                            Text("puis un mot mystère avec les lettres restantes", color = Palette.secondary, fontSize = 15.sp, modifier = Modifier.padding(top = 6.dp))
+                        }
+                        MiniGrid(grid.letters, Modifier.padding(start = 12.dp))
+                    }
+                }
+                else -> {
+                    val phrase = DefiSchedule.phrase(today)
+                    BoardLetters(phrase.shown, 38, Modifier.fillMaxWidth().padding(top = 12.dp))
+                    Text("Une expression à retrouver", color = Palette.secondary, fontSize = 15.sp, modifier = Modifier.padding(top = 6.dp))
+                }
+            }
+        }
+        if (noel) Image(painterResource(R.drawable.noel_neige), null, Modifier.fillMaxWidth().padding(horizontal = 10.dp).offset(y = (-6).dp))
+        if (hat) Image(painterResource(R.drawable.noel_bonnet), null, Modifier.width(62.dp).offset(x = (-16).dp, y = (-26).dp).rotate(-18f))
+    }
+}
+
+@Composable
+private fun MiniGrid(letters: String, modifier: Modifier = Modifier) {
+    Column(modifier.background(Palette.fill1, RoundedCornerShape(12.dp)).border(1.dp, Palette.border, RoundedCornerShape(12.dp)).padding(8.dp),
+        verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        for (row in 0 until DefiGrid.SIZE) Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+            for (col in 0 until DefiGrid.SIZE) Text(letters[row * DefiGrid.SIZE + col].toString(), fontSize = 11.sp, fontWeight = FontWeight.Bold,
+                color = Palette.secondary, textAlign = TextAlign.Center, modifier = Modifier.width(11.dp))
+        }
+    }
+}
+
+@Composable
+private fun RewardLine(state: AppViewModel, complete: Boolean, open: () -> Unit) {
+    val done = DefiProgress.completedDays(state.progress)
+    val next = VowelColor.next(done)
+    val justUnlocked = if (complete) VowelColor.entries.lastOrNull { it.defis == done && it != VowelColor.GOLD } else null
+    Row(Modifier.fillMaxWidth().background(Palette.accent.copy(alpha = 0.14f), RoundedCornerShape(24.dp))
+        .border(1.dp, Palette.accent.copy(alpha = 0.35f), RoundedCornerShape(24.dp)).clickable(onClick = open).padding(18.dp).testTag("defi.reward"),
+        verticalAlignment = Alignment.CenterVertically) {
+        PictoIcon(Picto.GIFT, Palette.accent, 26.dp)
+        Text(buildAnnotatedString {
+            when {
+                justUnlocked != null -> {
+                    append("Couleur ")
+                    withStyle(SpanStyle(fontWeight = FontWeight.Bold, color = Palette.vowelColor(justUnlocked))) { append(justUnlocked.title) }
+                    append(" débloquée !" + (next?.let { " Prochaine : ${it.title} ($done sur ${it.defis})" } ?: ""))
+                }
+                next != null -> {
+                    append(if (complete) "Prochaine couleur : " else "Faites les 3 pour avancer vers votre prochaine couleur : ")
+                    withStyle(SpanStyle(fontWeight = FontWeight.Bold, color = Palette.vowelColor(next))) { append(next.title) }
+                    append(" ($done ${if (done > 1) "défis" else "défi"} sur ${next.defis})")
+                }
+                else -> append("Toutes les couleurs sont à vous. Choisissez-la dans Profil.")
+            }
+        }, fontSize = 15.sp, modifier = Modifier.padding(start = 14.dp))
+    }
+}
+
+/** Falling snow behind the Défi page at Noël (still when animations are off). */
+@Composable
+private fun SnowFall(modifier: Modifier) {
+    val reduce = rememberReduceMotion()
+    var time by remember { mutableLongStateOf(0L) }
+    LaunchedEffect(reduce) { if (!reduce) while (true) androidx.compose.runtime.withFrameMillis { time = it } }
+    val flakes = remember { (0 until 36).map { i -> val r = ((i * 7919) % 1000) / 1000f; val s = ((i * 104729) % 1000) / 1000f; floatArrayOf(i / 36f + r * 0.03f, 18 + s * 26, 2 + r * 3, s) } }
+    Canvas(modifier) {
+        val t = time / 1000f
+        for (f in flakes) {
+            val y = (f[3] * size.height + t * f[1] * density) % size.height
+            val x = f[0] * size.width + sin(t * 0.8f + f[3] * 6) * 8 * density
+            drawCircle(Color.White.copy(alpha = 0.75f * (1 - y / size.height)), f[2] * density / 2, Offset(x, y))
+        }
+    }
+}
+
+// ---- Grid board
+
+/** The 6 × 6 consonants: a slide along a row, a column or a diagonal selects a line; found words stay under a gold capsule. */
+@Composable
+fun GridBoard(letters: String, found: List<List<Int>>, modifier: Modifier = Modifier, glow: Set<Int> = emptySet(), dimmed: Set<Int> = emptySet(),
+              enabled: Boolean = true, select: (List<Int>) -> Unit) {
+    val size = DefiGrid.SIZE
+    var selection by remember { mutableStateOf(emptyList<Int>()) }
+    val haptics = rememberHaptics()
+    val inFound = found.flatten().toSet()
+    BoxWithConstraints(modifier.fillMaxWidth().aspectRatio(1f).semantics { contentDescription = "Grille de consonnes : " + letters.chunked(size).joinToString(", ") }) {
+        val side = constraints.maxWidth.toFloat()
+        val cell = side / size
+        fun cellAt(p: Offset): Int = (p.y / cell).toInt().coerceIn(0, size - 1) * size + (p.x / cell).toInt().coerceIn(0, size - 1)
+        fun snapped(start: Int, p: Offset): List<Int> {
+            val sr = start / size; val sc = start % size
+            val dx = p.x / cell - (sc + 0.5f); val dy = p.y / cell - (sr + 0.5f)
+            if (hypot(dx, dy) < 0.45f) return listOf(start)
+            val octant = (atan2(dy, dx) / (Math.PI.toFloat() / 4)).roundToInt()
+            val dirs = listOf(0 to 1, 1 to 1, 1 to 0, 1 to -1, 0 to -1, -1 to -1, -1 to 0, -1 to 1)
+            val (rs, cs) = dirs[Math.floorMod(octant, 8)]
+            var steps = maxOf(0, ((dx * cs + dy * rs) / (rs * rs + cs * cs)).roundToInt())
+            while (steps > 0 && (sr + rs * steps !in 0 until size || sc + cs * steps !in 0 until size)) steps--
+            return (0..steps).map { (sr + rs * it) * size + sc + cs * it }
+        }
+        Canvas(Modifier.fillMaxSize().pointerInput(enabled, letters) {
+            if (!enabled) return@pointerInput
+            var start = -1
+            detectDragGestures(onDragStart = { p -> start = cellAt(p); selection = listOf(start); haptics.key() },
+                onDragEnd = { val picked = selection; selection = emptyList(); if (picked.size > 1) select(picked) },
+                onDragCancel = { selection = emptyList() }) { change, _ ->
+                if (start < 0) return@detectDragGestures
+                val line = snapped(start, change.position)
+                if (line != selection) { if (line.size != selection.size) haptics.selection(); selection = line }
+            }
+        }) {
+            fun capsule(cells: List<Int>, fill: Color, stroke: Color) {
+                if (cells.isEmpty()) return
+                fun center(i: Int) = Offset((i % size + 0.5f) * cell, (i / size + 0.5f) * cell)
+                val a = center(cells.first()); val b = center(cells.last())
+                val h = cell * 0.74f
+                val length = hypot(b.x - a.x, b.y - a.y) + h
+                val angle = Math.toDegrees(atan2((b.y - a.y).toDouble(), (b.x - a.x).toDouble())).toFloat()
+                translate((a.x + b.x) / 2, (a.y + b.y) / 2) {
+                    rotate(angle, Offset.Zero) {
+                        drawRoundRect(fill, Offset(-length / 2, -h / 2), Size(length, h), CornerRadius(h / 2))
+                        drawRoundRect(stroke, Offset(-length / 2, -h / 2), Size(length, h), CornerRadius(h / 2), style = Stroke(1.6.dp.toPx()))
+                    }
+                }
+            }
+            found.forEach { capsule(it, Palette.accent.copy(alpha = 0.2f), Palette.accent) }
+            if (selection.isNotEmpty()) capsule(selection, Color.White.copy(alpha = 0.16f), Color.White.copy(alpha = 0.5f))
+            glow.forEach { i -> drawCircle(Palette.accent, cell * 0.4f, Offset((i % size + 0.5f) * cell, (i / size + 0.5f) * cell), style = Stroke(2.dp.toPx())) }
+        }
+        val cellDp = with(LocalDensity.current) { cell.toDp() }
+        for (index in 0 until size * size) {
+            Text(letters[index].toString(), fontSize = (cellDp.value * 0.44f).sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center,
+                color = if (index in glow || index in inFound) Palette.accent else Palette.foreground,
+                modifier = Modifier.offset { IntOffset(((index % size) * cell).roundToInt(), ((index / size) * cell + cell * 0.2f).roundToInt()) }
+                    .width(cellDp).alpha(if (index in dimmed) 0.3f else 1f))
+        }
+    }
+}
+
+@Composable
+private fun DefiTopBar(title: String, subtitle: String, time: () -> Int, close: () -> Unit) {
+    var tick by remember { mutableIntStateOf(0) }
+    LaunchedEffect(Unit) { while (true) { delay(1000); tick++ } }
+    Box(Modifier.fillMaxWidth().heightIn(min = 52.dp)) {
+        IconButton(close, Modifier.align(Alignment.CenterStart)) { Icon(Icons.Filled.Close, "Fermer") }
+        Column(Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(title, fontWeight = FontWeight.SemiBold, fontSize = 16.sp)
+            Text(subtitle, fontSize = 12.sp, color = Palette.tertiary, maxLines = 1)
+        }
+        Text(Format.clock(time().also { tick }), fontWeight = FontWeight.Bold, fontSize = 14.sp,
+            modifier = Modifier.align(Alignment.CenterEnd).padding(end = 8.dp).background(Palette.fill1, RoundedCornerShape(50)).padding(horizontal = 13.dp, vertical = 8.dp))
+    }
+}
+
+@Composable
+private fun HintButton(text: String, enabled: Boolean = true, tag: String = "", onClick: () -> Unit) {
+    TextButton(onClick, enabled = enabled, modifier = Modifier.testTag(tag).background(Palette.fill1, RoundedCornerShape(50))) {
+        Text(text, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+    }
+}
+
+// ---- Grille du jour
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun GridGameScreen(state: AppViewModel, next: (DefiKind?) -> Unit, close: () -> Unit) {
+    val day = remember { DailySchedule.key() }
+    val grid = remember(day) { DefiSchedule.grid(day) }
+    var tutorial by remember { mutableStateOf(!state.local.gridTutorialSeen && state.defiResult(DefiKind.GRID, day) == null && AppViewModel.testPseudo == null) }
+    var run by remember { mutableStateOf(state.local.loadDefiRun(DefiKind.GRID, day)) }
+    var hinted by remember { mutableStateOf<Int?>(null) }
+    var answer by remember { mutableStateOf("") }
+    var wrong by remember { mutableStateOf(false) }
+    var mysteryHints by remember { mutableIntStateOf(0) }
+    var finished by remember { mutableStateOf(state.defiResult(DefiKind.GRID, day)) }
+    val haptics = rememberHaptics()
+    val shake = remember { Animatable(0f) }
+    val scope = rememberCoroutineScope()
+    fun save(r: DefiRun) { run = r; state.local.saveDefiRun(DefiKind.GRID, r) }
+    val foundSet = run.found.toSet()
+    val allFound = run.found.size >= grid.words.size
+    fun submit() {
+        if (answer.isEmpty()) return
+        if (grid.mysteryMatches(answer)) {
+            haptics.success()
+            val result = DefiResult(run.totalMs(), run.hints)
+            state.recordDefi(DefiKind.GRID, result.timeMs, result.hints)
+            finished = result
+        } else {
+            haptics.retry(); wrong = true
+            scope.launch { shake.snapTo(0f); shake.animateTo(1f, tween(400)) }
+        }
+    }
+    BackHandler(onBack = close)
+    Box(Modifier.fillMaxSize()) {
+        AmbientBackground(dimmed = finished == null)
+        val result = finished
+        when {
+            tutorial -> GridTutorial(close) {
+                state.local.gridTutorialSeen = true; tutorial = false
+                // The clock starts now: the tutorial does not count.
+                if (run.found.isEmpty() && run.hints == 0) save(DefiRun(day, System.currentTimeMillis()))
+            }
+            result != null -> DefiResultCard(state, DefiKind.GRID, grid.mystery.uppercase(), grid.clue, result) { continueDefi ->
+                next(if (continueDefi && state.defiResult(DefiKind.PHRASE, day) == null) DefiKind.PHRASE else null)
+            }
+            else -> Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().readableWidth().padding(horizontal = 16.dp)) {
+                DefiTopBar("Grille du jour", grid.theme, { run.totalMs() }, close)
+                Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(14.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally) {
+                    GridBoard(grid.letters, run.found.map { grid.words[it].cells }, Modifier.widthIn(max = 380.dp).padding(top = 8.dp),
+                        glow = if (allFound) grid.freeCells.toSet() else setOfNotNull(hinted?.let { grid.words[it].cells.first() }),
+                        dimmed = if (allFound) grid.words.flatMap { it.cells }.toSet() else emptySet(), enabled = !allFound) { selection ->
+                        val index = grid.match(selection, foundSet)
+                        if (index == null) haptics.retry()
+                        else { haptics.success(); if (hinted == index) hinted = null; save(run.copy(found = run.found + index)) }
+                    }
+                    if (!allFound) {
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            Text("${run.found.size} sur ${grid.words.size} mots", fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                            HintButton("Indice (+20 s)", tag = "grid.hint") {
+                                haptics.selection()
+                                val h = hinted
+                                if (h != null && h !in foundSet) { hinted = null; save(run.copy(hints = run.hints + 1, found = run.found + h)) }
+                                else { hinted = grid.words.indices.firstOrNull { it !in foundSet }; save(run.copy(hints = run.hints + 1)) }
+                            }
+                        }
+                        FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            grid.words.forEachIndexed { index, word ->
+                                val done = index in foundSet
+                                Text(if (done) word.word.uppercase() else word.clue + " (${word.cells.size})", fontSize = 14.sp,
+                                    fontWeight = if (done) FontWeight.SemiBold else FontWeight.Normal,
+                                    color = if (done || hinted == index) Palette.accent else Palette.foreground,
+                                    modifier = Modifier.background(if (done) Palette.accent.copy(alpha = 0.14f) else Palette.fill1, RoundedCornerShape(50))
+                                        .border(1.dp, if (done) Palette.accent.copy(alpha = 0.5f) else Palette.border, RoundedCornerShape(50))
+                                        .padding(horizontal = 12.dp, vertical = 7.dp))
+                            }
+                        }
+                        Text("Glissez le doigt sur les lettres d’un mot, dans n’importe quel sens.", fontSize = 12.sp, color = Palette.tertiary)
+                    } else {
+                        Kicker("Mot mystère", Palette.accent)
+                        Text(grid.clue, color = Palette.secondary, textAlign = TextAlign.Center)
+                        Text("Les lettres dorées, dans le désordre : ${grid.freeCells.size} consonnes", fontSize = 12.sp, color = Palette.tertiary)
+                        Text(if (answer.isEmpty()) AnnotatedString("…") else highlighted(answer, other = if (wrong) Palette.red else Palette.foreground), fontSize = 30.sp,
+                            fontWeight = FontWeight.Medium, letterSpacing = 4.sp, color = if (wrong) Palette.red else Palette.foreground,
+                            modifier = Modifier.offset { IntOffset((sin(shake.value * Math.PI * 4) * 10 * (1 - shake.value) * density).roundToInt(), 0) })
+                        HintButton("Indice (+20 s)", enabled = mysteryHints < WordEngine.normalize(grid.mystery).length - 1) {
+                            haptics.selection(); mysteryHints++; save(run.copy(hints = run.hints + 1))
+                            answer = WordEngine.normalize(grid.mystery).take(mysteryHints)
+                        }
+                    }
+                }
+                if (allFound) LetterKeyboard(press = { l -> wrong = false; if (l != " " && answer.length < 20) { answer += l; haptics.key() } },
+                    delete = { wrong = false; answer = answer.dropLast(1) }, submit = ::submit, enabled = true, clear = { answer = "" })
+            }
+        }
+    }
+}
+
+/** The first Grille: played on an example (MAISON in a row, JARDIN on a diagonal, CHAT from right to left). */
+@Composable
+private fun GridTutorial(close: () -> Unit, done: () -> Unit) {
+    val letters = "BLPTHC" + "MSNKRV" + "GJFLPB" + "TCRSML" + "NVPDBG" + "FLRSNT"
+    val steps = listOf(
+        listOf(6, 7, 8) to "Glissez le doigt sur M S N pour trouver MAISON.",
+        listOf(13, 20, 27, 34) to "Les mots vont aussi en diagonale : trouvez JARDIN (J R D N).",
+        listOf(5, 4, 3) to "Et parfois à l’envers : trouvez CHAT (C H T), de droite à gauche.",
+    )
+    var step by rememberSaveable { mutableIntStateOf(0) }
+    val found = remember { mutableStateListOf<List<Int>>() }
+    val haptics = rememberHaptics()
+    Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().readableWidth().padding(horizontal = 20.dp),
+        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            IconButton(close) { Icon(Icons.Filled.Close, "Fermer") }
+            Spacer(Modifier.weight(1f))
+            TextButton(done) { Text("Passer", color = Palette.secondary, fontWeight = FontWeight.SemiBold) }
+        }
+        Kicker("Comment jouer", Palette.accent)
+        Text(if (step < steps.size) steps[step].second else "Bravo ! Dans la vraie grille, les lettres qui restent forment le mot mystère.",
+            fontSize = 19.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center, modifier = Modifier.heightIn(min = 60.dp))
+        GridBoard(letters, found.toList(), Modifier.widthIn(max = 360.dp), glow = if (step < steps.size) steps[step].first.toSet() else emptySet(),
+            enabled = step < steps.size) { selection ->
+            val target = steps.getOrNull(step)?.first ?: return@GridBoard
+            if (selection == target || selection == target.reversed()) { haptics.success(); found.add(target); step++ } else haptics.retry()
+        }
+        Spacer(Modifier.weight(1f))
+        if (step >= steps.size) PrimaryButton("Jouer la grille du jour", Modifier.testTag("grid.tutorial.play").padding(bottom = 12.dp), onClick = done)
+    }
+}
+
+// ---- Phrase du jour
+
+@Composable
+fun PhraseGameScreen(state: AppViewModel, next: (DefiKind?) -> Unit, close: () -> Unit) {
+    val day = remember { DailySchedule.key() }
+    val phrase = remember(day) { DefiSchedule.phrase(day) }
+    var run by remember { mutableStateOf(state.local.loadDefiRun(DefiKind.PHRASE, day)) }
+    var answer by remember { mutableStateOf("") }
+    var wrong by remember { mutableStateOf(false) }
+    var finished by remember { mutableStateOf(state.defiResult(DefiKind.PHRASE, day)) }
+    val haptics = rememberHaptics()
+    val shake = remember { Animatable(0f) }
+    val scope = rememberCoroutineScope()
+    fun submit() {
+        if (answer.isBlank()) return
+        if (phrase.matches(answer)) {
+            haptics.success()
+            val result = DefiResult(run.totalMs(), run.hints)
+            state.recordDefi(DefiKind.PHRASE, result.timeMs, result.hints)
+            finished = result
+        } else {
+            haptics.retry(); wrong = true
+            scope.launch { shake.snapTo(0f); shake.animateTo(1f, tween(400)) }
+        }
+    }
+    BackHandler(onBack = close)
+    Box(Modifier.fillMaxSize()) {
+        AmbientBackground(dimmed = finished == null)
+        val result = finished
+        if (result != null) DefiResultCard(state, DefiKind.PHRASE, phrase.text, phrase.moral, result) { continueDefi ->
+            next(if (continueDefi && state.defiResult(DefiKind.GRID, day) == null) DefiKind.GRID else null)
+        }
+        else Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().readableWidth().padding(horizontal = 16.dp)) {
+            DefiTopBar("Phrase du jour", "${phrase.wordCount} mots", { run.totalMs() }, close)
+            Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                Text(phrase.hinted(run.hints), style = Type.serif(38), letterSpacing = 2.sp, textAlign = TextAlign.Center,
+                    modifier = Modifier.fillMaxWidth().padding(top = 18.dp))
+                Kicker("La morale", Palette.accent)
+                Text(phrase.moral, color = Palette.secondary, textAlign = TextAlign.Center)
+                HintButton(if (run.hints == 0) "Indice : un mot (+20 s)" else "Encore un mot (+20 s)", enabled = run.hints < phrase.wordCount, tag = "phrase.hint") {
+                    haptics.selection(); run = run.copy(hints = run.hints + 1); state.local.saveDefiRun(DefiKind.PHRASE, run)
+                }
+            }
+            Text(if (answer.isEmpty()) AnnotatedString("Tapez la phrase") else highlighted(answer, other = if (wrong) Palette.red else Palette.foreground),
+                fontSize = if (answer.isEmpty()) 20.sp else 24.sp, fontWeight = FontWeight.Medium, letterSpacing = 1.5.sp, textAlign = TextAlign.Center, maxLines = 3,
+                color = if (answer.isEmpty()) Palette.tertiary else Palette.foreground,
+                modifier = Modifier.fillMaxWidth().heightIn(min = 70.dp).padding(vertical = 8.dp)
+                    .offset { IntOffset((sin(shake.value * Math.PI * 4) * 10 * (1 - shake.value) * density).roundToInt(), 0) })
+            LetterKeyboard(press = { l ->
+                wrong = false
+                if (answer.length < 80 && !(l == " " && (answer.isEmpty() || answer.endsWith(" ")))) { answer += l; haptics.key() }
+            }, delete = { wrong = false; answer = answer.dropLast(1) }, submit = ::submit, enabled = true, clear = { answer = "" })
+        }
+    }
+}
+
+// ---- Result
+
+/** The end of a Grille or a Phrase: the answer, the time and the place among today's players. */
+@Composable
+private fun DefiResultCard(state: AppViewModel, kind: DefiKind, answer: String, detail: String, result: DefiResult, next: (Boolean) -> Unit) {
+    val day = DailySchedule.key()
+    LaunchedEffect(Unit) { state.refreshDefiPlace(kind, day) }
+    val left = 3 - DefiProgress.done(state.progress, day)
+    val place = state.defiPlace(kind, day)
+    Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().readableWidth().padding(8.dp), verticalArrangement = Arrangement.Bottom) {
+        SectionCard(radius = 34.dp, padding = 22.dp) {
+            Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Kicker(kind.title, Palette.accent)
+                if (kind == DefiKind.GRID) BoardLetters(answer, 46, Modifier.fillMaxWidth(), gold = true)
+                else Text(answer, style = Type.serif(30), textAlign = TextAlign.Center)
+                Text(detail, color = Palette.secondary, textAlign = TextAlign.Center, fontSize = 15.sp)
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    StatTile(Format.clock(result.timeMs), if (result.hints > 0) "dont ${result.hints * 20} s d’indices" else "sans indice", Modifier.weight(1f))
+                    StatTile(place?.let { Format.ordinal(it.first) } ?: "…",
+                        place?.let { "sur ${Format.number(it.second)} " + if (it.second > 1) "joueurs" else "joueur" } ?: if (state.uid == null) "hors connexion" else "classement",
+                        Modifier.weight(1f))
+                }
+                Text(if (left == 0) "Défi du jour terminé, bravo !" else "Encore $left sur 3 pour finir le défi du jour", fontSize = 14.sp,
+                    fontWeight = FontWeight.SemiBold, color = if (left == 0) Palette.mint else Palette.secondary)
+                if (left > 0) Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    TonalButton("Plus tard", Modifier.weight(1f)) { next(false) }
+                    PrimaryButton("Continuer le défi", Modifier.weight(1.4f).testTag("defi.result.next")) { next(true) }
+                } else PrimaryButton("Terminer", Modifier.testTag("defi.result.next")) { next(false) }
+            }
+        }
+    }
+}
+
+// ---- Couleurs
+
+/** Profil > Couleur des voyelles (notes/defi-du-jour/couleurs-a-debloquer.png). */
+@Composable
+fun VowelColorsContent(state: AppViewModel, close: () -> Unit) {
+    val done = DefiProgress.completedDays(state.progress)
+    val selected = VowelTheme.chosen
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp),
+        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        Text("$done ${if (done > 1) "défis du jour réussis" else "défi du jour réussi"}", color = Palette.secondary)
+        Text(highlighted("PARAPLUIE", Palette.vowelColor(selected)), fontSize = 46.sp, fontWeight = FontWeight.Black, maxLines = 1)
+        Text("Aperçu : les voyelles prennent votre couleur", fontSize = 13.sp, color = Palette.tertiary)
+        VowelColor.entries.chunked(3).forEach { row ->
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                row.forEach { color ->
+                    val open = VowelColor.unlocked(color, done)
+                    val chosen = selected == color
+                    Box(Modifier.weight(1f).background(Palette.fill1, RoundedCornerShape(20.dp))
+                        .border(if (chosen) 2.dp else 1.dp, if (chosen) Palette.vowelColor(color) else Palette.border, RoundedCornerShape(20.dp))
+                        .clickable(enabled = open) { state.chooseVowelColor(color) }.padding(vertical = 14.dp)
+                        .semantics(mergeDescendants = true) { contentDescription = color.title + if (chosen) ", choisie" else if (open) "" else ", ${color.defis} défis" }) {
+                        Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+                            Text("A", fontSize = 40.sp, fontWeight = FontWeight.Black, color = Palette.vowelColor(color).copy(alpha = if (open) 1f else 0.35f))
+                            Text(color.title, fontWeight = FontWeight.SemiBold, color = if (open) Palette.foreground else Palette.tertiary)
+                            Text(if (chosen) "Choisie" else if (open) "Débloquée" else "${color.defis} défis", fontSize = 12.sp,
+                                color = if (chosen) Palette.vowelColor(color) else Palette.tertiary)
+                        }
+                        if (!open) Icon(Icons.Filled.Lock, null, tint = Palette.tertiary, modifier = Modifier.align(Alignment.TopEnd).padding(10.dp).size(14.dp))
+                    }
+                }
+            }
+        }
+        VowelColor.next(done)?.let { next ->
+            SectionCard(radius = 22.dp) {
+                Kicker("Prochaine couleur", Palette.accent)
+                val left = next.defis - done
+                Text("${next.title} dans $left ${if (left > 1) "défis" else "défi"}", fontWeight = FontWeight.SemiBold, fontSize = 17.sp, modifier = Modifier.padding(top = 6.dp))
+                val previous = VowelColor.entries.lastOrNull { it.defis <= done }?.defis ?: 0
+                LinearProgressIndicator(progress = { (done - previous).toFloat() / maxOf(1, next.defis - previous) },
+                    Modifier.fillMaxWidth().padding(top = 10.dp).height(6.dp), color = Palette.accent, trackColor = Palette.fill1,
+                    strokeCap = StrokeCap.Round, gapSize = 0.dp, drawStopIndicator = {})
+            }
+        }
+        PrimaryButton("Terminé", onClick = close)
+        Spacer(Modifier.height(16.dp))
+    }
+}
+
+// ---- 1.7 intro
+
+/** Once, the first time 1.7 opens: one light line and a halo on the Défi tab, which the player taps to go on. */
+@Composable
+fun DefiIntroOverlay(tab: Rect?, open: () -> Unit) {
+    val pulse by rememberInfiniteTransition(label = "halo").animateFloat(0f, 1f, infiniteRepeatable(tween(1000), RepeatMode.Reverse), label = "halo")
+    val reduce = rememberReduceMotion()
+    BackHandler(onBack = open)
+    Box(Modifier.fillMaxSize().pointerInput(tab) {
+        detectTapGestures { p -> if (tab != null && tab.inflate(8f).contains(p)) open() }
+    }) {
+        Canvas(Modifier.fillMaxSize()) {
+            val hole = tab?.inflate(6.dp.toPx())
+            if (hole == null) { drawRect(Color.Black.copy(alpha = 0.62f)); return@Canvas }
+            val path = Path().apply { addRoundRect(androidx.compose.ui.geometry.RoundRect(hole, CornerRadius(hole.height / 2))) }
+            clipPath(path, ClipOp.Difference) { drawRect(Color.Black.copy(alpha = 0.62f)) }
+            val grow = if (reduce) 0f else pulse * 6.dp.toPx()
+            drawRoundRect(Palette.accent.copy(alpha = if (reduce) 1f else 1f - pulse * 0.6f), Offset(hole.left - grow, hole.top - grow),
+                Size(hole.width + 2 * grow, hole.height + 2 * grow), CornerRadius(hole.height / 2 + grow), style = Stroke(2.5.dp.toPx()))
+        }
+        if (tab != null) {
+            val top = with(LocalDensity.current) { tab.top.toDp() }
+            SectionCard(Modifier.align(Alignment.TopCenter).widthIn(max = 340.dp).padding(horizontal = 20.dp).offset(y = maxOf(80.dp, top - 190.dp))
+                .testTag("defi.intro"), radius = 26.dp, padding = 18.dp) {
+                Kicker("Nouveau", Palette.accent)
+                Text("Le Défi du jour", fontSize = 22.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 8.dp))
+                Text("Chaque jour : le Mot du jour, une Grille et une Phrase. Touchez Défi pour commencer.", color = Palette.secondary,
+                    fontSize = 15.sp, modifier = Modifier.padding(top = 8.dp))
+            }
+        }
+    }
+}
+
+/** Where the Défi tab is on screen, for the intro's halo. */
+fun Modifier.boundsTo(set: (Rect) -> Unit): Modifier = onGloballyPositioned { coords ->
+    val p = coords.positionInRoot()
+    set(Rect(p, Size(coords.size.width.toFloat(), coords.size.height.toFloat())))
+}

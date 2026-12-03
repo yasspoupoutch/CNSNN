@@ -630,9 +630,12 @@ private fun ResultSheet(state: AppViewModel, result: Attempt, card: Card?, mode:
                     Icon(Icons.Filled.Share, null, Modifier.size(18.dp)); Text("Partager", Modifier.padding(start = 8.dp))
                 }
                 val ends = mode == GameMode.DAILY
-                PrimaryButton(if (ends) "Terminer" else "Mot suivant", Modifier.weight(1f)) {
+                // 1.7: today's word leads on to the rest of the Défi du jour (Grille, Phrase) while it is not done.
+                val defiNext = ends && !catchUp && com.poupoutch.cnsnn.core.DefiProgress.done(state.progress, result.dailyKey ?: com.poupoutch.cnsnn.core.DailySchedule.key()) < 3
+                PrimaryButton(if (defiNext) "Continuer le défi" else if (ends) "Terminer" else "Mot suivant", Modifier.weight(1f).testTag("result.next")) {
+                    if (defiNext) state.defiRequest++
                     // Today's word: straight to the day's ranking.
-                    if (ends && ranked && !catchUp) state.leaderboardRequest++
+                    else if (ends && ranked && !catchUp) state.leaderboardRequest++
                     if (ends) close() else next()
                 }
             }
@@ -718,7 +721,7 @@ fun VowelReveal(word: String, correct: Boolean, modifier: Modifier = Modifier, m
                 line.forEach { c ->
                     if (isVowel(c)) {
                         val p = progress[order++].value
-                        Text(c.toString(), fontSize = size.sp, fontWeight = FontWeight.Black, color = if (correct) Palette.accent else Palette.secondary,
+                        Text(c.toString(), fontSize = size.sp, fontWeight = FontWeight.Black, color = if (correct) Palette.vowel else Palette.secondary,
                             modifier = Modifier.collapse(p).alpha(p.coerceIn(0f, 1f)), softWrap = false)
                     } else Text(c.toString(), fontSize = size.sp, fontWeight = FontWeight.Black, color = Palette.foreground, softWrap = false)
                 }

@@ -26,6 +26,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -177,7 +178,17 @@ private fun AppNavigation(state: AppViewModel) {
             MainShell(state, { mode, category, difficulty ->
                 nav.navigate("game/${mode.name}?category=${category?.name ?: ""}&difficulty=${difficulty?.name ?: ""}")
             }, { mode -> nav.navigate("mode/${mode.key}") }, { id -> nav.navigate("challenge/$id") }, { day -> nav.navigate("catchup/$day") },
-                { nav.navigate("tutorial") })
+                { nav.navigate("tutorial") }, { kind -> nav.navigate("defi/${kind.key}") })
+        }
+        // The Grille and the Phrase of the Défi du jour (1.7); "Continuer le défi" opens the other one in its place.
+        composable("defi/{kind}", arguments = listOf(navArgument("kind") { type = NavType.StringType })) { entry ->
+            val kind = entry.arguments?.getString("kind")
+            val next: (com.poupoutch.cnsnn.core.DefiKind?) -> Unit = { following ->
+                nav.popBackStack()
+                if (following != null) nav.navigate("defi/${following.key}")
+            }
+            if (kind == com.poupoutch.cnsnn.core.DefiKind.PHRASE.key) PhraseGameScreen(state, next) { nav.popBackStack() }
+            else GridGameScreen(state, next) { nav.popBackStack() }
         }
         composable("tutorial") {
             // "À vous de jouer": the real daily game opens in its place.
@@ -219,15 +230,27 @@ private fun AppNavigation(state: AppViewModel) {
 
 private enum class Tab(val label: String, val picto: Picto) {
     PLAY("Jouer", Picto.PLAY),
+    DEFI("Défi", Picto.DEFI),
     STATS("Stats", Picto.STATS),
-    FRIENDS("Amis", Picto.FRIENDS),
     PROFILE("Profil", Picto.PROFILE),
 }
 
 @Composable
 private fun MainShell(state: AppViewModel, play: (GameMode, Category?, Difficulty?) -> Unit, playMode: (PlayMode) -> Unit, playChallenge: (String) -> Unit,
-                      playCatchUp: (String) -> Unit, playTutorial: () -> Unit) {
+                      playCatchUp: (String) -> Unit, playTutorial: () -> Unit, playDefi: (com.poupoutch.cnsnn.core.DefiKind) -> Unit) {
     var tab by rememberSaveable { mutableStateOf(Tab.PLAY) }
+    // The colours and signs unlocked by the Défi du jour follow the progress.
+    LaunchedEffect(state.progress) { AvatarSign.defisDone = com.poupoutch.cnsnn.core.DefiProgress.completedDays(state.progress) }
+    // "Continuer le défi" at the end of the Mot du jour.
+    var seenDefi by rememberSaveable { mutableStateOf(state.defiRequest) }
+    LaunchedEffect(state.defiRequest) { if (state.defiRequest != seenDefi) { seenDefi = state.defiRequest; tab = Tab.DEFI } }
+    // 1.7: the Défi tab shown once, with a halo, to players who already knew the app.
+    var defiTab by remember { mutableStateOf<androidx.compose.ui.geometry.Rect?>(null) }
+    var defiIntro by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        if (!state.local.defiIntroSeen && AppViewModel.testPseudo == null && (state.local.tutorialSeen || state.progress.attempts.isNotEmpty())) { delay(800); if (tab != Tab.DEFI) defiIntro = true }
+    }
+    LaunchedEffect(tab) { if (tab == Tab.DEFI) { state.local.defiIntroSeen = true; defiIntro = false } }
     // "Classement" on the home page.
     var seenRequest by rememberSaveable { mutableStateOf(state.leaderboardRequest) }
     LaunchedEffect(state.leaderboardRequest) { if (state.leaderboardRequest != seenRequest) { seenRequest = state.leaderboardRequest; tab = Tab.STATS } }
@@ -255,8 +278,17 @@ private fun MainShell(state: AppViewModel, play: (GameMode, Category?, Difficult
                     Tab.entries.forEach { item ->
                         val selected = tab == item
                         NavigationBarItem(selected, onClick = { if (!selected) haptics.selection(); tab = item },
+                            modifier = if (item == Tab.DEFI) Modifier.boundsTo { defiTab = it } else Modifier,
                             // On the gold pill of the selected tab, the gold detail turns dark so it stays visible.
-                            icon = { PictoIcon(item.picto, LocalContentColor.current, 24.dp, gold = if (selected) Palette.onAccent else Palette.accent) },
+                            icon = {
+                                Box {
+                                    PictoIcon(item.picto, LocalContentColor.current, 24.dp, gold = if (selected) Palette.onAccent else Palette.accent)
+                                    // Noël: a small gift on the Défi tab.
+                                    if (item == Tab.DEFI && Holiday.isNoel(com.poupoutch.cnsnn.core.DailySchedule.key()))
+                                        androidx.compose.foundation.Image(androidx.compose.ui.res.painterResource(com.poupoutch.cnsnn.R.drawable.noel_cadeau), null,
+                                            Modifier.size(16.dp).align(Alignment.TopEnd).offset(x = 10.dp, y = (-6).dp))
+                                }
+                            },
                             label = { Text(item.label, fontWeight = FontWeight.SemiBold) },
                             colors = NavigationBarItemDefaults.colors(selectedIconColor = Palette.onAccent, indicatorColor = Palette.accent,
                                 selectedTextColor = Palette.foreground, unselectedIconColor = Palette.tertiary, unselectedTextColor = Palette.tertiary))
@@ -268,12 +300,15 @@ private fun MainShell(state: AppViewModel, play: (GameMode, Category?, Difficult
                         when (page) {
                             Tab.PLAY -> HomeScreen(state, play, playMode, playChallenge, playCatchUp)
                             Tab.STATS -> StatsScreen(state)
-                            Tab.FRIENDS -> FriendsScreen(state, playChallenge)
+                            Tab.DEFI -> DefiScreen(state, { play(GameMode.DAILY, null, null) }, playDefi)
                             Tab.PROFILE -> ProfileScreen(state)
                         }
                     }
                 }
             }
+        }
+        androidx.compose.animation.AnimatedVisibility(defiIntro && !tutorial, enter = fadeIn(), exit = fadeOut()) {
+            DefiIntroOverlay(defiTab) { tab = Tab.DEFI }
         }
         androidx.compose.animation.AnimatedVisibility(tutorial, enter = fadeIn(), exit = fadeOut()) {
             TutorialOverlay(targets, play = { tutorial = false; playTutorial() }, skip = { state.local.tutorialSeen = true; tutorial = false })

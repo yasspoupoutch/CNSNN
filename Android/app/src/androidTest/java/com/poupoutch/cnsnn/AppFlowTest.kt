@@ -87,11 +87,17 @@ class AppFlowTest {
         rule.onNodeWithTag("profile.propose").performScrollTo().performClick()
         rule.waitUntil(5_000) { rule.onAllNodes(hasText("Les mots validés par l’équipe rejoignent le jeu.")).fetchSemanticsNodes().isNotEmpty() }
         rule.onNodeWithContentDescription("Fermer").performClick()
-        // The Amis tab: the player's own code shows up, ready to share, with the field for a friend's.
-        rule.onNodeWithText("Amis").performClick()
+        // Profil > Mes amis (1.7): the player's own code shows up, ready to share, with the field for a friend's.
+        rule.onNodeWithTag("profile.friends").performScrollTo().performClick()
         rule.waitUntil(5_000) { rule.onAllNodes(hasText("Votre code ami")).fetchSemanticsNodes().isNotEmpty() }
         rule.onNodeWithText("Votre code ami").assertIsDisplayed()
         rule.onNodeWithText("Code d’un ami").assertIsDisplayed()
         rule.waitUntil(15_000) { rule.onAllNodes(hasContentDescription("Partager mon code")).fetchSemanticsNodes().isNotEmpty() }
+    }
+        rule.onNodeWithContentDescription("Fermer").performClick()
+        // The Défi tab (1.7): the Grille and the Phrase still to play.
+        rule.onNodeWithText("Défi").performClick()
+        rule.waitUntil(5_000) { rule.onAllNodes(hasTestTag("defi.open.1")).fetchSemanticsNodes().isNotEmpty() }
+        rule.onNodeWithTag("defi.open.2").performScrollTo().assertIsDisplayed()
     }
 }

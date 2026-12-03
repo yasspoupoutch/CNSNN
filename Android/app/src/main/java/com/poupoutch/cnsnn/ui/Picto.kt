@@ -18,7 +18,7 @@ import androidx.compose.ui.unit.dp
  * They replace the Material icons of the game's own ideas (modes, duel, tournament), so the whole app speaks
  * with one hand. Utility icons (close, back, share) stay standard. Same points as the iOS PictoView.
  */
-enum class Picto { DUEL, TOURNAMENT, RANKING, PLAY, STATS, FRIENDS, PROFILE, SHARE, STREAK, CLASSIC, SPRINT, SURVIVAL, DUO, GIFT }
+enum class Picto { DUEL, TOURNAMENT, RANKING, PLAY, STATS, FRIENDS, PROFILE, SHARE, STREAK, CLASSIC, SPRINT, SURVIVAL, DUO, GIFT, DEFI }
 
 enum class PictoRole { TINT, GOLD, FAINT }
 
@@ -132,5 +132,13 @@ val Picto.strokes: List<PictoStroke> get() = when (this) {
         PictoStroke(PictoRole.GOLD, false, floatArrayOf(16f, 9.5f, 16f, 27f)),
         PictoStroke(PictoRole.GOLD, false, floatArrayOf(16f, 9.5f, 13.5f, 6.5f, 11.5f, 5f, 9.8f, 5.6f, 9.6f, 7.4f, 11.5f, 8.8f, 16f, 9.5f)),
         PictoStroke(PictoRole.GOLD, false, floatArrayOf(16f, 9.5f, 18.5f, 6.5f, 20.5f, 5f, 22.2f, 5.6f, 22.4f, 7.4f, 20.5f, 8.8f, 16f, 9.5f)),
+    )
+    // Défi du jour (1.7, option A of notes/defi-onglet/picto-defi.png): a calendar, the CONSONNE "_" in gold.
+    Picto.DEFI -> listOf(
+        PictoStroke(PictoRole.TINT, true, floatArrayOf(22.5f, 7.0f, 23.54f, 7.14f, 24.5f, 7.54f, 25.33f, 8.17f, 25.96f, 9.0f, 26.36f, 9.96f, 26.5f, 11.0f, 26.5f, 23.5f, 26.36f, 24.54f, 25.96f, 25.5f, 25.33f, 26.33f, 24.5f, 26.96f, 23.54f, 27.36f, 22.5f, 27.5f, 9.5f, 27.5f, 8.46f, 27.36f, 7.5f, 26.96f, 6.67f, 26.33f, 6.04f, 25.5f, 5.64f, 24.54f, 5.5f, 23.5f, 5.5f, 11.0f, 5.64f, 9.96f, 6.04f, 9.0f, 6.67f, 8.17f, 7.5f, 7.54f, 8.46f, 7.14f, 9.5f, 7.0f)),
+        PictoStroke(PictoRole.TINT, false, floatArrayOf(11.5f, 4.0f, 11.5f, 9.5f)),
+        PictoStroke(PictoRole.TINT, false, floatArrayOf(20.5f, 4.0f, 20.5f, 9.5f)),
+        PictoStroke(PictoRole.TINT, false, floatArrayOf(5.5f, 13.5f, 26.5f, 13.5f)),
+        PictoStroke(PictoRole.GOLD, false, floatArrayOf(12.0f, 21.0f, 20.0f, 21.0f)),
     )
 }

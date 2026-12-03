@@ -17,6 +17,9 @@ import com.poupoutch.cnsnn.core.ModeRandom
 import com.poupoutch.cnsnn.core.CommunityRules
 import com.poupoutch.cnsnn.core.DailyPool
 import com.poupoutch.cnsnn.core.DailySchedule
+import com.poupoutch.cnsnn.core.DefiDay
+import com.poupoutch.cnsnn.core.DefiKind
+import com.poupoutch.cnsnn.core.DefiResult
 import com.poupoutch.cnsnn.core.ExtraCards
 import com.poupoutch.cnsnn.core.GameMode
 import com.poupoutch.cnsnn.core.Glance
@@ -108,6 +111,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         else progress = saved
         local.cachedCards?.let { cards = withCommunity(it) }
         isRestoring = progress.username.isEmpty() && cloud.hasCurrentUser
+        com.poupoutch.cnsnn.ui.VowelTheme.chosen = com.poupoutch.cnsnn.core.VowelColor.of(local.vowelColor)
         if (saved != null) finishInterruptedSprint()
         viewModelScope.launch { connect() }
     }
@@ -186,6 +190,12 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     fun chooseAvatar(index: Int) { avatar = index; local.avatar = index; cloud.avatar = index }
     fun chooseSign(id: String?) { sign = id; local.sign = id; cloud.sign = id }
+    /** The vowels' colour (1.7), once unlocked by the Défi du jour. */
+    fun chooseVowelColor(color: com.poupoutch.cnsnn.core.VowelColor) {
+        if (!com.poupoutch.cnsnn.core.VowelColor.unlocked(color, com.poupoutch.cnsnn.core.DefiProgress.completedDays(progress))) return
+        local.vowelColor = color.key
+        com.poupoutch.cnsnn.ui.VowelTheme.chosen = color
+    }
     /** A new sign in Profil: published like the colour. */
     fun pickSign(id: String?) { chooseSign(id); pickAvatar(avatar) }
     private var avatarSync: Job? = null
@@ -645,6 +655,59 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
     /** Today's rank, only when it was read today. */
     fun homeDayRank(day: String): Pair<Int?, Int>? = if (rankings.dayRankDay == day) rankings.dayRank else null
+
+    // ---- Défi du jour (1.7): the day's three steps (Mot du jour, Grille, Phrase), kept in the progress and,
+    // once finished, on the day's Grille and Phrase rankings.
+
+    /** "Continuer le défi" at the end of the Mot du jour: the shell opens the Défi tab. */
+    var defiRequest by mutableStateOf(0)
+    /** The Grille and Phrase top 25, by "grille-2026-12-07", and the player's place by the same key. */
+    var defiTop by mutableStateOf<Map<String, List<com.poupoutch.cnsnn.data.DefiRank>>>(emptyMap()); private set
+    var defiPlaces by mutableStateOf<Map<String, Pair<Int, Int>>>(emptyMap()); private set
+    fun defiResult(kind: DefiKind, day: String = DailySchedule.key()): DefiResult? =
+        progress.defi?.get(day)?.let { if (kind == DefiKind.GRID) it.grid else it.phrase }
+    fun defiPlace(kind: DefiKind, day: String = DailySchedule.key()): Pair<Int, Int>? = defiPlaces[kind.key + "-" + day]
+
+    /** A finished Grille or Phrase: saved at once (the first finish of the day stays), then sent to the ranking. */
+    fun recordDefi(kind: DefiKind, timeMs: Int, hints: Int) {
+        val day = DailySchedule.key()
+        if (defiResult(kind, day) != null) return
+        val result = DefiResult(timeMs, hints)
+        update { p ->
+            val entry = p.defi?.get(day) ?: DefiDay()
+            val next = if (kind == DefiKind.GRID) entry.copy(grid = result) else entry.copy(phrase = result)
+            p.copy(defi = (p.defi ?: emptyMap()) + (day to next))
+        }
+        val me = uid ?: return
+        if (isSuspended) return
+        viewModelScope.launch {
+            runCatching { cloud.publishDefi(kind, me, progress.username.ifEmpty { "Joueur" }, day, result.timeMs, hints) }
+                .onFailure { note(it); return@launch }
+            rankings = rankings.copy(readAt = rankings.readAt - (kind.key + "-" + day))
+            refreshDefiPlace(kind, day, force = true)
+        }
+    }
+
+    /** "12e / 55 joueurs" for a finished Grille or Phrase: two counts, kept like the other rankings. */
+    suspend fun refreshDefiPlace(kind: DefiKind, day: String = DailySchedule.key(), force: Boolean = false) {
+        if (uid == null) return
+        val result = defiResult(kind, day) ?: return
+        val key = "place-" + kind.key + "-" + day
+        if (!rankingIsStale(key, force)) return
+        val place = runCatching { cloud.defiPlace(kind, day, result.timeMs) }.getOrElse { note(it); return } ?: return
+        defiPlaces = defiPlaces + ((kind.key + "-" + day) to place)
+        rankingRead(key)
+    }
+    /** The day's Grille or Phrase top 25 for the Classement chips (kept 3 minutes, like the other rankings). */
+    suspend fun refreshDefiRanking(kind: DefiKind, force: Boolean) {
+        if (uid == null) return
+        val day = DailySchedule.key()
+        val key = kind.key + "-" + day
+        if (!rankingIsStale(key, force)) return
+        val top = cloud.defiRanking(kind, day)
+        defiTop = defiTop + (key to top)
+        rankingRead(key)
+    }
 
     /** The crowns of the home page: read again every 6 hours (pictures: set by the test). */
     var champions by mutableStateOf(local.champions)
