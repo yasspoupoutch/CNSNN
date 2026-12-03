@@ -215,3 +215,31 @@ workflows:
           set -euo pipefail
           trap 'rm -rf "$HOME/cnsnn-tmp"' EXIT
           cd Firebase && GOOGLE_APPLICATION_CREDENTIALS="$HOME/cnsnn-tmp/sa.json" node tools/pseudos.mjs renommer tools/pseudos-a-renommer.txt
+
+  # Checks that the key in the variable group "firebase" is the one the encrypted files were made for
+  # (Firebase/daily/public.pem: daily words, Android signing key). Prints only OK or not, never the key.
+  cle-verifier:
+    name: Firebase - vérifier la clé
+    <<: *mac
+    max_build_duration: 5
+    environment:
+      xcode: latest
+      groups:
+        - firebase
+      node: 22
+    scripts:
+      - name: Comparer la clé à Firebase/daily/public.pem
+        script: |
+          set -euo pipefail
+          mkdir -p "$HOME/cnsnn-tmp" && chmod 700 "$HOME/cnsnn-tmp"
+          trap 'rm -rf "$HOME/cnsnn-tmp"' EXIT
+          case "$FIREBASE_SERVICE_ACCOUNT" in "{"*) printf '%s' "$FIREBASE_SERVICE_ACCOUNT" ;; *) printf '%s' "$FIREBASE_SERVICE_ACCOUNT" | base64 --decode ;; esac > "$HOME/cnsnn-tmp/sa.json"
+          node -e '
+            const fs = require("fs"), crypto = require("crypto");
+            const k = JSON.parse(fs.readFileSync(process.argv[1], "utf8"));
+            const mine = crypto.createPublicKey(k.private_key).export({ type: "spki", format: "der" });
+            const repo = crypto.createPublicKey(fs.readFileSync("Firebase/daily/public.pem", "utf8")).export({ type: "spki", format: "der" });
+            if (k.project_id !== "cnsnn-9ctosy") { console.error("Clé pour un autre projet"); process.exit(1); }
+            if (!mine.equals(repo)) { console.error("NON : ce n est pas la clé des fichiers chiffrés"); process.exit(1); }
+            console.log("OK : c est la bonne clé, les fichiers chiffrés se déchiffrent");
+          ' "$HOME/cnsnn-tmp/sa.json"
