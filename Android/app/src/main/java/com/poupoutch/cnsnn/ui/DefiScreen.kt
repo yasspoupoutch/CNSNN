@@ -131,7 +131,10 @@ enum class Holiday(val key: String, val warm: Color, val cool: Color, private va
         Spot.EDGE to R.drawable.noel_bord, Spot.CORNER to R.drawable.noel_coin, Spot.CORNER2 to R.drawable.noel_coin2,
         Spot.SCENE to R.drawable.noel_scene, Spot.BRANCH to R.drawable.noel_branche, Spot.HANGING to R.drawable.noel_suspendu,
         Spot.PARTICLE to R.drawable.noel_particule, Spot.TAB to R.drawable.noel_onglet, Spot.GIFT to R.drawable.noel_cadeau)),
-    NOUVEL_AN("nouvelan", Color(0xFF9E751F), Color(0xFF33389E), emptyMap()),
+    NOUVEL_AN("nouvelan", Color(0xFF9E751F), Color(0xFF33389E), mapOf(
+        Spot.EDGE to R.drawable.nouvelan_bord, Spot.CORNER to R.drawable.nouvelan_coin, Spot.CORNER2 to R.drawable.nouvelan_coin2,
+        Spot.SCENE to R.drawable.nouvelan_scene, Spot.BRANCH to R.drawable.nouvelan_branche, Spot.HANGING to R.drawable.nouvelan_suspendu,
+        Spot.PARTICLE to R.drawable.nouvelan_particule, Spot.TAB to R.drawable.nouvelan_onglet, Spot.GIFT to R.drawable.nouvelan_cadeau)),
     EPIPHANIE("epiphanie", Color(0xFFA8701A), Color(0xFF6B338F), emptyMap());
 
     /** Edge: along a card's top (snow). Corner, corner 2: over the main card's top corners (hat, holly). Scene: its
