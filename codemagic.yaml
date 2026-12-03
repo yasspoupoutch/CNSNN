@@ -102,6 +102,7 @@ workflows:
     environment:
       groups:
         - firebase
+      xcode: latest
       node: 22
     scripts:
       - name: Mettre à jour les couronnes et les badges Mot d'or
