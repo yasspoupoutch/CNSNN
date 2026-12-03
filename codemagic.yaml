@@ -98,6 +98,8 @@ workflows:
     <<: *mac
     max_build_duration: 30
     environment:
+      # Without an explicit Xcode, free-plan builds stayed "waiting" for a machine.
+      xcode: latest
       groups:
         - firebase
       java: 17
@@ -129,6 +131,8 @@ workflows:
     <<: *mac
     max_build_duration: 15
     environment:
+      # Without an explicit Xcode, free-plan builds stayed "waiting" for a machine.
+      xcode: latest
       groups:
         - firebase
       node: 22
@@ -154,6 +158,8 @@ workflows:
     <<: *mac
     max_build_duration: 5
     environment:
+      # Without an explicit Xcode, free-plan builds stayed "waiting" for a machine.
+      xcode: latest
       groups:
         - firebase
       node: 22
