@@ -589,7 +589,7 @@ enum DailyGuesses {
         batch.setData(tally, forDocument: db.collection("leaderboard").document(uid))
         _ = try await Self.awaitWrite { done in batch.commit(completion: done) }
         return Attempt(cardID: cardID, mode: .daily, correct: correct, timeMs: timeMs, points: 0, date: finished.dateValue(), dailyKey: day,
-                       catchUp: catchUp ? true : nil)
+                       catchUp: catchUp ? true : nil, scoreMs: scoreMs)
     }
 
     // MARK: Leaderboard
@@ -1412,7 +1412,7 @@ enum DailyGuesses {
         guard let cardID = d["cardId"] as? String, let timeMs = d["timeMs"] as? Int else { return nil }
         let date = (d["finishedAt"] as? Timestamp)?.dateValue() ?? Date()
         return Attempt(cardID: cardID, mode: .daily, correct: d["correct"] as? Bool ?? false, timeMs: timeMs, points: 0, date: date, dailyKey: day,
-                       catchUp: d["catchUp"] as? Bool == true ? true : nil)
+                       catchUp: d["catchUp"] as? Bool == true ? true : nil, scoreMs: d["scoreMs"] as? Int)
     }
     private static func entry(uid: String, _ d: [String: Any]) -> LeaderboardEntry? {
         guard let played = d["played"] as? Int else { return nil }

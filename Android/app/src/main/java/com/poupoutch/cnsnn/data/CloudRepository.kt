@@ -443,7 +443,7 @@ class CloudRepository(
         batch.set(db.collection("leaderboard").document(uid), tally)
         awaitWrite(batch.commit())
         return Attempt(cardID = cardId, mode = GameMode.DAILY, correct = correct, timeMs = timeMs, date = finished.toInstant(), dailyKey = day,
-            catchUp = if (catchUp) true else null)
+            catchUp = if (catchUp) true else null, scoreMs = scoreMs)
     }
 
     // ---- Leaderboard
@@ -1203,7 +1203,7 @@ class CloudRepository(
         val timeMs = (d["timeMs"] as? Number)?.toInt() ?: return null
         val date = (d["finishedAt"] as? Timestamp)?.toInstant() ?: Instant.now()
         return Attempt(cardID = cardId, mode = GameMode.DAILY, correct = d["correct"] as? Boolean ?: false, timeMs = timeMs, date = date, dailyKey = day,
-            catchUp = if (d["catchUp"] == true) true else null)
+            catchUp = if (d["catchUp"] == true) true else null, scoreMs = (d["scoreMs"] as? Number)?.toInt())
     }
     /** A leaderboard line; an old one may still carry `points` (ignored) or lack the month or week fields (zeros). */
     private fun entry(uid: String, d: Map<String, Any>): LeaderboardEntry? {

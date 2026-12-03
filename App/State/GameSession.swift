@@ -402,8 +402,11 @@ import CNSNNCore
         }
         guard let card else { return }
         let ms = elapsedMs
+        let score = dailyKey == nil ? nil : catchUpDay != nil
+            ? DailyScore.catchUpScoreMs(timeMs: ms, usedHint: usedHint, usedVowels: usedVowels, letters: lettersUsed, correct: correct)
+            : DailyScore.scoreMs(timeMs: ms, usedHint: usedHint, usedVowels: usedVowels, letters: lettersUsed, correct: correct)
         let attempt = Attempt(cardID: card.id, mode: mode, correct: correct, timeMs: ms, points: 0, date: Date(), dailyKey: dailyKey,
-                              catchUp: catchUpDay != nil ? true : nil)
+                              catchUp: catchUpDay != nil ? true : nil, scoreMs: score)
         result = attempt
         celebrate = correct && !revealedWord
         state.record(attempt)

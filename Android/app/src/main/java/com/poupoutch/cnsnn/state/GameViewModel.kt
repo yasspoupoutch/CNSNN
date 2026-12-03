@@ -435,8 +435,10 @@ class GameViewModel : ViewModel() {
         }
         val shown = card ?: return
         val ms = elapsedMs
+        val score = if (day == null) null else if (catchUpDay != null) DailyScore.catchUpScoreMs(ms, usedHint, correct, usedVowels, lettersUsed)
+            else DailyScore.scoreMs(ms, usedHint, correct, usedVowels, lettersUsed)
         val attempt = Attempt(cardID = shown.id, mode = mode, correct = correct, timeMs = ms, date = Instant.now(), dailyKey = day,
-            catchUp = if (catchUpDay != null) true else null)
+            catchUp = if (catchUpDay != null) true else null, scoreMs = score)
         celebrate = correct && !revealedWord
         result = attempt
         state.record(attempt)

@@ -286,7 +286,7 @@ private fun DoneRow(state: AppViewModel, step: Int, today: String, open: (() -> 
         0 -> {
             val attempt = state.progress.attempts.firstOrNull { it.mode == GameMode.DAILY && it.dailyKey == today && it.onTime }
             val word = attempt?.let { state.card(it.cardID)?.wordFull?.uppercase() }
-            val time = attempt?.let { if (it.correct) Format.clock(it.timeMs) else "Raté" }
+            val time = attempt?.let { if (it.correct) Format.clock(it.shownMs) else "Raté" }
             word to listOfNotNull(time, placeText(state.homeDayRank(today))).joinToString(" · ")
         }
         1 -> DefiSchedule.grid(today).mystery.uppercase() to listOfNotNull(state.defiResult(DefiKind.GRID, today)?.let { Format.clock(it.timeMs) },

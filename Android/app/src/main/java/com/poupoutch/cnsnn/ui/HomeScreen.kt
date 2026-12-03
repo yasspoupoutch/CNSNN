@@ -331,7 +331,7 @@ private fun DailyCard(state: AppViewModel, today: String, play: () -> Unit, catc
         if (attempt != null) {
             val card = state.card(attempt.cardID)
             DailyFoundTitle((card?.wordFull ?: "").uppercase(), attempt.correct, actions,
-                result = { DailyResult(attempt.correct, attempt.timeMs, state.homeDayRank(today), it) })
+                result = { DailyResult(attempt.correct, if (attempt.timeMs >= DailyScore.MISSED_MS) attempt.timeMs else attempt.shownMs, state.homeDayRank(today), it) })
             NextWordLine(counted = attempt.correct && attempt.timeMs >= DailyScore.MISSED_MS)
         } else {
             val consonants = started?.wordNoVowels

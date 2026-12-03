@@ -229,7 +229,7 @@ struct DefiView: View {
         case 0:
             let attempt = state.progress.attempts.first { $0.mode == .daily && $0.dailyKey == today && $0.onTime }
             let word = attempt.flatMap { state.card(id: $0.cardID)?.wordFull.uppercased() }
-            let time = attempt.map { $0.correct ? Format.clock($0.timeMs) : "Raté" } ?? ""
+            let time = attempt.map { $0.correct ? Format.clock($0.shownMs) : "Raté" } ?? ""
             let place = AppState.placeText(state.homeDayRank(day: today))
             return ("Mot du jour", word, [time, place].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · "))
         case 1:

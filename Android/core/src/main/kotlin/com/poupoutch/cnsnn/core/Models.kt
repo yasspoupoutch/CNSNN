@@ -84,8 +84,12 @@ data class Attempt(
     val dailyKey: String? = null,
     /** A missed daily word of the week played later (see CatchUp): counts in the week only, not in the streak. */
     val catchUp: Boolean? = null,
+    /** The Mot du jour's time as the ranking counts it: the time plus the hints' seconds (1.7; absent in older saves). */
+    val scoreMs: Int? = null,
 ) {
     val onTime: Boolean get() = catchUp != true
+    /** The time shown for a Mot du jour: the ranking's one (hints included) when known. */
+    val shownMs: Int get() = scoreMs ?: timeMs
 }
 
 @Serializable

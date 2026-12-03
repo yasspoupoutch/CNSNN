@@ -346,7 +346,7 @@ struct HomeView: View {
         let word = (state.card(id: attempt.cardID)?.wordFull ?? "").uppercased()
         let counted = attempt.correct && attempt.timeMs >= DailyScore.missedMs
         let rank = state.homeDayRank(day: todayKey)
-        let time = Text(attempt.correct ? Format.clock(attempt.timeMs) : "Raté").monospacedDigit()
+        let time = Text(attempt.correct ? Format.clock(counted ? attempt.timeMs : attempt.shownMs) : "Raté").monospacedDigit()
             .foregroundColor(attempt.correct ? Palette.accent : Palette.secondary)
         let place = rank.flatMap { r in r.rank.map { Format.ordinal($0) + " / " + Format.number(r.players) + " joueur" + (r.players > 1 ? "s" : "") } }
         VStack(alignment: .leading, spacing: 10) {
@@ -569,11 +569,11 @@ struct ProgressBar: View {
 enum ShareText {
     static func daily(_ attempt: Attempt, card: Card?) -> String {
         let day = attempt.dailyKey ?? DailySchedule.key(attempt.date)
-        let outcome = attempt.correct ? "trouvé en \(Format.clock(attempt.timeMs))" : "raté"
+        let outcome = attempt.correct ? "trouvé en \(Format.clock(attempt.shownMs))" : "raté"
         return "CNSNN · Mot du jour \(day) : \(outcome)" + (card.map { "\n" + $0.wordNoVowels } ?? "") + invitation
     }
     static func classic(_ attempt: Attempt, card: Card?) -> String {
-        let outcome = attempt.correct ? "trouvé en \(Format.clock(attempt.timeMs))" : "raté"
+        let outcome = attempt.correct ? "trouvé en \(Format.clock(attempt.shownMs))" : "raté"
         return "CNSNN · Classique : \(outcome)" + (card.map { "\n" + $0.wordNoVowels } ?? "") + invitation
     }
     /// Every share says where to get the game.
@@ -606,7 +606,7 @@ struct ShareCard: View {
     @MainActor static func image(_ attempt: Attempt, card: Card?, mode: GameMode) -> Image? {
         guard let card else { return nil }
         let title = mode == .daily ? "Mot du jour · " + (attempt.dailyKey ?? DailySchedule.key(attempt.date)) : "Classique"
-        let outcome = attempt.correct ? "Trouvé en \(Format.clock(attempt.timeMs))" : "Raté cette fois"
+        let outcome = attempt.correct ? "Trouvé en \(Format.clock(attempt.shownMs))" : "Raté cette fois"
         let renderer = ImageRenderer(content: ShareCard(title: title, consonants: card.wordNoVowels, outcome: outcome, correct: attempt.correct))
         renderer.scale = 3
         return renderer.uiImage.map { Image(uiImage: $0) }

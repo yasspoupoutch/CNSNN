@@ -38,10 +38,14 @@ public struct Attempt: Identifiable, Codable, Sendable {
     public var dailyKey: String?
     /// A missed daily word of the week played later (see CatchUp): counts in the week only, not in the streak.
     public var catchUp: Bool?
-    public init(cardID: String, mode: GameMode, correct: Bool, timeMs: Int, points: Int, date: Date, dailyKey: String? = nil, catchUp: Bool? = nil) {
+    /// The Mot du jour's time as the ranking counts it: the time plus the hints' seconds (1.7; absent in older saves).
+    public var scoreMs: Int?
+    public init(cardID: String, mode: GameMode, correct: Bool, timeMs: Int, points: Int, date: Date, dailyKey: String? = nil, catchUp: Bool? = nil, scoreMs: Int? = nil) {
         self.cardID = cardID; self.mode = mode; self.correct = correct; self.timeMs = timeMs; self.points = points; self.date = date; self.dailyKey = dailyKey
-        self.catchUp = catchUp
+        self.catchUp = catchUp; self.scoreMs = scoreMs
     }
+    /// The time shown for a Mot du jour: the ranking's one (hints included) when known.
+    public var shownMs: Int { scoreMs ?? timeMs }
     public var onTime: Bool { catchUp != true }
 }
 public struct Submission: Identifiable, Codable, Sendable {
