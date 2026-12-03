@@ -58,6 +58,16 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.clickable
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.RepeatMode
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.heading
@@ -186,7 +196,7 @@ private fun Mine(store: TournamentStore, uid: String, play: (Int) -> Unit) {
                 } else {
                     Text(if (run == null) "5 mots, une seule partie : votre chrono démarre dès que vous commencez. Vous avez jusqu’à ${TournamentText.day(end)}."
                         else "Votre partie est commencée : le chrono tourne. Finissez avant ${TournamentText.day(end)}.", fontSize = 13.sp, color = Palette.secondary)
-                    DuelButton(if (run == null) "Jouer mon match" else "Reprendre", Modifier.fillMaxWidth().testTag("tournamentPlay")) { play(round) }
+                    GoldPlayButton(if (run == null) "Jouer mon match" else "Reprendre", Modifier.fillMaxWidth().testTag("tournamentPlay")) { play(round) }
                 }
                 // What comes next: "Si vous gagnez : contre le gagnant de Léa / Sam".
                 val index = bracket.rounds[round - 1].indexOf(match)
@@ -453,4 +463,26 @@ private fun Centered(content: @Composable ColumnScope.() -> Unit) {
 @Composable
 private fun Line(text: String) {
     Text(text, fontSize = 14.sp, color = Palette.secondary, textAlign = TextAlign.Center, modifier = Modifier.padding(start = 24.dp, end = 24.dp, top = 10.dp))
+}
+
+/**
+ * "Jouer mon match": a gold pill that breathes (a soft halo rising and falling) so it cannot be missed;
+ * steady gold when the motion is reduced, and still under the UI tests.
+ */
+@Composable
+private fun GoldPlayButton(text: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    val haptics = rememberHaptics()
+    val still = rememberReduceMotion() || isTesting()
+    val level = if (still) 0f else rememberInfiniteTransition(label = "play")
+        .animateFloat(0f, 1f, infiniteRepeatable(tween(900), RepeatMode.Reverse), label = "glow").value
+    val shape = RoundedCornerShape(50)
+    Row(modifier.heightIn(min = 50.dp).graphicsLayer { scaleX = 1f + 0.02f * level; scaleY = scaleX }
+        .goldHalo(level, 25.dp)
+        .clip(shape).background(Brush.verticalGradient(listOf(Palette.accentTop, Palette.accentBottom)))
+        .clickable(role = Role.Button) { haptics.selection(); onClick() }
+        .padding(horizontal = 18.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally), verticalAlignment = Alignment.CenterVertically) {
+        Icon(Icons.Filled.PlayArrow, null, Modifier.size(20.dp), tint = Palette.onAccent)
+        Text(text, fontWeight = FontWeight.Bold, fontSize = 16.sp, color = Palette.onAccent)
+    }
 }

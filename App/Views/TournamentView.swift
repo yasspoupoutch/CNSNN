@@ -125,8 +125,7 @@ struct TournamentView: View {
                  ? "5 mots, une seule partie : votre chrono démarre dès que vous commencez. Vous avez jusqu’à \(TournamentText.day(end))."
                  : "Votre partie est commencée : le chrono tourne. Finissez avant \(TournamentText.day(end)).")
                 .scaledFont(13).foregroundStyle(Palette.secondary).fixedSize(horizontal: false, vertical: true)
-            Button { Haptics.selection(); playing = round } label: { Label(run == nil ? "Jouer mon match" : "Reprendre", systemImage: "play.fill") }
-                .buttonStyle(DuelButtonStyle(height: 50)).frame(maxWidth: .infinity)
+            GoldPlayButton(title: run == nil ? "Jouer mon match" : "Reprendre") { Haptics.selection(); playing = round }
                 .accessibilityIdentifier("tournamentPlay")
         }
         // What comes next: "Si vous gagnez : contre le gagnant de Léa / Sam".
@@ -466,5 +465,39 @@ struct TournamentPlayView: View {
     private func line(_ text: String) -> some View {
         Text(text).scaledFont(14).foregroundStyle(Palette.secondary).multilineTextAlignment(.center)
             .fixedSize(horizontal: false, vertical: true).padding(.horizontal, 24).padding(.top, 10)
+    }
+}
+
+/// "Jouer mon match": a gold pill that breathes (a soft halo rising and falling) so it cannot be missed;
+/// steady gold when the motion is reduced, and still under the UI tests (they wait for the app to be idle).
+struct GoldPlayButton: View {
+    var title: String
+    var action: () -> Void
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var glow = false
+
+    var body: some View {
+        Button(action: action) { Label(title, systemImage: "play.fill") }
+            .buttonStyle(Style(glow: glow))
+            .frame(maxWidth: .infinity)
+            .onAppear {
+                guard !reduceMotion, !glow, !RuntimeFlags.isTesting else { return }
+                withAnimation(.easeInOut(duration: 0.9).repeatForever(autoreverses: true)) { glow = true }
+            }
+    }
+
+    private struct Style: ButtonStyle {
+        var glow: Bool
+        func makeBody(configuration: Configuration) -> some View {
+            configuration.label
+                .scaledFont(16, .bold).foregroundStyle(Palette.onAccent)
+                .padding(.horizontal, 18).frame(maxWidth: .infinity).frame(minHeight: 50)
+                .background(Capsule().fill(LinearGradient(colors: [Palette.accentTop, Palette.accentBottom], startPoint: .top, endPoint: .bottom)))
+                .overlay(Capsule().strokeBorder(LinearGradient(colors: [.white.opacity(0.6), .clear], startPoint: .top, endPoint: .center), lineWidth: 1))
+                .background(Capsule().stroke(Palette.accent.opacity(glow ? 0.2 : 0), lineWidth: glow ? 10 : 0))
+                .shadow(color: Palette.accent.opacity(glow ? 0.75 : 0.35), radius: glow ? 14 : 5)
+                .scaleEffect(configuration.isPressed ? 0.97 : (glow ? 1.02 : 1))
+                .animation(CNSNNTheme.spring, value: configuration.isPressed)
+        }
     }
 }
