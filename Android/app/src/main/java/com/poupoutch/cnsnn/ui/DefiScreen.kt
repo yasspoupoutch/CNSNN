@@ -429,7 +429,8 @@ fun GridGameScreen(state: AppViewModel, next: (DefiKind?) -> Unit, close: () -> 
     val day = remember { DailySchedule.key() }
     val grid = remember(day) { DefiSchedule.grid(day) }
     var tutorial by remember { mutableStateOf(!state.local.gridTutorialSeen && state.defiResult(DefiKind.GRID, day) == null && !isTesting()) }
-    var run by remember { mutableStateOf(state.local.loadDefiRun(DefiKind.GRID, day)) }
+    // A run saved by another version of the app (other grid that day): only the words this grid has, once each.
+    var run by remember { mutableStateOf(state.local.loadDefiRun(DefiKind.GRID, day).let { r -> r.copy(found = r.found.filter { it in grid.words.indices }.distinct()) }) }
     var hinted by remember { mutableStateOf<Int?>(null) }
     var answer by remember { mutableStateOf("") }
     var wrong by remember { mutableStateOf(false) }

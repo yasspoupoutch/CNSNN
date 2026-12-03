@@ -192,7 +192,7 @@ struct GridGameView: View {
         ZStack {
             AmbientBackground(dimmed: finished == nil)
             if !tutorialSeen && !RuntimeFlags.isTesting && finished == nil && state.defiResult(.grid, day: day) == nil {
-                GridTutorial { tutorialSeen = true; run = DefiRun.load(.grid, day: day).restarted(.grid) }
+                GridTutorial { tutorialSeen = true; run = DefiRun.load(.grid, day: day).keeping(grid.words.count).restarted(.grid) }
                     .transition(.opacity)
             } else if let result = finished ?? state.defiResult(.grid, day: day) {
                 DefiResultView(kind: .grid, answer: grid.mystery.uppercased(), detail: grid.clue, result: result, next: finish)
@@ -204,7 +204,7 @@ struct GridGameView: View {
         .animation(CNSNNTheme.ease, value: finished)
         .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
         .task {
-            run = DefiRun.load(.grid, day: day)
+            run = DefiRun.load(.grid, day: day).keeping(grid.words.count)
             loaded = true
         }
     }
@@ -328,6 +328,12 @@ struct GridGameView: View {
 
 private extension DefiRun {
     /// After the tutorial, the clock starts now (the tutorial does not count).
+    /// A run saved by another version of the app (another grid that day): only the words this grid has, once each.
+    func keeping(_ words: Int) -> DefiRun {
+        var run = self, seen = Set<Int>()
+        run.found = found.filter { (0..<words).contains($0) && seen.insert($0).inserted }
+        return run
+    }
     func restarted(_ kind: DefiKind) -> DefiRun {
         guard found.isEmpty && hints == 0 else { return self }
         let run = DefiRun(day: day, startedAt: Date())
