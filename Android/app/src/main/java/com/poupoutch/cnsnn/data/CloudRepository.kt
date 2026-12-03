@@ -25,6 +25,8 @@ import com.poupoutch.cnsnn.core.ChallengeInvite
 import com.poupoutch.cnsnn.core.ChallengeRules
 import com.poupoutch.cnsnn.core.DailySchedule
 import com.poupoutch.cnsnn.core.DailyStanding
+import com.poupoutch.cnsnn.core.DefiKind
+import com.poupoutch.cnsnn.core.DefiSchedule
 import com.poupoutch.cnsnn.core.Difficulty
 import com.poupoutch.cnsnn.core.NameFilter
 import com.poupoutch.cnsnn.core.FriendCode
@@ -58,6 +60,8 @@ data class PlayerReport(val id: String, val playerId: String, val username: Stri
 data class SuspendedPlayer(val id: String, val username: String, val reason: String)
 /** A player's best Sprint (`sprintRecords/{uid}`): words found in 90 s, checked by the server since 1.3.1. */
 data class SprintRecord(val uid: String, val username: String, val best: Int, val avatar: Int? = null, val sign: String? = null)
+/** One line of a Défi ranking (Grille or Phrase du jour): the time with the hints' penalty. */
+data class DefiRank(val uid: String, val username: String, val timeMs: Int, val hints: Int, val avatar: Int? = null, val sign: String? = null)
 /** One day of anonymous attendance (`stats/{day}`): counter name to value. */
 data class DayUsage(val day: String, val counts: Map<String, Int>)
 /** One line of the day's ranking. `scoreMs` is the official time: the hint minute included, 10 min for a lost day. */
@@ -228,6 +232,10 @@ class CloudRepository(
         }
         for (collection in listOf("dailyResults", "dailySessions", "reports", "playerReports")) {
             refs += db.collection(collection).whereEqualTo("userId", uid).get(Source.SERVER).await().documents.map { it.reference }
+        }
+        // Défi du jour (1.7): the Grille and Phrase results.
+        for (collection in listOf("gridResults", "phraseResults")) {
+            refs += db.collection(collection).whereEqualTo("uid", uid).get(Source.SERVER).await().documents.map { it.reference }
         }
         // Friend challenges, sent or received: they carry the player's name.
         for (field in listOf("from", "to")) {
@@ -558,6 +566,42 @@ class CloudRepository(
             resultRef(player.id, day).get(Source.SERVER).await().takeIf { it.getBoolean("suspended") == true }?.getLong("rank")
         }
     private suspend fun count(query: Query): Int = query.count().get(AggregateSource.SERVER).await().count.toInt()
+
+    // ---- Défi du jour (1.7): Grille and Phrase rankings
+
+    private fun defiCollection(kind: DefiKind) = db.collection(if (kind == DefiKind.GRID) "gridResults" else "phraseResults")
+    /** The day's results, sorted by one number (the day, then the time): single-field queries, no index to build. */
+    private fun defiDay(kind: DefiKind, day: String): Query? {
+        val base = DefiSchedule.dayBase(day) ?: return null
+        return defiCollection(kind).whereGreaterThanOrEqualTo("rank", base).whereLessThan("rank", base + DefiSchedule.DAY_SPAN)
+    }
+    /** The first finish of the day goes on the ranking (one write, refused by the rules for a second try). */
+    suspend fun publishDefi(kind: DefiKind, uid: String, username: String, day: String, timeMs: Int, hints: Int) {
+        val time = timeMs.coerceIn(DefiSchedule.MIN_MS, DefiSchedule.MAX_MS)
+        val rank = DefiSchedule.rank(day, time) ?: return
+        val ref = defiCollection(kind).document("${uid}_$day")
+        if (ref.get(Source.SERVER).await().exists()) return
+        ref.set(mapOf("uid" to uid, "username" to username, "day" to day, "timeMs" to time, "hints" to hints.coerceIn(0, 40), "rank" to rank,
+            "at" to FieldValue.serverTimestamp(), "avatar" to avatar) + (sign?.let { mapOf("sign" to it) } ?: emptyMap())).await()
+    }
+    /** The day's fastest, a few more than shown so suspended players can be left out. */
+    suspend fun defiRanking(kind: DefiKind, day: String, limit: Int = 25): List<DefiRank> {
+        val query = defiDay(kind, day) ?: return emptyList()
+        return query.orderBy("rank").limit(limit + 10L).get().await().documents.filter { it.getBoolean("suspended") != true }.take(limit).mapNotNull { d ->
+            val time = d.getLong("timeMs")?.toInt() ?: return@mapNotNull null
+            DefiRank(d.getString("uid") ?: return@mapNotNull null, d.getString("username") ?: "Joueur", time, d.getLong("hints")?.toInt() ?: 0,
+                d.getLong("avatar")?.toInt(), d.getString("sign"))
+        }
+    }
+    /** "12e / 55 joueurs": the place of a time among the day's results (two counts, no document read). */
+    suspend fun defiPlace(kind: DefiKind, day: String, timeMs: Int): Pair<Int, Int>? {
+        val all = defiDay(kind, day) ?: return null
+        val mine = DefiSchedule.rank(day, timeMs.coerceIn(DefiSchedule.MIN_MS, DefiSchedule.MAX_MS)) ?: return null
+        val base = DefiSchedule.dayBase(day) ?: return null
+        val players = count(all)
+        val faster = count(defiCollection(kind).whereGreaterThanOrEqualTo("rank", base).whereLessThan("rank", mine))
+        return (faster + 1) to maxOf(players, faster + 1)
+    }
 
     // ---- Friends
 

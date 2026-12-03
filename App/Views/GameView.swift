@@ -281,7 +281,7 @@ struct GameView: View {
         var out = AttributedString()
         for character in text {
             var letter = AttributedString(String(character))
-            letter.foregroundColor = Vowels.contains(character) ? Palette.accent : Palette.foreground
+            letter.foregroundColor = Vowels.contains(character) ? Palette.vowel : Palette.foreground
             out += letter
         }
         return out
@@ -464,12 +464,16 @@ private struct ResultSheet: View {
                         Text("Partager")
                     }.buttonStyle(GlassPillStyle(height: 54))
                 }
-                Button(mode == .daily ? "Terminer" : "Mot suivant") {
+                // 1.7: today's word leads on to the rest of the Défi du jour (Grille, Phrase) while it is not done.
+                let defiNext = mode == .daily && !catchUp && DefiProgress.done(state.progress, day: result.dailyKey ?? state.defiToday) < 3
+                Button(defiNext ? "Continuer le défi" : mode == .daily ? "Terminer" : "Mot suivant") {
                     Haptics.selection()
+                    if defiNext { state.defiRequest += 1 }
                     // Today's word: straight to the day's ranking.
-                    if mode == .daily && ranked && !catchUp { state.leaderboardRequest += 1 }
+                    else if mode == .daily && ranked && !catchUp { state.leaderboardRequest += 1 }
                     if mode == .daily { close() } else { next() }
                 }
+                    .accessibilityIdentifier("result.next")
                     .buttonStyle(PrimaryPillStyle(height: 54)).layoutPriority(1)
             }.padding(.top, 20)
             if catchUp {
@@ -763,7 +767,7 @@ struct AnswerLetters: View {
                 line += bar
             }
             var letter = AttributedString(String(character))
-            letter.foregroundColor = wrong ? Palette.red : Vowels.contains(character) ? Palette.accent : Palette.foreground
+            letter.foregroundColor = wrong ? Palette.red : Vowels.contains(character) ? Palette.vowel : Palette.foreground
             line += letter
         }
         // The letter spacing does not shrink with the letters: a long expression gets a tighter one, so it
@@ -883,8 +887,8 @@ struct VowelReveal: View {
                     let order = firstVowel + letters[..<index].filter { Vowels.contains($0.element) }.count
                     CollapseLayout(progress: revealed ? 1 : 0) {
                         Text(String(character))
-                            .foregroundStyle(correct ? Palette.accent : Palette.secondary)
-                            .shadow(color: correct ? Palette.accent.opacity(0.6) : .clear, radius: 12)
+                            .foregroundStyle(correct ? Palette.vowel : Palette.secondary)
+                            .shadow(color: correct ? Palette.vowel.opacity(0.6) : .clear, radius: 12)
                     }
                     .opacity(revealed ? 1 : 0)
                     .animation(animation(order), value: revealed)
@@ -1270,7 +1274,7 @@ enum LetterBurst {
     static func symbolTags(letters: [Character]) -> [Symbol] {
         var tags: [Symbol] = []
         for (index, letter) in letters.enumerated() where drawable(letter) {
-            tags.append(Symbol(id: "w\(index)", text: String(letter), size: nil, color: Vowels.contains(letter) ? Palette.accent : Palette.foreground))
+            tags.append(Symbol(id: "w\(index)", text: String(letter), size: nil, color: Vowels.contains(letter) ? Palette.vowel : Palette.foreground))
         }
         for letter in Array(Set(letters.filter(drawable).map { String($0) })).sorted() {
             for color in colors.indices { tags.append(Symbol(id: "s\(letter)\(color)", text: letter, size: 24, color: colors[color])) }

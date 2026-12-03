@@ -26,6 +26,18 @@ enum Palette {
     static let accentSoft = accent.opacity(0.14)
     static let onAccent = Color(red: 0.102, green: 0.078, blue: 0.024)
     static let mint = Color(red: 0.352, green: 0.902, blue: 0.775)
+    /// The vowels' colour: gold, or one the player unlocked with the Défi du jour (1.7, chosen in Profil).
+    static var vowel: Color { vowelColor(VowelColor.of(UserDefaults.standard.string(forKey: CNSNNTheme.vowelColorKey))) }
+    static func vowelColor(_ color: VowelColor) -> Color {
+        switch color {
+        case .gold: accent
+        case .mint: mint
+        case .coral: Color(red: 1.0, green: 0.478, blue: 0.408)
+        case .lavender: Color(red: 0.698, green: 0.588, blue: 1.0)
+        case .sky: Color(red: 0.431, green: 0.745, blue: 1.0)
+        case .platinum: Color(red: 0.882, green: 0.894, blue: 0.925)
+        }
+    }
     static let red = Color(red: 1.0, green: 0.529, blue: 0.523)
     static let redSoft = Color(red: 0.992, green: 0.448, blue: 0.451).opacity(0.16)
     static let tabOn = Color.white.opacity(0.17)
@@ -53,6 +65,8 @@ enum CNSNNTheme {
     static var savedAvatar: Int { UserDefaults.standard.integer(forKey: avatarKey) }
     /// The sign chosen in Profil (`AvatarSign`), nil for the pseudo's initial.
     static let signKey = "cnsnn.avatarSign"
+    /// The vowels' colour chosen in Profil (VowelColor raw value), gold when absent.
+    static let vowelColorKey = "cnsnn.vowelColor"
     static var savedSign: String? { AvatarSign.valid(UserDefaults.standard.string(forKey: signKey)) }
     /// Widest the content gets: on a wide screen (the unfolded iPhone Duo) it stays phone-shaped, centered.
     static let readableWidth: CGFloat = 560
@@ -479,8 +493,8 @@ enum AvatarSign {
     static let pictos: [String: Picto] = ["streak": .streak, "tournament": .tournament, "gift": .gift, "sprint": .sprint]
     /// A sign this app knows how to draw (an unknown one, from a newer app, shows the initial).
     static func valid(_ id: String?) -> String? { id.flatMap { id in all.contains { $0.id == id } ? id : nil } }
-    /// Défis du jour completed: the Défi du jour is not there yet, so only the free signs are open.
-    static var defisDone: Int { 0 }
+    /// Défis du jour completed (the three steps of a day), kept up to date by AppState.
+    @MainActor static var defisDone = 0
 }
 
 struct AvatarView: View {
@@ -590,7 +604,7 @@ struct HighlightedWord: View {
         var styled = AttributedString()
         for character in word {
             var letter = AttributedString(String(character))
-            letter.foregroundColor = Vowels.contains(character) ? Palette.accent : Palette.foreground
+            letter.foregroundColor = Vowels.contains(character) ? Palette.vowel : Palette.foreground
             styled += letter
         }
         return Text(styled).font(font).lineLimit(1).minimumScaleFactor(0.5)

@@ -1,0 +1,617 @@
+import SwiftUI
+import CNSNNCore
+
+/// A Grille or Phrase in progress, kept on the phone: leaving the game neither restarts the clock nor loses
+/// the words found.
+struct DefiRun: Codable {
+    var day: String
+    var startedAt: Date
+    var hints = 0
+    var found: [Int] = []
+    static func key(_ kind: DefiKind) -> String { "cnsnn.defiRun." + kind.rawValue }
+    static func load(_ kind: DefiKind, day: String) -> DefiRun {
+        if let data = UserDefaults.standard.data(forKey: key(kind)), let run = try? JSONDecoder().decode(DefiRun.self, from: data), run.day == day { return run }
+        let run = DefiRun(day: day, startedAt: Date())
+        run.save(kind)
+        return run
+    }
+    func save(_ kind: DefiKind) {
+        if let data = try? JSONEncoder().encode(self) { UserDefaults.standard.set(data, forKey: Self.key(kind)) }
+    }
+    func elapsedMs(_ now: Date = Date()) -> Int { max(0, Int(now.timeIntervalSince(startedAt) * 1000)) }
+    /// The time counted: the clock plus 20 s per hint.
+    func totalMs(_ now: Date = Date()) -> Int { elapsedMs(now) + hints * DefiSchedule.hintMs }
+}
+
+/// The top of a Défi game: close, title, clock (hints already counted in).
+private struct DefiTopBar: View {
+    var title: String
+    var subtitle: String
+    var time: () -> Int
+    var close: () -> Void
+    var body: some View {
+        HStack {
+            CircleIconButton(symbol: "xmark", label: "Fermer", action: close)
+            Spacer()
+            TimelineView(.periodic(from: .now, by: 1)) { _ in
+                Text(Format.clock(time())).scaledFont(14, .bold).monospacedDigit().foregroundStyle(Palette.foreground)
+                    .padding(.horizontal, 13).frame(minHeight: 36).glassCapsule()
+                    .accessibilityLabel("Chrono")
+            }
+        }
+        .overlay {
+            VStack(spacing: 1) {
+                Text(title).scaledFont(16, .semibold)
+                Text(subtitle).scaledFont(12).foregroundStyle(Palette.tertiary)
+            }.lineLimit(1).accessibilityElement(children: .combine).accessibilityAddTraits(.isHeader)
+        }
+        .frame(minHeight: 48)
+    }
+}
+
+// MARK: - Grid board
+
+/// The 6 × 6 consonants. A slide along a row, a column or a diagonal selects a line; found words stay
+/// under a gold capsule (the "surligneur").
+struct GridBoard: View {
+    let letters: String
+    /// Cells of each word found, in reading order.
+    var found: [[Int]]
+    /// Cells shown in gold (a hint, the tutorial's target, the mystery's letters).
+    var glow: Set<Int> = []
+    /// Cells dimmed (the words' cells once the mystery is to find).
+    var dimmed: Set<Int> = []
+    var enabled = true
+    var select: ([Int]) -> Void
+    @State private var start: Int?
+    @State private var selection: [Int] = []
+    private let size = DefiGrid.size
+
+    var body: some View {
+        GeometryReader { geo in
+            let side = min(geo.size.width, geo.size.height)
+            let cell = side / CGFloat(size)
+            ZStack(alignment: .topLeading) {
+                Canvas { context, _ in
+                    for cells in found { capsule(context, cells, cell: cell, fill: Palette.accent.opacity(0.2), stroke: Palette.accent) }
+                    if selection.count > 0 { capsule(context, selection, cell: cell, fill: Color.white.opacity(0.16), stroke: Color.white.opacity(0.5)) }
+                }
+                let chars = Array(letters)
+                let inFound = Set(found.flatMap { $0 })
+                ForEach(0..<(size * size), id: \.self) { index in
+                    Text(String(chars[index]))
+                        .font(.system(size: cell * 0.44, weight: .semibold, design: .rounded))
+                        .foregroundStyle(glow.contains(index) ? Palette.accent : inFound.contains(index) ? Palette.accent : Palette.foreground)
+                        .opacity(dimmed.contains(index) ? 0.3 : 1)
+                        .frame(width: cell, height: cell)
+                        .background {
+                            if glow.contains(index) { Circle().strokeBorder(Palette.accent, lineWidth: 2).padding(cell * 0.1) }
+                        }
+                        .position(x: (CGFloat(index % size) + 0.5) * cell, y: (CGFloat(index / size) + 0.5) * cell)
+                }
+            }
+            .frame(width: side, height: side)
+            .contentShape(Rectangle())
+            .gesture(DragGesture(minimumDistance: 0)
+                .onChanged { drag in
+                    guard enabled else { return }
+                    if start == nil {
+                        start = cellAt(drag.startLocation, cell: cell)
+                        Haptics.key()
+                    }
+                    guard let start else { return }
+                    let line = snapped(from: start, to: drag.location, cell: cell)
+                    if line != selection {
+                        if line.count != selection.count { Haptics.selection() }
+                        selection = line
+                    }
+                }
+                .onEnded { _ in
+                    let picked = selection
+                    start = nil
+                    selection = []
+                    if enabled, picked.count > 1 { select(picked) }
+                })
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
+        .aspectRatio(1, contentMode: .fit)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Grille de consonnes")
+        .accessibilityValue(letters.chunked(size))
+    }
+
+    private func cellAt(_ point: CGPoint, cell: CGFloat) -> Int {
+        let col = min(size - 1, max(0, Int(point.x / cell)))
+        let row = min(size - 1, max(0, Int(point.y / cell)))
+        return row * size + col
+    }
+
+    /// The line from the first cell towards the finger, snapped to the nearest of the 8 directions.
+    private func snapped(from start: Int, to point: CGPoint, cell: CGFloat) -> [Int] {
+        let sr = start / size, sc = start % size
+        let dx = point.x / cell - (CGFloat(sc) + 0.5)
+        let dy = point.y / cell - (CGFloat(sr) + 0.5)
+        guard hypot(dx, dy) > 0.45 else { return [start] }
+        let octant = Int((atan2(dy, dx) / (.pi / 4)).rounded())
+        let directions = [(0, 1), (1, 1), (1, 0), (1, -1), (0, -1), (-1, -1), (-1, 0), (-1, 1)]
+        let (rowStep, colStep) = directions[((octant % 8) + 8) % 8]
+        let along = (dx * CGFloat(colStep) + dy * CGFloat(rowStep)) / CGFloat(rowStep * rowStep + colStep * colStep)
+        var steps = max(0, Int(along.rounded()))
+        while steps > 0 {
+            let r = sr + rowStep * steps, c = sc + colStep * steps
+            if (0..<size).contains(r) && (0..<size).contains(c) { break }
+            steps -= 1
+        }
+        return (0...steps).map { (sr + rowStep * $0) * size + sc + colStep * $0 }
+    }
+
+    private func capsule(_ context: GraphicsContext, _ cells: [Int], cell: CGFloat, fill: Color, stroke: Color) {
+        guard let first = cells.first, let last = cells.last else { return }
+        func center(_ i: Int) -> CGPoint { CGPoint(x: (CGFloat(i % size) + 0.5) * cell, y: (CGFloat(i / size) + 0.5) * cell) }
+        let a = center(first), b = center(last)
+        let height = cell * 0.74
+        let length = hypot(b.x - a.x, b.y - a.y) + height
+        let rect = CGRect(x: -length / 2, y: -height / 2, width: length, height: height)
+        let transform = CGAffineTransform(translationX: (a.x + b.x) / 2, y: (a.y + b.y) / 2).rotated(by: atan2(b.y - a.y, b.x - a.x))
+        let path = Path(roundedRect: rect, cornerRadius: height / 2).applying(transform)
+        context.fill(path, with: .color(fill))
+        context.stroke(path, with: .color(stroke), lineWidth: 1.6)
+    }
+}
+
+private extension String {
+    /// "BLPTHC, MSNKRV, …" for VoiceOver.
+    func chunked(_ n: Int) -> String {
+        let chars = Array(self)
+        return stride(from: 0, to: chars.count, by: n).map { String(chars[$0..<min($0 + n, chars.count)]) }.joined(separator: ", ")
+    }
+}
+
+// MARK: - Grille du jour
+
+struct GridGameView: View {
+    @Environment(AppState.self) private var state
+    @Environment(\.dismiss) private var dismiss
+    /// Called with the next step of the Défi to open once this game has closed (nil: back to the page).
+    var next: (GameRoute?) -> Void
+    @AppStorage("cnsnn.gridTutorialSeen") private var tutorialSeen = false
+    @State private var day = DailySchedule.key()
+    @State private var run = DefiRun(day: "", startedAt: Date())
+    @State private var hinted: Int?
+    @State private var answer = ""
+    @State private var wrong = false
+    @State private var shakes: CGFloat = 0
+    @State private var mysteryHints = 0
+    @State private var finished: DefiResult?
+    @State private var loaded = false
+    private var grid: DefiGrid { DefiSchedule.grid(forKey: day) }
+    private var foundSet: Set<Int> { Set(run.found) }
+    private var allFound: Bool { run.found.count >= grid.words.count }
+
+    var body: some View {
+        ZStack {
+            AmbientBackground(dimmed: finished == nil)
+            if !tutorialSeen && !RuntimeFlags.isTesting && finished == nil && state.defiResult(.grid, day: day) == nil {
+                GridTutorial { tutorialSeen = true; run = DefiRun.load(.grid, day: day).restarted(.grid) }
+                    .transition(.opacity)
+            } else if let result = finished ?? state.defiResult(.grid, day: day) {
+                DefiResultView(kind: .grid, answer: grid.mystery.uppercased(), detail: grid.clue, result: result, next: finish)
+            } else if loaded {
+                game
+            }
+        }
+        .animation(CNSNNTheme.ease, value: tutorialSeen)
+        .animation(CNSNNTheme.ease, value: finished)
+        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+        .task {
+            run = DefiRun.load(.grid, day: day)
+            loaded = true
+        }
+    }
+
+    private func finish(_ continueDefi: Bool) {
+        let phraseLeft = state.defiResult(.phrase, day: day) == nil
+        next(continueDefi && phraseLeft ? GameRoute(mode: .classic, defi: .phrase) : nil)
+        dismiss()
+    }
+
+    private var game: some View {
+        VStack(spacing: 0) {
+            DefiTopBar(title: "Grille du jour", subtitle: grid.theme, time: { run.totalMs() }, close: { dismiss() })
+            ScrollView {
+                VStack(spacing: 16) {
+                    GridBoard(letters: grid.letters, found: run.found.map { grid.words[$0].cells },
+                              glow: allFound ? Set(grid.freeCells) : Set(hinted.map { [grid.words[$0].cells[0]] } ?? []),
+                              dimmed: allFound ? Set(grid.words.flatMap(\.cells)) : [],
+                              enabled: !allFound, select: pick)
+                        .frame(maxWidth: 380)
+                        .padding(.top, 8)
+                    if allFound { mystery } else { clues }
+                }.padding(.bottom, allFound ? 8 : 30)
+            }.scrollIndicators(.hidden).scrollBounceBehavior(.basedOnSize)
+            if allFound {
+                LetterKeyboard(press: { letter in
+                    wrong = false
+                    if answer.count < 20 { answer += letter == " " ? "" : letter; Haptics.key() }
+                }, delete: { wrong = false; if !answer.isEmpty { answer.removeLast() } },
+                   clear: { answer = "" }, submit: submitMystery)
+            }
+        }.padding(.horizontal, 16).padding(.top, 4).padding(.bottom, 6).readableWidth()
+    }
+
+    private var clues: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack {
+                Text("\(run.found.count) sur \(grid.words.count) mots").scaledFont(15, .semibold)
+                Spacer()
+                Button { hint() } label: {
+                    Text("Indice (+20 s)").scaledFont(14, .semibold).padding(.horizontal, 14).frame(minHeight: 36).glassCapsule()
+                }.buttonStyle(PressStyle(scale: 0.95)).accessibilityIdentifier("grid.hint")
+            }
+            FlowLayout(spacing: 8, centred: false) {
+                ForEach(grid.words.indices, id: \.self) { index in
+                    let done = foundSet.contains(index)
+                    Group {
+                        if done { Text(grid.words[index].word.uppercased()).fontWeight(.semibold).foregroundStyle(Palette.accent) }
+                        else { Text(grid.words[index].clue + " (\(grid.words[index].cells.count))").foregroundStyle(hinted == index ? Palette.accent : Palette.foreground) }
+                    }
+                    .scaledFont(14).padding(.horizontal, 12).padding(.vertical, 8)
+                    .background(Capsule().fill(done ? Palette.accentSoft : Palette.fill1))
+                    .overlay(Capsule().strokeBorder(done ? Palette.accent.opacity(0.5) : Palette.glassBorder, lineWidth: 1))
+                }
+            }
+            Text("Glissez le doigt sur les lettres d’un mot, dans n’importe quel sens.").scaledFont(12).foregroundStyle(Palette.tertiary)
+        }
+    }
+
+    private var mystery: some View {
+        VStack(spacing: 10) {
+            SectionKicker(text: "Mot mystère", color: Palette.accent)
+            Text(grid.clue).scaledFont(16).multilineTextAlignment(.center).foregroundStyle(Palette.secondary)
+            Text("Les lettres dorées, dans le désordre : \(grid.freeCells.count) consonnes").scaledFont(12).foregroundStyle(Palette.tertiary)
+            HStack(spacing: 0) {
+                AnswerLetters(answer: answer.isEmpty ? " " : answer, wrong: wrong)
+                if !answer.isEmpty { Caret() }
+            }
+            .frame(minHeight: 44).modifier(Shake(animatableData: shakes))
+            Button { mysteryHint() } label: {
+                Text("Indice (+20 s)").scaledFont(14, .semibold).padding(.horizontal, 14).frame(minHeight: 36).glassCapsule()
+            }.buttonStyle(PressStyle(scale: 0.95)).disabled(mysteryHints >= WordEngine.normalize(grid.mystery).count - 1)
+        }.frame(maxWidth: .infinity)
+    }
+
+    private func pick(_ selection: [Int]) {
+        guard let index = grid.match(selection, found: foundSet) else { Haptics.retry(); return }
+        Haptics.success()
+        run.found.append(index)
+        if hinted == index { hinted = nil }
+        run.save(.grid)
+        if allFound { AccessibilityNotification.Announcement("Tous les mots sont trouvés. À vous de trouver le mot mystère.").post() }
+    }
+
+    /// First the start of a word (its first letter in gold), then the whole word.
+    private func hint() {
+        Haptics.selection()
+        run.hints += 1
+        if let hinted, !foundSet.contains(hinted) {
+            run.found.append(hinted)
+            self.hinted = nil
+        } else {
+            hinted = grid.words.indices.first { !foundSet.contains($0) }
+        }
+        run.save(.grid)
+    }
+
+    /// The mystery word's first letters, one more each time.
+    private func mysteryHint() {
+        Haptics.selection()
+        run.hints += 1
+        run.save(.grid)
+        mysteryHints += 1
+        answer = String(WordEngine.normalize(grid.mystery).prefix(mysteryHints))
+    }
+
+    private func submitMystery() {
+        guard !answer.isEmpty else { return }
+        if grid.mysteryMatches(answer) {
+            Haptics.success()
+            let result = DefiResult(timeMs: run.totalMs(), hints: run.hints)
+            state.recordDefi(.grid, timeMs: result.timeMs, hints: run.hints)
+            finished = result
+        } else {
+            Haptics.failure()
+            wrong = true
+            withAnimation(.linear(duration: 0.4)) { shakes += 1 }
+        }
+    }
+}
+
+private extension DefiRun {
+    /// After the tutorial, the clock starts now (the tutorial does not count).
+    func restarted(_ kind: DefiKind) -> DefiRun {
+        guard found.isEmpty && hints == 0 else { return self }
+        let run = DefiRun(day: day, startedAt: Date())
+        run.save(kind)
+        return run
+    }
+}
+
+// MARK: - Grid tutorial
+
+/// The first Grille: played on an example (MAISON in a row, JARDIN on a diagonal, CHAT from right to left).
+struct GridTutorial: View {
+    var done: () -> Void
+    @Environment(\.dismiss) private var dismiss
+    @State private var step = 0
+    @State private var found: [[Int]] = []
+    @State private var missed = false
+    static let letters = "BLPTHC" + "MSNKRV" + "GJFLPB" + "TCRSML" + "NVPDBG" + "FLRSNT"
+    static let steps: [(cells: [Int], text: String, word: String)] = [
+        ([6, 7, 8], "Glissez le doigt sur M S N pour trouver MAISON.", "MAISON"),
+        ([13, 20, 27, 34], "Les mots vont aussi en diagonale : trouvez JARDIN (J R D N).", "JARDIN"),
+        ([5, 4, 3], "Et parfois à l’envers : trouvez CHAT (C H T), de droite à gauche.", "CHAT"),
+    ]
+    var body: some View {
+        VStack(spacing: 16) {
+            HStack {
+                CircleIconButton(symbol: "xmark", label: "Fermer") { dismiss() }
+                Spacer()
+                Button("Passer") { done() }.scaledFont(15, .semibold).foregroundStyle(Palette.secondary).hitTarget()
+            }.frame(minHeight: 48)
+            SectionKicker(text: "Comment jouer", color: Palette.accent)
+            Group {
+                if step < Self.steps.count {
+                    Text(Self.steps[step].text)
+                } else {
+                    Text("Bravo ! Dans la vraie grille, les lettres qui restent forment le mot mystère.")
+                }
+            }
+            .scaledFont(19, .semibold).multilineTextAlignment(.center).frame(minHeight: 60)
+            .id(step).transition(.opacity)
+            GridBoard(letters: Self.letters, found: found, glow: step < Self.steps.count ? Set(Self.steps[step].cells) : [],
+                      enabled: step < Self.steps.count, select: pick)
+                .frame(maxWidth: 360)
+                .modifier(Shake(animatableData: missed ? 1 : 0))
+            Spacer(minLength: 0)
+            if step >= Self.steps.count {
+                Button("Jouer la grille du jour", action: done).buttonStyle(PrimaryPillStyle(height: 56))
+                    .accessibilityIdentifier("grid.tutorial.play")
+            }
+        }
+        .padding(.horizontal, 20).padding(.top, 4).padding(.bottom, 12).readableWidth()
+        .animation(CNSNNTheme.ease, value: step)
+    }
+    private func pick(_ selection: [Int]) {
+        guard step < Self.steps.count else { return }
+        let target = Self.steps[step].cells
+        if selection == target || selection == target.reversed() {
+            Haptics.success()
+            found.append(target)
+            step += 1
+        } else {
+            Haptics.retry()
+            withAnimation(.linear(duration: 0.4)) { missed.toggle() }
+        }
+    }
+}
+
+// MARK: - Phrase du jour
+
+struct PhraseGameView: View {
+    @Environment(AppState.self) private var state
+    @Environment(\.dismiss) private var dismiss
+    var next: (GameRoute?) -> Void
+    @State private var day = DailySchedule.key()
+    @State private var run = DefiRun(day: "", startedAt: Date())
+    @State private var answer = ""
+    @State private var wrong = false
+    @State private var shakes: CGFloat = 0
+    @State private var finished: DefiResult?
+    @State private var loaded = false
+    private var phrase: DefiPhrase { DefiSchedule.phrase(forKey: day) }
+
+    var body: some View {
+        ZStack {
+            AmbientBackground(dimmed: finished == nil)
+            if let result = finished ?? state.defiResult(.phrase, day: day) {
+                DefiResultView(kind: .phrase, answer: phrase.text, detail: phrase.moral, result: result, next: finish)
+            } else if loaded {
+                game
+            }
+        }
+        .animation(CNSNNTheme.ease, value: finished)
+        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+        .task {
+            run = DefiRun.load(.phrase, day: day)
+            loaded = true
+        }
+    }
+
+    private func finish(_ continueDefi: Bool) {
+        let gridLeft = state.defiResult(.grid, day: day) == nil
+        next(continueDefi && gridLeft ? GameRoute(mode: .classic, defi: .grid) : nil)
+        dismiss()
+    }
+
+    private var game: some View {
+        VStack(spacing: 0) {
+            DefiTopBar(title: "Phrase du jour", subtitle: "\(phrase.wordCount) mots", time: { run.totalMs() }, close: { dismiss() })
+            ScrollView {
+                VStack(spacing: 14) {
+                    Text(phrase.hinted(run.hints))
+                        .font(Typo.serif(40)).tracking(2).multilineTextAlignment(.center)
+                        .lineLimit(4).minimumScaleFactor(0.4)
+                        .frame(maxWidth: .infinity).padding(.top, 18)
+                        .accessibilityLabel("Consonnes : " + phrase.hinted(run.hints))
+                    VStack(spacing: 4) {
+                        SectionKicker(text: "La morale", color: Palette.accent)
+                        Text(phrase.moral).scaledFont(16).foregroundStyle(Palette.secondary).multilineTextAlignment(.center)
+                    }
+                    Button { hint() } label: {
+                        Text(run.hints == 0 ? "Indice : un mot (+20 s)" : "Encore un mot (+20 s)").scaledFont(14, .semibold)
+                            .padding(.horizontal, 14).frame(minHeight: 36).glassCapsule()
+                    }.buttonStyle(PressStyle(scale: 0.95)).disabled(run.hints >= phrase.wordCount)
+                        .accessibilityIdentifier("phrase.hint")
+                }.padding(.horizontal, 4)
+            }.scrollIndicators(.hidden).scrollBounceBehavior(.basedOnSize)
+            typed
+                .frame(minHeight: 70).modifier(Shake(animatableData: shakes))
+                .padding(.vertical, 8)
+            LetterKeyboard(press: { letter in
+                wrong = false
+                guard answer.count < 80 else { return }
+                if letter == " " && (answer.isEmpty || answer.hasSuffix(" ")) { return }
+                answer += letter; Haptics.key()
+            }, delete: { wrong = false; if !answer.isEmpty { answer.removeLast() } },
+               clear: { answer = "" }, submit: submit)
+        }.padding(.horizontal, 16).padding(.top, 4).padding(.bottom, 6).readableWidth()
+    }
+
+    /// What the player typed, on up to three lines, the vowels in their colour.
+    private var typed: some View {
+        var line = AttributedString()
+        for character in answer {
+            var letter = AttributedString(String(character))
+            letter.foregroundColor = wrong ? Palette.red : Vowels.contains(character) ? Palette.vowel : Palette.foreground
+            line += letter
+        }
+        return HStack(spacing: 0) {
+            if answer.isEmpty {
+                Text("Tapez la phrase").scaledFont(20, .medium).foregroundStyle(Palette.tertiary)
+            } else {
+                Text(line).scaledFont(24, .medium).tracking(1.5).multilineTextAlignment(.center).lineLimit(3).minimumScaleFactor(0.5)
+            }
+            Caret()
+        }.frame(maxWidth: .infinity)
+    }
+
+    private func hint() {
+        Haptics.selection()
+        run.hints += 1
+        run.save(.phrase)
+    }
+
+    private func submit() {
+        guard !answer.isEmpty else { return }
+        if phrase.matches(answer) {
+            Haptics.success()
+            let result = DefiResult(timeMs: run.totalMs(), hints: run.hints)
+            state.recordDefi(.phrase, timeMs: result.timeMs, hints: run.hints)
+            finished = result
+        } else {
+            Haptics.failure()
+            wrong = true
+            withAnimation(.linear(duration: 0.4)) { shakes += 1 }
+        }
+    }
+}
+
+// MARK: - Result
+
+/// The end of a Grille or a Phrase: the answer, the time and the place among today's players.
+struct DefiResultView: View {
+    @Environment(AppState.self) private var state
+    var kind: DefiKind
+    var answer: String
+    var detail: String
+    var result: DefiResult
+    var next: (Bool) -> Void
+    private var day: String { state.defiToday }
+    var body: some View {
+        let stepsLeft = 3 - DefiProgress.done(state.progress, day: day)
+        VStack(spacing: 0) {
+            Spacer()
+            VStack(spacing: 14) {
+                SectionKicker(text: kind.title, color: Palette.accent)
+                if kind == .grid {
+                    HighlightedWord(word: answer.uppercased(), font: Typo.serif(46))
+                } else {
+                    Text(answer).font(Typo.serif(32)).multilineTextAlignment(.center).lineLimit(4).minimumScaleFactor(0.5)
+                }
+                Text(detail).scaledFont(15).foregroundStyle(Palette.secondary).multilineTextAlignment(.center)
+                HStack(spacing: 12) {
+                    stat(Format.clock(result.timeMs), (result.hints ?? 0) > 0 ? "dont \((result.hints ?? 0) * 20) s d’indices" : "sans indice")
+                    stat(state.defiPlace(kind, day: day).map { Format.ordinal($0.rank) } ?? "…",
+                         state.defiPlace(kind, day: day).map { "sur \(Format.number($0.players)) " + ($0.players > 1 ? "joueurs" : "joueur") } ?? (state.uid == nil ? "hors connexion" : "classement"))
+                }.padding(.top, 6)
+                Text(stepsLeft == 0 ? "Défi du jour terminé, bravo !" : "Encore \(stepsLeft) sur 3 pour finir le défi du jour")
+                    .scaledFont(14, .semibold).foregroundStyle(stepsLeft == 0 ? Palette.mint : Palette.secondary).padding(.top, 4)
+                HStack(spacing: 10) {
+                    if stepsLeft > 0 {
+                        Button("Plus tard") { next(false) }.buttonStyle(GlassPillStyle(height: 54))
+                        Button("Continuer le défi") { Haptics.selection(); next(true) }.buttonStyle(PrimaryPillStyle(height: 54)).layoutPriority(1)
+                            .accessibilityIdentifier("defi.result.next")
+                    } else {
+                        Button("Terminer") { next(false) }.buttonStyle(PrimaryPillStyle(height: 54))
+                            .accessibilityIdentifier("defi.result.next")
+                    }
+                }.padding(.top, 10)
+            }
+            .frame(maxWidth: .infinity)
+            .glassCard(radius: 34, padding: 22)
+            .padding(.horizontal, 8).padding(.bottom, 8)
+        }
+        .readableWidth()
+        .task { await state.refreshDefiPlace(kind, day: day) }
+    }
+    private func stat(_ value: String, _ label: String) -> some View {
+        VStack(spacing: 2) {
+            Text(value).scaledFont(26, .bold).monospacedDigit().lineLimit(1).minimumScaleFactor(0.6)
+            Text(label).scaledFont(12).foregroundStyle(Palette.secondary).lineLimit(2).multilineTextAlignment(.center)
+        }
+        .frame(maxWidth: .infinity, minHeight: 64)
+        .glassPanel(radius: 22, padding: 12)
+        .accessibilityElement(children: .combine)
+    }
+}
+
+// MARK: - 1.7 intro
+
+/// Once, the first time 1.7 opens: one light line and a halo on the Défi tab, which the player taps to go on.
+struct DefiIntroOverlay: View {
+    static let seenKey = "cnsnn.defiIntroSeen"
+    var anchor: Anchor<CGRect>?
+    var open: () -> Void
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var pulse = false
+    var body: some View {
+        GeometryReader { geo in
+            let rect = anchor.map { geo[$0] } ?? .zero
+            let hole = rect.insetBy(dx: -6, dy: -6)
+            ZStack(alignment: .topLeading) {
+                Path { path in
+                    path.addRect(CGRect(origin: .zero, size: geo.size).insetBy(dx: -200, dy: -200))
+                    path.addRoundedRect(in: hole, cornerSize: CGSize(width: hole.height / 2, height: hole.height / 2))
+                }
+                .fill(Color.black.opacity(0.62), style: FillStyle(eoFill: true))
+                .contentShape(Rectangle())
+                .onTapGesture { location in if hole.contains(location) { open() } }
+                if anchor != nil {
+                    Capsule().strokeBorder(Palette.accent, lineWidth: 2.5)
+                        .frame(width: hole.width, height: hole.height)
+                        .scaleEffect(pulse ? 1.12 : 1).opacity(pulse ? 0.4 : 1)
+                        .position(x: hole.midX, y: hole.midY)
+                        .allowsHitTesting(false)
+                    VStack(alignment: .leading, spacing: 8) {
+                        SectionKicker(text: "Nouveau", color: Palette.accent)
+                        Text("Le Défi du jour").scaledFont(22, .bold)
+                        Text("Chaque jour : le Mot du jour, une Grille et une Phrase. Touchez Défi pour commencer.")
+                            .scaledFont(15).foregroundStyle(Palette.secondary).fixedSize(horizontal: false, vertical: true)
+                    }
+                    .frame(maxWidth: 340, alignment: .leading)
+                    .glassCard(radius: 26, padding: 18)
+                    .frame(width: geo.size.width)
+                    .position(x: geo.size.width / 2, y: max(120, rect.minY - 110))
+                    .allowsHitTesting(false)
+                }
+            }
+        }
+        .ignoresSafeArea()
+        .onAppear {
+            guard !reduceMotion else { return }
+            withAnimation(.easeInOut(duration: 1).repeatForever(autoreverses: true)) { pulse = true }
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityAction(named: "Ouvrir Défi", open)
+    }
+}

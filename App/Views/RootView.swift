@@ -42,13 +42,13 @@ struct RootView: View {
 }
 
 enum AppTab: String, CaseIterable, Identifiable {
-    case play = "Jouer", stats = "Stats", friends = "Amis", profile = "Profil"
+    case play = "Jouer", defi = "Défi", stats = "Stats", profile = "Profil"
     var id: String { rawValue }
     var picto: Picto {
         switch self {
         case .play: .play
         case .stats: .stats
-        case .friends: .friends
+        case .defi: .defi
         case .profile: .profile
         }
     }
@@ -71,6 +71,8 @@ struct GameRoute: Identifiable {
     var catchUpDay: String? = nil
     /// The first-launch tutorial on the Mot du jour page, with an example word.
     var tutorial = false
+    /// The Grille or the Phrase of the Défi du jour (1.7).
+    var defi: DefiKind? = nil
 }
 
 struct MainShell: View {
@@ -84,6 +86,11 @@ struct MainShell: View {
     /// "À vous de jouer" at the end of the tutorial: the real daily game opens once it has closed.
     @State private var dailyAfterTutorial = false
     @State private var askReminder = false
+    /// 1.7: the Défi tab shown once, with a halo, to players who already knew the app.
+    @AppStorage(DefiIntroOverlay.seenKey) private var defiIntroSeen = false
+    @State private var showDefiIntro = false
+    /// The next step of the Défi, opened once the game that led to it has closed.
+    @State private var nextRoute: GameRoute?
     var body: some View {
         ZStack(alignment: .bottom) {
             // Every page stays alive so it keeps its state, as with a native tab view.
@@ -108,8 +115,25 @@ struct MainShell: View {
                 .transition(.opacity)
             }
         }
+        .overlayPreferenceValue(TutorialAnchors.self) { anchors in
+            if showDefiIntro && !showTutorial {
+                DefiIntroOverlay(anchor: anchors[.defiTab]) { tab = .defi }
+                    .transition(.opacity)
+            }
+        }
         .animation(reduceMotion ? nil : CNSNNTheme.ease, value: tab)
         .animation(CNSNNTheme.ease, value: showTutorial)
+        .animation(CNSNNTheme.ease, value: showDefiIntro)
+        .task {
+            guard !defiIntroSeen, !RuntimeFlags.isTesting, !Tutorial.shouldShow(seen: tutorialSeen, state) else { return }
+            try? await Task.sleep(for: .seconds(0.8))
+            if !defiIntroSeen && tab != .defi { showDefiIntro = true }
+        }
+        .onChange(of: tab) { _, page in
+            if page == .defi { defiIntroSeen = true; showDefiIntro = false }
+        }
+        // "Continuer le défi" at the end of the Mot du jour.
+        .onChange(of: state.defiRequest) { _, _ in tab = .defi }
         .task {
             guard Tutorial.shouldShow(seen: tutorialSeen, state) else { return }
             try? await Task.sleep(for: .seconds(0.6))
@@ -139,6 +163,9 @@ struct MainShell: View {
             else if let live = route.live { LiveDuelView(start: live) }
             else if route.tournament { TournamentView() }
             else if let play = route.play { ModeGameView(mode: play) }
+            else if let defi = route.defi {
+                if defi == .grid { GridGameView { nextRoute = $0 } } else { PhraseGameView { nextRoute = $0 } }
+            }
             else if route.tutorial {
                 GameView(mode: .daily, tutorial: { play in
                     tutorialSeen = true; dailyAfterTutorial = play; game = nil
@@ -152,13 +179,18 @@ struct MainShell: View {
             switch page {
             case .play: HomeView { game = $0 }
             case .stats: StatsView()
-            case .friends: FriendsView { game = $0 }
+            case .defi: DefiView { game = $0 }
             case .profile: ProfileView()
             }
         }.readableWidth()
     }
     /// Back on the home page after a found daily word: the reminder first (once), else the rating prompt.
     private func afterGame() {
+        if let route = nextRoute {
+            nextRoute = nil
+            Task { try? await Task.sleep(for: .seconds(0.35)); game = route }
+            return
+        }
         if dailyAfterTutorial {
             dailyAfterTutorial = false
             Task { try? await Task.sleep(for: .seconds(0.3)); game = GameRoute(mode: .daily) }
@@ -220,6 +252,13 @@ struct TabPill: View {
                 .accessibilityLabel(item.rawValue)
                 .accessibilityAddTraits(selected ? .isSelected : [])
                 .accessibilityShowsLargeContentViewer()
+                .transformAnchorPreference(key: TutorialAnchors.self, value: .bounds) { if item == .defi { $0[.defiTab] = $1 } }
+                .overlay(alignment: .topTrailing) {
+                    // Noël: a small gift on the Défi tab.
+                    if item == .defi && Holiday.isNoel(DailySchedule.key()) {
+                        Image("noel_cadeau").resizable().scaledToFit().frame(width: 20).offset(x: -10, y: 2).allowsHitTesting(false).accessibilityHidden(true)
+                    }
+                }
             }
         }
         .padding(6)

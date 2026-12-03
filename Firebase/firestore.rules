@@ -800,6 +800,36 @@ service cloud.firestore {
    allow delete: if signedIn() && id.matches('^[1-6]_' + request.auth.uid + '$') && leaving();
   }
 
+  // ---- Défi du jour (1.7): the Grille du jour and the Phrase du jour, one result per player and per day,
+  // written once at the end of the game (the first finish counts). `rank` sorts the day's results with one
+  // number (the day, then the time with the hints), so a ranking and a place are single-field queries.
+  // The content ships in the app: the time is the phone's, kept between 3 s and an hour.
+  match /gridResults/{id} { allow read: if signedIn(); allow create: if active() && createsDefi(id, request.resource.data);
+   allow update: if active() && updatesDefiLook(); allow update: if adminSuspends(); allow delete: if (owner(resource.data.uid) && leaving()) || admin(); }
+  match /phraseResults/{id} { allow read: if signedIn(); allow create: if active() && createsDefi(id, request.resource.data);
+   allow update: if active() && updatesDefiLook(); allow update: if adminSuspends(); allow delete: if (owner(resource.data.uid) && leaving()) || admin(); }
+  function createsDefi(id, r) {
+   return r.keys().hasOnly(['uid','username','day','timeMs','hints','rank','at','avatar','sign'])
+    && validLook(r)
+    && r.uid == request.auth.uid && id == r.uid + '_' + r.day && validDayKey(r.day)
+    // The player's own day (time zones from UTC-12 to UTC+14), never another one.
+    && request.time >= dayDate(r.day) - duration.value(14, 'h') && request.time < dayDate(r.day) + duration.value(36, 'h')
+    && r.username == get(at('users/' + r.uid)).data.username
+    && r.timeMs is int && r.timeMs >= 3000 && r.timeMs <= 3600000
+    && r.hints is int && r.hints >= 0 && r.hints <= 40
+    && r.rank == dayIndex(r.day) * 10000000 + r.timeMs
+    && r.at == request.time;
+  }
+  // A rename or a new colour chosen in Profil, and nothing else.
+  function updatesDefiLook() {
+   return owner(resource.data.uid) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['username','avatar','sign'])
+    && validLook(request.resource.data) && request.resource.data.username == get(at('users/' + request.auth.uid)).data.username;
+  }
+  function adminSuspends() {
+   return admin() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['suspended'])
+    && (!('suspended' in request.resource.data) || request.resource.data.suspended == true);
+  }
+
   // ---- Anonymous attendance (Core/Usage.swift): one document per day of counters, no name, no id.
   // Each phone only adds to them, a little at a time; only the admins read them. A phone without a
   // pseudo yet (no account) can only count itself as opened.

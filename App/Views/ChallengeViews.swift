@@ -177,7 +177,7 @@ struct DuelTournamentCards: View {
         var line = AttributedString()
         for character in name.uppercased() {
             var letter = AttributedString(String(character))
-            letter.foregroundColor = Vowels.contains(character) ? Palette.accent : Palette.foreground
+            letter.foregroundColor = Vowels.contains(character) ? Palette.vowel : Palette.foreground
             line += letter
         }
         return line

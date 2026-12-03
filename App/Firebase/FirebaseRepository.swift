@@ -12,6 +12,8 @@ struct PlayerReport: Identifiable { let id: String; let playerID: String; let us
 struct SuspendedPlayer: Identifiable { let id: String; let username: String; let reason: String }
 /// A player's best Sprint (`sprintRecords/{uid}`): words found in 90 s, checked by the server since 1.3.1.
 struct SprintRecord: Identifiable, Equatable { var id: String { uid }; let uid: String; let username: String; let best: Int; var avatar: Int? = nil; var sign: String? = nil }
+/// One line of a Défi ranking (Grille or Phrase du jour): the time with the hints' penalty.
+struct DefiRank: Identifiable, Equatable { var id: String { uid }; let uid: String; let username: String; let timeMs: Int; let hints: Int; var avatar: Int? = nil; var sign: String? = nil }
 /// One day of anonymous attendance (`stats/{day}`): counter name to value.
 struct DayUsage: Identifiable { var id: String { day }; let day: String; let counts: [String: Int] }
 
@@ -340,7 +342,7 @@ enum DailyGuesses {
             refs += (1...6).map { db.collection("tournaments").document(week).collection("runs").document("\($0)_\(uid)") }
         }
         for (collection, field) in [("dailyResults", "userId"), ("dailySessions", "userId"), ("reports", "userId"), ("playerReports", "userId"),
-                                    ("challenges", "from"), ("challenges", "to")] {
+                                    ("challenges", "from"), ("challenges", "to"), ("gridResults", "uid"), ("phraseResults", "uid")] {
             refs += try await db.collection(collection).whereField(field, isEqualTo: uid).getDocuments(source: .server).documents.map(\.reference)
         }
         // Approved cards stay in the game without the author's name or id; the other proposals go.
@@ -747,6 +749,45 @@ enum DailyGuesses {
     }
     private static func count(_ query: Query) async throws -> Int {
         try await query.count.getAggregation(source: .server).count.intValue
+    }
+
+    // MARK: Défi du jour (1.7): Grille and Phrase rankings
+
+    private func defiCollection(_ kind: DefiKind) -> CollectionReference { db.collection(kind == .grid ? "gridResults" : "phraseResults") }
+    /// The day's results, sorted by one number (the day, then the time): single-field queries, no index to build.
+    private func defiDay(_ kind: DefiKind, _ day: String) -> Query? {
+        guard let base = DefiSchedule.dayBase(day) else { return nil }
+        return defiCollection(kind).whereField("rank", isGreaterThanOrEqualTo: base).whereField("rank", isLessThan: base + DefiSchedule.daySpan)
+    }
+    /// The first finish of the day goes on the ranking (one write, refused by the rules for a second try).
+    func publishDefi(_ kind: DefiKind, uid: String, username: String, day: String, timeMs: Int, hints: Int) async throws {
+        let time = min(max(timeMs, DefiSchedule.minMs), DefiSchedule.maxMs)
+        guard let rank = DefiSchedule.rank(day: day, timeMs: time) else { return }
+        let ref = defiCollection(kind).document(uid + "_" + day)
+        if try await ref.getDocument(source: .server).exists { return }
+        var line: [String: Any] = ["uid": uid, "username": username, "day": day, "timeMs": time, "hints": min(max(hints, 0), 40), "rank": rank,
+                                   "at": FieldValue.serverTimestamp(), "avatar": CNSNNTheme.savedAvatar]
+        if let sign = CNSNNTheme.savedSign { line["sign"] = sign }
+        try await ref.setData(line)
+    }
+    /// The day's fastest, a few more than shown so suspended players can be left out.
+    func defiRanking(_ kind: DefiKind, day: String, limit: Int = 25) async throws -> [DefiRank] {
+        guard let query = defiDay(kind, day) else { return [] }
+        let docs = try await query.order(by: "rank").limit(to: limit + 10).getDocuments().documents
+        return Array(docs.filter(Self.visible).compactMap { doc -> DefiRank? in
+            let d = doc.data()
+            guard let uid = d["uid"] as? String, let time = d["timeMs"] as? Int else { return nil }
+            return DefiRank(uid: uid, username: d["username"] as? String ?? "Joueur", timeMs: time, hints: d["hints"] as? Int ?? 0,
+                            avatar: d["avatar"] as? Int, sign: d["sign"] as? String)
+        }.prefix(limit))
+    }
+    /// "12e / 55 joueurs": the place of a time among the day's results (two counts, no document read).
+    func defiPlace(_ kind: DefiKind, day: String, timeMs: Int) async throws -> (rank: Int, players: Int)? {
+        guard let all = defiDay(kind, day), let base = DefiSchedule.dayBase(day),
+              let mine = DefiSchedule.rank(day: day, timeMs: min(max(timeMs, DefiSchedule.minMs), DefiSchedule.maxMs)) else { return nil }
+        let players = try await Self.count(all)
+        let faster = try await Self.count(defiCollection(kind).whereField("rank", isGreaterThanOrEqualTo: base).whereField("rank", isLessThan: mine))
+        return (faster + 1, max(players, faster + 1))
     }
 
     // MARK: Friends

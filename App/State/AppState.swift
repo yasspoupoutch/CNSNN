@@ -44,6 +44,8 @@ import CNSNNCore
     var friendInviteResult: String?
     /// Asks the shell to show the leaderboard (from the home page).
     var leaderboardRequest = 0
+    /// Asks the shell to show the Défi tab ("Continuer le défi" on a result).
+    var defiRequest = 0
     /// Rattrapage on this iPhone, day: found. Outside every ranking, never sent to the server.
     private var local: any ProgressRepository
     private var savingAllowed = true
@@ -54,12 +56,14 @@ import CNSNNCore
         do { progress = try self.local.load() } catch { savingAllowed = false; self.error = "La sauvegarde locale est illisible. Elle n’a pas été écrasée." }
         if !RuntimeFlags.isTesting, let cached = CardCache.load() { cards = Self.catalogue(community: cached.cards) }
         isRestoring = !RuntimeFlags.isTesting && progress.username.isEmpty && FirebaseRepository.hasSignedInUser
+        AvatarSign.defisDone = DefiProgress.completedDays(progress)
     }
 
     // MARK: Saving
 
     /// Saves on the device at once, then in the cloud shortly after (grouping quick successive changes).
     func persist() {
+        AvatarSign.defisDone = DefiProgress.completedDays(progress)
         guard savingAllowed else { return }
         do { try local.save(progress) } catch { self.error = "La progression n’a pas pu être enregistrée. Réessayez avant de quitter." }
         scheduleCloudSave()
@@ -98,8 +102,9 @@ import CNSNNCore
         let merged = progress.merged(with: cloudCopy)
         guard merged.attempts.count != progress.attempts.count || merged.submissions.count != progress.submissions.count
             || (merged.dailyWords?.count ?? 0) != (progress.dailyWords?.count ?? 0) || merged.rulesVersion != progress.rulesVersion
-            || merged.modes != progress.modes else { return }
+            || merged.modes != progress.modes || merged.defi != progress.defi else { return }
         progress = merged
+        AvatarSign.defisDone = DefiProgress.completedDays(progress)
         guard savingAllowed else { return }
         try? local.save(progress)
         refreshGlance()
@@ -407,6 +412,10 @@ import CNSNNCore
         var friendCode: String?
         /// Friends in the list when it was last read, to notice one who typed my code since.
         var friendCount: Int?
+        /// Défi du jour (1.7): the Grille and Phrase rankings (by DefiKind raw value) and my place in each,
+        /// by "kind-day" ("12e / 55 joueurs").
+        var defiTop: [String: [DefiRank]] = [:]
+        var defiPlace: [String: (rank: Int, players: Int)] = [:]
         var readAt: [String: Date] = [:]
     }
     var rankings = Rankings()

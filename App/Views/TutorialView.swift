@@ -3,7 +3,7 @@ import CNSNNCore
 
 /// The places the first-launch tutorial points at: the daily card on the home page, then the real
 /// Mot du jour page (played with an example word, never the real one).
-enum TutorialTarget: Hashable { case daily, play, title, clock, board, hint }
+enum TutorialTarget: Hashable { case daily, play, title, clock, board, hint, defiTab }
 
 /// Frames of the tutorial targets, read by the overlay above the whole shell.
 struct TutorialAnchors: PreferenceKey {

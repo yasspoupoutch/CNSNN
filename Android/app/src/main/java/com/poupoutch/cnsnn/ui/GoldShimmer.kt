@@ -19,6 +19,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.asAndroidPath
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.sp
 import com.poupoutch.cnsnn.core.WordEngine
@@ -43,6 +44,7 @@ fun GoldShimmerLetters(text: String, size: Int, modifier: Modifier = Modifier) {
     val shown = lines.joinToString("\n")
     val start = if (lines.size > 1) minOf(size, 50) else size
     val reduceMotion = rememberReduceMotion()
+    val density = LocalDensity.current.density
     var time by remember { mutableLongStateOf(0L) }
     var points by remember(shown) { mutableStateOf(emptyList<Offset>()) }
     LaunchedEffect(reduceMotion) { if (!reduceMotion) while (true) withFrameMillis { time = it } }

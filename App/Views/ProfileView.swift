@@ -14,6 +14,8 @@ struct ProfileView: View {
     @State private var attendance = false
     @State private var privacy = false
     @State private var rules = false
+    @State private var friends = false
+    @State private var colors = false
     /// What opens once the community rules are accepted (a player with the automatic pseudo accepts
     /// them the first time they choose a pseudo or propose a word).
     @State private var rulesNext: RulesNext?
@@ -49,6 +51,12 @@ struct ProfileView: View {
                         .buttonStyle(GlassPillStyle(height: 48)).padding(.top, 18)
                 }.frame(maxWidth: .infinity).glassCard(radius: 34, padding: 22)
                 VStack(spacing: 0) {
+                    Button { friends = true } label: { row("Mes amis", symbol: "person.2") }
+                        .accessibilityIdentifier("profile.friends")
+                    Rectangle().fill(Palette.line).frame(height: 1)
+                    Button { colors = true } label: { row("Couleur des voyelles", symbol: "paintpalette") }
+                        .accessibilityIdentifier("profile.colors")
+                    Rectangle().fill(Palette.line).frame(height: 1)
                     Button { account = true } label: { row(state.isAnonymous ? "Sauvegarder mon compte" : "Mon compte", symbol: "person.crop.circle.badge.checkmark") }
                     Rectangle().fill(Palette.line).frame(height: 1)
                     Button { needingRules(.propose) } label: { row("Proposer un mot", symbol: "plus.bubble") }
@@ -102,6 +110,16 @@ struct ProfileView: View {
             .sheet(isPresented: $attendance) { NavigationStack { AttendanceView() } }
             .sheet(isPresented: $privacy) { PrivacyView() }
             .sheet(isPresented: $rules) { CommunityRulesView() }
+            .sheet(isPresented: $friends) {
+                FriendsView().environment(\.colorScheme, .dark)
+                    .presentationDetents([.large]).presentationDragIndicator(.visible)
+                    .presentationBackground(.ultraThinMaterial)
+            }
+            .sheet(isPresented: $colors) {
+                VowelColorsView().environment(\.colorScheme, .dark)
+                    .presentationDetents([.medium, .large]).presentationDragIndicator(.visible)
+                    .presentationBackground(.ultraThinMaterial)
+            }
             .alert(nameTitle, isPresented: $editingName) {
                 TextField("Pseudo", text: $name)
                 Button("Enregistrer") { Task { await state.rename(name) } }

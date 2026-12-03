@@ -203,7 +203,7 @@ struct HomeView: View {
         line += dot
         for character in name.uppercased() {
             var letter = AttributedString(String(character))
-            letter.foregroundColor = Vowels.contains(character) ? Palette.accent : Palette.foreground
+            letter.foregroundColor = Vowels.contains(character) ? Palette.vowel : Palette.foreground
             line += letter
         }
         return Text(line).scaledFont(12, .bold).tracking(1.4).lineLimit(1).minimumScaleFactor(0.7)

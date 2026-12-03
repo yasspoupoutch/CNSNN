@@ -9,7 +9,7 @@ struct LeaderboardView: View {
     @AppStorage(CNSNNTheme.avatarKey) private var myAvatar = 0
     @AppStorage(CNSNNTheme.signKey) private var mySign: String?
     enum Board: String, CaseIterable, Identifiable {
-        case today = "Aujourd’hui", week = "Semaine", sprint = "Sprint"
+        case today = "Aujourd’hui", grid = "Grille", phrase = "Phrase", week = "Semaine", sprint = "Sprint"
         var id: String { rawValue }
     }
     /// Bumped by the Stats page's pull to refresh.
@@ -162,12 +162,17 @@ struct LeaderboardView: View {
     }
     static func words(_ count: Int) -> String { count == 1 ? "1 mot" : "\(count) mots" }
 
+    /// "grille-2026-12-07": the Grille or Phrase ranking of the day, as kept in AppState.rankings.
+    private var defiKey: String { (board == .grid ? DefiKind.grid : DefiKind.phrase).rawValue + "-" + DailySchedule.key() }
+
     private var refreshKey: String { (state.uid ?? "") + "-" + String(refreshToken) + "-" + String(state.rankingsVersion) }
 
     /// The rankings show only their first lines: says how many, so nobody looks for a missing name.
     private var caption: String {
         switch board {
         case .today: "Top 25 des plus rapides du jour"
+        case .grid: "Top 25 de la Grille du jour (indices compris)"
+        case .phrase: "Top 25 de la Phrase du jour (indices compris)"
         case .week: "Top 50 de la semaine"
         case .sprint: "Top 10 du Sprint : le plus de mots en 90 secondes"
         }
@@ -176,6 +181,8 @@ struct LeaderboardView: View {
     private var emptyText: String {
         switch board {
         case .today: "Personne n’a encore trouvé le mot du jour."
+        case .grid: "Personne n’a encore fini la Grille du jour."
+        case .phrase: "Personne n’a encore trouvé la Phrase du jour."
         case .week: "Personne n’a encore joué cette semaine."
         case .sprint: "Aucun record pour le moment. Jouez un Sprint pour entrer au classement."
         }
@@ -201,6 +208,10 @@ struct LeaderboardView: View {
         case .today: today.map { Row(id: $0.uid, name: names[$0.uid] ?? $0.username, value: Format.clock($0.revealed ? $0.timeMs : $0.scoreMs),
                                      detail: $0.revealed ? "mot révélé" : Mistakes.text($0.wrongAnswers) + HintCost.detail(usedHint: $0.usedHint, usedVowels: $0.usedVowels, letters: $0.usedLetters),
                                      avatar: $0.avatar, sign: $0.sign) }
+        case .grid, .phrase:
+            (state.rankings.defiTop[defiKey] ?? []).map { Row(id: $0.uid, name: $0.username, value: Format.clock($0.timeMs),
+                                                             detail: $0.hints > 0 ? ($0.hints > 1 ? "\($0.hints) indices" : "1 indice") : nil,
+                                                             avatar: $0.avatar, sign: $0.sign) }
         case .week: players.map { p in
             let week = p.thisWeek() ?? .none
             return Row(id: p.uid, name: p.username, value: Format.clock(week.timeMs), detail: Format.weekDays(week) + " trouvés", avatar: p.avatar, sign: p.sign)
@@ -235,7 +246,7 @@ struct LeaderboardView: View {
         seenToken = refreshToken; seenArrival = arrival
         let day = DailySchedule.key()
         // Today's and the week's rankings change with the day.
-        let key = board == .today || board == .week ? board.rawValue + "-" + day : board == .sprint ? "sprint" : board.rawValue
+        let key = board == .grid || board == .phrase ? defiKey : board == .today || board == .week ? board.rawValue + "-" + day : board == .sprint ? "sprint" : board.rawValue
         // The Sprint ranking keeps its own 5 minutes (see AppState.sprintRankingIsStale).
         let stale = { board == .sprint ? state.sprintRankingIsStale(pulled: pulled) : state.rankingIsStale(key, force: force) }
         let summary = state.rankingIsStale("summary", force: force)
@@ -252,6 +263,8 @@ struct LeaderboardView: View {
             guard stale() else { return }
             switch board {
             case .today: state.rankings.today = try await cloud.dailyRanking(day: day)
+            case .grid: state.rankings.defiTop[defiKey] = try await cloud.defiRanking(.grid, day: day)
+            case .phrase: state.rankings.defiTop[defiKey] = try await cloud.defiRanking(.phrase, day: day)
             case .week: state.rankings.players = try await cloud.weekPlayers(day: day)
             case .sprint:
                 let top = try await cloud.sprintTop()
@@ -266,36 +279,30 @@ struct LeaderboardView: View {
     }
 }
 
-/// The Amis tab: challenges, the friend code, and the friends ranked on today's Mot du jour.
+/// "Mes amis" (Profil, 1.7: the Amis tab gave its place to Défi): the friend code and the friends ranked on
+/// today's Mot du jour. Challenges stay on the home page.
 struct FriendsView: View {
     @Environment(AppState.self) private var state
-    var play: (GameRoute) -> Void
+    @Environment(\.dismiss) private var dismiss
     @State private var refreshToken = 0
-    @State private var showChallenges = false
-    @State private var pending: GameRoute?
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
-                Text("Amis").scaledFont(34, .bold).tracking(-0.6)
-                    .padding(.horizontal, 2).padding(.top, 6).padding(.bottom, 4).accessibilityAddTraits(.isHeader)
+                HStack {
+                    Text("Mes amis").scaledFont(30, .bold).tracking(-0.6).accessibilityAddTraits(.isHeader)
+                    Spacer()
+                    CircleIconButton(symbol: "xmark", label: "Fermer") { dismiss() }
+                }.padding(.horizontal, 2).padding(.top, 6).padding(.bottom, 4)
                 if state.uid == nil {
                     Text(state.cloud == nil ? "Les amis apparaîtront quand le serveur sera configuré." : "Connectez-vous à Internet pour ajouter vos amis et les défier.")
                         .scaledFont(15).foregroundStyle(Palette.secondary).frame(maxWidth: .infinity, alignment: .leading).glassPanel(radius: 24, padding: 18)
                         .accessibilityIdentifier("friends.offline")
                 } else {
-                    ChallengeTile(open: { showChallenges = true }, play: { play(GameRoute(mode: .classic, challenge: $0)) })
                     FriendsBoard(refreshToken: refreshToken)
                 }
-            }.padding(.horizontal, 20).padding(.top, 8)
-        }.tabBarInset().scrollIndicators(.hidden)
+            }.padding(.horizontal, 20).padding(.top, 16).padding(.bottom, 30)
+        }.scrollIndicators(.hidden)
             .refreshable { refreshToken += 1 }
-            .sheet(isPresented: $showChallenges, onDismiss: {
-                if let route = pending { pending = nil; play(route) }
-            }) {
-                ChallengeSheet(play: { pending = GameRoute(mode: .classic, challenge: $0) }, live: { pending = GameRoute(mode: .classic, live: $0) })
-                    .presentationDetents([.large]).presentationDragIndicator(.visible)
-                    .presentationBackground(.ultraThinMaterial)
-            }
     }
 }
 

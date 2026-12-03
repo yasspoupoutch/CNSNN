@@ -17,9 +17,15 @@ final class CNSNNUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Mes propositions"].waitForExistence(timeout:5))
         app.swipeDown(velocity: .fast)
         XCTAssertTrue(app.buttons["profile.propose"].waitForExistence(timeout:5))
-        // The Amis tab (no server in UI tests: the offline line).
-        app.buttons["Amis"].tap()
+        // Profil > Mes amis (1.7; no server in UI tests: the offline line).
+        app.buttons["profile.friends"].tap()
         XCTAssertTrue(app.staticTexts["friends.offline"].waitForExistence(timeout:5))
+        app.swipeDown(velocity: .fast)
+        XCTAssertTrue(app.buttons["profile.friends"].waitForExistence(timeout:5))
+        // The Défi tab: its three steps, none played yet.
+        app.buttons["Défi"].tap()
+        XCTAssertTrue(app.buttons["defi.open.1"].waitForExistence(timeout:5))
+        XCTAssertTrue(app.buttons["defi.open.2"].exists)
         app.buttons["Jouer"].firstMatch.tap()
         XCTAssertTrue(app.staticTexts["Mot du jour"].waitForExistence(timeout:5))
     }
