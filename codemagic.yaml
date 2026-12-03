@@ -142,3 +142,24 @@ workflows:
           export GOOGLE_APPLICATION_CREDENTIALS="$HOME/cnsnn-tmp/sa.json"
           node -e "const k=require(process.argv[1]);if(k.project_id!=='cnsnn-9ctosy'){console.error('Clé pour un autre projet');process.exit(1)}" "$GOOGLE_APPLICATION_CREDENTIALS"
           cd Firebase && (npm ci || npm install --no-audit --no-fund) && node tools/deploy.mjs
+
+  # Every Monday morning, the crowns on the home screen and the Mot d'or badges (Firebase/tools/champions.mjs
+  # -> meta/champions), the same job as .github/workflows/champions.yml, for when GitHub's free Actions
+  # minutes are used up. Started by a Codemagic schedule (app > Scheduled builds, Monday 06:15 UTC), or by
+  # hand. ~1 min of the 500 free minutes. Reads the key from the variable group "firebase"
+  # (FIREBASE_SERVICE_ACCOUNT, the same one as firebase-regles). Missed weeks of badges are caught up
+  # by the next run; a missed crown week is simply skipped.
+  couronnes:
+    name: Couronnes du lundi (accueil)
+    <<: *mac
+    max_build_duration: 5
+    environment:
+      groups:
+        - firebase
+      node: 22
+    scripts:
+      - name: Mettre à jour les couronnes et les badges Mot d'or
+        script: |
+          set -euo pipefail
+          if [ -z "${FIREBASE_SERVICE_ACCOUNT:-}" ]; then echo 'Le groupe de variables "firebase" (FIREBASE_SERVICE_ACCOUNT) est absent.'; exit 1; fi
+          node Firebase/tools/champions.mjs
