@@ -93,7 +93,6 @@ class AppFlowTest {
         rule.onNodeWithText("Votre code ami").assertIsDisplayed()
         rule.onNodeWithText("Code d’un ami").assertIsDisplayed()
         rule.waitUntil(15_000) { rule.onAllNodes(hasContentDescription("Partager mon code")).fetchSemanticsNodes().isNotEmpty() }
-    }
         rule.onNodeWithContentDescription("Fermer").performClick()
         // The Défi tab (1.7): the Grille and the Phrase still to play.
         rule.onNodeWithText("Défi").performClick()
