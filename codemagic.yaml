@@ -88,3 +88,25 @@ workflows:
     scripts:
       - name: Créer les profils App Store pour le certificat Codemagic
         script: Scripts/codemagic/profiles.sh
+
+  # Plan B when GitHub Actions minutes are used up: publishes the Mot du jour replacements of every
+  # Firebase/daily/changes*.enc.json of the chosen branch (same as firebase.yml daily_change=appliquer).
+  # Needs the environment variable group "firebase" (FIREBASE_SERVICE_ACCOUNT, secure). Started by hand.
+  firebase-mot-du-jour:
+    name: Firebase - remplacer des mots du jour
+    <<: *mac
+    max_build_duration: 15
+    environment:
+      groups:
+        - firebase
+      node: 22
+    scripts:
+      - name: Publier les remplacements
+        script: |
+          set -euo pipefail
+          mkdir -p "$HOME/cnsnn-tmp" && chmod 700 "$HOME/cnsnn-tmp"
+          trap 'rm -rf "$HOME/cnsnn-tmp"' EXIT
+          printf '%s' "$FIREBASE_SERVICE_ACCOUNT" > "$HOME/cnsnn-tmp/sa.json"
+          export GOOGLE_APPLICATION_CREDENTIALS="$HOME/cnsnn-tmp/sa.json"
+          node -e "const k=require(process.argv[1]);if(k.project_id!=='cnsnn-9ctosy'){console.error('Clé pour un autre projet');process.exit(1)}" "$GOOGLE_APPLICATION_CREDENTIALS"
+          cd Firebase && (npm ci || npm install --no-audit --no-fund) && node tools/daily.mjs replace
