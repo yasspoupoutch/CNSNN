@@ -259,10 +259,13 @@ struct DuelTournamentCards: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             .modifier(DuelSurface())
             .overlay {
-                // My match is waiting: a glowing gold edge.
+                // My match is waiting: the card breathes in gold (a gold wash and halo that rise and fall),
+                // a steady gold edge when the motion is reduced.
                 if toPlay {
-                    shape.strokeBorder(Palette.accent.opacity(pulse ? 0.45 : 0.95), lineWidth: 1.5)
-                        .shadow(color: Palette.accent.opacity(0.5), radius: pulse ? 3 : 9)
+                    shape.fill(Palette.accent.opacity(pulse ? 0.12 : 0)).allowsHitTesting(false)
+                    shape.strokeBorder(Palette.accent, lineWidth: 2)
+                        .shadow(color: Palette.accent.opacity(pulse ? 0.8 : 0.4), radius: pulse ? 14 : 5)
+                        .background(shape.stroke(Palette.accent.opacity(pulse ? 0.22 : 0), lineWidth: pulse ? 8 : 0))
                 }
             }
             .contentShape(shape)
@@ -276,7 +279,7 @@ struct DuelTournamentCards: View {
         .onChange(of: toPlay, initial: true) { _, play in
             // No endless animation under test: the UI tests wait for the app to be idle.
             guard play, !reduceMotion, !pulse, !RuntimeFlags.isTesting else { return }
-            withAnimation(.easeInOut(duration: 1.1).repeatForever(autoreverses: true)) { pulse = true }
+            withAnimation(.easeInOut(duration: 0.9).repeatForever(autoreverses: true)) { pulse = true }
         }
     }
 }

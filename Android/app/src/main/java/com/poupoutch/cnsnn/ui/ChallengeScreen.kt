@@ -81,6 +81,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
@@ -435,15 +441,20 @@ fun DuelTournamentCards(state: AppViewModel, duel: () -> Unit, tournament: () ->
     val crowned = crown != null && crown.first == me
     val footer = crown?.second
     val haptics = rememberHaptics()
-    val pulse = if (toPlay && !isTesting()) {
-        rememberInfiniteTransition(label = "toPlay").animateFloat(1f, 0.4f, infiniteRepeatable(tween(1100), RepeatMode.Reverse), label = "pulse").value
-    } else 1f
+    // My match is waiting: the card breathes in gold (0 = rest, 1 = brightest). Still when the motion is reduced.
+    val reduceMotion = rememberReduceMotion()
+    val pulse = if (toPlay && !isTesting() && !reduceMotion) {
+        rememberInfiniteTransition(label = "toPlay").animateFloat(0f, 1f, infiniteRepeatable(tween(900), RepeatMode.Reverse), label = "pulse").value
+    } else 0f
     @Composable fun card(picto: Picto, tint: Color, title: String, line: String, tag: String, modifier: Modifier, play: Boolean, crownMe: Boolean,
                          foot: String?, open: () -> Unit) {
         val shape = RoundedCornerShape(26.dp)
-        Surface({ haptics.selection(); open() }, modifier.testTag(tag), shape = shape, color = Color.Transparent,
-            border = if (play) BorderStroke(1.5.dp, Palette.accent.copy(alpha = 0.45f + 0.5f * pulse)) else Duel.border) {
-            Column(Modifier.fillMaxSize().background(Duel.surface).padding(horizontal = 16.dp, vertical = 14.dp)
+        val glow = if (play) Modifier.goldHalo(pulse, 26.dp) else Modifier
+        Surface({ haptics.selection(); open() }, modifier.then(glow).testTag(tag), shape = shape, color = Color.Transparent,
+            border = if (play) BorderStroke(2.dp, Palette.accent) else Duel.border) {
+            Column(Modifier.fillMaxSize().background(Duel.surface)
+                .then(if (play) Modifier.background(Palette.accent.copy(alpha = 0.12f * pulse)) else Modifier)
+                .padding(horizontal = 16.dp, vertical = 14.dp)
                 .semantics(mergeDescendants = true) { contentDescription = title + (if (play) ". À jouer" else "") + ". $line" +
                     (foot?.let { if (crownMe) ". Vous êtes champion du dernier tournoi" else ". Champion : $it" } ?: "") },
                 verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -456,7 +467,7 @@ fun DuelTournamentCards(state: AppViewModel, duel: () -> Unit, tournament: () ->
                     Row(Modifier.background(Brush.verticalGradient(listOf(Palette.accentTop, Palette.accentBottom)), RoundedCornerShape(11.dp))
                         .heightIn(min = 22.dp).padding(horizontal = 9.dp), verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Box(Modifier.size(6.dp).background(Palette.onAccent.copy(alpha = 0.35f + 0.65f * pulse), CircleShape))
+                        Box(Modifier.size(6.dp).background(Palette.onAccent.copy(alpha = 1f - 0.65f * pulse), CircleShape))
                         Text("À JOUER", fontSize = 11.sp, fontWeight = FontWeight.Black, letterSpacing = 0.8.sp, color = Palette.onAccent)
                     }
                 }
@@ -533,7 +544,19 @@ private fun tournamentStatus(state: AppViewModel): Pair<String, Boolean> {
 }
 
 /** Under instrumentation (the pictures, the tests): no endless animation. */
-private fun isTesting(): Boolean = runCatching { Class.forName("androidx.test.espresso.Espresso"); true }.getOrDefault(false)
+/**
+ * A soft gold halo around a rounded shape: a ring outside it that grows and brightens with [level]
+ * (0 = a faint glow at rest, 1 = brightest). Drawn outside the bounds, so it does not change the layout.
+ */
+internal fun Modifier.goldHalo(level: Float, radius: Dp): Modifier = drawBehind {
+    val r = radius.toPx()
+    for ((spread, alpha) in listOf(3.dp.toPx() + 6.dp.toPx() * level to 0.10f + 0.12f * level, 1.5.dp.toPx() + 2.dp.toPx() * level to 0.18f + 0.22f * level)) {
+        drawRoundRect(Palette.accent.copy(alpha = alpha), topLeft = Offset(-spread, -spread), size = Size(size.width + 2 * spread, size.height + 2 * spread),
+            cornerRadius = CornerRadius(r + spread), style = Stroke(width = spread))
+    }
+}
+
+internal fun isTesting(): Boolean = runCatching { Class.forName("androidx.test.espresso.Espresso"); true }.getOrDefault(false)
 
 @Composable
 private fun PersonRow(name: String, color: Int, sign: String?, detail: String, detailColor: Color = Palette.tertiary, link: Boolean = false, action: @Composable () -> Unit) {
