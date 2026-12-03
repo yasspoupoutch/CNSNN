@@ -21,17 +21,6 @@ workflows:
     name: iPhone - tests
     <<: *mac
     max_build_duration: 60
-    triggering:
-      events:
-        - push
-      branch_patterns:
-        - pattern: 'claude/project-thread-2xzfy4'
-          include: true
-          source: true
-    when:
-      changeset:
-        includes:
-          - 'Run/ios-tests.txt'
     environment:
       xcode: latest
       node: 22
@@ -69,19 +58,6 @@ workflows:
     name: iPhone - envoyer sur TestFlight
     <<: *mac
     max_build_duration: 60
-    # Started with no one opening Codemagic: a push to the 1.7 branch that changes Run/testflight.txt
-    # (GitHub webhook of the Codemagic app). Only Run/testflight.txt pushes start it; remove before merging to main.
-    triggering:
-      events:
-        - push
-      branch_patterns:
-        - pattern: 'claude/project-thread-2xzfy4'
-          include: true
-          source: true
-    when:
-      changeset:
-        includes:
-          - 'Run/testflight.txt'
     integrations:
       app_store_connect: CNSNN
     environment:
@@ -123,19 +99,6 @@ workflows:
     name: Android - envoyer en test interne
     <<: *mac
     max_build_duration: 30
-    # Started with no one opening Codemagic: a push to the 1.7 branch that changes Run/android.txt
-    # (GitHub webhook of the Codemagic app). Only Run/android.txt pushes start it; remove before merging to main.
-    triggering:
-      events:
-        - push
-      branch_patterns:
-        - pattern: 'claude/project-thread-2xzfy4'
-          include: true
-          source: true
-    when:
-      changeset:
-        includes:
-          - 'Run/android.txt'
     environment:
       # Without an explicit Xcode, free-plan builds stayed "waiting" for a machine.
       xcode: latest
@@ -171,17 +134,6 @@ workflows:
     name: Android - tests sur émulateur
     <<: *mac
     max_build_duration: 60
-    triggering:
-      events:
-        - push
-      branch_patterns:
-        - pattern: 'claude/project-thread-2xzfy4'
-          include: true
-          source: true
-    when:
-      changeset:
-        includes:
-          - 'Run/android-tests.txt'
     environment:
       xcode: latest
       java: 21
@@ -232,19 +184,6 @@ workflows:
     name: Firebase - publier les règles et index
     <<: *mac
     max_build_duration: 15
-    # Started with no one opening Codemagic: a push to the 1.7 branch that changes Run/regles.txt
-    # (GitHub webhook of the Codemagic app). Only Run/regles.txt pushes start it; remove before merging to main.
-    triggering:
-      events:
-        - push
-      branch_patterns:
-        - pattern: 'claude/project-thread-2xzfy4'
-          include: true
-          source: true
-    when:
-      changeset:
-        includes:
-          - 'Run/regles.txt'
     environment:
       # Without an explicit Xcode, free-plan builds stayed "waiting" for a machine.
       xcode: latest
