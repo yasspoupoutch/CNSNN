@@ -138,7 +138,7 @@ workflows:
   # Sprint: who played the most Sprint games, and the 25+ scores with their timings
   # (Firebase/tools/sprint-games.mjs). Read-only, started by hand in Codemagic. ~2 min.
   sprint-parties:
-    name: Sprint - qui joue le plus (lecture)
+    name: Lecture - Sprint + pseudos à vérifier
     <<: *mac
     max_build_duration: 10
     environment:
@@ -151,5 +151,10 @@ workflows:
       - name: Classement des parties de Sprint
         script: |
           set -euo pipefail
-          trap 'rm -rf "$HOME/cnsnn-tmp"' EXIT
           cd Firebase && GOOGLE_APPLICATION_CREDENTIALS="$HOME/cnsnn-tmp/sa.json" node tools/sprint-games.mjs 30
+      # Same build also lists the pseudos to look at (one Codemagic build at a time on the free plan).
+      - name: Pseudos à vérifier
+        script: |
+          set -euo pipefail
+          trap 'rm -rf "$HOME/cnsnn-tmp"' EXIT
+          cd Firebase && GOOGLE_APPLICATION_CREDENTIALS="$HOME/cnsnn-tmp/sa.json" node tools/pseudos.mjs liste
