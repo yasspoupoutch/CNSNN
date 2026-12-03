@@ -56,13 +56,13 @@ workflows:
     name: iPhone - envoyer sur TestFlight
     <<: *mac
     max_build_duration: 60
-    # Started with no one opening Codemagic: a push to the 1.7 branch that changes Run/testflight.txt
+    # Started with no one opening Codemagic: a push to the branch lancer/1.7 (used only to start builds) that changes Run/testflight.txt
     # (GitHub webhook of the Codemagic app). Only Run/testflight.txt pushes start it; remove before merging to main.
     triggering:
       events:
         - push
       branch_patterns:
-        - pattern: 'claude/project-thread-2xzfy4'
+        - pattern: 'lancer/1.7'
           include: true
           source: true
     when:
@@ -110,13 +110,13 @@ workflows:
     name: Android - envoyer en test interne
     <<: *mac
     max_build_duration: 30
-    # Started with no one opening Codemagic: a push to the 1.7 branch that changes Run/android.txt
+    # Started with no one opening Codemagic: a push to the branch lancer/1.7 (used only to start builds) that changes Run/android.txt
     # (GitHub webhook of the Codemagic app). Only Run/android.txt pushes start it; remove before merging to main.
     triggering:
       events:
         - push
       branch_patterns:
-        - pattern: 'claude/project-thread-2xzfy4'
+        - pattern: 'lancer/1.7'
           include: true
           source: true
     when:
@@ -156,13 +156,13 @@ workflows:
     name: Firebase - publier les règles et index
     <<: *mac
     max_build_duration: 15
-    # Started with no one opening Codemagic: a push to the 1.7 branch that changes Run/regles.txt
+    # Started with no one opening Codemagic: a push to the branch lancer/1.7 (used only to start builds) that changes Run/regles.txt
     # (GitHub webhook of the Codemagic app). Only Run/regles.txt pushes start it; remove before merging to main.
     triggering:
       events:
         - push
       branch_patterns:
-        - pattern: 'claude/project-thread-2xzfy4'
+        - pattern: 'lancer/1.7'
           include: true
           source: true
     when:
