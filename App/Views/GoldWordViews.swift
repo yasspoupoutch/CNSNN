@@ -211,9 +211,7 @@ struct GoldWordView: View {
                 }
                 .frame(minHeight: 48).padding(.horizontal, 16)
                 if let puzzle {
-                    BoardLetters(text: puzzle.consonants, size: puzzle.consonants.count > 5 ? 64 : 88)
-                        .foregroundStyle(Palette.accent)
-                        .background(RadialGradient(colors: [Palette.accent.opacity(0.25), .clear], center: .center, startRadius: 0, endRadius: 170).padding(-60))
+                    GoldShimmerLetters(text: puzzle.consonants, size: puzzle.consonants.count > 5 ? 64 : 88)
                         .padding(.top, 40)
                         .accessibilityLabel("Consonnes : " + WordEngine.spoken(puzzle.consonants))
                     Rectangle().fill(Palette.tertiary).frame(width: 36, height: 1.5).padding(.top, 22)
@@ -292,5 +290,96 @@ struct GoldWordView: View {
         } catch {
             message = "Pas de connexion. Réessayez dans un instant."
         }
+    }
+}
+
+/// The Mot d'or consonants in real gold (notes/mot-dor/scintillement, Yasin's pick B « Étincelles »): metal gold letters
+/// with a glow that follows their shape (no box behind) and small four-point stars that light up one after another
+/// ON the letters. Still (gold + glow only) with Reduce Motion.
+struct GoldShimmerLetters: View {
+    let text: String
+    let size: CGFloat
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var points: [CGPoint] = []
+    @State private var measured: CGSize = .zero
+
+    static let metal = LinearGradient(stops: [
+        .init(color: Color(red: 0.69, green: 0.48, blue: 0.13), location: 0),
+        .init(color: Color(red: 1.00, green: 0.78, blue: 0.36), location: 0.22),
+        .init(color: Color(red: 1.00, green: 0.91, blue: 0.65), location: 0.34),
+        .init(color: Color(red: 0.91, green: 0.66, blue: 0.24), location: 0.50),
+        .init(color: Color(red: 1.00, green: 0.82, blue: 0.48), location: 0.68),
+        .init(color: Color(red: 0.66, green: 0.45, blue: 0.12), location: 1),
+    ], startPoint: .topLeading, endPoint: .bottomTrailing)
+    static let starEvery = 0.38
+    static let starLife = 0.9
+
+    private var letters: some View { BoardLetters(text: text, size: size) }
+
+    var body: some View {
+        TimelineView(.animation(paused: reduceMotion)) { timeline in
+            let t = timeline.date.timeIntervalSinceReferenceDate
+            letters
+                .foregroundStyle(Self.metal)
+                .shadow(color: Palette.accent.opacity(0.45), radius: 14)
+                .overlay { if !reduceMotion { sparkles(at: t) } }
+        }
+        .background { GeometryReader { geo in Color.clear.onAppear { sample(geo.size) }.onChange(of: geo.size) { _, s in sample(s) } } }
+        .onChange(of: text) { _, _ in sample(measured) }
+    }
+
+    /// Up to three stars at a time, each one at a spot inside a letter, growing, turning and fading in 0.9 s.
+    private func sparkles(at t: TimeInterval) -> some View {
+        Canvas { ctx, _ in
+            guard !points.isEmpty else { return }
+            let current = Int(t / Self.starEvery)
+            for slot in (current - 2)...current {
+                let age = t - Double(slot) * Self.starEvery
+                guard age >= 0, age < Self.starLife else { continue }
+                let k = age / Self.starLife
+                let a = sin(k * .pi)
+                var h = UInt64(bitPattern: Int64(slot)) &* 0x9E3779B97F4A7C15
+                h ^= h >> 31
+                let p = points[Int(h % UInt64(points.count))]
+                let r = (size / 88) * (7 + Double((h >> 8) % 7)) * a
+                let glow = Path(ellipseIn: CGRect(x: p.x - r * 1.6, y: p.y - r * 1.6, width: r * 3.2, height: r * 3.2))
+                ctx.fill(glow, with: .radialGradient(Gradient(colors: [Color(red: 1, green: 0.94, blue: 0.78).opacity(0.9 * a), .clear]),
+                                                     center: p, startRadius: 0, endRadius: r * 1.6))
+                var star = Path()
+                let rot = Double((h >> 16) % 100) / 100 + k * 1.2
+                for i in 0..<8 {
+                    let ang = rot + Double(i) * .pi / 4
+                    let len = i.isMultiple(of: 2) ? r : r * 0.18
+                    let q = CGPoint(x: p.x + cos(ang) * len, y: p.y + sin(ang) * len)
+                    if i == 0 { star.move(to: q) } else { star.addLine(to: q) }
+                }
+                star.closeSubpath()
+                ctx.fill(star, with: .color(Color(red: 1, green: 0.98, blue: 0.92).opacity(a)))
+            }
+        }
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+
+    /// Spots inside the glyphs, read once from a white render of the letters at the size they are shown.
+    @MainActor private func sample(_ box: CGSize) {
+        measured = box
+        guard box.width > 0, box.height > 0, !reduceMotion else { return }
+        let renderer = ImageRenderer(content: letters.foregroundStyle(.white).frame(width: box.width, height: box.height))
+        renderer.scale = 1
+        guard let image = renderer.cgImage else { return }
+        let w = image.width, h = image.height
+        var pixels = [UInt8](repeating: 0, count: w * h * 4)
+        guard let ctx = CGContext(data: &pixels, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w * 4,
+                                  space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return }
+        ctx.draw(image, in: CGRect(x: 0, y: 0, width: w, height: h))
+        var found: [CGPoint] = []
+        let sx = box.width / CGFloat(w), sy = box.height / CGFloat(h)
+        for y in stride(from: 0, to: h, by: 3) {
+            for x in stride(from: 0, to: w, by: 3) where pixels[(y * w + x) * 4 + 3] > 200 {
+                found.append(CGPoint(x: CGFloat(x) * sx, y: CGFloat(y) * sy))
+            }
+        }
+        points = found
     }
 }

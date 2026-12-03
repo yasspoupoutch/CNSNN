@@ -247,12 +247,9 @@ private fun GoldWordDialog(state: AppViewModel, sunday: String, days: List<Strin
                 val p = puzzle
                 when {
                     p != null -> {
-                        Box(Modifier.padding(top = 40.dp).padding(horizontal = 24.dp)
-                            .background(Brush.radialGradient(listOf(Palette.accent.copy(alpha = 0.22f), Color.Transparent))), contentAlignment = Alignment.Center) {
-                            androidx.compose.runtime.CompositionLocalProvider(androidx.compose.material3.LocalContentColor provides Palette.accent) {
-                                BoardLetters(p.consonants, if (p.consonants.length > 5) 64 else 88,
-                                    Modifier.semantics { contentDescription = "Consonnes : " + WordEngine.spoken(p.consonants) })
-                            }
+                        Box(Modifier.padding(top = 40.dp).padding(horizontal = 24.dp), contentAlignment = Alignment.Center) {
+                            GoldShimmerLetters(p.consonants, if (p.consonants.length > 5) 64 else 88,
+                                Modifier.semantics { contentDescription = "Consonnes : " + WordEngine.spoken(p.consonants) })
                         }
                         Box(Modifier.padding(top = 22.dp).width(36.dp).height(1.5.dp).background(Palette.tertiary))
                         if (showHint || found) Text("« ${p.hint} »", Modifier.padding(horizontal = 24.dp).padding(top = 22.dp), style = Type.serifItalic(20), textAlign = TextAlign.Center)
