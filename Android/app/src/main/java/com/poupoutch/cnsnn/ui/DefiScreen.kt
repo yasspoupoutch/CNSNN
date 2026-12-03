@@ -194,7 +194,7 @@ fun placeText(place: Pair<Int?, Int>?): String? {
     return Format.ordinal(rank) + " / " + Format.number(place.second) + if (place.second > 1) " joueurs" else " joueur"
 }
 
-private val stepTitles = listOf("Mot du jour", "Grille du jour", "Phrase du jour")
+internal val stepTitles = listOf("Mot du jour", "Grille du jour", "Phrase du jour")
 
 /**
  * The Défi tab (1.7, notes/defi-onglet/onglet-defi-final.png): today's three steps, the week, the streak and the
@@ -347,7 +347,7 @@ private fun OpenCard(step: Int, today: String, holiday: Holiday?, first: Boolean
 }
 
 @Composable
-private fun MiniGrid(letters: String, modifier: Modifier = Modifier) {
+internal fun MiniGrid(letters: String, modifier: Modifier = Modifier) {
     Column(modifier.background(Palette.fill1, RoundedCornerShape(12.dp)).border(1.dp, Palette.border, RoundedCornerShape(12.dp)).padding(8.dp),
         verticalArrangement = Arrangement.spacedBy(2.dp)) {
         for (row in 0 until DefiGrid.SIZE) Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {

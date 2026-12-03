@@ -302,7 +302,7 @@ private fun MainShell(state: AppViewModel, play: (GameMode, Category?, Difficult
                 AnimatedContent(tab, Modifier.padding(padding).readableWidth(), transitionSpec = { fadeIn() togetherWith fadeOut() }, label = "tabs") { page ->
                     holder.SaveableStateProvider(page.name) {
                         when (page) {
-                            Tab.PLAY -> HomeScreen(state, play, playMode, playChallenge, playCatchUp)
+                            Tab.PLAY -> HomeScreen(state, play, playMode, playChallenge, playCatchUp, playDefi)
                             Tab.STATS -> StatsScreen(state)
                             Tab.DEFI -> DefiScreen(state, { play(GameMode.DAILY, null, null) }, playDefi)
                             Tab.PROFILE -> ProfileScreen(state)

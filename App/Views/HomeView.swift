@@ -23,6 +23,9 @@ struct HomeView: View {
     /// The day on screen, moved on at midnight and whenever the app comes back (a notification tap
     /// the next morning), so yesterday's found word never stays up.
     @State private var todayKey = DailySchedule.key()
+    /// The top card (1.7, Yasin): the Mot du jour; swiped left, the Phrase du jour; again, the Grille du jour.
+    @State private var topPage = 0
+    @GestureState private var topDrag: CGFloat = 0
     @AppStorage(Holiday.previewKey) private var preview = ""
     /// A holiday (Noël, Nouvel An, Épiphanie): its pictures on the cards, as in notes/grille-6x6/fetes.
     private var holiday: Holiday? { _ = preview; return Holiday.of(todayKey) }
@@ -43,7 +46,7 @@ struct HomeView: View {
                         .scaledFont(14).foregroundStyle(Palette.secondary).frame(maxWidth: .infinity, alignment: .leading)
                         .glassPanel(radius: 24, padding: 16).accessibilityIdentifier("home.serverFull")
                 }
-                dailyCard
+                topCards
                 modes
                 Label(syncLabel, systemImage: state.uid == nil ? "iphone" : "checkmark.icloud")
                     .font(.footnote).foregroundStyle(Palette.tertiary).padding(.top, 4)
@@ -142,6 +145,100 @@ struct HomeView: View {
 
     /// One card for the day: the kicker with Classement and Partager at the top right, the consonants
     /// (or the found word) with Jouer, then this week's 7 days at the bottom.
+    /// The three daily challenges in the top card's place, one at a time: a swipe sideways moves to the next,
+    /// three dots under it say where we are. All three are laid on top of each other so the card keeps the
+    /// height of the tallest and the page under it never jumps. The rest of the home page does not move.
+    private var topCards: some View {
+        let pages = 3
+        return VStack(spacing: 10) {
+            ZStack(alignment: .top) {
+                dailyCard.topPage(0, current: topPage, drag: topDrag)
+                defiCard(.phrase).topPage(1, current: topPage, drag: topDrag)
+                defiCard(.grid).topPage(2, current: topPage, drag: topDrag)
+            }
+            .contentShape(Rectangle())
+            .simultaneousGesture(
+                DragGesture(minimumDistance: 24)
+                    .updating($topDrag) { value, drag, _ in
+                        if abs(value.translation.width) > abs(value.translation.height) { drag = value.translation.width }
+                    }
+                    .onEnded { value in
+                        guard abs(value.translation.width) > abs(value.translation.height) * 1.5, abs(value.translation.width) > 50 else { return }
+                        let next = min(pages - 1, max(0, topPage + (value.translation.width < 0 ? 1 : -1)))
+                        guard next != topPage else { return }
+                        Haptics.selection()
+                        withAnimation(CNSNNTheme.ease) { topPage = next }
+                    }
+            )
+            HStack(spacing: 7) {
+                ForEach(0..<pages, id: \.self) { index in
+                    Capsule().fill(index == topPage ? Palette.accent : Color.white.opacity(0.25))
+                        .frame(width: index == topPage ? 18 : 7, height: 7)
+                }
+            }
+            .animation(CNSNNTheme.ease, value: topPage)
+            .accessibilityElement()
+            .accessibilityLabel(["Mot du jour", "Phrase du jour", "Grille du jour"][topPage] + ", carte \(topPage + 1) sur \(pages)")
+            .accessibilityAdjustableAction { direction in
+                switch direction {
+                case .increment: withAnimation(CNSNNTheme.ease) { topPage = min(pages - 1, topPage + 1) }
+                case .decrement: withAnimation(CNSNNTheme.ease) { topPage = max(0, topPage - 1) }
+                @unknown default: break
+                }
+            }
+            .accessibilityIdentifier("home.topDots")
+        }
+    }
+
+    /// The Phrase or the Grille du jour on the home page: to play (what to find), or done (the answer, the
+    /// time with its hints, the place). A tap opens the game, as from the Défi tab.
+    private func defiCard(_ kind: DefiKind) -> some View {
+        let result = state.defiResult(kind, day: todayKey)
+        let place = AppState.placeText(state.defiPlace(kind, day: todayKey).map { (rank: Optional($0.rank), players: $0.players) })
+        return Button { Haptics.selection(); play(GameRoute(mode: .classic, defi: kind)) } label: {
+            VStack(alignment: .leading, spacing: 14) {
+                HStack(alignment: .center) {
+                    SectionKicker(text: kind.title, color: Palette.foreground)
+                    Spacer()
+                    if result == nil {
+                        Text("À jouer").scaledFont(14, .semibold).foregroundStyle(Palette.onAccent)
+                            .padding(.horizontal, 12).frame(minHeight: 30).background(Capsule().fill(Palette.accent))
+                    } else {
+                        Label("trouvé", systemImage: "checkmark").scaledFont(14, .semibold).foregroundStyle(Palette.mint)
+                    }
+                }
+                if kind == .grid {
+                    let grid = DefiSchedule.grid(forKey: todayKey)
+                    HStack(alignment: .center, spacing: 14) {
+                        VStack(alignment: .leading, spacing: 6) {
+                            Text(result == nil ? "\(grid.words.count) mots cachés" : grid.mystery.uppercased()).scaledFont(24, .bold)
+                                .lineLimit(1).minimumScaleFactor(0.5)
+                            Text(result == nil ? "puis un mot mystère avec les lettres restantes" : "Le mot mystère")
+                                .scaledFont(15).foregroundStyle(Palette.secondary).fixedSize(horizontal: false, vertical: true)
+                        }
+                        Spacer(minLength: 0)
+                        MiniGrid(letters: grid.letters)
+                    }
+                } else {
+                    let phrase = DefiSchedule.phrase(forKey: todayKey)
+                    Text(result == nil ? phrase.shown : phrase.text.uppercased()).font(Typo.serif(result == nil ? 38 : 28))
+                        .lineLimit(3).minimumScaleFactor(0.5).foregroundStyle(Palette.foreground)
+                    if result == nil {
+                        Text("Une expression à retrouver").scaledFont(15).foregroundStyle(Palette.secondary)
+                    }
+                }
+                if let result {
+                    Text([Format.clock(result.timeMs), place].compactMap { $0 }.joined(separator: " · "))
+                        .scaledFont(17, .bold).monospacedDigit().foregroundStyle(Palette.accent)
+                }
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            .glassCard(radius: 32, padding: 20)
+        }
+        .buttonStyle(PressStyle(scale: 0.98))
+        .accessibilityIdentifier("home.defi.\(kind.rawValue)")
+    }
+
     private var dailyCard: some View {
         let crown = state.champions?.weekCrown(today: todayKey)
         let crowned = crown != nil && crown?.uid == state.uid
@@ -630,5 +727,18 @@ struct ShareResultLink<Label: View>: View {
             }
         }
         .task(id: attempt.id + (card?.wordNoVowels ?? "")) { image = ShareCard.image(attempt, card: card, mode: mode) }
+    }
+}
+
+private extension View {
+    /// One page of the home's top card: in place when it is the current one (following the finger while
+    /// swiped), otherwise hidden beside it. Hidden pages still give their height, so nothing under them moves.
+    func topPage(_ index: Int, current: Int, drag: CGFloat) -> some View {
+        let shown = index == current
+        return self
+            .offset(x: shown ? drag * 0.35 : CGFloat(index - current) * 40)
+            .opacity(shown ? 1 : 0)
+            .allowsHitTesting(shown)
+            .accessibilityHidden(!shown)
     }
 }

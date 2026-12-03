@@ -27,6 +27,14 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
+import com.poupoutch.cnsnn.core.DefiSchedule
+import com.poupoutch.cnsnn.core.DefiKind
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.ui.zIndex
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -105,7 +113,7 @@ import java.util.Locale
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun HomeScreen(state: AppViewModel, play: (GameMode, Category?, Difficulty?) -> Unit, playMode: (PlayMode) -> Unit, playChallenge: (String) -> Unit,
-               playCatchUp: (String) -> Unit) {
+               playCatchUp: (String) -> Unit, playDefi: (DefiKind) -> Unit = {}) {
     var classic by rememberSaveable { mutableStateOf(false) }
     /** The missed day the player tapped in the week strip, asked before its clock starts. */
     var catchUp by rememberSaveable { mutableStateOf<String?>(null) }
@@ -151,7 +159,7 @@ fun HomeScreen(state: AppViewModel, play: (GameMode, Category?, Difficulty?) -> 
         if (state.isServerFull) SectionCard(Modifier.testTag("home.serverFull"), radius = 24.dp, padding = 16.dp) {
             Text(CloudError.serverFull(), fontSize = 14.sp, color = Palette.secondary)
         }
-        DailyCard(state, today, play = { play(GameMode.DAILY, null, null) }, catchUp = { catchUp = it })
+        TopCards(state, today, playDefi) { DailyCard(state, today, play = { play(GameMode.DAILY, null, null) }, catchUp = { catchUp = it }) }
         Modes(state, openClassic = { classic = true }, playMode = playMode, openChallenges = { challenges = true }, playChallenge = { playChallenge(it.id) })
         Row(Modifier.fillMaxWidth().padding(bottom = 16.dp), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
             Icon(if (state.uid == null) Icons.Filled.CloudOff else Icons.Filled.CloudDone, null, Modifier.size(16.dp), tint = Palette.tertiary)
@@ -560,3 +568,81 @@ private fun ClassicCard(state: AppViewModel, play: (Category?, Difficulty?) -> U
     }
 }
 
+
+/**
+ * The top card (1.7, Yasin): the Mot du jour; swiped left, the Phrase du jour; again, the Grille du jour. Three
+ * dots under it say where we are. The three are laid on top of each other so the card keeps the height of the
+ * tallest and the page under it never jumps; only the one shown can be touched or read. The rest of the home
+ * page does not move. Only drawn and layered (graphicsLayer, zIndex): no subcomposition, safe anywhere.
+ */
+@Composable
+private fun TopCards(state: AppViewModel, today: String, playDefi: (DefiKind) -> Unit, daily: @Composable () -> Unit) {
+    var page by rememberSaveable { mutableStateOf(0) }
+    var drag by remember { mutableStateOf(0f) }
+    val haptics = rememberHaptics()
+    val titles = listOf("Mot du jour", "Phrase du jour", "Grille du jour")
+    Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Box(Modifier.fillMaxWidth().pointerInput(Unit) {
+            detectHorizontalDragGestures(onDragEnd = {
+                val next = (page + if (drag < 0) 1 else -1).coerceIn(0, 2)
+                if (kotlin.math.abs(drag) > 50.dp.toPx() && next != page) { page = next; haptics.selection() }
+                drag = 0f
+            }, onDragCancel = { drag = 0f }) { change, amount -> drag += amount; change.consume() }
+        }) {
+            for (index in 0..2) {
+                val shown = index == page
+                Box(Modifier.zIndex(if (shown) 1f else 0f)
+                    .graphicsLayer {
+                        alpha = if (shown) 1f else 0f
+                        translationX = if (shown) drag * 0.35f else (index - page) * 40.dp.toPx()
+                    }
+                    .then(if (shown) Modifier else Modifier.clearAndSetSemantics {})) {
+                    when (index) {
+                        0 -> daily()
+                        1 -> HomeDefiCard(state, today, DefiKind.PHRASE) { playDefi(DefiKind.PHRASE) }
+                        else -> HomeDefiCard(state, today, DefiKind.GRID) { playDefi(DefiKind.GRID) }
+                    }
+                }
+            }
+            // Under the card shown, over the hidden ones: taps on a hidden card never reach it.
+            Box(Modifier.matchParentSize().zIndex(0.5f).pointerInput(page) { detectTapGestures { } })
+        }
+        Row(Modifier.testTag("home.topDots").semantics { contentDescription = titles[page] + ", carte ${page + 1} sur 3" },
+            horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+            for (index in 0..2) Box(Modifier.size(if (index == page) 18.dp else 7.dp, 7.dp)
+                .background(if (index == page) Palette.accent else Color.White.copy(alpha = 0.25f), RoundedCornerShape(50)))
+        }
+    }
+}
+
+/** The Phrase or the Grille du jour on the home page: to play (what to find), or done (the answer, the time with its hints, the place). */
+@Composable
+private fun HomeDefiCard(state: AppViewModel, today: String, kind: DefiKind, open: () -> Unit) {
+    val result = state.defiResult(kind, today)
+    val place = placeText(state.defiPlace(kind, today)?.let { (rank, players) -> rank to players })
+    SectionCard(Modifier.fillMaxWidth().clickable(onClick = open).testTag("home.defi.${kind.key}"), radius = 28.dp, padding = 18.dp) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Kicker(kind.title, Palette.foreground, Modifier.weight(1f))
+            if (result == null) Text("À jouer", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = Palette.onAccent,
+                modifier = Modifier.background(Palette.accent, RoundedCornerShape(50)).padding(horizontal = 12.dp, vertical = 5.dp))
+            else Text("✓ trouvé", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = Palette.mint)
+        }
+        if (kind == DefiKind.GRID) {
+            val grid = DefiSchedule.grid(today)
+            Row(Modifier.padding(top = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(if (result == null) "${grid.words.size} mots cachés" else grid.mystery.uppercase(), fontSize = 24.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                    Text(if (result == null) "puis un mot mystère avec les lettres restantes" else "Le mot mystère", color = Palette.secondary, fontSize = 15.sp,
+                        modifier = Modifier.padding(top = 6.dp))
+                }
+                MiniGrid(grid.letters, Modifier.padding(start = 12.dp))
+            }
+        } else {
+            val phrase = DefiSchedule.phrase(today)
+            BoardLetters(if (result == null) phrase.shown else phrase.text.uppercase(), if (result == null) 38 else 28, Modifier.fillMaxWidth().padding(top = 12.dp))
+            if (result == null) Text("Une expression à retrouver", color = Palette.secondary, fontSize = 15.sp, modifier = Modifier.padding(top = 6.dp))
+        }
+        if (result != null) Text(listOfNotNull(Format.clock(result.timeMs), place).joinToString(" · "), fontSize = 17.sp, fontWeight = FontWeight.Bold,
+            color = Palette.accent, modifier = Modifier.padding(top = 12.dp))
+    }
+}
