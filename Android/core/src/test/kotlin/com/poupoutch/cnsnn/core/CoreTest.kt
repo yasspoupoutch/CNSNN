@@ -39,10 +39,10 @@ class WordEngineTest {
 
 class NameFilterTest {
     @Test fun offensivePseudosAreRefused() {
-        for (name in listOf("Connard", "gros c0nnard", "P.U.T.A.I.N", "Bâtard 93", "FDP", "pute", "Nazi", "S4lope")) assertFalse(name, NameFilter.isAllowed(name))
+        for (name in listOf("Connard", "gros c0nnard", "P.U.T.A.I.N", "Bâtard 93", "FDP", "pute", "Nazi", "S4lope", "ta gueule", "TA GUEULE", "t@ gueul3", "Ta mère", "Débile", "tg")) assertFalse(name, NameFilter.isAllowed(name))
     }
     @Test fun ordinaryPseudosStay() {
-        for (name in listOf("Monique", "Computer", "Nazim", "Constance", "Pedro", "Yasin", "Poupoutch", "Violette", "Montenegro", "Alexandre")) assertTrue(name, NameFilter.isAllowed(name))
+        for (name in listOf("Monique", "Computer", "Nazim", "Constance", "Pedro", "Yasin", "Poupoutch", "Violette", "Montenegro", "Alexandre", "Gueuleton", "Culture", "Tamara", "Raton laveur", "Constantin")) assertTrue(name, NameFilter.isAllowed(name))
     }
     @Test fun automaticPseudo() {
         repeat(200) {

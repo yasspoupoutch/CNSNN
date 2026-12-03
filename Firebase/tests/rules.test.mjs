@@ -788,8 +788,8 @@ test('account deletion leaves a tombstone and anonymizes live cards',async()=>{
 // ---------- Pseudos, suspensions and player reports
 
 test('offensive pseudos are refused, ordinary ones pass',async()=>{
- for(const name of ['Connard','gros c0nnard','Bâtard 93','pute','P.U.T.A.I.N']) await assertFails(signUpBatch('alice',name));
- for(const [uid,name] of [['m','Monique'],['c','Computer'],['n','Nazim']]) await signUp(uid,name);
+ for(const name of ['Connard','gros c0nnard','Bâtard 93','pute','P.U.T.A.I.N','ta gueule','TA GUEULE','Ta mère','Débile','tg']) await assertFails(signUpBatch('alice',name));
+ for(const [uid,name] of [['m','Monique'],['c','Computer'],['n','Nazim'],['g','Gueuleton'],['t','Tamara']]) await signUp(uid,name);
  await signUp();
  await assertFails(renameBatch('alice','Alice','Salope').commit());
 });

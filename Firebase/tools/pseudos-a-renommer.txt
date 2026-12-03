@@ -1,0 +1,3 @@
+# Joueurs à renommer en « PseudoAChanger… » par le workflow Codemagic « Pseudos - renommer ».
+# Un id par ligne (les 6 premiers caractères donnés par « Pseudos - liste » suffisent).
+# Ne mettre ici que les joueurs choisis par Yasin.

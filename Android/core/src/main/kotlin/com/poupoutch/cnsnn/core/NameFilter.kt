@@ -12,9 +12,14 @@ object NameFilter {
         "batard", "merde", "couille", "pedophile", "pedo", "hitler", "negre", "bougnoul", "youpin", "bicot",
         "tapette", "tafiole", "gouine", "porno", "sexe", "fuck", "shit", "bitch", "cunt", "nigg", "whore", "slut",
         "enfoir", "filsdepute", "fdp", "daech",
+        "tagueule", "tamere", "niquetoi", "niktoi", "petasse", "pouffiasse", "poufiasse", "trouduc", "branleu",
+        "branlette", "suceuse", "suceur", "tarlouze", "fiotte", "teub", "nichon", "chinetoque", "chintok", "bamboula",
+        "siegheil", "asshole", "bastard", "killyourself", "violeur", "abruti", "debile", "imbecile", "cretin", "salopard",
     )
     /** Refused only as the whole pseudo: too common inside ordinary names (Computer, Monique, Nazim). */
-    private val whole = setOf("pute", "lapute", "con", "lecon", "nazi", "bite", "pd", "ntm", "nique", "pede", "viol", "suce", "sucemoi")
+    private val whole = setOf("pute", "lapute", "con", "lecon", "nazi", "bite", "pd", "ntm", "nique", "pede", "viol", "suce", "sucemoi",
+        "gueule", "conne", "cons", "mongol", "attarde", "retard", "cul", "chatte", "zob", "dick", "kys", "kkk", "raton",
+        "tg", "ftg", "nik", "idiot")
     private val leet = mapOf('0' to 'o', '1' to 'i', '3' to 'e', '4' to 'a', '5' to 's', '7' to 't', '@' to 'a', '$' to 's')
 
     /** The pseudo a new player gets at first launch, until they choose one in Profil ("Joueur4821"). */

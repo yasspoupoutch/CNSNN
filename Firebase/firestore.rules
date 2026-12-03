@@ -16,8 +16,8 @@ service cloud.firestore {
   function cleanName(n) {
    let k = n.lower().replace('0', 'o').replace('1', 'i').replace('3', 'e').replace('4', 'a').replace('5', 's').replace('7', 't')
     .replace('@', 'a').replace('[$]', 's').replace('[^a-zàâäçéèêëîïôöùûüÿ]', '');
-   return !k.matches('.*(putain|salope|salaud|encul|niquer|niquetamere|niktamer|connard|connasse|conasse|b[aâ]tard|merde|couille|p[eé]do|hitler|n[eèé]gre|bougnoul|youpin|bicot|tapette|tafiole|gouine|porno|sexe|fuck|shit|bitch|cunt|nigg|whore|slut|enfoir|filsdepute|fdp|daech).*')
-    && !k.matches('(pute|lapute|con|lecon|nazi|bite|pd|ntm|nique|p[eé]d[eé]|viol|suce|sucemoi)');
+   return !k.matches('.*(putain|salope|salaud|encul|niquer|niquetamere|niktamer|connard|connasse|conasse|b[aâ]tard|merde|couille|p[eé]dophile|p[eé]do|hitler|n[eèé]gre|bougnoul|youpin|bicot|tapette|tafiole|gouine|porno|sexe|fuck|shit|bitch|cunt|nigg|whore|slut|enfoir|filsdepute|fdp|daech|tagueule|tam[eèé]re|niquetoi|niktoi|p[eé]tasse|pouffiasse|poufiasse|trouduc|branleu|branlette|suceuse|suceur|tarlouze|fiotte|teub|nichon|chinetoque|chintok|bamboula|siegheil|asshole|bastard|killyourself|violeur|abruti|d[eé]bile|imb[eé]cile|cr[eé]tin|salopard).*')
+    && !k.matches('(pute|lapute|con|lecon|nazi|bite|pd|ntm|nique|p[eé]d[eé]|viol|suce|sucemoi|gueule|conne|cons|mongol|attard[eé]|retard|cul|chatte|zob|dick|kys|kkk|raton|tg|ftg|nik|idiot)');
   }
   // Pseudos are unique, whatever the case: usernames/{pseudo in lower case} names the player holding it,
   // and a profile can only take a pseudo reserved for it in the same batch.
