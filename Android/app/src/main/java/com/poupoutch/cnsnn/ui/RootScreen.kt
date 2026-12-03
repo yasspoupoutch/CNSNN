@@ -539,6 +539,30 @@ fun RulesAcceptance(cancel: (() -> Unit)? = null, accept: () -> Unit) {
     }
 }
 
+/**
+ * The sign in the avatar (1.7): the initial, a CONSONNE letter or pictogram. The ones still locked show
+ * how many Défis du jour open them, and cannot be picked yet.
+ */
+@Composable
+fun SignPicker(name: String, color: Int, selection: String?, select: (String?) -> Unit, modifier: Modifier = Modifier) {
+    val haptics = rememberHaptics()
+    val chosen = AvatarSign.valid(selection)
+    Row(modifier.fillMaxWidth()) {
+        (listOf(AvatarSign.Choice("", "Initiale", 0)) + AvatarSign.all).forEach { choice ->
+            val id = choice.id.ifEmpty { null }
+            val open = choice.defis <= AvatarSign.defisDone
+            Column(Modifier.weight(1f).clickable(onClickLabel = if (open) choice.label else "${choice.label}, se débloque après ${choice.defis} défis du jour") {
+                haptics.selection(); if (open) select(id)
+            }.padding(vertical = 4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                Avatar(name, color, 34.dp, Modifier.alpha(if (open) 1f else 0.35f)
+                    .then(if (chosen == id) Modifier.border(3.dp, Palette.foreground, CircleShape) else Modifier), sign = id)
+                Text(if (open) " " else "${choice.defis} défis", color = Palette.accent, fontSize = 9.sp, fontWeight = FontWeight.SemiBold, maxLines = 1,
+                    modifier = Modifier.padding(top = 4.dp))
+            }
+        }
+    }
+}
+
 @Composable
 fun AvatarPicker(selection: Int, select: (Int) -> Unit, modifier: Modifier = Modifier) {
     val haptics = rememberHaptics()

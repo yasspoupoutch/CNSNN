@@ -11,7 +11,7 @@ struct PlayerReport: Identifiable { let id: String; let playerID: String; let us
 /// A player a moderator suspended.
 struct SuspendedPlayer: Identifiable { let id: String; let username: String; let reason: String }
 /// A player's best Sprint (`sprintRecords/{uid}`): words found in 90 s, checked by the server since 1.3.1.
-struct SprintRecord: Identifiable, Equatable { var id: String { uid }; let uid: String; let username: String; let best: Int }
+struct SprintRecord: Identifiable, Equatable { var id: String { uid }; let uid: String; let username: String; let best: Int; var avatar: Int? = nil; var sign: String? = nil }
 /// One day of anonymous attendance (`stats/{day}`): counter name to value.
 struct DayUsage: Identifiable { var id: String { day }; let day: String; let counts: [String: Int] }
 
@@ -51,6 +51,10 @@ struct LeaderboardEntry: Identifiable, Equatable {
     var freezes: Int? = nil
     /// Days saved by a spent freeze.
     var frozen: [String] = []
+    /// The colour chosen in Profil (1.7, `Palette.avatars`); nil on a line written by an older app.
+    var avatar: Int? = nil
+    /// The sign chosen in Profil (1.7, `AvatarSign`); nil for the pseudo's initial.
+    var sign: String? = nil
     /// The stored streak counts while the last win is today or yesterday, or a freeze can still cover the gap.
     func currentStreak(at date: Date = Date()) -> Int {
         lastWinDay == DailySchedule.key(date) || lastWinDay == DailySchedule.key(DailySchedule.previousDay(date))
@@ -77,11 +81,14 @@ struct FriendStanding: Identifiable, Equatable {
     var todayHint = false
     var todayVowels = false
     var todayLetters = 0
+    /// The colour chosen in Profil, nil when unknown (older app).
+    var avatar: Int? = nil
+    var sign: String? = nil
     /// Today's time with the hints (10 min when lost).
     var todayScoreMs: Int? { today.map { DailyScore.scoreMs(timeMs: $0.timeMs, usedHint: todayHint, usedVowels: todayVowels, letters: todayLetters, correct: $0.correct) } }
 
     static func == (a: FriendStanding, b: FriendStanding) -> Bool {
-        a.uid == b.uid && a.username == b.username && a.week == b.week && a.streak == b.streak
+        a.uid == b.uid && a.username == b.username && a.avatar == b.avatar && a.sign == b.sign && a.week == b.week && a.streak == b.streak
             && a.today?.timeMs == b.today?.timeMs && a.today?.correct == b.today?.correct && a.todayHint == b.todayHint && a.todayVowels == b.todayVowels && a.todayLetters == b.todayLetters
     }
     /// Found today first (fastest first, hint minute included), then the others by the week's ranking.
@@ -109,6 +116,9 @@ struct DailyRank: Identifiable, Equatable {
     var usedLetters = 0
     /// The last hint revealed the word: ranked after every found word, by time.
     var revealed = false
+    /// The colour chosen in Profil, nil when unknown (older app).
+    var avatar: Int? = nil
+    var sign: String? = nil
     /// The time that ranks: the vowels add 30 s, the sentence a minute in all, each placed vowel 30 s.
     var scoreMs: Int { DailyScore.scoreMs(timeMs: timeMs, usedHint: usedHint, usedVowels: usedVowels, letters: usedLetters, correct: true) }
 }
@@ -241,6 +251,14 @@ enum DailyGuesses {
         resultRef(uid, DailySchedule.key()).updateData(["username": username], completion: nil)
         // The Sprint ranking too, if the player has a line there (refused otherwise).
         db.collection("sprintRecords").document(uid).updateData(["username": username], completion: nil)
+    }
+    /// The colour and sign chosen in Profil, onto the player's public lines (totals, today's result, Sprint record),
+    /// so every ranking shows them. Best effort and no read: a line that does not exist simply refuses the write.
+    func setAvatar(uid: String, index: Int, sign: String?) {
+        let look: [String: Any] = ["avatar": index, "sign": sign ?? FieldValue.delete()]
+        db.collection("leaderboard").document(uid).updateData(look, completion: nil)
+        resultRef(uid, DailySchedule.key()).updateData(look, completion: nil)
+        db.collection("sprintRecords").document(uid).updateData(look, completion: nil)
     }
 
     // MARK: Unique pseudos
@@ -553,13 +571,17 @@ enum DailyGuesses {
         let profile = try await db.collection("users").document(uid).getDocument(source: .server)
         let username = profile.data()?["username"] as? String ?? "Joueur"
         let old = try await leaderboardEntry(uid: uid, source: .server)
-        let tally = Self.tally(old: old, uid: uid, username: username, day: day, correct: correct, timeMs: timeMs, scoreMs: scoreMs, catchUp: catchUp)
+        // The colour chosen in Profil goes with the result and the totals, so the rankings show it (no extra read).
+        let avatar = CNSNNTheme.savedAvatar, sign = CNSNNTheme.savedSign
+        let tally = Self.tally(old: old, uid: uid, username: username, day: day, correct: correct, timeMs: timeMs, scoreMs: scoreMs, catchUp: catchUp, avatar: avatar, sign: sign)
         var result: [String: Any] = ["userId":uid,"username":username,"day":day,"cardId":cardID,"correct":correct,"usedHint":usedHint,
                                      "wrongAnswers":wrong,"timeMs":timeMs,"scoreMs":scoreMs,"rank":rank,"startedAt":started,"finishedAt":finished]
         if catchUp { result["catchUp"] = true }
         if usedVowels { result["usedVowels"] = true }
         if letters > 0 { result["usedLetters"] = letters }
         if revealed { result["revealed"] = true }
+        result["avatar"] = avatar
+        if let sign { result["sign"] = sign }
         let batch = db.batch()
         batch.setData(result, forDocument: resultRef(uid, day))
         batch.setData(tally, forDocument: db.collection("leaderboard").document(uid))
@@ -611,8 +633,10 @@ enum DailyGuesses {
         let old = try await ref.getDocument(source: .server).data()
         // The same game may raise its line: its score is saved when the app leaves the screen, then at the end.
         guard found > (old?["best"] as? Int ?? 0) else { return false }
-        try await ref.setData(["uid": uid, "username": username, "best": found, "rank": SprintRecords.rank(best: found, startedAtMs: Self.millis(startedAt)),
-                               "startedAt": startedAt, "at": FieldValue.serverTimestamp()])
+        var line: [String: Any] = ["uid": uid, "username": username, "best": found, "rank": SprintRecords.rank(best: found, startedAtMs: Self.millis(startedAt)),
+                                   "startedAt": startedAt, "at": FieldValue.serverTimestamp(), "avatar": CNSNNTheme.savedAvatar]
+        if let sign = CNSNNTheme.savedSign { line["sign"] = sign }
+        try await ref.setData(line)
         return true
     }
     /// The best Sprints, a few more than shown so suspended players can be left out (2 reads for the leader alone).
@@ -629,7 +653,7 @@ enum DailyGuesses {
     private static func sprintRecord(_ doc: QueryDocumentSnapshot) -> SprintRecord? { sprintRecord(uid: doc.documentID, doc.data()) }
     private static func sprintRecord(uid: String, _ d: [String: Any]) -> SprintRecord? {
         guard let best = d["best"] as? Int else { return nil }
-        return SprintRecord(uid: uid, username: d["username"] as? String ?? "Joueur", best: best)
+        return SprintRecord(uid: uid, username: d["username"] as? String ?? "Joueur", best: best, avatar: d["avatar"] as? Int, sign: d["sign"] as? String)
     }
     /// Rank in the week's ranking among the players of the week, nil without a game this week.
     func weekRank(_ entry: LeaderboardEntry, day: String) async throws -> (rank: Int, players: Int)? {
@@ -689,7 +713,8 @@ enum DailyGuesses {
         guard let uid = d["userId"] as? String, let timeMs = d["timeMs"] as? Int else { return nil }
         return DailyRank(uid: uid, username: d["username"] as? String ?? "Joueur", timeMs: timeMs, usedHint: d["usedHint"] as? Bool ?? false,
                          wrongAnswers: d["wrongAnswers"] as? Int ?? 0, usedVowels: d["usedVowels"] as? Bool ?? false,
-                         usedLetters: d["usedLetters"] as? Int ?? 0, revealed: d["revealed"] as? Bool ?? false)
+                         usedLetters: d["usedLetters"] as? Int ?? 0, revealed: d["revealed"] as? Bool ?? false, avatar: d["avatar"] as? Int,
+                         sign: d["sign"] as? String)
     }
     /// "3e sur 4 aujourd'hui": the rank and count among the players who found the word, like the
     /// day's ranking; "plus rapide que 98 %" counts slower players and those who did not find it.
@@ -812,7 +837,7 @@ enum DailyGuesses {
             rows.append(FriendStanding(uid: player.uid, username: entry?.username ?? player.name, week: entry?.thisWeek(on: day),
                                        streak: entry?.currentStreak() ?? 0, today: today, todayWrong: data?["wrongAnswers"] as? Int,
                                        todayHint: data?["usedHint"] as? Bool ?? false, todayVowels: data?["usedVowels"] as? Bool ?? false,
-                                       todayLetters: data?["usedLetters"] as? Int ?? 0))
+                                       todayLetters: data?["usedLetters"] as? Int ?? 0, avatar: entry?.avatar, sign: entry?.sign))
         }
         return FriendStanding.ordered(rows)
     }
@@ -1355,11 +1380,12 @@ enum DailyGuesses {
                                 bestTimeMs: d["bestTimeMs"] as? Int, lastWinDay: d["lastWinDay"] as? String ?? "",
                                 month: d["month"] as? Int ?? 0, monthSaved: d["monthSaved"] as? Int ?? 0, monthPlayed: d["monthPlayed"] as? Int ?? 0,
                                 week: d["week"] as? Int ?? 0, weekFound: d["weekFound"] as? Int ?? 0, weekTimeMs: d["weekTimeMs"] as? Int ?? 0,
-                                weekPlayed: d["weekPlayed"] as? Int ?? 0, freezes: d["freezes"] as? Int, frozen: d["frozen"] as? [String] ?? [])
+                                weekPlayed: d["weekPlayed"] as? Int ?? 0, freezes: d["freezes"] as? Int, frozen: d["frozen"] as? [String] ?? [],
+                                avatar: d["avatar"] as? Int, sign: d["sign"] as? String)
     }
     /// Same arithmetic as the `tallies` rule in Firebase/firestore.rules.
     /// A caught-up day (`catchUp`) counts in the week only: the streak and the best time stay those of days played on time.
-    static func tally(old: LeaderboardEntry?, uid: String, username: String, day: String, correct: Bool, timeMs: Int, scoreMs: Int, catchUp: Bool = false) -> [String: Any] {
+    static func tally(old: LeaderboardEntry?, uid: String, username: String, day: String, correct: Bool, timeMs: Int, scoreMs: Int, catchUp: Bool = false, avatar: Int? = nil, sign: String? = nil) -> [String: Any] {
         let lastWin = old?.lastWinDay ?? "", oldStreak = old?.streak ?? 0
         let laterWin = !catchUp && correct && day > lastWin
         let previous = DailySchedule.dayNumber(forKey: day).map { $0 - 1 } == DailySchedule.dayNumber(forKey: lastWin)
@@ -1370,12 +1396,16 @@ enum DailyGuesses {
         let month = DailyScore.tally(old: old?.monthTally ?? DailyScore.Month(month: 0, saved: 0, played: 0), day: day, scoreMs: scoreMs)
         // The month stays tallied for the apps from before the weekly ranking (iOS 1.0, Android).
         let week = DailyScore.tally(old: old?.weekTally ?? .none, day: day, correct: correct, scoreMs: scoreMs)
-        return ["uid":uid,"username":username,"played":(old?.played ?? 0) + 1,
+        var tally: [String: Any] = ["uid":uid,"username":username,"played":(old?.played ?? 0) + 1,
                 "month":month.month,"monthSaved":month.saved,"monthPlayed":month.played,"monthRank":month.rank,
                 "week":week.week,"weekFound":week.found,"weekTimeMs":week.timeMs,"weekPlayed":week.played,"weekRank":week.rank,
                 "wins":(old?.wins ?? 0) + (correct ? 1 : 0),"streak":streak,"bestStreak":max(old?.bestStreak ?? 0, streak),
                 "bestTimeMs":best,"lastWinDay":laterWin ? day : lastWin,"lastResult":day,"updatedAt":FieldValue.serverTimestamp(),
                 "freezes":Freeze.after(have: have, use: use, laterWin: laterWin, streak: streak),"frozen":(old?.frozen ?? []) + Freeze.days(use, before: day)]
+        if let avatar = avatar ?? old?.avatar { tally["avatar"] = avatar }
+        // The sign follows the player's current choice (none: the initial); an older app passes the colour only.
+        if let sign = avatar == nil ? old?.sign : sign { tally["sign"] = sign }
+        return tally
     }
     /// Milliseconds exactly as the rules' `timestamp.toMillis()`.
     nonisolated static func millis(_ t: Timestamp) -> Int { Int(t.seconds) * 1000 + Int(t.nanoseconds) / 1_000_000 }

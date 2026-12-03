@@ -467,6 +467,36 @@ struct SignInSheet: View {
     }
 }
 
+/// The sign in the avatar (1.7): the initial, a CONSONNE letter or pictogram. The ones still locked show
+/// how many Défis du jour open them, and cannot be picked yet.
+struct SignPicker: View {
+    var name: String
+    var color: Int
+    @Binding var selection: String?
+    var body: some View {
+        HStack(alignment: .top, spacing: 0) {
+            chip(id: nil, label: "Initiale", defis: 0)
+            ForEach(AvatarSign.all) { choice in chip(id: choice.id, label: choice.label, defis: choice.defis) }
+        }.padding(4)
+    }
+    private func chip(id: String?, label: String, defis: Int) -> some View {
+        let open = defis <= AvatarSign.defisDone
+        let selected = AvatarSign.valid(selection) == id
+        return Button { Haptics.selection(); if open { selection = id } } label: {
+            VStack(spacing: 4) {
+                AvatarView(name: name, colorIndex: color, size: 34, sign: id)
+                    .opacity(open ? 1 : 0.35)
+                    .overlay(Circle().strokeBorder(Palette.foreground, lineWidth: selected ? 3 : 0).padding(-4))
+                Text(open ? " " : "\(defis) défis").scaledFont(9, .semibold).foregroundStyle(Palette.accent).lineLimit(1).fixedSize()
+            }
+            .frame(maxWidth: .infinity).hitTarget()
+        }
+        .buttonStyle(PressStyle(scale: 0.9))
+        .accessibilityLabel(open ? label : label + ", se débloque après \(defis) défis du jour")
+        .accessibilityAddTraits(selected ? .isSelected : [])
+    }
+}
+
 struct AvatarPicker: View {
     @Binding var selection: Int
     var body: some View {

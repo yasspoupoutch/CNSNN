@@ -26,6 +26,10 @@ data class LeaderboardEntry(
     val freezes: Int? = null,
     /** Days saved by a spent freeze. */
     val frozen: List<String> = emptyList(),
+    /** The colour chosen in Profil (1.7, `Palette.avatars`); null on a line written by an older app. */
+    val avatar: Int? = null,
+    /** The sign chosen in Profil (1.7, AvatarSign); null for the pseudo's initial. */
+    val sign: String? = null,
 ) {
     /** The stored streak counts while the last win is today or yesterday, or a freeze can still cover the gap. */
     fun currentStreak(at: Instant = Instant.now()): Int {
@@ -54,7 +58,7 @@ data class LeaderboardEntry(
      */
     companion object {
         /** A caught-up day ([catchUp]) leaves the streak and the best time as they were (firestore.rules `tallies`). */
-        fun tally(old: LeaderboardEntry?, uid: String, username: String, day: String, correct: Boolean, timeMs: Int, scoreMs: Int, catchUp: Boolean = false): Map<String, Any?> {
+        fun tally(old: LeaderboardEntry?, uid: String, username: String, day: String, correct: Boolean, timeMs: Int, scoreMs: Int, catchUp: Boolean = false, avatar: Int? = null, sign: String? = null): Map<String, Any?> {
             val lastWin = old?.lastWinDay ?: ""
             val oldStreak = old?.streak ?: 0
             val laterWin = !catchUp && correct && day > lastWin
@@ -73,7 +77,9 @@ data class LeaderboardEntry(
                 "month" to month.month, "monthSaved" to month.saved, "monthPlayed" to month.played, "monthRank" to month.rank,
                 "week" to week.week, "weekFound" to week.found, "weekTimeMs" to week.timeMs, "weekPlayed" to week.played, "weekRank" to week.rank,
                 "freezes" to Freeze.after(have, use, laterWin, streak), "frozen" to (old?.frozen.orEmpty() + Freeze.days(use, day)),
-            )
+            ) + ((avatar ?: old?.avatar)?.let { mapOf("avatar" to it) } ?: emptyMap()) +
+                // The sign follows the player's current choice (none: the initial); without a colour, the line's own.
+                ((if (avatar == null) old?.sign else sign)?.let { mapOf("sign" to it) } ?: emptyMap())
         }
     }
 }
@@ -120,6 +126,9 @@ data class FriendStanding(
     /** Today's official time, the hint minute included. */
     val todayScoreMs: Int? = null,
     val todayHint: Boolean = false,
+    /** The colour chosen in Profil, null when unknown (older app). */
+    val avatar: Int? = null,
+    val sign: String? = null,
 ) {
     companion object {
         /** Found today first (fastest first), then the others by the week's ranking (none last), then by name. */

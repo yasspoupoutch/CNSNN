@@ -50,6 +50,7 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
@@ -145,12 +146,33 @@ fun Modifier.collapse(progress: Float) = clipToBounds().layout { measurable, con
     layout(width, placeable.height) { placeable.place((width - placeable.width) / 2, 0) }
 }
 
+/**
+ * What a player can put in their avatar instead of the pseudo's initial (1.7): a CONSONNE letter or
+ * pictogram. Some unlock with the Défi du jour. Same ids on the iPhone (`AvatarSign`) and in firestore.rules.
+ */
+object AvatarSign {
+    data class Choice(val id: String, val label: String, val defis: Int)
+    val all = listOf(Choice("C", "Lettre C", 0), Choice("N", "Lettre N", 0), Choice("streak", "Flamme", 0),
+        Choice("tournament", "Trophée", 7), Choice("gift", "Cadeau", 15), Choice("sprint", "Éclair", 30))
+    val pictos = mapOf("streak" to Picto.STREAK, "tournament" to Picto.TOURNAMENT, "gift" to Picto.GIFT, "sprint" to Picto.SPRINT)
+    /** A sign this app knows how to draw (an unknown one, from a newer app, shows the initial). */
+    fun valid(id: String?): String? = id?.takeIf { v -> all.any { it.id == v } }
+    /** Défis du jour completed: the Défi du jour is not there yet, so only the free signs are open. */
+    val defisDone: Int get() = 0
+}
+
 @Composable
-fun Avatar(name: String, colorIndex: Int, size: Dp, modifier: Modifier = Modifier) {
+fun Avatar(name: String, colorIndex: Int, size: Dp, modifier: Modifier = Modifier, sign: String? = null) {
     Box(modifier.size(size).background(Palette.avatar(colorIndex), CircleShape)
         .border(1.5.dp, Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.55f), Color.Transparent)), CircleShape),
         contentAlignment = Alignment.Center) {
-        Text(name.trim().firstOrNull()?.uppercase() ?: "?", color = Palette.ink, fontWeight = FontWeight.Bold, fontSize = (size.value * 0.43f).sp)
+        val id = AvatarSign.valid(sign)
+        val picto = id?.let { AvatarSign.pictos[it] }
+        when {
+            picto != null -> PictoIcon(picto, Palette.ink, size * 0.58f, gold = Palette.ink)
+            id != null -> Text(id, color = Palette.ink, fontFamily = FontFamily.Serif, fontWeight = FontWeight.SemiBold, fontSize = (size.value * 0.5f).sp)
+            else -> Text(name.trim().firstOrNull()?.uppercase() ?: "?", color = Palette.ink, fontWeight = FontWeight.Bold, fontSize = (size.value * 0.43f).sp)
+        }
     }
 }
 fun colorIndex(id: String): Int = id.sumOf { it.code }

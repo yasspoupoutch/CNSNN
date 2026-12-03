@@ -5,6 +5,9 @@ import CNSNNCore
 /// time) and the best times ever.
 struct LeaderboardView: View {
     @Environment(AppState.self) private var state
+    /// My colour, read here so my line follows a change in Profil at once.
+    @AppStorage(CNSNNTheme.avatarKey) private var myAvatar = 0
+    @AppStorage(CNSNNTheme.signKey) private var mySign: String?
     enum Board: String, CaseIterable, Identifiable {
         case today = "Aujourd’hui", week = "Semaine", sprint = "Sprint"
         var id: String { rawValue }
@@ -106,7 +109,8 @@ struct LeaderboardView: View {
                 HStack(spacing: 12) {
                     Text(Format.ordinal(index + 1)).scaledFont(14, .bold).monospacedDigit()
                         .foregroundStyle(index < 3 ? Palette.foreground : Palette.tertiary).frame(minWidth: 34, alignment: .leading)
-                    AvatarView(name: row.name, colorIndex: row.color, size: 32)
+                    AvatarView(name: row.name, colorIndex: mine ? myAvatar : state.avatar(of: row.id, published: row.avatar), size: 32,
+                               sign: mine ? AvatarSign.valid(mySign) : state.sign(of: row.id, color: row.avatar, published: row.sign))
                     VStack(alignment: .leading, spacing: 1) {
                         HStack(spacing: 6) {
                             Text(row.name).scaledFont(15, mine ? .bold : .medium).lineLimit(1)
@@ -183,8 +187,9 @@ struct LeaderboardView: View {
         let value: String
         var detail: String? = nil
         var crown = false
-        /// Stable across launches, unlike hashValue.
-        var color: Int { id.unicodeScalars.reduce(0) { $0 + Int($1.value) } }
+        /// The colour chosen in Profil, as published with the line (nil from an older app).
+        var avatar: Int? = nil
+        var sign: String? = nil
     }
     private var rows: [Row] { allRows.filter { !hidden.contains($0.id) } }
     /// Current pseudos, for the day's ranking only (see AppState.currentNames).
@@ -194,13 +199,14 @@ struct LeaderboardView: View {
         // A day's result keeps the pseudo of when it was played: the current one when known.
         // A word revealed by the last hint comes after every found one, with its own time.
         case .today: today.map { Row(id: $0.uid, name: names[$0.uid] ?? $0.username, value: Format.clock($0.revealed ? $0.timeMs : $0.scoreMs),
-                                     detail: $0.revealed ? "mot révélé" : Mistakes.text($0.wrongAnswers) + HintCost.detail(usedHint: $0.usedHint, usedVowels: $0.usedVowels, letters: $0.usedLetters)) }
+                                     detail: $0.revealed ? "mot révélé" : Mistakes.text($0.wrongAnswers) + HintCost.detail(usedHint: $0.usedHint, usedVowels: $0.usedVowels, letters: $0.usedLetters),
+                                     avatar: $0.avatar, sign: $0.sign) }
         case .week: players.map { p in
             let week = p.thisWeek() ?? .none
-            return Row(id: p.uid, name: p.username, value: Format.clock(week.timeMs), detail: Format.weekDays(week) + " trouvés")
+            return Row(id: p.uid, name: p.username, value: Format.clock(week.timeMs), detail: Format.weekDays(week) + " trouvés", avatar: p.avatar, sign: p.sign)
         }
         case .sprint: state.rankings.sprint.enumerated().map { index, record in
-            Row(id: record.uid, name: record.username, value: Self.words(record.best), crown: index == 0)
+            Row(id: record.uid, name: record.username, value: Self.words(record.best), crown: index == 0, avatar: record.avatar, sign: record.sign)
         }
         }
     }
@@ -296,6 +302,9 @@ struct FriendsView: View {
 /// The player and the friends they added with a 6-character code, ranked on today's Mot du jour.
 struct FriendsBoard: View {
     @Environment(AppState.self) private var state
+    /// My colour, read here so my line follows a change in Profil at once.
+    @AppStorage(CNSNNTheme.avatarKey) private var myAvatar = 0
+    @AppStorage(CNSNNTheme.signKey) private var mySign: String?
     var refreshToken = 0
     @State private var seenToken = 0
     private var rows: [FriendStanding] { state.rankings.friends }
@@ -328,7 +337,8 @@ struct FriendsBoard: View {
                     HStack(spacing: 12) {
                         Text(Format.ordinal(index + 1)).scaledFont(14, .bold).monospacedDigit()
                             .foregroundStyle(index < 3 ? Palette.foreground : Palette.tertiary).frame(minWidth: 34, alignment: .leading)
-                        AvatarView(name: row.username, colorIndex: row.uid.unicodeScalars.reduce(0) { $0 + Int($1.value) }, size: 32)
+                        AvatarView(name: row.username, colorIndex: mine ? myAvatar : state.avatar(of: row.uid, published: row.avatar), size: 32,
+                                   sign: mine ? AvatarSign.valid(mySign) : state.sign(of: row.uid, color: row.avatar, published: row.sign))
                         VStack(alignment: .leading, spacing: 1) {
                             HStack(spacing: 6) {
                                 Text(row.username).scaledFont(15, mine ? .bold : .medium).lineLimit(1)

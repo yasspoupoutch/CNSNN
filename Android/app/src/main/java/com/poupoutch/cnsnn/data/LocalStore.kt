@@ -46,6 +46,10 @@ class LocalStore(context: Context) {
     var avatar: Int
         get() = prefs.getInt("avatar", 0)
         set(value) { prefs.edit().putInt("avatar", value).apply() }
+    /** The sign chosen in Profil (AvatarSign), null for the pseudo's initial. */
+    var sign: String?
+        get() = prefs.getString("avatar.sign", null)
+        set(value) { prefs.edit().putString("avatar.sign", value).apply() }
     /** Players this phone chose to hide from the leaderboards. */
     /** Challenges by link whose joiner was added to the friends (so it is done once). */
     fun befriended(uid: String): Set<String> = prefs.getStringSet("challenge.befriended.$uid", emptySet())!!.toSet()

@@ -63,7 +63,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     var official by mutableStateOf<LeaderboardEntry?>(null); private set
     /** True while a returning player's profile is fetched at launch: onboarding stays hidden meanwhile. */
     var isRestoring by mutableStateOf(false); private set
-    var avatar by mutableStateOf(local.avatar); private set
+    var avatar by mutableStateOf(local.avatar.also { cloud.avatar = it }); private set
+    /** The sign chosen in Profil (AvatarSign), null for the pseudo's initial. */
+    var sign by mutableStateOf(local.sign.also { cloud.sign = it }); private set
     var hiddenPlayers by mutableStateOf(local.hiddenPlayers); private set
     /** Friend challenges sent and received (see core Challenge.kt). */
     var challenges by mutableStateOf<List<Challenge>>(emptyList()); private set
@@ -182,7 +184,45 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     // ---- Session
 
-    fun chooseAvatar(index: Int) { avatar = index; local.avatar = index }
+    fun chooseAvatar(index: Int) { avatar = index; local.avatar = index; cloud.avatar = index }
+    fun chooseSign(id: String?) { sign = id; local.sign = id; cloud.sign = id }
+    /** A new sign in Profil: published like the colour. */
+    fun pickSign(id: String?) { chooseSign(id); pickAvatar(avatar) }
+    private var avatarSync: Job? = null
+    /** A new colour in Profil: onto the public lines once the player stops tapping (a few small writes, no read). */
+    fun pickAvatar(index: Int) {
+        chooseAvatar(index)
+        avatarSync?.cancel()
+        val user = uid ?: return
+        if (isServerFull) return
+        avatarSync = viewModelScope.launch { delay(2000); cloud.setAvatar(user, avatar, sign) }
+    }
+    /**
+     * The colour of a player's avatar: the one chosen in Profil (mine at once, the others' as published with
+     * their lines), or one drawn from the id for a player whose app does not publish it yet.
+     */
+    fun avatarOf(player: String, published: Int? = null): Int {
+        if (player == uid) return avatar
+        published?.let { return it }
+        knownAvatars[player]?.let { return it }
+        return player.sumOf { it.code }
+    }
+    /** The sign in a player's avatar (null: the initial), like [avatarOf]. A line with a colour and no sign means the initial. */
+    fun signOf(player: String, color: Int? = null, published: String? = null): String? {
+        if (player == uid) return sign
+        if (color != null) return published
+        return knownLooks[player]?.second
+    }
+    private val knownAvatars: Map<String, Int> get() = knownLooks.mapValues { it.value.first }
+    /** The colours and signs read with the rankings already on this phone (no extra read), for challenges and duels. */
+    private val knownLooks: Map<String, Pair<Int, String?>> get() {
+        val looks = mutableMapOf<String, Pair<Int, String?>>()
+        (rankings.fastest + rankings.players).forEach { e -> e.avatar?.let { looks[e.uid] = it to e.sign } }
+        rankings.today.forEach { r -> r.avatar?.let { looks[r.uid] = it to r.sign } }
+        rankings.sprint.forEach { r -> r.avatar?.let { looks[r.uid] = it to r.sign } }
+        rankings.friends.forEach { f -> f.avatar?.let { looks[f.uid] = it to f.sign } }
+        return looks
+    }
 
     /**
      * First launch: no question, the player plays at once under an automatic pseudo ("Joueur4821"),
@@ -295,6 +335,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         progress = progress.merged(guestPractice).copy(username = profile.username)
         persist()
         refreshAll()
+        // The colour chosen on the account's other phone, published with its totals.
+        official?.let { entry -> entry.avatar?.let { chooseAvatar(it); chooseSign(entry.sign) } }
     }
     /** Deletes the account and everything stored for it, online and on this phone. */
     suspend fun deleteAccount(password: String?) {
@@ -302,7 +344,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         cloudSave?.cancel()
         cloud.deleteAccount(user, password)
         local.erase(user); local.erase(null); local.clearChallenges(user)
-        chooseAvatar(0)
+        chooseAvatar(0); chooseSign(null)
         resetToGuest()
     }
 

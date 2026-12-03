@@ -118,10 +118,11 @@ fun ProfileScreen(state: AppViewModel) {
         ScreenTitle("Profil", Modifier.padding(top = 8.dp))
         SectionCard(radius = 34.dp, padding = 22.dp) {
             Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-                Avatar(state.progress.username, state.avatar, 96.dp)
+                Avatar(state.progress.username, state.avatar, 96.dp, sign = state.sign)
                 Text(state.progress.username, style = MaterialTheme.typography.headlineMedium, modifier = Modifier.padding(top = 16.dp))
                 Text("Niveau ${state.progress.level} · ${Format.number(state.progress.correctAnswers)} mot${if (state.progress.correctAnswers > 1) "s" else ""} trouvé${if (state.progress.correctAnswers > 1) "s" else ""}", color = Palette.secondary, modifier = Modifier.padding(top = 4.dp))
-                AvatarPicker(state.avatar, state::chooseAvatar, Modifier.padding(top = 14.dp))
+                AvatarPicker(state.avatar, state::pickAvatar, Modifier.padding(top = 14.dp))
+                SignPicker(state.progress.username, state.avatar, state.sign, state::pickSign, Modifier.padding(top = 8.dp))
                 TonalButton(if (NameFilter.isAutomatic(state.progress.username)) "Choisir mon pseudo" else "Modifier le pseudo",
                     Modifier.fillMaxWidth().padding(top = 14.dp)) { needingRules("rename") }
             }
