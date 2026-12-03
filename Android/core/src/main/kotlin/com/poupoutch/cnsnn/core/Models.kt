@@ -112,6 +112,8 @@ data class Progress(
     val rulesVersion: Int? = null,
     /** Personal records of Sprint, Survie and Double sens (by PlayMode key). Never official. */
     val modes: Map<String, ModeRecords>? = null,
+    /** Défi du jour (1.7): the day's Grille and Phrase results, by day key. */
+    val defi: Map<String, DefiDay>? = null,
 ) {
     val correctAnswers: Int get() = attempts.count { it.correct }
     /** Level from the words found (no more points): 20 words per level. */
@@ -167,6 +169,9 @@ data class Progress(
         val records = if (other.modes == null) modes else (modes ?: emptyMap()).toMutableMap().also { mine ->
             for ((mode, theirs) in other.modes) mine[mode] = (mine[mode] ?: ModeRecords()).merged(theirs)
         }
+        val defis = if (other.defi == null) defi else (defi ?: emptyMap()).toMutableMap().also { mine ->
+            for ((day, theirs) in other.defi) mine[day] = mine[day]?.merged(theirs) ?: theirs
+        }
         return copy(
             username = username.ifEmpty { other.username },
             attempts = all.sortedBy { it.date },
@@ -177,6 +182,7 @@ data class Progress(
             recentCards = recentCards.ifEmpty { other.recentCards },
             rulesVersion = rules,
             modes = records,
+            defi = defis,
         )
     }
 

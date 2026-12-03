@@ -63,6 +63,8 @@ public struct Progress: Codable, Sendable {
     public var rulesVersion: Int?
     /// Personal records of Sprint, Survie and Double sens (by PlayMode raw value). Never official.
     public var modes: [String: ModeRecords]?
+    /// Défi du jour (1.7): the day's Grille and Phrase results, by day key.
+    public var defi: [String: DefiDay]?
     public init() {}
     public var correctAnswers: Int { attempts.filter(\.correct).count }
     /// Level from the words found (no more points): 20 words per level.
@@ -130,6 +132,11 @@ extension Progress {
             var mine = result.modes ?? [:]
             for (mode, records) in theirs { mine[mode] = (mine[mode] ?? ModeRecords()).merged(with: records) }
             result.modes = mine
+        }
+        if let theirs = other.defi {
+            var mine = result.defi ?? [:]
+            for (day, d) in theirs { mine[day] = mine[day]?.merged(with: d) ?? d }
+            result.defi = mine
         }
         return result
     }
