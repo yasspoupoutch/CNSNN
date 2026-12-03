@@ -44,6 +44,15 @@ class AppFlowTest {
         if (rule.onAllNodes(hasText("J’accepte")).fetchSemanticsNodes().isNotEmpty()) rule.onNodeWithText("J’accepte").performClick()
         rule.waitUntil(5_000) { rule.onAllNodes(hasText("J’accepte")).fetchSemanticsNodes().isEmpty() }
         rule.skipTutorial()
+        // 1.6.1: the last tournament's champion on the TOURNOI card. In 1.6 its line crashed the app at launch
+        // (BoxWithConstraints in a Row of intrinsic height) for every Android player once a champion existed.
+        rule.activityRule.scenario.onActivity {
+            val vm = androidx.lifecycle.ViewModelProvider(it)[AppViewModel::class.java]
+            val week = com.poupoutch.cnsnn.core.TournamentRules.currentWeek(System.currentTimeMillis())
+            vm.showChampions(com.poupoutch.cnsnn.data.Champions("", "", "", week, "someone-else", "Noritchou"))
+        }
+        rule.waitUntil(10_000) { rule.onAllNodes(hasText("NORITCHOU", substring = true)).fetchSemanticsNodes().isNotEmpty() }
+        rule.onNodeWithTag("tournamentCard").performScrollTo().assertIsDisplayed()
         // Classique opens its filters in a sheet.
         rule.onNodeWithText("Classique").performScrollTo().performClick()
         rule.waitUntil(5_000) { rule.onAllNodes(hasText("Lancer une partie")).fetchSemanticsNodes().isNotEmpty() }
