@@ -62,7 +62,7 @@ workflows:
       xcode: latest
       vars:
         # Version shown in TestFlight (empty = the one in the Xcode project). 1.5 is closed at Apple.
-        VERSION: "1.6"
+        VERSION: "1.7"
       ios_signing:
         distribution_type: app_store
         bundle_identifier: com.poupoutch.cnsnn
