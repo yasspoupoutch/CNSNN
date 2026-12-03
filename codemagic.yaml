@@ -122,6 +122,20 @@ workflows:
     name: Pseudos - renommer ceux choisis
     <<: *mac
     max_build_duration: 10
+    # Started without anyone opening Codemagic: a push to this branch that changes Run/pseudos.txt.
+    # The result is pushed back to this branch as Run/pseudos-resultat.txt.
+    triggering:
+      events:
+        - push
+      branch_patterns:
+        - pattern: 'claude/project-thread-86dc6c'
+          include: true
+          source: true
+      cancel_previous_builds: true
+    when:
+      changeset:
+        includes:
+          - 'Run/pseudos.txt'
     environment:
       xcode: latest
       groups:
@@ -131,6 +145,18 @@ workflows:
       - *pseudos_key
       - name: Renommer en PseudoAChanger
         script: |
-          set -euo pipefail
+          set -uo pipefail
           trap 'rm -rf "$HOME/cnsnn-tmp"' EXIT
-          cd Firebase && GOOGLE_APPLICATION_CREDENTIALS="$HOME/cnsnn-tmp/sa.json" node tools/pseudos.mjs renommer tools/pseudos-a-renommer.txt
+          mkdir -p "$CM_BUILD_DIR/Run"
+          { echo "Renommage du $(TZ=Europe/Paris date '+%d/%m/%Y %H:%M') (heure de Paris)"
+            (cd Firebase && GOOGLE_APPLICATION_CREDENTIALS="$HOME/cnsnn-tmp/sa.json" node tools/pseudos.mjs renommer tools/pseudos-a-renommer.txt) 2>&1
+            echo "Code de sortie : $?"
+          } | tee "$CM_BUILD_DIR/Run/pseudos-resultat.txt"
+      - name: Renvoyer le résultat sur la branche
+        script: |
+          set -uo pipefail
+          cd "$CM_BUILD_DIR"
+          git config user.name "Codemagic CNSNN"; git config user.email "noreply@codemagic.io"
+          git add Run/pseudos-resultat.txt && git commit -q -m "Résultat du renommage des pseudos [skip ci]" \
+            && git push origin HEAD:refs/heads/claude/project-thread-86dc6c \
+            || echo "Envoi sur GitHub impossible : le résultat est seulement dans ce journal."
