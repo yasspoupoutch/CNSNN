@@ -99,6 +99,20 @@ workflows:
     name: Couronnes du lundi (accueil)
     <<: *mac
     max_build_duration: 5
+    # Started without anyone opening Codemagic: a push to this branch that changes Run/couronnes.txt
+    # (GitHub webhook of the Codemagic app). Any other push to this branch is skipped after the checkout.
+    triggering:
+      events:
+        - push
+      branch_patterns:
+        - pattern: 'claude/project-thread-ru4yhs'
+          include: true
+          source: true
+      cancel_previous_builds: true
+    when:
+      changeset:
+        includes:
+          - 'Run/couronnes.txt'
     environment:
       groups:
         - firebase
