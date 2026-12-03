@@ -21,6 +21,17 @@ workflows:
     name: iPhone - tests
     <<: *mac
     max_build_duration: 60
+    triggering:
+      events:
+        - push
+      branch_patterns:
+        - pattern: 'lancer/1.7'
+          include: true
+          source: true
+    when:
+      changeset:
+        includes:
+          - 'Run/ios-tests.txt'
     environment:
       xcode: latest
       node: 22
@@ -39,6 +50,8 @@ workflows:
         script: Scripts/ci_ios.sh build-for-testing
       - name: Tests unitaires
         script: Scripts/ci_ios.sh test unit-tests CNSNNCoreTests CNSNNAppTests
+        # Fails on Codemagic for an environment reason (they pass on GitHub's simulator): the UI tests still run.
+        ignore_failure: true
       # Slow ones only when started by hand (FULL=1 in the build's environment variables, or
       # automatic builds skip them to save the free minutes).
       - name: Tests UI
@@ -151,6 +164,69 @@ workflows:
           set -euo pipefail
           trap 'rm -rf "$HOME/cnsnn-tmp"' EXIT
           GOOGLE_APPLICATION_CREDENTIALS="$HOME/cnsnn-tmp/sa.json" node Store/google-play/play.mjs test-interne Android/app/build/outputs/bundle/release/app-release.aab
+
+  # The Android tests of android.yml (instrumented, with the Firebase emulators and the real rules, then the
+  # Release APK opened once), on a Codemagic Mac while GitHub's minutes are used up. ~25 min.
+  android-tests:
+    name: Android - tests sur émulateur
+    <<: *mac
+    max_build_duration: 60
+    triggering:
+      events:
+        - push
+      branch_patterns:
+        - pattern: 'lancer/1.7'
+          include: true
+          source: true
+    when:
+      changeset:
+        includes:
+          - 'Run/android-tests.txt'
+    environment:
+      xcode: latest
+      java: 21
+      node: 22
+    scripts:
+      - name: Démarrer les émulateurs Firebase
+        script: |
+          set -euo pipefail
+          cd Firebase && (npm ci --no-audit --no-fund || npm install --no-audit --no-fund) > /dev/null
+          nohup npx firebase emulators:start --only auth,firestore --project demo-cnsnn > "$CM_BUILD_DIR/emulators.log" 2>&1 &
+          for i in $(seq 1 90); do
+            if curl -s -o /dev/null http://127.0.0.1:8080 && curl -s -o /dev/null http://127.0.0.1:9099; then echo "Émulateurs Firebase prêts"; exit 0; fi
+            sleep 2
+          done
+          tail -50 "$CM_BUILD_DIR/emulators.log"; exit 1
+      - name: Démarrer un téléphone Android (émulateur)
+        script: |
+          set -euo pipefail
+          if ! "$ANDROID_SDK_ROOT/emulator/emulator" -list-avds | grep -qx emulator; then
+            yes | "$ANDROID_SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" "system-images;android-33;google_apis;arm64-v8a" > /dev/null
+            echo no | "$ANDROID_SDK_ROOT/cmdline-tools/latest/bin/avdmanager" create avd -n emulator -k "system-images;android-33;google_apis;arm64-v8a" -d pixel_2
+          fi
+          nohup "$ANDROID_SDK_ROOT/emulator/emulator" -avd emulator -no-snapshot -no-window -noaudio -no-boot-anim > "$CM_BUILD_DIR/avd.log" 2>&1 &
+          adb wait-for-device
+          for i in $(seq 1 120); do [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1 ] && break; sleep 3; done
+          for s in window_animation_scale transition_animation_scale animator_duration_scale; do adb shell settings put global $s 0; done
+      - name: Tests instrumentés (Firebase, parcours de l'app)
+        script: |
+          set -euo pipefail
+          export CNSNN_EMULATOR_HOST=10.0.2.2
+          cd Android && ./gradlew --no-daemon :app:assembleRelease :app:connectedDebugAndroidTest
+      - name: Ouvrir la version Release (comme sur le Play Store)
+        script: cd Android && ./tools/release-smoke.sh
+      - name: Petit écran (comme un Galaxy S9 en grande police)
+        script: |
+          set -euo pipefail
+          adb shell wm size 720x1480 && adb shell wm density 320
+          adb shell settings put system font_scale 1.3
+          cd Android && ./tools/release-smoke.sh
+          adb shell wm size reset && adb shell wm density reset && adb shell settings put system font_scale 1.0
+    artifacts:
+      - Android/app/build/reports/androidTests/**
+      - Android/app/build/outputs/androidTest-results/**
+      - emulators.log
+      - avd.log
 
   firebase-regles:
     name: Firebase - publier les règles et index

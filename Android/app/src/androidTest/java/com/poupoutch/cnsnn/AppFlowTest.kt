@@ -53,6 +53,19 @@ class AppFlowTest {
         }
         rule.waitUntil(10_000) { rule.onAllNodes(hasText("NORITCHOU", substring = true)).fetchSemanticsNodes().isNotEmpty() }
         rule.onNodeWithTag("tournamentCard").performScrollTo().assertIsDisplayed()
+        // 1.7: every crown at once, all mine, with the longest accented pseudo (two-line footer), a Légende Mot d'or
+        // badge that sparkles, and last week's crown: the home page must still open (the 1.6 crash was a missing case).
+        rule.activityRule.scenario.onActivity {
+            val vm = androidx.lifecycle.ViewModelProvider(it)[AppViewModel::class.java]
+            val me = vm.uid ?: "me"
+            val week = com.poupoutch.cnsnn.core.TournamentRules.currentWeek(System.currentTimeMillis())
+            val lastMonday = java.time.LocalDate.now().with(java.time.temporal.TemporalAdjusters.previousOrSame(java.time.DayOfWeek.MONDAY)).minusWeeks(1).toString()
+            vm.showChampions(com.poupoutch.cnsnn.data.Champions(lastMonday, me, "Œdipe_Éléonore_Çà", week, me, "Œdipe_Éléonore_Çàlà",
+                mapOf(me to 81, "someone-else" to 3)))
+        }
+        rule.waitUntil(10_000) { rule.onAllNodes(hasText("ŒDIPE", substring = true)).fetchSemanticsNodes().isNotEmpty() }
+        rule.onNodeWithTag("tournamentCard").performScrollTo().assertIsDisplayed()
+        rule.onNodeWithText("Classique").performScrollTo().assertIsDisplayed()
         // Classique opens its filters in a sheet.
         rule.onNodeWithText("Classique").performScrollTo().performClick()
         rule.waitUntil(5_000) { rule.onAllNodes(hasText("Lancer une partie")).fetchSemanticsNodes().isNotEmpty() }
