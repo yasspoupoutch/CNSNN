@@ -126,20 +126,20 @@ import kotlin.math.sin
  * one decor board per holiday, laid on the real cards of the home page and of the Défi tab. A holiday shows only
  * when its pictures ship in the app. An admin previews them any day with a long press on the Défi page title.
  */
-enum class Holiday(val key: String, val warm: Color, val cool: Color, private val pictures: Map<Spot, Int>) {
-    NOEL("noel", Color(0xFF9E1A29), Color(0xFF0F6B4D), mapOf(
+enum class Holiday(val key: String, val title: String, val warm: Color, val cool: Color, private val pictures: Map<Spot, Int>) {
+    NOEL("noel", "Noël", Color(0xFF9E1A29), Color(0xFF0F6B4D), mapOf(
         Spot.EDGE to R.drawable.noel_bord, Spot.CORNER to R.drawable.noel_coin, Spot.CORNER2 to R.drawable.noel_coin2,
         Spot.SCENE to R.drawable.noel_scene, Spot.BRANCH to R.drawable.noel_branche, Spot.HANGING to R.drawable.noel_suspendu,
         Spot.PARTICLE to R.drawable.noel_particule, Spot.TAB to R.drawable.noel_onglet, Spot.GIFT to R.drawable.noel_cadeau)),
-    NOUVEL_AN("nouvelan", Color(0xFF9E751F), Color(0xFF33389E), mapOf(
+    NOUVEL_AN("nouvelan", "Nouvel An", Color(0xFF9E751F), Color(0xFF33389E), mapOf(
         Spot.EDGE to R.drawable.nouvelan_bord, Spot.CORNER to R.drawable.nouvelan_coin, Spot.CORNER2 to R.drawable.nouvelan_coin2,
         Spot.SCENE to R.drawable.nouvelan_scene, Spot.BRANCH to R.drawable.nouvelan_branche, Spot.HANGING to R.drawable.nouvelan_suspendu,
-        Spot.PARTICLE to R.drawable.nouvelan_particule, Spot.TAB to R.drawable.nouvelan_onglet, Spot.GIFT to R.drawable.nouvelan_cadeau)),
-    EPIPHANIE("epiphanie", Color(0xFFA8701A), Color(0xFF6B338F), emptyMap());
+        Spot.PARTICLE to R.drawable.nouvelan_particule, Spot.TAB to R.drawable.nouvelan_onglet, Spot.GIFT to R.drawable.nouvelan_cadeau, Spot.YEAR to R.drawable.nouvelan_annee)),
+    EPIPHANIE("epiphanie", "Épiphanie", Color(0xFFA8701A), Color(0xFF6B338F), emptyMap());
 
     /** Edge: along a card's top (snow). Corner, corner 2: over the main card's top corners (hat, holly). Scene: its
      *  bottom right (village). Branch, hanging, particle: the top of the home page. Tab: the Défi tab. Gift: Sprint. */
-    enum class Spot { EDGE, CORNER, CORNER2, SCENE, BRANCH, HANGING, PARTICLE, TAB, GIFT }
+    enum class Spot { EDGE, CORNER, CORNER2, SCENE, BRANCH, HANGING, PARTICLE, TAB, GIFT, YEAR }
     fun picture(spot: Spot): Int? = pictures[spot]
     val ready: Boolean get() = pictures.isNotEmpty()
 
@@ -214,7 +214,8 @@ fun DefiScreen(state: AppViewModel, playDaily: () -> Unit, play: (DefiKind) -> U
     val haptics = rememberHaptics()
     Box(Modifier.fillMaxSize()) {
         if (holiday == Holiday.NOEL) SnowFall(Modifier.fillMaxWidth().height(420.dp))
-        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).statusBarsPadding().padding(horizontal = 20.dp),
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).statusBarsPadding().padding(horizontal = 20.dp)
+            .holidayPicture(holiday, Holiday.Spot.YEAR, 110.dp, Alignment.TopCenter, x = 30.dp, y = (-36).dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)) {
             // Header: the date, the title, the streak.
             Row(Modifier.padding(top = 14.dp), verticalAlignment = Alignment.Top) {

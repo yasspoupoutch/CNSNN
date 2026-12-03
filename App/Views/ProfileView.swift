@@ -12,6 +12,7 @@ struct ProfileView: View {
     @State private var propose = false
     @State private var moderation = false
     @State private var attendance = false
+    @AppStorage(Holiday.previewKey) private var holidayPreview = ""
     @State private var privacy = false
     @State private var rules = false
     @State private var friends = false
@@ -66,6 +67,11 @@ struct ProfileView: View {
                         Button { moderation = true } label: { row("Modération", symbol: "checkmark.shield") }
                         Rectangle().fill(Palette.line).frame(height: 1)
                         Button { attendance = true } label: { row("Fréquentation", symbol: "chart.bar") }
+                        Rectangle().fill(Palette.line).frame(height: 1)
+                        // The holidays' pictures on the home page and the Défi tab, any day: each tap shows the next one.
+                        Button { holidayPreview = Holiday.nextPreview(after: holidayPreview); Haptics.selection() } label: {
+                            row("Aperçu des fêtes : " + (Holiday(rawValue: holidayPreview)?.title ?? "aucune"), symbol: "sparkles")
+                        }.accessibilityIdentifier("profile.holidayPreview")
                     }
                 }.glassPanel(radius: 24, padding: 0).buttonStyle(PressStyle(scale: 0.99))
                 if state.isSuspended {

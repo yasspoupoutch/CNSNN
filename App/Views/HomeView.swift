@@ -217,6 +217,7 @@ struct HomeView: View {
                 Spacer()
                 HolidayPicture(holiday: holiday, spot: .hanging, width: 40).offset(x: -4, y: -46)
             }
+            HolidayPicture(holiday: holiday, spot: .year, width: 110).offset(x: 20, y: -44)
             HolidayPicture(holiday: holiday, spot: .particle, width: 26).opacity(0.7).offset(x: 10, y: -24)
             HolidayPicture(holiday: holiday, spot: .particle, width: 18).opacity(0.55).offset(x: 70, y: 6)
             HolidayPicture(holiday: holiday, spot: .particle, width: 22).opacity(0.5).offset(x: -40, y: 10)

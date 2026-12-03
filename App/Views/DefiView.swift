@@ -21,6 +21,8 @@ enum Holiday: String, CaseIterable {
         case branch = "branche", hanging = "suspendu", particle = "particule"
         /// On the Défi tab, and on the Sprint card.
         case tab = "onglet", gift = "cadeau"
+        /// The new year written in sparks, at the top of the home page and of the Défi tab (Nouvel An).
+        case year = "annee"
     }
     /// Today's holiday (or the admin's preview), when its pictures ship in the app.
     static func of(_ day: String) -> Holiday? {
@@ -41,6 +43,14 @@ enum Holiday: String, CaseIterable {
         let ready = allCases.filter { $0.has(.edge) }.map(\.rawValue)
         guard let index = ready.firstIndex(of: current) else { return ready.first ?? "" }
         return index + 1 < ready.count ? ready[index + 1] : ""
+    }
+    /// Its name in the admin's preview row (Profil).
+    var title: String {
+        switch self {
+        case .noel: return "Noël"
+        case .nouvelAn: return "Nouvel An"
+        case .epiphanie: return "Épiphanie"
+        }
     }
     func image(_ spot: Spot) -> String { rawValue + "_" + spot.rawValue }
     func has(_ spot: Spot) -> Bool { UIImage(named: image(spot)) != nil }
@@ -95,6 +105,7 @@ struct DefiView: View {
                 ForEach(order, id: \.self) { step in card(step) }
                 reward
             }.padding(.horizontal, 20).padding(.top, 8)
+            .background(alignment: .top) { if let holiday { HolidayPicture(holiday: holiday, spot: .year, width: 110).offset(x: 30, y: -44) } }
         }
         .tabBarInset().scrollIndicators(.hidden)
         .background(alignment: .top) { if holiday == .noel { SnowFall().frame(height: 420).allowsHitTesting(false) } }
