@@ -31,6 +31,24 @@ final class CNSNNUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Mot du jour"].waitForExistence(timeout:5))
     }
 
+    /// 1.7: a player of the previous versions opens the new one with a phone already full (history, old crowns,
+    /// a stale Grille run): the home page and every tab open without crashing (1.6 crashed on Android at launch).
+    @MainActor func testReturningPlayerOpensEveryTab() {
+        let app = XCUIApplication()
+        app.launchArguments = ["--uitesting", "--returning-player"]
+        app.launch()
+        XCTAssertTrue(app.staticTexts["Bonjour,"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["tournamentCard"].waitForExistence(timeout: 5))
+        app.buttons["Défi"].tap()
+        XCTAssertTrue(app.buttons["defi.open.1"].waitForExistence(timeout: 5))
+        app.buttons["Stats"].tap()
+        XCTAssertTrue(app.staticTexts["Statistiques"].waitForExistence(timeout: 5))
+        app.buttons["Profil"].tap()
+        XCTAssertTrue(app.buttons["profile.friends"].waitForExistence(timeout: 5))
+        app.buttons["Jouer"].firstMatch.tap()
+        XCTAssertTrue(app.staticTexts["Bonjour,"].waitForExistence(timeout: 5))
+    }
+
     /// First launch, as in 1.4: the rules of the game, then a pseudo to choose and the community rules
     /// to accept before playing.
     @MainActor func testFirstLaunchChoosesPseudo() {

@@ -55,6 +55,7 @@ import CNSNNCore
         if RuntimeFlags.isTesting { self.local = MemoryRepository() } else { self.local = local }
         do { progress = try self.local.load() } catch { savingAllowed = false; self.error = "La sauvegarde locale est illisible. Elle n’a pas été écrasée." }
         if !RuntimeFlags.isTesting, let cached = CardCache.load() { cards = Self.catalogue(community: cached.cards) }
+        if RuntimeFlags.isTesting, ProcessInfo.processInfo.arguments.contains("--returning-player") { Self.seedReturningPlayer(&progress); champions = Champions.saved }
         isRestoring = !RuntimeFlags.isTesting && progress.username.isEmpty && FirebaseRepository.hasSignedInUser
         AvatarSign.defisDone = DefiProgress.completedDays(progress)
     }
@@ -145,6 +146,29 @@ import CNSNNCore
         if ScreenshotDemo.isActive { ScreenshotDemo.fill(self) }
         persist()
         await refreshAll()
+    }
+    /// Interface tests (1.7): a player of the previous versions opens the new one, their phone already full: two
+    /// months of Mot du jour (hints, misses, catch-ups, older saves without the ranking's time), Classique games,
+    /// old crowns with the longest accented names, a Mot d'or badge, and a Grille run with stale indices.
+    static func seedReturningPlayer(_ progress: inout CNSNNCore.Progress) {
+        let calendar = Calendar(identifier: .gregorian)
+        let days = (1...60).map { back -> Attempt in
+            let date = calendar.date(byAdding: .day, value: -back, to: Date()) ?? Date()
+            return Attempt(cardID: "daily-\(back)", mode: .daily, correct: back % 7 != 0, timeMs: 20_000 + back * 1_337, points: 0, date: date,
+                           dailyKey: DailySchedule.key(date), catchUp: back % 5 == 0 ? true : nil, scoreMs: back % 3 == 0 ? nil : 80_000 + back)
+        }
+        let classic = (1...40).map { i in
+            Attempt(cardID: "card-\(i)", mode: .classic, correct: i % 4 != 0, timeMs: 9_000 + i * 700, points: 12, date: Date(timeIntervalSinceNow: -Double(i) * 3_600))
+        }
+        progress.username = "Œdipe_Éléonore_Çàlà"
+        progress.rulesVersion = CommunityRules.version
+        progress.attempts = days + classic
+        let sinceMonday = (calendar.component(.weekday, from: Date()) + 5) % 7
+        let thisMonday = calendar.date(byAdding: .day, value: -sinceMonday, to: Date()) ?? Date()
+        let lastMonday = calendar.date(byAdding: .day, value: -7, to: thisMonday) ?? Date()
+        Champions(weekMonday: DailySchedule.key(lastMonday), weekUid: "someone", weekName: "Noritchou", tournamentWeek: DailySchedule.key(thisMonday), tournamentUid: "someone-else",
+                  tournamentName: "Œdipe_Éléonore_Çà", badges: ["someone": 81]).save()
+        DefiRun(day: DailySchedule.key(), startedAt: Date(timeIntervalSinceNow: -600), hints: 2, found: [0, 0, 3, 99, -1]).save(.grid)
     }
     func connectIfConfigured() async {
         defer { isRestoring = false }
