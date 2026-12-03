@@ -103,6 +103,10 @@ workflows:
       groups:
         - firebase
       node: 22
+      vars:
+        # The Codemagic key is not the one the lists were encrypted for: a plain file of this branch
+        # (never merged, the repository is private) gives the replacement instead.
+        CNSNN_REMPLACEMENT: daily/remplacement-2026-12-04.json
     scripts:
       - name: Publier les remplacements
         script: |
@@ -116,4 +120,4 @@ workflows:
           esac
           export GOOGLE_APPLICATION_CREDENTIALS="$HOME/cnsnn-tmp/sa.json"
           node -e "const k=require(process.argv[1]);if(k.project_id!=='cnsnn-9ctosy'){console.error('Clé pour un autre projet');process.exit(1)}" "$GOOGLE_APPLICATION_CREDENTIALS"
-          cd Firebase && (npm ci || npm install --no-audit --no-fund) && node tools/daily.mjs replace
+          cd Firebase && (npm ci || npm install --no-audit --no-fund) && node tools/daily.mjs replace ${CNSNN_REMPLACEMENT:-}

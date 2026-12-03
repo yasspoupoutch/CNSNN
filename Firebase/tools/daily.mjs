@@ -315,9 +315,10 @@ async function listWords(keyFile) {
 
 // Publishes the replacements of the days not over yet. Who started a replaced day without finishing
 // it starts again on the new word (the old consonants would no longer accept any answer).
-async function replace() {
+// With a plain changes.json (a key that cannot decrypt the lists, e.g. Codemagic's), only that file is used.
+async function replace(plainFile) {
   const { private_key: privateKey } = await serviceAccount();
-  const changes = await readChanges(privateKey);
+  const changes = plainFile ? parseChanges(JSON.parse(await readFile(plainFile, 'utf8'))) : await readChanges(privateKey);
   const days = changes.days.filter((d) => d.day >= shiftDay(latestDay(), -1));
   if (!days.length) { console.log('Aucun remplacement à publier.'); return; }
   const db = await firestore();
@@ -385,7 +386,7 @@ if (command === 'public-key') {
 } else if (command === 'list') {
   await listWords(arg);
 } else if (command === 'replace') {
-  await replace();
+  await replace(arg);
 } else if (command) {
   console.error(`Commande inconnue : ${command}`); process.exit(1);
 }
