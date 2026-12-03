@@ -91,7 +91,7 @@ workflows:
 
   # Plan B when GitHub Actions minutes are used up (December 2026): the Android test build and the
   # Firebase rules from Codemagic. Needs, once, the environment variable group "firebase" in
-  # Codemagic with FIREBASE_SERVICE_ACCOUNT (secure): the JSON key of the same service account as
+  # Codemagic with FIREBASE_SERVICE_ACCOUNT (secure): the JSON key (or the file, stored in base64) of the same service account as
   # the GitHub secret. Started by hand in Codemagic (Start new build, pick the branch).
   android-test-interne:
     name: Android - envoyer en test interne
@@ -108,7 +108,7 @@ workflows:
           set -euo pipefail
           export RUNNER_TEMP="$HOME/cnsnn-tmp" GITHUB_ENV="$CM_ENV"
           mkdir -p "$RUNNER_TEMP" && chmod 700 "$RUNNER_TEMP"
-          printf '%s' "$FIREBASE_SERVICE_ACCOUNT" > "$RUNNER_TEMP/sa.json"
+          case "$FIREBASE_SERVICE_ACCOUNT" in "{"*) printf '%s' "$FIREBASE_SERVICE_ACCOUNT" ;; *) printf '%s' "$FIREBASE_SERVICE_ACCOUNT" | base64 --decode ;; esac > "$RUNNER_TEMP/sa.json"
           # Its output names the masked password for GitHub: never printed here.
           GOOGLE_APPLICATION_CREDENTIALS="$RUNNER_TEMP/sa.json" node Android/signing/signing.mjs decrypt > /dev/null
       - name: Compiler l'AAB signé
@@ -138,7 +138,7 @@ workflows:
           set -euo pipefail
           mkdir -p "$HOME/cnsnn-tmp" && chmod 700 "$HOME/cnsnn-tmp"
           trap 'rm -rf "$HOME/cnsnn-tmp"' EXIT
-          printf '%s' "$FIREBASE_SERVICE_ACCOUNT" > "$HOME/cnsnn-tmp/sa.json"
+          case "$FIREBASE_SERVICE_ACCOUNT" in "{"*) printf '%s' "$FIREBASE_SERVICE_ACCOUNT" ;; *) printf '%s' "$FIREBASE_SERVICE_ACCOUNT" | base64 --decode ;; esac > "$HOME/cnsnn-tmp/sa.json"
           export GOOGLE_APPLICATION_CREDENTIALS="$HOME/cnsnn-tmp/sa.json"
           node -e "const k=require(process.argv[1]);if(k.project_id!=='cnsnn-9ctosy'){console.error('Clé pour un autre projet');process.exit(1)}" "$GOOGLE_APPLICATION_CREDENTIALS"
           cd Firebase && (npm ci || npm install --no-audit --no-fund) && node tools/deploy.mjs
