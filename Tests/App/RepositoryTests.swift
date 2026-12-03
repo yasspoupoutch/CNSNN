@@ -99,6 +99,10 @@ final class RepositoryTests: XCTestCase {
         var colored = old; colored.avatar = 2
         XCTAssertEqual(FirebaseRepository.tally(old: colored, uid: "a", username: "Alice", day: "2026-10-15", correct: true, timeMs: 9000, scoreMs: 9000)["avatar"] as? Int, 2)
         XCTAssertNil(gap["avatar"])
+        colored.sign = "C"
+        XCTAssertEqual(FirebaseRepository.tally(old: colored, uid: "a", username: "Alice", day: "2026-10-15", correct: true, timeMs: 9000, scoreMs: 9000)["sign"] as? String, "C")
+        XCTAssertNil(FirebaseRepository.tally(old: colored, uid: "a", username: "Alice", day: "2026-10-15", correct: true, timeMs: 9000, scoreMs: 9000, avatar: 2)["sign"])
+        XCTAssertEqual(FirebaseRepository.tally(old: old, uid: "a", username: "Alice", day: "2026-10-15", correct: true, timeMs: 9000, scoreMs: 9000, avatar: 2, sign: "gift")["sign"] as? String, "gift")
         XCTAssertEqual(gap["streak"] as? Int, 1)
         let lost = FirebaseRepository.tally(old: old, uid: "a", username: "Alice", day: "2026-10-13", correct: false, timeMs: 9000, scoreMs: 600_000)
         XCTAssertEqual(lost["streak"] as? Int, 0)

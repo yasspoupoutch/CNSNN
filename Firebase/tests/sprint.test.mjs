@@ -101,7 +101,8 @@ test('profile colour (1.7): with the record, then changed alone by its owner', a
   const start = await startedAgo('alice', 91000);
   await assertFails(setDoc(doc(user('alice'), 'sprintRecords/alice'), line('alice', 'Alice', 14, start, { avatar: 99 })));
   await assertSucceeds(setDoc(doc(user('alice'), 'sprintRecords/alice'), line('alice', 'Alice', 14, start, { avatar: 2 })));
-  await assertSucceeds(updateDoc(doc(user('alice'), 'sprintRecords/alice'), { avatar: 4 }));
+  await assertSucceeds(updateDoc(doc(user('alice'), 'sprintRecords/alice'), { avatar: 4, sign: 'gift' }));
+  await assertFails(updateDoc(doc(user('alice'), 'sprintRecords/alice'), { sign: 'x y' }));
   assert.equal((await read('sprintRecords/alice')).avatar, 4);
   await assertFails(updateDoc(doc(user('alice'), 'sprintRecords/alice'), { avatar: 1, best: 50 }));
   await assertFails(updateDoc(doc(user('bob'), 'sprintRecords/alice'), { avatar: 1 }));

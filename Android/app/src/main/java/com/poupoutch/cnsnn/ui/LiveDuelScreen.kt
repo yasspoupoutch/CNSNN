@@ -217,18 +217,18 @@ private fun Tracks(state: AppViewModel, duel: LiveDuel, uid: String, game: Chall
     val other = duel.theirs(uid)
     Surface(Modifier.fillMaxWidth().padding(top = 8.dp), shape = RoundedCornerShape(20.dp), color = Color.Transparent, border = Duel.border) {
         Column(Modifier.background(Duel.surface).padding(horizontal = 14.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Track("Vous", state.avatarOf(uid), maxOf(game.index, duel.mine(uid).done), game.finished, false)
-            Track(other.name, state.avatarOf(other.uid), other.done, other.finished, other.quit)
+            Track("Vous", state.avatarOf(uid), state.signOf(uid), maxOf(game.index, duel.mine(uid).done), game.finished, false)
+            Track(other.name, state.avatarOf(other.uid), state.signOf(other.uid), other.done, other.finished, other.quit)
         }
     }
 }
 
 @Composable
-private fun Track(name: String, color: Int, done: Int, finished: Boolean, quit: Boolean) {
+private fun Track(name: String, color: Int, sign: String?, done: Int, finished: Boolean, quit: Boolean) {
     Row(Modifier.fillMaxWidth().semantics(mergeDescendants = true) {
         contentDescription = if (quit) "$name a quitté" else "$name : $done mots sur ${ChallengeRules.WORDS}"
     }, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        Avatar(name, color, 24.dp)
+        Avatar(name, color, 24.dp, sign = sign)
         Text(name, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.width(86.dp))
         Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             repeat(ChallengeRules.WORDS) { index ->

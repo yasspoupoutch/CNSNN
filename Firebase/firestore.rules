@@ -324,15 +324,15 @@ service cloud.firestore {
    allow update: if active() && owner(resource.data.userId) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['username'])
     && request.resource.data.username == get(at('users/' + request.auth.uid)).data.username;
    // A new colour chosen in Profil (1.7), and nothing else.
-   allow update: if active() && owner(resource.data.userId) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['avatar'])
-    && validAvatar(request.resource.data.avatar);
+   allow update: if active() && owner(resource.data.userId) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['avatar','sign'])
+    && validLook(request.resource.data);
    allow delete: if (owner(resource.data.userId) && leaving()) || admin();
   }
   function createsResult(id, r, s) {
    let catchUp = s.get('catchUp', false) == true;
    let revealed = s.get('revealed', false) == true;
-   return r.keys().hasOnly(['userId','username','day','cardId','correct','usedHint','usedVowels','usedLetters','revealed','wrongAnswers','timeMs','scoreMs','rank','startedAt','finishedAt','catchUp','avatar'])
-    && (!('avatar' in r) || validAvatar(r.avatar))
+   return r.keys().hasOnly(['userId','username','day','cardId','correct','usedHint','usedVowels','usedLetters','revealed','wrongAnswers','timeMs','scoreMs','rank','startedAt','finishedAt','catchUp','avatar','sign'])
+    && validLook(r)
     // A game played on the website stays out of every ranking.
     && !('web' in s)
     && r.get('catchUp', false) == catchUp
@@ -363,7 +363,7 @@ service cloud.firestore {
      || (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['username','updatedAt'])
       && request.resource.data.username == getAfter(at('users/' + uid)).data.username && request.resource.data.updatedAt == request.time)
      // The colour chosen in Profil (1.7), shown in the rankings.
-     || (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['avatar']) && validAvatar(request.resource.data.avatar))
+     || (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['avatar','sign']) && validLook(request.resource.data))
    );
    // Suspension: hidden from the rankings, totals kept.
    allow update: if admin() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['suspended'])
@@ -384,8 +384,8 @@ service cloud.firestore {
    let use = freezeUse(old, day, laterWin);
    let streak = !onTime ? old.streak : laterWin ? (isPreviousDay(old.lastWinDay, day) || (freezes && use > 0) ? old.streak + 1 : 1) : (!r.correct && day > old.lastWinDay ? 0 : old.streak);
    return n.keys().hasOnly(['uid','username','played','wins','streak','bestStreak','bestTimeMs','lastWinDay','lastResult','updatedAt','month','monthSaved','monthPlayed','monthRank',
-     'week','weekFound','weekTimeMs','weekPlayed','weekRank','freezes','frozen','avatar'])
-    && (!('avatar' in n) || validAvatar(n.avatar))
+     'week','weekFound','weekTimeMs','weekPlayed','weekRank','freezes','frozen','avatar','sign'])
+    && validLook(n)
     && (!freezes || (n.freezes == smaller(2, old.get('freezes', 0) - use + (laterWin && streak % 7 == 0 ? 1 : 0))
       && frozenOk(old.get('frozen', []), n.get('frozen', []), day, use)))
     && validDayKey(day) && !exists(path) && existsAfter(path)
@@ -422,6 +422,10 @@ service cloud.firestore {
   }
   // The colour of the player's avatar (Palette.avatars, room for the ones to unlock later).
   function validAvatar(v) { return v is int && v >= 0 && v < 64; }
+  // The colour and the sign in the avatar (1.7, AvatarSign: a letter or a pictogram's name), both optional.
+  function validLook(d) {
+   return (!('avatar' in d) || validAvatar(d.avatar)) && (!('sign' in d) || (d.sign is string && d.sign.matches('[A-Za-z]{1,16}')));
+  }
   function validDayKeyOr(day) { return validDayKey(day) ? day : 'invalid'; }
 
   // ---- Sprint ranking: each player's best Sprint (words found in 90 s), timed by the server.
@@ -445,7 +449,7 @@ service cloud.firestore {
      || (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['username'])
       && request.resource.data.username == get(at('users/' + uid)).data.username)
      // The colour chosen in Profil (1.7).
-     || (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['avatar']) && validAvatar(request.resource.data.avatar))
+     || (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['avatar','sign']) && validLook(request.resource.data))
    );
    // Suspension: hidden from the ranking, record kept.
    allow update: if admin() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['suspended'])
@@ -454,8 +458,8 @@ service cloud.firestore {
   }
   function setsSprintRecord(uid, oldBest, n) {
    let run = get(at('sprintRuns/' + uid)).data;
-   return n.keys().hasOnly(['uid','username','best','rank','startedAt','at','avatar'])
-    && (!('avatar' in n) || validAvatar(n.avatar))
+   return n.keys().hasOnly(['uid','username','best','rank','startedAt','at','avatar','sign'])
+    && validLook(n)
     && n.uid == uid && n.username == get(at('users/' + uid)).data.username
     && n.best is int && n.best > oldBest && n.best <= 60
     && n.startedAt == run.startedAt && n.at == request.time

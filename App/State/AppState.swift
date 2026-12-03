@@ -230,7 +230,10 @@ import CNSNNCore
         persist()
         await refreshAll()
         // The colour chosen on the account's other phone, published with its totals.
-        if let color = official?.avatar { UserDefaults.standard.set(color, forKey: CNSNNTheme.avatarKey) }
+        if let color = official?.avatar {
+            UserDefaults.standard.set(color, forKey: CNSNNTheme.avatarKey)
+            UserDefaults.standard.set(official?.sign, forKey: CNSNNTheme.signKey)
+        }
     }
     /// Deletes the account and everything stored for it, online and on this iPhone.
     func deleteAccount(password: String?) async throws {
@@ -241,6 +244,7 @@ import CNSNNCore
         LocalRepository().erase()
         ChallengeCache.clear(uid: uid)
         UserDefaults.standard.removeObject(forKey: CNSNNTheme.avatarKey)
+        UserDefaults.standard.removeObject(forKey: CNSNNTheme.signKey)
         resetToGuest()
     }
 
@@ -263,6 +267,7 @@ import CNSNNCore
         LocalRepository(scope: id).erase()
         ChallengeCache.clear(uid: id)
         UserDefaults.standard.removeObject(forKey: CNSNNTheme.avatarKey)
+        UserDefaults.standard.removeObject(forKey: CNSNNTheme.signKey)
         resetToGuest()
     }
 
@@ -431,24 +436,32 @@ import CNSNNCore
         if let known = knownAvatars[player] { return known }
         return avatarIndex(player)
     }
-    /// The colours read with the rankings already on this iPhone (no extra read), for challenges and duels.
-    private var knownAvatars: [String: Int] {
-        var colors: [String: Int] = [:]
-        for entry in rankings.fastest + rankings.players { if let a = entry.avatar { colors[entry.uid] = a } }
-        for line in rankings.today { if let a = line.avatar { colors[line.uid] = a } }
-        for record in rankings.sprint { if let a = record.avatar { colors[record.uid] = a } }
-        for friend in rankings.friends { if let a = friend.avatar { colors[friend.uid] = a } }
-        return colors
+    /// The sign in a player's avatar (nil: the initial), like `avatar(of:)`. A line published with a colour
+    /// and no sign means the initial.
+    func sign(of player: String, color: Int? = nil, published: String? = nil) -> String? {
+        if player == uid { return CNSNNTheme.savedSign }
+        if color != nil { return published }
+        return knownLooks[player]?.sign
+    }
+    /// The colours and signs read with the rankings already on this iPhone (no extra read), for challenges and duels.
+    private var knownAvatars: [String: Int] { knownLooks.mapValues { $0.color } }
+    private var knownLooks: [String: (color: Int, sign: String?)] {
+        var looks: [String: (color: Int, sign: String?)] = [:]
+        for entry in rankings.fastest + rankings.players { if let a = entry.avatar { looks[entry.uid] = (a, entry.sign) } }
+        for line in rankings.today { if let a = line.avatar { looks[line.uid] = (a, line.sign) } }
+        for record in rankings.sprint { if let a = record.avatar { looks[record.uid] = (a, record.sign) } }
+        for friend in rankings.friends { if let a = friend.avatar { looks[friend.uid] = (a, friend.sign) } }
+        return looks
     }
     private var avatarSync: Task<Void, Never>?
-    /// A new colour in Profil: onto the public lines once the player stops tapping (a few small writes, no read).
-    func publishAvatar(_ index: Int) {
+    /// A new colour or sign in Profil: onto the public lines once the player stops tapping (a few small writes, no read).
+    func publishAvatar() {
         avatarSync?.cancel()
         guard let cloud, let uid, !isServerFull else { return }
         avatarSync = Task {
             try? await Task.sleep(for: .seconds(2))
             guard !Task.isCancelled else { return }
-            cloud.setAvatar(uid: uid, index: index)
+            cloud.setAvatar(uid: uid, index: CNSNNTheme.savedAvatar, sign: CNSNNTheme.savedSign)
         }
     }
     func forgetFriendsRanking() { rankings.readAt = rankings.readAt.filter { !$0.key.hasPrefix("friends-") } }

@@ -4,6 +4,7 @@ import CNSNNCore
 struct ProfileView: View {
     @Environment(AppState.self) private var state
     @AppStorage(CNSNNTheme.avatarKey) private var avatar = 0
+    @AppStorage(CNSNNTheme.signKey) private var sign: String?
     @State private var editingName = false
     @State private var name = ""
     @State private var nameTitle = "Modifier le pseudo"
@@ -35,13 +36,15 @@ struct ProfileView: View {
                 Text("Profil").scaledFont(34, .bold).tracking(-0.6)
                     .padding(.horizontal, 2).padding(.top, 6).padding(.bottom, 4).accessibilityAddTraits(.isHeader)
                 VStack(spacing: 0) {
-                    AvatarView(name: state.progress.username, colorIndex: avatar, size: 96)
+                    AvatarView(name: state.progress.username, colorIndex: avatar, size: 96, sign: sign)
                         .shadow(color: Palette.glassShadow, radius: 20, y: 16)
                     Text(state.progress.username).scaledFont(28, .bold).tracking(-0.5).padding(.top, 16)
                     Text("Niveau \(state.progress.level) · \(Format.number(state.progress.correctAnswers)) " + (state.progress.correctAnswers > 1 ? "mots trouvés" : "mot trouvé"))
                         .scaledFont(15).foregroundStyle(Palette.secondary).padding(.top, 4)
                     AvatarPicker(selection: $avatar).padding(.top, 18)
-                        .onChange(of: avatar) { _, color in state.publishAvatar(color) }
+                        .onChange(of: avatar) { state.publishAvatar() }
+                    SignPicker(name: state.progress.username, color: avatar, selection: $sign).padding(.top, 10)
+                        .onChange(of: sign) { state.publishAvatar() }
                     Button(NameFilter.isAutomatic(state.progress.username) ? "Choisir mon pseudo" : "Modifier le pseudo") { needingRules(.rename) }
                         .buttonStyle(GlassPillStyle(height: 48)).padding(.top, 18)
                 }.frame(maxWidth: .infinity).glassCard(radius: 34, padding: 22)

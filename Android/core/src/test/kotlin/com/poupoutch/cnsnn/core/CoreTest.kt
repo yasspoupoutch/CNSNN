@@ -207,6 +207,9 @@ class GameRulesTest {
         assertEquals(3, LeaderboardEntry.tally(old, "a", "A", "2026-10-15", true, 9000, 9000, avatar = 3)["avatar"])
         assertEquals(2, LeaderboardEntry.tally(old.copy(avatar = 2), "a", "A", "2026-10-15", true, 9000, 9000)["avatar"])
         assertFalse("avatar" in next)
+        assertEquals("C", LeaderboardEntry.tally(old.copy(avatar = 2, sign = "C"), "a", "A", "2026-10-15", true, 9000, 9000)["sign"])
+        assertFalse("sign" in LeaderboardEntry.tally(old.copy(avatar = 2, sign = "C"), "a", "A", "2026-10-15", true, 9000, 9000, avatar = 2))
+        assertEquals("gift", LeaderboardEntry.tally(old, "a", "A", "2026-10-15", true, 9000, 9000, avatar = 2, sign = "gift")["sign"])
         assertEquals(596_000, lost["monthSaved"]); assertEquals(2, lost["monthPlayed"])
         // A line from before monthly totals (month 0) starts this month from zero.
         val legacy = LeaderboardEntry("a", "A", 5, 4, 2, 3, 3000, "2026-09-30")

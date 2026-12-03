@@ -289,7 +289,7 @@ private fun Header(state: AppViewModel) {
             }
         }
         Spacer(Modifier.width(10.dp))
-        Avatar(state.progress.username, state.avatar, 40.dp)
+        Avatar(state.progress.username, state.avatar, 40.dp, sign = state.sign)
     }
 }
 

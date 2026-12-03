@@ -4,6 +4,7 @@ import CNSNNCore
 struct HomeView: View {
     @Environment(AppState.self) private var state
     @AppStorage(CNSNNTheme.avatarKey) private var avatar = 0
+    @AppStorage(CNSNNTheme.signKey) private var sign: String?
     @State private var category: CNSNNCore.Category?
     @State private var difficulty: Difficulty?
     @State private var showClassic = false
@@ -131,7 +132,7 @@ struct HomeView: View {
             }
             .padding(.horizontal, 14).frame(minHeight: 36).glassCapsule()
             .accessibilityElement(children: .combine).accessibilityLabel("Série quotidienne : \(streak) jours")
-            AvatarView(name: state.progress.username, colorIndex: avatar, size: 40)
+            AvatarView(name: state.progress.username, colorIndex: avatar, size: 40, sign: sign)
         }.padding(.horizontal, 2).padding(.top, 6).padding(.bottom, 4)
     }
 

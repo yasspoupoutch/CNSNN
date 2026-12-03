@@ -228,7 +228,7 @@ private enum class Board(val label: String) { TODAY("Aujourd’hui"), WEEK("Sema
 /** "4/6 jours": words found this week out of the days gone (Monday is day 1). */
 private fun weekDays(week: DailyScore.Week, day: String = DailySchedule.key()): String =
     "${week.found}/${DailyScore.dayOfWeek(day)} " + if (week.found > 1) "jours" else "jour"
-private data class Line(val id: String, val name: String, val value: String, val detail: String? = null, val crown: Boolean = false, val avatar: Int? = null)
+private data class Line(val id: String, val name: String, val value: String, val detail: String? = null, val crown: Boolean = false, val avatar: Int? = null, val sign: String? = null)
 private fun words(count: Int): String = if (count == 1) "1 mot" else "$count mots"
 
 @Composable
@@ -320,10 +320,10 @@ private fun Leaderboard(state: AppViewModel, refreshToken: Int) {
         // A day's result keeps the pseudo of when it was played: the current one when known.
         // A word revealed by the last hint comes after every found one, with its own time.
         Board.TODAY -> state.currentNames.let { names -> today.map { Line(it.uid, names[it.uid] ?: it.username, Format.clock(if (it.revealed) it.timeMs else it.scoreMs),
-            if (it.revealed) "mot révélé" else Mistakes.text(it.wrongAnswers) + hintDetail(it.usedHint, it.usedVowels, it.usedLetters), avatar = it.avatar) } }
+            if (it.revealed) "mot révélé" else Mistakes.text(it.wrongAnswers) + hintDetail(it.usedHint, it.usedVowels, it.usedLetters), avatar = it.avatar, sign = it.sign) } }
         // The most words found this week first, then the lowest total time.
-        Board.WEEK -> players.map { p -> val week = p.thisWeek() ?: DailyScore.Week(); Line(p.uid, p.username, Format.clock(week.timeMs), weekDays(week) + " trouvés", avatar = p.avatar) }
-        Board.SPRINT -> state.rankings.sprint.mapIndexed { index, it -> Line(it.uid, it.username, words(it.best), crown = index == 0, avatar = it.avatar) }
+        Board.WEEK -> players.map { p -> val week = p.thisWeek() ?: DailyScore.Week(); Line(p.uid, p.username, Format.clock(week.timeMs), weekDays(week) + " trouvés", avatar = p.avatar, sign = p.sign) }
+        Board.SPRINT -> state.rankings.sprint.mapIndexed { index, it -> Line(it.uid, it.username, words(it.best), crown = index == 0, avatar = it.avatar, sign = it.sign) }
     }.filter { it.id !in hidden }
     SectionCard(padding = 0.dp, radius = 24.dp) {
         if (rows.isEmpty()) EmptyLine(loading, if (failed) unavailable(state) else
@@ -334,7 +334,7 @@ private fun Leaderboard(state: AppViewModel, refreshToken: Int) {
             val mine = row.id == state.uid
             var menu by remember(row.id) { mutableStateOf(false) }
             Box {
-                RankRow(index, row.name, state.avatarOf(row.id, row.avatar), mine, row.detail, row.value, crown = row.crown, badge = state.champions?.badge(row.id), onLongPress = { if (!mine) { haptics.selection(); menu = true } })
+                RankRow(index, row.name, state.avatarOf(row.id, row.avatar), state.signOf(row.id, row.avatar, row.sign), mine, row.detail, row.value, crown = row.crown, badge = state.champions?.badge(row.id), onLongPress = { if (!mine) { haptics.selection(); menu = true } })
                 DropdownMenu(menu, { menu = false }) {
                     DropdownMenuItem({ Text("Signaler ce pseudo") }, {
                         menu = false
@@ -386,13 +386,13 @@ private fun EmptyLine(loading: Boolean, text: String) {
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun RankRow(index: Int, name: String, color: Int, mine: Boolean, detail: String?, value: String, valueColor: androidx.compose.ui.graphics.Color = Palette.foreground,
+private fun RankRow(index: Int, name: String, color: Int, sign: String?, mine: Boolean, detail: String?, value: String, valueColor: androidx.compose.ui.graphics.Color = Palette.foreground,
                     extra: String? = null, crown: Boolean = false, badge: Pair<Int, Boolean>? = null, onLongPress: () -> Unit) {
     Row(Modifier.fillMaxWidth().background(if (mine) Palette.fill1 else androidx.compose.ui.graphics.Color.Transparent)
         .combinedClickable(onClick = {}, onLongClick = onLongPress, onLongClickLabel = "Options").heightIn(min = 56.dp).padding(horizontal = 16.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         Text(Format.ordinal(index + 1), fontWeight = FontWeight.Bold, fontSize = 14.sp, color = if (index < 3) Palette.foreground else Palette.tertiary, modifier = Modifier.width(36.dp))
-        Avatar(name, color, 32.dp)
+        Avatar(name, color, 32.dp, sign = sign)
         Column(Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(name, fontWeight = if (mine) FontWeight.Bold else FontWeight.Medium, maxLines = 1)
@@ -489,7 +489,7 @@ private fun FriendsBoard(state: AppViewModel, refreshToken: Int) {
             var menu by remember(row.uid) { mutableStateOf(false) }
             val today = row.today
             Box {
-                RankRow(index, row.username, state.avatarOf(row.uid, row.avatar), mine,
+                RankRow(index, row.username, state.avatarOf(row.uid, row.avatar), state.signOf(row.uid, row.avatar, row.sign), mine,
                     listOfNotNull(row.week?.let { "semaine " + weekDays(it) + " · " + Format.clock(it.timeMs) } ?: "pas joué cette semaine", if (row.streak > 0) "série ${row.streak}" else null,
                         if (today?.correct == true) Mistakes.text(row.todayWrong ?: 0) else null, if (today?.correct == true && row.todayHint) "indice" else null).joinToString(" · "),
                     when { today == null -> "pas joué"; today.correct -> Format.clock(row.todayScoreMs ?: today.timeMs); else -> "raté" },

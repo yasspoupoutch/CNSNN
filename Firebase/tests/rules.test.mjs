@@ -431,12 +431,18 @@ test('profile colour (1.7): published with the result and totals, then changed a
  const day=parisKey(),r=await resultFor('alice',day);
  await assertFails(publish('alice',{...r,avatar:'gold'},zero,{avatar:'gold'}));
  await assertFails(publish('alice',{...r,avatar:64},zero,{avatar:64}));
- await assertSucceeds(publish('alice',{...r,avatar:3},zero,{avatar:3}));
+ await assertFails(publish('alice',{...r,avatar:3,sign:'<script>'},zero,{avatar:3}));
+ await assertSucceeds(publish('alice',{...r,avatar:3,sign:'streak'},zero,{avatar:3,sign:'streak'}));
  assert.equal((await read('leaderboard/alice')).avatar,3);
  assert.equal((await read(`dailyResults/alice_${day}`)).avatar,3);
  // A new colour in Profil: the colour alone, on the player's own lines only.
  await assertSucceeds(updateDoc(doc(user(),'leaderboard/alice'),{avatar:1}));
  await assertSucceeds(updateDoc(doc(user(),`dailyResults/alice_${day}`),{avatar:1}));
+ // A sign (letter or pictogram), or none again (the initial).
+ await assertSucceeds(updateDoc(doc(user(),'leaderboard/alice'),{avatar:1,sign:'C'}));
+ await assertSucceeds(updateDoc(doc(user(),`dailyResults/alice_${day}`),{avatar:1,sign:deleteField()}));
+ await assertFails(updateDoc(doc(user(),'leaderboard/alice'),{sign:'a'.repeat(17)}));
+ await assertFails(updateDoc(doc(user(),'leaderboard/alice'),{sign:3}));
  await assertFails(updateDoc(doc(user(),'leaderboard/alice'),{avatar:-1}));
  await assertFails(updateDoc(doc(user(),'leaderboard/alice'),{avatar:2,wins:9}));
  await assertFails(updateDoc(doc(user(),`dailyResults/alice_${day}`),{avatar:2,timeMs:1}));

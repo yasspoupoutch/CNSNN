@@ -51,6 +51,9 @@ enum CNSNNTheme {
     static let avatarKey = "cnsnn.avatarIndex"
     /// The colour chosen in Profil (the first one until the player picks another), published with the rankings.
     static var savedAvatar: Int { UserDefaults.standard.integer(forKey: avatarKey) }
+    /// The sign chosen in Profil (`AvatarSign`), nil for the pseudo's initial.
+    static let signKey = "cnsnn.avatarSign"
+    static var savedSign: String? { AvatarSign.valid(UserDefaults.standard.string(forKey: signKey)) }
     /// Widest the content gets: on a wide screen (the unfolded iPhone Duo) it stays phone-shaped, centered.
     static let readableWidth: CGFloat = 560
     /// On an iPad (or any wide window), the column grows: the game fills more of the screen
@@ -464,18 +467,44 @@ struct SectionKicker: View {
     }
 }
 
+/// What a player can put in their avatar instead of the pseudo's initial (1.7): a CONSONNE letter or
+/// pictogram. Some unlock with the Défi du jour. Same ids on Android (`AvatarSign.kt`) and in firestore.rules.
+enum AvatarSign {
+    struct Choice: Identifiable { let id: String; let label: String; let defis: Int }
+    static let all: [Choice] = [
+        Choice(id: "C", label: "Lettre C", defis: 0), Choice(id: "N", label: "Lettre N", defis: 0),
+        Choice(id: "streak", label: "Flamme", defis: 0), Choice(id: "tournament", label: "Trophée", defis: 7),
+        Choice(id: "gift", label: "Cadeau", defis: 15), Choice(id: "sprint", label: "Éclair", defis: 30),
+    ]
+    static let pictos: [String: Picto] = ["streak": .streak, "tournament": .tournament, "gift": .gift, "sprint": .sprint]
+    /// A sign this app knows how to draw (an unknown one, from a newer app, shows the initial).
+    static func valid(_ id: String?) -> String? { id.flatMap { id in all.contains { $0.id == id } ? id : nil } }
+    /// Défis du jour completed: the Défi du jour is not there yet, so only the free signs are open.
+    static var defisDone: Int { 0 }
+}
+
 struct AvatarView: View {
     var name: String
     var colorIndex: Int
     var size: CGFloat
+    var sign: String? = nil
     var body: some View {
-        Text(String(name.trimmingCharacters(in: .whitespaces).first ?? "?").uppercased())
-            .font(.system(size: size * 0.43, weight: .bold))
-            .foregroundStyle(Palette.ink)
+        content
             .frame(width: size, height: size)
             .background(Circle().fill(Palette.avatar(colorIndex)))
             .overlay(Circle().strokeBorder(LinearGradient(colors: [.white.opacity(0.55), .clear], startPoint: .top, endPoint: .center), lineWidth: 1.5))
             .accessibilityHidden(true)
+    }
+    @ViewBuilder private var content: some View {
+        if let id = AvatarSign.valid(sign), let picto = AvatarSign.pictos[id] {
+            PictoView(picto: picto, tint: Palette.ink, size: size * 0.58, gold: Palette.ink)
+        } else if let letter = AvatarSign.valid(sign) {
+            Text(letter).font(.system(size: size * 0.5, weight: .semibold, design: .serif)).foregroundStyle(Palette.ink)
+        } else {
+            Text(String(name.trimmingCharacters(in: .whitespaces).first ?? "?").uppercased())
+                .font(.system(size: size * 0.43, weight: .bold))
+                .foregroundStyle(Palette.ink)
+        }
     }
 }
 
