@@ -88,3 +88,46 @@ workflows:
     scripts:
       - name: Créer les profils App Store pour le certificat Codemagic
         script: Scripts/codemagic/profiles.sh
+
+  frequentation:
+    name: Fréquentation (comptes, retours J+1, joueurs actifs)
+    <<: *mac
+    max_build_duration: 15
+    # Started by a push to this branch that changes Run/frequentation.txt (no one opens Codemagic).
+    # The report (counts only, no pseudo) is pushed back to the same branch in Run/frequentation-result.txt,
+    # so it can be read from GitHub; Codemagic sends nothing back by itself.
+    triggering:
+      events:
+        - push
+      branch_patterns:
+        - pattern: 'claude/project-thread-ojto8n'
+          include: true
+          source: true
+      cancel_previous_builds: true
+    when:
+      changeset:
+        includes:
+          - 'Run/frequentation.txt'
+    environment:
+      groups:
+        - firebase
+      xcode: latest
+      node: 22
+    scripts:
+      - name: Lire la fréquentation et la renvoyer sur la branche
+        script: |
+          set -uo pipefail
+          if [ -z "${FIREBASE_SERVICE_ACCOUNT:-}" ]; then echo 'Le groupe de variables "firebase" (FIREBASE_SERVICE_ACCOUNT) est absent.'; exit 1; fi
+          printf '%s' "$FIREBASE_SERVICE_ACCOUNT" > "$CM_BUILD_DIR/../sa.json"
+          export GOOGLE_APPLICATION_CREDENTIALS="$CM_BUILD_DIR/../sa.json"
+          cd Firebase && (npm ci --no-audit --no-fund || npm install --no-audit --no-fund) > /dev/null
+          out="$CM_BUILD_DIR/Run/frequentation-result.txt"
+          { echo "Build Codemagic $CM_BUILD_ID, $(date -u '+%Y-%m-%d %H:%M UTC')"; node tools/frequentation.mjs 2>&1; } > "$out"
+          status=$?
+          rm -f "$CM_BUILD_DIR/../sa.json"
+          cat "$out"
+          cd "$CM_BUILD_DIR"
+          git config user.name "Codemagic" && git config user.email "codemagic@users.noreply.github.com"
+          git add Run/frequentation-result.txt && git commit -q -m "Fréquentation du $(date -u '+%Y-%m-%d') [skip ci]"
+          git push origin "HEAD:$CM_BRANCH" || echo "Push impossible depuis Codemagic : résultat seulement dans ce journal."
+          exit $status
