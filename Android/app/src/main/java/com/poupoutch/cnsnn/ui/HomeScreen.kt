@@ -324,7 +324,7 @@ private fun DailyCard(state: AppViewModel, today: String, play: () -> Unit, catc
         .holidayPicture(holiday, Holiday.Spot.CORNER, 72.dp, Alignment.TopStart, x = (-18).dp, y = (-30).dp, rotation = -16f)
         .holidayPicture(holiday, Holiday.Spot.CORNER2, 60.dp, Alignment.TopEnd, x = 14.dp, y = (-24).dp)
         .holidayPicture(holiday, Holiday.Spot.EDGE, null, Alignment.TopCenter, y = (-9).dp, inset = 16.dp)
-        .holidayPicture(holiday, Holiday.Spot.SCENE, 136.dp, Alignment.BottomEnd, x = (-4).dp, y = (-2).dp)
+        .holidayPicture(holiday, Holiday.Spot.SCENE, 120.dp, Alignment.BottomEnd, x = (-6).dp, y = 16.dp)
         .then(edge), radius = 28.dp, padding = 18.dp) {
         if (crown != null) WeekCrown(crown.second, crowned)
         if (attempt != null) {

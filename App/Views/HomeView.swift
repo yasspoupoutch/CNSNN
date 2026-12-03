@@ -195,7 +195,7 @@ struct HomeView: View {
             }
         }
         .overlay(alignment: .bottomTrailing) {
-            if let holiday { HolidayPicture(holiday: holiday, spot: .scene, width: 140).padding(.trailing, 4).padding(.bottom, 2) }
+            if let holiday { HolidayPicture(holiday: holiday, spot: .scene, width: 120).padding(.trailing, 6).offset(y: 16) }
         }
         .overlay(alignment: .top) {
             if let holiday { HolidayPicture(holiday: holiday, spot: .edge, width: nil).padding(.horizontal, 16).offset(y: -9) }
