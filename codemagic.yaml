@@ -134,3 +134,22 @@ workflows:
           set -euo pipefail
           trap 'rm -rf "$HOME/cnsnn-tmp"' EXIT
           cd Firebase && GOOGLE_APPLICATION_CREDENTIALS="$HOME/cnsnn-tmp/sa.json" node tools/pseudos.mjs renommer tools/pseudos-a-renommer.txt
+
+  # Sprint: who played the most Sprint games, and the 25+ scores with their timings
+  # (Firebase/tools/sprint-games.mjs). Read-only, started by hand in Codemagic. ~2 min.
+  sprint-parties:
+    name: Sprint - qui joue le plus (lecture)
+    <<: *mac
+    max_build_duration: 10
+    environment:
+      xcode: latest
+      groups:
+        - firebase
+      node: 22
+    scripts:
+      - *pseudos_key
+      - name: Classement des parties de Sprint
+        script: |
+          set -euo pipefail
+          trap 'rm -rf "$HOME/cnsnn-tmp"' EXIT
+          cd Firebase && GOOGLE_APPLICATION_CREDENTIALS="$HOME/cnsnn-tmp/sa.json" node tools/sprint-games.mjs 30
