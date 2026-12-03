@@ -444,13 +444,16 @@ fun DuelTournamentCards(state: AppViewModel, duel: () -> Unit, tournament: () ->
     val pulse = if (toPlay && !isTesting() && !reduceMotion) {
         rememberInfiniteTransition(label = "toPlay").animateFloat(0f, 1f, infiniteRepeatable(tween(900), RepeatMode.Reverse), label = "pulse").value
     } else 0f
+    // A holiday: Duel warm, Tournoi cool (notes/grille-6x6/fetes/noel-saint-valentin-images.png).
+    val holiday = Holiday.of(com.poupoutch.cnsnn.core.DailySchedule.key())
     @Composable fun card(picto: Picto, tint: Color, title: String, line: String, tag: String, modifier: Modifier, play: Boolean, crownMe: Boolean,
                          foot: String?, open: () -> Unit) {
+        val wash = holiday?.let { if (tag == "duelCard") it.warm else it.cool }
         val shape = RoundedCornerShape(26.dp)
         val glow = if (play) Modifier.goldHalo(pulse, 26.dp) else Modifier
         Surface({ haptics.selection(); open() }, modifier.then(glow).testTag(tag), shape = shape, color = Color.Transparent,
             border = if (play) BorderStroke(2.dp, Palette.accent) else Duel.border) {
-            Column(Modifier.fillMaxSize().background(Duel.surface)
+            Column(Modifier.fillMaxSize().then(if (wash != null) Modifier.background(wash.copy(alpha = 0.55f)) else Modifier).background(Duel.surface)
                 .then(if (play) Modifier.background(Palette.accent.copy(alpha = 0.12f * pulse)) else Modifier)
                 .padding(horizontal = 16.dp, vertical = 14.dp)
                 .semantics(mergeDescendants = true) { contentDescription = title + (if (play) ". À jouer" else "") + ". $line" +

@@ -140,6 +140,9 @@ struct DuelTournamentCards: View {
     @State private var pulse = false
     /// The card's last line ("week|1|line"), shown at launch until the tournament is read (TournamentStore.ready).
     @AppStorage("tournament.cardLine") private var savedLine = ""
+    @AppStorage(Holiday.previewKey) private var preview = ""
+    /// A holiday: Duel warm, Tournoi cool (notes/grille-6x6/fetes/noel-saint-valentin-images.png).
+    private var holiday: Holiday? { _ = preview; return Holiday.of(DailySchedule.key()) }
     var duel: () -> Void
     var tournament: () -> Void
 
@@ -150,9 +153,9 @@ struct DuelTournamentCards: View {
         let crown = state.champions?.tournamentCrown(nowMs: state.tournament.nowMs)
         let mine = crown != nil && crown?.uid == (state.uid ?? state.tournament.demoUID)
         layout {
-            card(picto: .duel, tint: Palette.duelText, title: "Duel", line: "En direct, au hasard ou avec un ami", id: "duelCard", action: duel)
+            card(picto: .duel, tint: Palette.duelText, title: "Duel", line: "En direct, au hasard ou avec un ami", id: "duelCard", wash: holiday?.warm, action: duel)
             card(picto: .tournament, tint: Palette.foreground, title: "Tournoi", line: status.line, id: "tournamentCard", toPlay: status.toPlay,
-                 crowned: mine, footer: crown.map(\.name), footerMine: mine, action: tournament)
+                 crowned: mine, footer: crown.map(\.name), footerMine: mine, wash: holiday?.cool, action: tournament)
         }.fixedSize(horizontal: false, vertical: true)
         .onChange(of: state.tournament.ready ? "\(live.toPlay)\(live.line)" : "") { _, key in
             if !key.isEmpty { savedLine = "\(TournamentRules.currentWeek(nowMs: state.tournament.nowMs))|\(live.toPlay ? 1 : 0)|\(live.line)" }
@@ -217,7 +220,7 @@ struct DuelTournamentCards: View {
     }
 
     private func card(picto: Picto, tint: Color, title: String, line: String, id: String, toPlay: Bool = false, crowned: Bool = false,
-                      footer: String? = nil, footerMine: Bool = false, action: @escaping () -> Void) -> some View {
+                      footer: String? = nil, footerMine: Bool = false, wash: Color? = nil, action: @escaping () -> Void) -> some View {
         let shape = RoundedRectangle(cornerRadius: 26, style: .continuous)
         return Button { Haptics.selection(); action() } label: {
             VStack(alignment: .leading, spacing: 6) {
@@ -258,6 +261,7 @@ struct DuelTournamentCards: View {
             .padding(.horizontal, 16).padding(.vertical, 14)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             .modifier(DuelSurface())
+            .background { if let wash { shape.fill(wash.opacity(0.55)) } }
             .overlay {
                 // My match is waiting: the card breathes in gold (a gold wash and halo that rise and fall),
                 // a steady gold edge when the motion is reduced.

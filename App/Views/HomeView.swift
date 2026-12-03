@@ -23,6 +23,9 @@ struct HomeView: View {
     /// The day on screen, moved on at midnight and whenever the app comes back (a notification tap
     /// the next morning), so yesterday's found word never stays up.
     @State private var todayKey = DailySchedule.key()
+    @AppStorage(Holiday.previewKey) private var preview = ""
+    /// A holiday (Noël, Nouvel An, Épiphanie): its pictures on the cards, as in notes/grille-6x6/fetes.
+    private var holiday: Holiday? { _ = preview; return Holiday.of(todayKey) }
     private var todayAttempt: Attempt? { state.progress.attempts.first { $0.dailyKey == todayKey } }
     /// Only reveal the consonants once the daily card is locked, so the clock is already running.
     private var startedDailyCard: Card? {
@@ -45,6 +48,7 @@ struct HomeView: View {
                 Label(syncLabel, systemImage: state.uid == nil ? "iphone" : "checkmark.icloud")
                     .font(.footnote).foregroundStyle(Palette.tertiary).padding(.top, 4)
             }.padding(.horizontal, 20).padding(.top, 8)
+            .background(alignment: .top) { if let holiday { holidayTop(holiday) } }
         }.tabBarInset().scrollIndicators(.hidden)
         .onReceive(NotificationCenter.default.publisher(for: UserDefaults.didChangeNotification).receive(on: RunLoop.main)) { _ in
             let runs = ModeRunStore.inProgress()
@@ -190,7 +194,33 @@ struct HomeView: View {
                     .allowsHitTesting(false)
             }
         }
+        .overlay(alignment: .bottomTrailing) {
+            if let holiday { HolidayPicture(holiday: holiday, spot: .scene, width: 140).padding(.trailing, 4).padding(.bottom, 2) }
+        }
+        .overlay(alignment: .top) {
+            if let holiday { HolidayPicture(holiday: holiday, spot: .edge, width: nil).padding(.horizontal, 16).offset(y: -9) }
+        }
+        .overlay(alignment: .topTrailing) {
+            if let holiday { HolidayPicture(holiday: holiday, spot: .corner2, width: 62).offset(x: 14, y: -24) }
+        }
+        .overlay(alignment: .topLeading) {
+            if let holiday { HolidayPicture(holiday: holiday, spot: .corner, width: 74).rotationEffect(.degrees(-16)).offset(x: -18, y: -30) }
+        }
         .tutorialTarget(.daily).padding(.top, 2)
+    }
+
+    /// A holiday's top of page: a branch at the top left, a bauble hanging at the top right, a few flakes.
+    private func holidayTop(_ holiday: Holiday) -> some View {
+        ZStack(alignment: .top) {
+            HStack(alignment: .top) {
+                HolidayPicture(holiday: holiday, spot: .branch, width: 150).offset(x: -18, y: -40)
+                Spacer()
+                HolidayPicture(holiday: holiday, spot: .hanging, width: 40).offset(x: -4, y: -46)
+            }
+            HolidayPicture(holiday: holiday, spot: .particle, width: 26).opacity(0.7).offset(x: 10, y: -24)
+            HolidayPicture(holiday: holiday, spot: .particle, width: 18).opacity(0.55).offset(x: 70, y: 6)
+            HolidayPicture(holiday: holiday, spot: .particle, width: 22).opacity(0.5).offset(x: -40, y: 10)
+        }
     }
 
     /// Last week's number 1 of the Mot du jour, at the top of the card on one centred line, the same size
@@ -367,7 +397,8 @@ struct HomeView: View {
                 ForEach(PlayMode.allCases) { mode in
                     ModeTile(picto: mode.picto, tint: mode.tint, title: mode.title, tagline: mode.tagline,
                              detail: recordLine(mode), inProgress: savedRuns.contains(mode),
-                             crowned: mode == .sprint && state.uid != nil && state.sprintLeader?.uid == state.uid) {
+                             crowned: mode == .sprint && state.uid != nil && state.sprintLeader?.uid == state.uid,
+                             wash: mode == .sprint ? holiday?.cool : nil, gift: mode == .sprint ? holiday : nil) {
                         play(GameRoute(mode: .classic, play: mode))
                     }
                 }
@@ -447,6 +478,9 @@ struct ModeTile: View {
     var inProgress: Bool
     /// The player holds the Sprint record: a gold crown on the card.
     var crowned = false
+    /// A holiday: the card's wash, and its gift in the bottom right corner (Sprint at Noël).
+    var wash: Color? = nil
+    var gift: Holiday? = nil
     var action: () -> Void
     var body: some View {
         Button { Haptics.selection(); action() } label: {
@@ -474,6 +508,8 @@ struct ModeTile: View {
             }
             .frame(maxWidth: .infinity, minHeight: 112, alignment: .topLeading)
             .glassPanel(radius: 26, padding: 16)
+            .background { if let wash { RoundedRectangle(cornerRadius: 26, style: .continuous).fill(wash.opacity(0.5)) } }
+            .overlay(alignment: .bottomTrailing) { if let gift { HolidayPicture(holiday: gift, spot: .gift, width: 54).offset(x: 10, y: 12) } }
             .contentShape(RoundedRectangle(cornerRadius: 26, style: .continuous))
         }
         .buttonStyle(PressStyle())

@@ -277,7 +277,9 @@ private fun MainShell(state: AppViewModel, play: (GameMode, Category?, Difficult
     Box(Modifier.fillMaxSize()) {
         CompositionLocalProvider(LocalTutorialTargets provides targets) {
             Scaffold(containerColor = androidx.compose.ui.graphics.Color.Transparent, bottomBar = {
-                NavigationBar(containerColor = Palette.surface.copy(alpha = 0.94f), tonalElevation = 0.dp) {
+                // A holiday: its edge (snow) along the top of the bar.
+                NavigationBar(Modifier.holidayPicture(Holiday.of(com.poupoutch.cnsnn.core.DailySchedule.key()), Holiday.Spot.EDGE, null,
+                    Alignment.TopCenter, y = (-8).dp, inset = 18.dp), containerColor = Palette.surface.copy(alpha = 0.94f), tonalElevation = 0.dp) {
                     Tab.entries.forEach { item ->
                         val selected = tab == item
                         NavigationBarItem(selected, onClick = { if (!selected) haptics.selection(); tab = item },
@@ -286,10 +288,9 @@ private fun MainShell(state: AppViewModel, play: (GameMode, Category?, Difficult
                             icon = {
                                 Box {
                                     PictoIcon(item.picto, LocalContentColor.current, 24.dp, gold = if (selected) Palette.onAccent else Palette.accent)
-                                    // Noël: a small gift on the Défi tab.
-                                    if (item == Tab.DEFI && Holiday.isNoel(com.poupoutch.cnsnn.core.DailySchedule.key()))
-                                        androidx.compose.foundation.Image(androidx.compose.ui.res.painterResource(com.poupoutch.cnsnn.R.drawable.noel_cadeau), null,
-                                            Modifier.size(16.dp).align(Alignment.TopEnd).offset(x = 10.dp, y = (-6).dp))
+                                    // A holiday: its small picture on the Défi tab (drawn only, nothing to measure).
+                                    if (item == Tab.DEFI) Box(Modifier.matchParentSize().holidayPicture(Holiday.of(com.poupoutch.cnsnn.core.DailySchedule.key()),
+                                        Holiday.Spot.TAB, 16.dp, Alignment.TopEnd, x = 10.dp, y = (-6).dp))
                                 }
                             },
                             label = { Text(item.label, fontWeight = FontWeight.SemiBold) },

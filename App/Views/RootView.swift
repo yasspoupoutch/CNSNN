@@ -231,6 +231,8 @@ struct MainShell: View {
 /// Floating liquid-glass tab bar from the prototype.
 struct TabPill: View {
     @Binding var selection: AppTab
+    @AppStorage(Holiday.previewKey) private var preview = ""
+    private var holiday: Holiday? { _ = preview; return Holiday.of(DailySchedule.key()) }
     var body: some View {
         HStack(spacing: 2) {
             ForEach(AppTab.allCases) { item in
@@ -254,15 +256,21 @@ struct TabPill: View {
                 .accessibilityShowsLargeContentViewer()
                 .transformAnchorPreference(key: TutorialAnchors.self, value: .bounds) { if item == .defi { $0[.defiTab] = $1 } }
                 .overlay(alignment: .topTrailing) {
-                    // Noël: a small gift on the Défi tab.
-                    if item == .defi && Holiday.isNoel(DailySchedule.key()) {
-                        Image("noel_cadeau").resizable().scaledToFit().frame(width: 20).offset(x: -10, y: 2).allowsHitTesting(false).accessibilityHidden(true)
+                    // A holiday: its small picture on the Défi tab.
+                    if item == .defi, let holiday {
+                        HolidayPicture(holiday: holiday, spot: .tab, width: 20).offset(x: -10, y: 2)
                     }
                 }
             }
         }
         .padding(6)
         .modifier(TabBarGlass())
+        .overlay(alignment: .top) {
+            // A holiday: its edge (snow) along the top of the bar.
+            if let holiday {
+                HolidayPicture(holiday: holiday, spot: .edge, width: nil).padding(.horizontal, 18).offset(y: -8)
+            }
+        }
     }
 }
 

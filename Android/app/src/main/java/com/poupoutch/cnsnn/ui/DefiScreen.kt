@@ -94,6 +94,9 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.poupoutch.cnsnn.R
@@ -118,10 +121,65 @@ import kotlin.math.hypot
 import kotlin.math.roundToInt
 import kotlin.math.sin
 
-/** Noël (1.7): the decor of notes/grille-6x6/fetes/decors, the 24 and 25 December (an admin can preview it). */
-object Holiday {
-    var preview by mutableStateOf(false)
-    fun isNoel(day: String): Boolean = day.endsWith("-12-24") || day.endsWith("-12-25") || preview
+/**
+ * The holidays of 1.7 (notes/grille-6x6/fetes/13-themes.png and noel-saint-valentin-images.png): pictures cut out of
+ * one decor board per holiday, laid on the real cards of the home page and of the Défi tab. A holiday shows only
+ * when its pictures ship in the app. An admin previews them any day with a long press on the Défi page title.
+ */
+enum class Holiday(val key: String, val warm: Color, val cool: Color, private val pictures: Map<Spot, Int>) {
+    NOEL("noel", Color(0xFF9E1A29), Color(0xFF0F6B4D), mapOf(
+        Spot.EDGE to R.drawable.noel_bord, Spot.CORNER to R.drawable.noel_coin, Spot.CORNER2 to R.drawable.noel_coin2,
+        Spot.SCENE to R.drawable.noel_scene, Spot.BRANCH to R.drawable.noel_branche, Spot.HANGING to R.drawable.noel_suspendu,
+        Spot.PARTICLE to R.drawable.noel_particule, Spot.TAB to R.drawable.noel_onglet, Spot.GIFT to R.drawable.noel_cadeau)),
+    NOUVEL_AN("nouvelan", Color(0xFF9E751F), Color(0xFF33389E), emptyMap()),
+    EPIPHANIE("epiphanie", Color(0xFFA8701A), Color(0xFF6B338F), emptyMap());
+
+    /** Edge: along a card's top (snow). Corner, corner 2: over the main card's top corners (hat, holly). Scene: its
+     *  bottom right (village). Branch, hanging, particle: the top of the home page. Tab: the Défi tab. Gift: Sprint. */
+    enum class Spot { EDGE, CORNER, CORNER2, SCENE, BRANCH, HANGING, PARTICLE, TAB, GIFT }
+    fun picture(spot: Spot): Int? = pictures[spot]
+    val ready: Boolean get() = pictures.isNotEmpty()
+
+    companion object {
+        var preview by mutableStateOf<Holiday?>(null)
+        /** Today's holiday (or the admin's preview), when its pictures ship in the app. */
+        fun of(day: String): Holiday? = (preview ?: dated(day))?.takeIf { it.ready }
+        fun dated(day: String): Holiday? = when (day.takeLast(5)) {
+            "12-24", "12-25" -> NOEL
+            "12-31", "01-01" -> NOUVEL_AN
+            "01-06" -> EPIPHANIE
+            else -> null
+        }
+        /** The admin's preview: off, then each holiday with its pictures, then off again. */
+        fun nextPreview() {
+            val ready = entries.filter { it.ready }
+            val at = ready.indexOf(preview)
+            preview = if (at + 1 < ready.size) ready[at + 1] else null
+        }
+    }
+}
+
+/**
+ * A holiday's picture drawn over this element, outside its bounds if need be. Only drawn: it never changes the
+ * layout (safe in rows of intrinsic height, see ChampionFooter) nor catches a tap. [width] null: the element's
+ * width less [inset] on each side.
+ */
+@Composable
+fun Modifier.holidayPicture(holiday: Holiday?, spot: Holiday.Spot, width: Dp?, align: Alignment, x: Dp = 0.dp, y: Dp = 0.dp,
+                            rotation: Float = 0f, inset: Dp = 0.dp, alpha: Float = 1f): Modifier {
+    val id = holiday?.picture(spot) ?: return this
+    val painter = painterResource(id)
+    return this.drawWithContent {
+        drawContent()
+        val source = painter.intrinsicSize
+        if (source.width <= 0f || source.height <= 0f) return@drawWithContent
+        val w = width?.toPx() ?: (size.width - 2 * inset.toPx()).coerceAtLeast(1f)
+        val h = w * source.height / source.width
+        val at = align.align(IntSize(w.roundToInt(), h.roundToInt()), IntSize(size.width.roundToInt(), size.height.roundToInt()), layoutDirection)
+        translate(at.x + x.toPx(), at.y + y.toPx()) {
+            rotate(rotation, pivot = Offset(w / 2, h / 2)) { with(painter) { draw(Size(w, h), alpha) } }
+        }
+    }
 }
 
 /** "12e / 55 joueurs". */
@@ -144,7 +202,7 @@ fun DefiScreen(state: AppViewModel, playDaily: () -> Unit, play: (DefiKind) -> U
     LaunchedEffect(Unit) { while (true) { delay(30_000); now = System.currentTimeMillis(); today = DailySchedule.key() } }
     var colors by rememberSaveable { mutableStateOf(false) }
     val steps = DefiProgress.steps(state.progress, today)
-    val noel = Holiday.isNoel(today)
+    val holiday = Holiday.of(today)
     LaunchedEffect(today, state.uid) {
         state.refreshHomeDayRank()
         state.refreshDefiPlace(DefiKind.GRID, today)
@@ -152,7 +210,7 @@ fun DefiScreen(state: AppViewModel, playDaily: () -> Unit, play: (DefiKind) -> U
     }
     val haptics = rememberHaptics()
     Box(Modifier.fillMaxSize()) {
-        if (noel) SnowFall(Modifier.fillMaxWidth().height(420.dp))
+        if (holiday == Holiday.NOEL) SnowFall(Modifier.fillMaxWidth().height(420.dp))
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).statusBarsPadding().padding(horizontal = 20.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)) {
             // Header: the date, the title, the streak.
@@ -160,7 +218,7 @@ fun DefiScreen(state: AppViewModel, playDaily: () -> Unit, play: (DefiKind) -> U
                 Column(Modifier.weight(1f)) {
                     Text(Format.day(today), color = Palette.secondary, fontSize = 15.sp)
                     Text("Défi du jour", style = MaterialTheme.typography.headlineLarge,
-                        modifier = Modifier.combinedClickable(onClick = {}, onLongClick = { if (state.isAdmin) { Holiday.preview = !Holiday.preview; haptics.selection() } }))
+                        modifier = Modifier.combinedClickable(onClick = {}, onLongClick = { if (state.isAdmin) { Holiday.nextPreview(); haptics.selection() } }))
                 }
                 val streak = DefiProgress.streak(state.progress, today)
                 if (streak > 0) Row(Modifier.background(Palette.fill1, RoundedCornerShape(50)).border(1.dp, Palette.border, RoundedCornerShape(50))
@@ -185,7 +243,7 @@ fun DefiScreen(state: AppViewModel, playDaily: () -> Unit, play: (DefiKind) -> U
             order.forEach { step ->
                 val open = { when (step) { 0 -> playDaily(); 1 -> play(DefiKind.GRID); else -> play(DefiKind.PHRASE) } }
                 if (steps[step]) DoneRow(state, step, today, if (step == 0) null else open)
-                else OpenCard(step, today, noel, noel && step == firstOpen) { haptics.selection(); open() }
+                else OpenCard(step, today, holiday, step == firstOpen) { haptics.selection(); open() }
             }
             RewardLine(state, steps.all { it }) { colors = true }
             Spacer(Modifier.height(16.dp))
@@ -245,7 +303,7 @@ private fun DoneRow(state: AppViewModel, step: Int, today: String, open: (() -> 
 }
 
 @Composable
-private fun OpenCard(step: Int, today: String, noel: Boolean, hat: Boolean, open: () -> Unit) {
+private fun OpenCard(step: Int, today: String, holiday: Holiday?, first: Boolean, open: () -> Unit) {
     Box(Modifier.fillMaxWidth()) {
         SectionCard(Modifier.clickable(onClick = open).testTag("defi.open.$step"), radius = 30.dp) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -275,8 +333,9 @@ private fun OpenCard(step: Int, today: String, noel: Boolean, hat: Boolean, open
                 }
             }
         }
-        if (noel) Image(painterResource(R.drawable.noel_neige), null, Modifier.fillMaxWidth().padding(horizontal = 10.dp).offset(y = (-6).dp))
-        if (hat) Image(painterResource(R.drawable.noel_bonnet), null, Modifier.width(62.dp).offset(x = (-16).dp, y = (-26).dp).rotate(-18f))
+        if (holiday != null) Box(Modifier.matchParentSize()
+            .holidayPicture(holiday, Holiday.Spot.EDGE, null, Alignment.TopCenter, y = (-6).dp, inset = 10.dp)
+            .holidayPicture(if (first) holiday else null, Holiday.Spot.CORNER, 62.dp, Alignment.TopStart, x = (-16).dp, y = (-26).dp, rotation = -18f))
     }
 }
 

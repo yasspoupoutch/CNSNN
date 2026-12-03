@@ -1,12 +1,77 @@
 import SwiftUI
 import CNSNNCore
 
-/// Noël (1.7): the decor of notes/grille-6x6/fetes/decors on the Défi page, the 24 and 25 December.
-/// An admin can preview it any day (long press on the page title).
-enum Holiday {
-    static let previewKey = "cnsnn.previewNoel"
-    static func isNoel(_ day: String) -> Bool {
-        day.hasSuffix("-12-24") || day.hasSuffix("-12-25") || UserDefaults.standard.bool(forKey: previewKey)
+/// The holidays of 1.7 (notes/grille-6x6/fetes/13-themes.png and noel-saint-valentin-images.png): pictures cut
+/// out of one decor board per holiday, laid on the real cards of the home page and of the Défi tab. A holiday
+/// shows only when its pictures ship in the app ("<holiday>_<spot>" in the assets). An admin previews them any
+/// day with a long press on the Défi page title.
+enum Holiday: String, CaseIterable {
+    case noel, nouvelAn = "nouvelan", epiphanie
+    static let previewKey = "cnsnn.previewHoliday"
+    enum Spot: String {
+        /// Along the top edge of a card (snow).
+        case edge = "bord"
+        /// Over the top left corner of the main card (Santa hat).
+        case corner = "coin"
+        /// Over its top right corner (holly).
+        case corner2 = "coin2"
+        /// In its bottom right corner (village).
+        case scene = "scene"
+        /// The top left of the page (fir branch), the top right (bauble), a few loose ones (snowflakes).
+        case branch = "branche", hanging = "suspendu", particle = "particule"
+        /// On the Défi tab, and on the Sprint card.
+        case tab = "onglet", gift = "cadeau"
+    }
+    /// Today's holiday (or the admin's preview), when its pictures ship in the app.
+    static func of(_ day: String) -> Holiday? {
+        let preview = UserDefaults.standard.string(forKey: previewKey).flatMap(Holiday.init(rawValue:))
+        guard let holiday = preview ?? dated(day), holiday.has(.edge) else { return nil }
+        return holiday
+    }
+    static func dated(_ day: String) -> Holiday? {
+        switch String(day.suffix(5)) {
+        case "12-24", "12-25": return .noel
+        case "12-31", "01-01": return .nouvelAn
+        case "01-06": return .epiphanie
+        default: return nil
+        }
+    }
+    /// The admin's preview: off, then each holiday with its pictures, then off again.
+    static func nextPreview(after current: String) -> String {
+        let ready = allCases.filter { $0.has(.edge) }.map(\.rawValue)
+        guard let index = ready.firstIndex(of: current) else { return ready.first ?? "" }
+        return index + 1 < ready.count ? ready[index + 1] : ""
+    }
+    func image(_ spot: Spot) -> String { rawValue + "_" + spot.rawValue }
+    func has(_ spot: Spot) -> Bool { UIImage(named: image(spot)) != nil }
+    /// The washes of the home page's cards: Duel warm, Tournoi and Sprint cool (Noël: red and fir green).
+    var warm: Color {
+        switch self {
+        case .noel: Color(red: 0.62, green: 0.10, blue: 0.16)
+        case .nouvelAn: Color(red: 0.62, green: 0.46, blue: 0.12)
+        case .epiphanie: Color(red: 0.66, green: 0.44, blue: 0.10)
+        }
+    }
+    var cool: Color {
+        switch self {
+        case .noel: Color(red: 0.06, green: 0.42, blue: 0.30)
+        case .nouvelAn: Color(red: 0.20, green: 0.22, blue: 0.62)
+        case .epiphanie: Color(red: 0.42, green: 0.20, blue: 0.56)
+        }
+    }
+}
+
+/// A picture of the holiday's board laid over a view, never touching its layout or its taps.
+struct HolidayPicture: View {
+    var holiday: Holiday
+    var spot: Holiday.Spot
+    /// nil: the width it is given (a card's edge).
+    var width: CGFloat?
+    var body: some View {
+        if holiday.has(spot) {
+            Image(holiday.image(spot)).resizable().scaledToFit().frame(width: width)
+                .allowsHitTesting(false).accessibilityHidden(true)
+        }
     }
 }
 
@@ -17,9 +82,9 @@ struct DefiView: View {
     var play: (GameRoute) -> Void
     @State private var today = DailySchedule.key()
     @State private var colors = false
-    @AppStorage(Holiday.previewKey) private var previewNoel = false
+    @AppStorage(Holiday.previewKey) private var preview = ""
     private var steps: [Bool] { DefiProgress.steps(state.progress, day: today) }
-    private var noel: Bool { _ = previewNoel; return Holiday.isNoel(today) }
+    private var holiday: Holiday? { _ = preview; return Holiday.of(today) }
 
     var body: some View {
         ScrollView {
@@ -32,7 +97,7 @@ struct DefiView: View {
             }.padding(.horizontal, 20).padding(.top, 8)
         }
         .tabBarInset().scrollIndicators(.hidden)
-        .background(alignment: .top) { if noel { SnowFall().frame(height: 420).allowsHitTesting(false) } }
+        .background(alignment: .top) { if holiday == .noel { SnowFall().frame(height: 420).allowsHitTesting(false) } }
         .refreshable { await refreshPlaces(force: true) }
         .task(id: "\(today)-\(state.uid ?? "")-\(state.rankingsVersion)") { await refreshPlaces(force: false) }
         .onReceive(NotificationCenter.default.publisher(for: UIApplication.didBecomeActiveNotification)) { _ in today = DailySchedule.key() }
@@ -59,7 +124,7 @@ struct DefiView: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(Format.day(today)).scaledFont(15).foregroundStyle(Palette.secondary)
                 Text("Défi du jour").scaledFont(34, .bold).tracking(-0.6).accessibilityAddTraits(.isHeader)
-                    .onLongPressGesture { if state.isAdmin { previewNoel.toggle(); Haptics.selection() } }
+                    .onLongPressGesture { if state.isAdmin { preview = Holiday.nextPreview(after: preview); Haptics.selection() } }
             }
             Spacer(minLength: 8)
             let streak = DefiProgress.streak(state.progress, today: today)
@@ -212,10 +277,10 @@ struct DefiView: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .glassCard(radius: 30, padding: 20)
             .overlay(alignment: .top) {
-                if noel { Image("noel_neige").resizable().scaledToFit().padding(.horizontal, 10).offset(y: -6).allowsHitTesting(false).accessibilityHidden(true) }
+                if let holiday { HolidayPicture(holiday: holiday, spot: .edge, width: nil).padding(.horizontal, 10).offset(y: -6) }
             }
             .overlay(alignment: .topLeading) {
-                if noel && first { Image("noel_bonnet").resizable().scaledToFit().frame(width: 62).rotationEffect(.degrees(-18)).offset(x: -16, y: -26).allowsHitTesting(false).accessibilityHidden(true) }
+                if let holiday, first { HolidayPicture(holiday: holiday, spot: .corner, width: 62).rotationEffect(.degrees(-18)).offset(x: -16, y: -26) }
             }
         }
         .buttonStyle(PressStyle(scale: 0.98))
@@ -288,9 +353,11 @@ struct SnowFall: View {
         return (x: Double(i) / 36 + r * 0.03, speed: 18 + s * 26, size: 2 + r * 3, phase: s)
     }
     var body: some View {
-        TimelineView(.animation(paused: reduceMotion)) { context in
+        // Still in interface tests, which wait for the app to be idle.
+        let still = reduceMotion || ProcessInfo.processInfo.arguments.contains("--uitesting")
+        TimelineView(.animation(paused: still)) { context in
             Canvas { canvas, size in
-                let t = reduceMotion ? 0 : context.date.timeIntervalSinceReferenceDate
+                let t = still ? 0 : context.date.timeIntervalSinceReferenceDate
                 for flake in Self.flakes {
                     let y = (flake.phase * size.height + t * flake.speed).truncatingRemainder(dividingBy: size.height)
                     let x = flake.x * size.width + sin(t * 0.8 + flake.phase * 6) * 8

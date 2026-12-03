@@ -68,6 +68,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -136,7 +137,13 @@ fun HomeScreen(state: AppViewModel, play: (GameMode, Category?, Difficulty?) -> 
         }
         lifecycle.addObserver(observer); onDispose { lifecycle.removeObserver(observer) }
     }
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).statusBarsPadding().padding(horizontal = 20.dp),
+    // A holiday (Noël, Nouvel An, Épiphanie): its pictures on the cards, as in notes/grille-6x6/fetes. Drawn only.
+    val holiday = Holiday.of(today)
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).statusBarsPadding().padding(horizontal = 20.dp)
+        .holidayPicture(holiday, Holiday.Spot.BRANCH, 150.dp, Alignment.TopStart, x = (-38).dp, y = (-34).dp)
+        .holidayPicture(holiday, Holiday.Spot.HANGING, 40.dp, Alignment.TopEnd, x = (-4).dp, y = (-40).dp)
+        .holidayPicture(holiday, Holiday.Spot.PARTICLE, 24.dp, Alignment.TopCenter, x = 10.dp, y = (-18).dp, alpha = 0.7f)
+        .holidayPicture(holiday, Holiday.Spot.PARTICLE, 18.dp, Alignment.TopCenter, x = 70.dp, y = 10.dp, alpha = 0.55f),
         verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Header(state)
         // The free Firestore quota is used up for today: one calm line instead of errors everywhere.
@@ -188,7 +195,8 @@ private fun Modes(state: AppViewModel, openClassic: () -> Unit, playMode: (PlayM
         PlayMode.entries.map { mode ->
             // The player holds the Sprint record: a gold crown on the card.
             val crowned = mode == PlayMode.SPRINT && state.uid != null && state.sprintLeader?.uid == state.uid
-            Tile(mode.picto, mode.tint, mode.title, mode.tagline, recordLine(state, mode), mode in runs, crowned) { playMode(mode) }
+            Tile(mode.picto, mode.tint, mode.title, mode.tagline, recordLine(state, mode), mode in runs, crowned,
+                holiday = if (mode == PlayMode.SPRINT) Holiday.of(com.poupoutch.cnsnn.core.DailySchedule.key()) else null) { playMode(mode) }
         }
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Kicker("Jouer aussi", Palette.tertiary, Modifier.padding(start = 4.dp, top = 4.dp))
@@ -199,14 +207,14 @@ private fun Modes(state: AppViewModel, openClassic: () -> Unit, playMode: (PlayM
         val columns = if (LocalDensity.current.fontScale > 1.5f) 1 else 2
         tiles.chunked(columns).forEach { row ->
             Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                row.forEach { t -> ModeTile(t.picto, t.tint, t.title, t.tagline, t.detail, t.inProgress, Modifier.weight(1f).fillMaxHeight(), t.crowned, t.open) }
+                row.forEach { t -> ModeTile(t.picto, t.tint, t.title, t.tagline, t.detail, t.inProgress, Modifier.weight(1f).fillMaxHeight(), t.crowned, t.open, t.holiday) }
             }
         }
     }
 }
 
 private class Tile(val picto: Picto, val tint: Color, val title: String, val tagline: String, val detail: String, val inProgress: Boolean,
-                   val crowned: Boolean = false, val open: () -> Unit)
+                   val crowned: Boolean = false, val holiday: Holiday? = null, val open: () -> Unit)
 
 private fun recordLine(state: AppViewModel, mode: PlayMode): String {
     val records = state.progress.records(mode)
@@ -238,9 +246,12 @@ val PlayMode.tagline: String get() = when (this) {
 
 @Composable
 private fun ModeTile(picto: Picto, tint: Color, title: String, tagline: String, detail: String, inProgress: Boolean, modifier: Modifier,
-                     crowned: Boolean, open: () -> Unit) {
+                     crowned: Boolean, open: () -> Unit, holiday: Holiday? = null) {
     val haptics = rememberHaptics()
-    Surface({ haptics.selection(); open() }, modifier.heightIn(min = 112.dp), shape = RoundedCornerShape(22.dp), color = Palette.surface.copy(alpha = 0.82f),
+    // A holiday (Sprint at Noël): the card's cool wash and its gift in the bottom right corner, drawn only.
+    Surface({ haptics.selection(); open() }, modifier.heightIn(min = 112.dp)
+        .holidayPicture(holiday, Holiday.Spot.GIFT, 52.dp, Alignment.BottomEnd, x = 10.dp, y = 12.dp),
+        shape = RoundedCornerShape(22.dp), color = holiday?.let { lerp(Palette.surface, it.cool, 0.45f).copy(alpha = 0.86f) } ?: Palette.surface.copy(alpha = 0.82f),
         border = androidx.compose.foundation.BorderStroke(1.dp, Brush.verticalGradient(listOf(Palette.border, Palette.line)))) {
         Column(Modifier.padding(horizontal = 14.dp, vertical = 12.dp).semantics(mergeDescendants = true) {
             contentDescription = "$title. $tagline $detail" + (if (crowned) ". Vous détenez le record" else "") + if (inProgress) ". Partie en cours" else ""
@@ -308,7 +319,13 @@ private fun DailyCard(state: AppViewModel, today: String, play: () -> Unit, catc
     val crowned = crown != null && crown.first == state.uid
     // Last week's number 1: a gold edge on their own card.
     val edge = if (crowned) Modifier.border(1.5.dp, Brush.verticalGradient(listOf(Palette.accentTop, Palette.accent.copy(alpha = 0.25f))), RoundedCornerShape(28.dp)) else Modifier
-    SectionCard(Modifier.tutorialTarget(TutorialTarget.DAILY).then(edge), radius = 28.dp, padding = 18.dp) {
+    val holiday = Holiday.of(today)
+    SectionCard(Modifier.tutorialTarget(TutorialTarget.DAILY)
+        .holidayPicture(holiday, Holiday.Spot.CORNER, 72.dp, Alignment.TopStart, x = (-18).dp, y = (-30).dp, rotation = -16f)
+        .holidayPicture(holiday, Holiday.Spot.CORNER2, 60.dp, Alignment.TopEnd, x = 14.dp, y = (-24).dp)
+        .holidayPicture(holiday, Holiday.Spot.EDGE, null, Alignment.TopCenter, y = (-9).dp, inset = 16.dp)
+        .holidayPicture(holiday, Holiday.Spot.SCENE, 136.dp, Alignment.BottomEnd, x = (-4).dp, y = (-2).dp)
+        .then(edge), radius = 28.dp, padding = 18.dp) {
         if (crown != null) WeekCrown(crown.second, crowned)
         if (attempt != null) {
             val card = state.card(attempt.cardID)

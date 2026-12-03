@@ -62,6 +62,8 @@ class AppFlowTest {
             val lastMonday = java.time.LocalDate.now().with(java.time.temporal.TemporalAdjusters.previousOrSame(java.time.DayOfWeek.MONDAY)).minusWeeks(1).toString()
             vm.showChampions(com.poupoutch.cnsnn.data.Champions(lastMonday, me, "Œdipe_Éléonore_Çà", week, me, "Œdipe_Éléonore_Çàlà",
                 mapOf(me to 81, "someone-else" to 3)))
+            // And Noël's pictures on the home page, the tab bar and the Défi tab, for the rest of the run.
+            com.poupoutch.cnsnn.ui.Holiday.preview = com.poupoutch.cnsnn.ui.Holiday.NOEL
         }
         rule.waitUntil(10_000) { rule.onAllNodes(hasText("ŒDIPE", substring = true)).fetchSemanticsNodes().isNotEmpty() }
         rule.onNodeWithTag("tournamentCard").performScrollTo().assertIsDisplayed()

@@ -2,7 +2,8 @@ import XCTest
 final class CNSNNUITests: XCTestCase {
     @MainActor func testLocalOnboardingAndNavigation() {
         let app = XCUIApplication()
-        app.launchArguments = ["--uitesting", "--pseudo", "Camille"]
+        // With Noël's pictures (1.7) on the home page, the tab bar and the Défi tab: everything still works.
+        app.launchArguments = ["--uitesting", "--pseudo", "Camille", "-cnsnn.previewHoliday", "noel"]
         app.launch()
         let start = app.buttons["C’est parti"]
         XCTAssertTrue(start.waitForExistence(timeout: 5))
