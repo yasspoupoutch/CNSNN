@@ -5,9 +5,9 @@
 //   node tools/daily.mjs encrypt words.tsv [name]   encrypts a list into daily/<name>.enc.json (local, default words)
 //   node tools/daily.mjs seed [--dry]               decrypts the lists and publishes the next 364 days (CI)
 //   node tools/daily.mjs overlap words.txt [key.pem] fails if a card or duo of the app is a secret word (CI)
-//   node tools/daily.mjs encrypt-changes changes.json  encrypts day replacements into daily/changes.enc.json (local)
+//   node tools/daily.mjs encrypt-changes changes.json [name]  encrypts day replacements into daily/<name>.enc.json (local)
 //   node tools/daily.mjs preview key.pem            prints today and the next 14 days, encrypted for key.pem (CI)
-//   node tools/daily.mjs replace                    publishes the replacements of daily/changes.enc.json (CI)
+//   node tools/daily.mjs replace                    publishes the replacements of every daily/changes*.enc.json (CI)
 //   node tools/daily.mjs list key.pem               prints every word of every list, encrypted for key.pem (CI)
 //
 // words.tsv: one word per line, tab separated: F|M|D, category, word, hint. Every daily/words*.enc.json
@@ -180,10 +180,15 @@ async function serviceAccount() {
   return JSON.parse(await readFile(path, 'utf8'));
 }
 
+// Every daily/changes*.enc.json counts: a new replacement goes in a file of its own, without needing
+// the earlier ones in clear (only CI can decrypt them).
+export function mergeChanges(list) {
+  return { days: list.flatMap((c) => c.days ?? []), drop: list.flatMap((c) => c.drop ?? []) };
+}
 async function readChanges(privateKey) {
-  const file = new URL('changes.enc.json', listDir);
-  const box = await readFile(file, 'utf8').catch(() => null);
-  return parseChanges(box ? decrypt(JSON.parse(box), privateKey) : {});
+  const files = (await readdir(listDir)).filter((name) => /^changes.*\.enc\.json$/.test(name)).sort();
+  const list = await Promise.all(files.map(async (name) => decrypt(JSON.parse(await readFile(new URL(name, listDir), 'utf8')), privateKey)));
+  return parseChanges(mergeChanges(list));
 }
 async function firestore() {
   const { initializeApp, applicationDefault } = await import('firebase-admin/app');
@@ -371,8 +376,10 @@ if (command === 'public-key') {
 } else if (command === 'encrypt-changes') {
   const changes = JSON.parse(await readFile(arg, 'utf8'));
   parseChanges(changes);
-  await writeFile(new URL('changes.enc.json', listDir), JSON.stringify(encrypt(changes, await readFile(publicKeyFile, 'utf8')), null, 1) + '\n');
-  console.log(`${changes.days?.length ?? 0} remplacement(s) chiffré(s) dans daily/changes.enc.json`);
+  const name = `${process.argv[4] ?? 'changes'}.enc.json`;
+  if (!/^changes[\w-]*\.enc\.json$/.test(name)) throw new Error('Le nom doit commencer par changes');
+  await writeFile(new URL(name, listDir), JSON.stringify(encrypt(changes, await readFile(publicKeyFile, 'utf8')), null, 1) + '\n');
+  console.log(`${changes.days?.length ?? 0} remplacement(s) chiffré(s) dans daily/${name}`);
 } else if (command === 'preview') {
   await preview(arg);
 } else if (command === 'list') {
