@@ -248,7 +248,10 @@ private fun MainShell(state: AppViewModel, play: (GameMode, Category?, Difficult
     var defiTab by remember { mutableStateOf<androidx.compose.ui.geometry.Rect?>(null) }
     var defiIntro by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(Unit) {
-        if (!state.local.defiIntroSeen && AppViewModel.testPseudo == null && (state.local.tutorialSeen || state.progress.attempts.isNotEmpty())) { delay(800); if (tab != Tab.DEFI) defiIntro = true }
+        // Once per launch at most (not each time the home page comes back from a game), never in interface tests.
+        if (DefiIntroOverlayState.asked || isTesting()) return@LaunchedEffect
+        DefiIntroOverlayState.asked = true
+        if (!state.local.defiIntroSeen && (state.local.tutorialSeen || state.progress.attempts.isNotEmpty())) { delay(800); if (tab != Tab.DEFI) defiIntro = true }
     }
     LaunchedEffect(tab) { if (tab == Tab.DEFI) { state.local.defiIntroSeen = true; defiIntro = false } }
     // "Classement" on the home page.

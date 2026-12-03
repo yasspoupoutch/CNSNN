@@ -323,7 +323,7 @@ private fun RewardLine(state: AppViewModel, complete: Boolean, open: () -> Unit)
 private fun SnowFall(modifier: Modifier) {
     val reduce = rememberReduceMotion()
     var time by remember { mutableLongStateOf(0L) }
-    LaunchedEffect(reduce) { if (!reduce) while (true) androidx.compose.runtime.withFrameMillis { time = it } }
+    LaunchedEffect(reduce) { if (!reduce && !isTesting()) while (true) androidx.compose.runtime.withFrameMillis { time = it } }
     val flakes = remember { (0 until 36).map { i -> val r = ((i * 7919) % 1000) / 1000f; val s = ((i * 104729) % 1000) / 1000f; floatArrayOf(i / 36f + r * 0.03f, 18 + s * 26, 2 + r * 3, s) } }
     Canvas(modifier) {
         val t = time / 1000f
@@ -428,7 +428,7 @@ private fun HintButton(text: String, enabled: Boolean = true, tag: String = "", 
 fun GridGameScreen(state: AppViewModel, next: (DefiKind?) -> Unit, close: () -> Unit) {
     val day = remember { DailySchedule.key() }
     val grid = remember(day) { DefiSchedule.grid(day) }
-    var tutorial by remember { mutableStateOf(!state.local.gridTutorialSeen && state.defiResult(DefiKind.GRID, day) == null && AppViewModel.testPseudo == null) }
+    var tutorial by remember { mutableStateOf(!state.local.gridTutorialSeen && state.defiResult(DefiKind.GRID, day) == null && !isTesting()) }
     var run by remember { mutableStateOf(state.local.loadDefiRun(DefiKind.GRID, day)) }
     var hinted by remember { mutableStateOf<Int?>(null) }
     var answer by remember { mutableStateOf("") }
@@ -721,6 +721,8 @@ fun DefiIntroOverlay(tab: Rect?, open: () -> Unit) {
         }
     }
 }
+
+object DefiIntroOverlayState { var asked = false }
 
 /** Where the Défi tab is on screen, for the intro's halo. */
 fun Modifier.boundsTo(set: (Rect) -> Unit): Modifier = onGloballyPositioned { coords ->
