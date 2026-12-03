@@ -106,7 +106,7 @@ workflows:
       vars:
         # The Codemagic key is not the one the lists were encrypted for: a plain file of this branch
         # (never merged, the repository is private) gives the replacement instead.
-        CNSNN_REMPLACEMENT: daily/remplacement-2026-12-04.json
+        CNSNN_REMPLACEMENT: ''
     scripts:
       - name: Publier les remplacements
         script: |
