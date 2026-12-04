@@ -25,7 +25,10 @@ struct HomeView: View {
     @State private var todayKey = DailySchedule.key()
     /// The top card (1.7, Yasin): the Mot du jour; swiped left, the Phrase du jour; again, the Grille du jour.
     @State private var topPage = 0
-    @GestureState private var topDrag: CGFloat = 0
+    /// The finger's sideways move on the top card; let go, it springs back while the page springs on, so the cards
+    /// slide like pages instead of appearing at once (Yasin, 4 Dec).
+    @GestureState(resetTransaction: Transaction(animation: .spring(response: 0.38, dampingFraction: 0.86))) private var topDrag: CGFloat = 0
+    @State private var topWidth: CGFloat = 360
     /// True while a finger slides the top card sideways and just after: the Phrase and Grille cards are
     /// buttons, and a swipe that ends on them must not open the game (Yasin's TestFlight 1.7, 4 Dec).
     @State private var swipingTop = false
@@ -151,14 +154,25 @@ struct HomeView: View {
     /// The three daily challenges in the top card's place, one at a time: a swipe sideways moves to the next,
     /// three dots under it say where we are. All three are laid on top of each other so the card keeps the
     /// height of the tallest and the page under it never jumps. The rest of the home page does not move.
+    /// Where the top cards stand, in pages: the page shown, moved by the finger (with some resistance past the
+    /// first and the last card).
+    private var topPosition: CGFloat {
+        let raw = CGFloat(topPage) - topDrag / topWidth
+        if raw < 0 { return raw * 0.3 }
+        if raw > 2 { return 2 + (raw - 2) * 0.3 }
+        return raw
+    }
+
     private var topCards: some View {
         let pages = 3
         return VStack(spacing: 10) {
             ZStack(alignment: .top) {
-                dailyCard.topPage(0, current: topPage, drag: topDrag)
-                defiCard(.phrase).topPage(1, current: topPage, drag: topDrag)
-                defiCard(.grid).topPage(2, current: topPage, drag: topDrag)
+                dailyCard.topPage(0, position: topPosition, width: topWidth)
+                defiCard(.phrase).topPage(1, position: topPosition, width: topWidth)
+                defiCard(.grid).topPage(2, position: topPosition, width: topWidth)
             }
+            .background(GeometryReader { proxy in Color.clear.onAppear { topWidth = max(1, proxy.size.width) }
+                .onChange(of: proxy.size.width) { _, width in topWidth = max(1, width) } })
             .contentShape(Rectangle())
             .simultaneousGesture(
                 DragGesture(minimumDistance: 24)
@@ -170,11 +184,13 @@ struct HomeView: View {
                     }
                     .onEnded { value in
                         DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { swipingTop = false }
-                        guard abs(value.translation.width) > abs(value.translation.height) * 1.5, abs(value.translation.width) > 50 else { return }
+                        // A short flick is enough: 15 % of the card's width, or a quick throw.
+                        let moved = abs(value.translation.width) > 0.15 * topWidth || abs(value.predictedEndTranslation.width) > 0.5 * topWidth
+                        guard abs(value.translation.width) > abs(value.translation.height) * 1.5, moved else { return }
                         let next = min(pages - 1, max(0, topPage + (value.translation.width < 0 ? 1 : -1)))
                         guard next != topPage else { return }
                         Haptics.selection()
-                        withAnimation(CNSNNTheme.ease) { topPage = next }
+                        withAnimation(.spring(response: 0.38, dampingFraction: 0.86)) { topPage = next }
                     }
             )
             HStack(spacing: 7) {
@@ -785,12 +801,16 @@ struct ShareResultLink<Label: View>: View {
 private extension View {
     /// One page of the home's top card: in place when it is the current one (following the finger while
     /// swiped), otherwise hidden beside it. Hidden pages still give their height, so nothing under them moves.
-    func topPage(_ index: Int, current: Int, drag: CGFloat) -> some View {
-        let shown = index == current
+    /// One of the top cards, slid to where it stands: `position` is in pages (1.5 = halfway from the Phrase to
+    /// the Grille), so the card shown follows the finger and the next one comes in from the side.
+    func topPage(_ index: Int, position: CGFloat, width: CGFloat) -> some View {
+        let offset = CGFloat(index) - position
+        let distance = min(1, abs(offset))
         return self
-            .offset(x: shown ? drag * 0.35 : CGFloat(index - current) * 40)
-            .opacity(shown ? 1 : 0)
-            .allowsHitTesting(shown)
-            .accessibilityHidden(!shown)
+            .offset(x: offset * width)
+            .opacity(1 - distance)
+            .scaleEffect(1 - 0.04 * distance)
+            .allowsHitTesting(abs(offset) < 0.5)
+            .accessibilityHidden(abs(offset) >= 0.5)
     }
 }
