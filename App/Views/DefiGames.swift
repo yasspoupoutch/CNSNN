@@ -298,7 +298,7 @@ struct GridGameView: View {
             .frame(minHeight: 44).modifier(Shake(animatableData: shakes))
             Button { mysteryHint() } label: {
                 Text("Indice (+20 s)").scaledFont(14, .semibold).padding(.horizontal, 14).frame(minHeight: 36).glassCapsule()
-            }.buttonStyle(PressStyle(scale: 0.95)).disabled(mysteryHints >= WordEngine.normalize(grid.mystery).count - 1)
+            }.buttonStyle(PressStyle(scale: 0.95)).disabled(max(mysteryHints, rightLetters) >= WordEngine.normalize(grid.mystery).count - 1)
         }.frame(maxWidth: .infinity)
     }
 
@@ -325,12 +325,23 @@ struct GridGameView: View {
     }
 
     /// The mystery word's first letters, one more each time.
+    /// How many letters typed so far are already right, from the start.
+    private var rightLetters: Int {
+        zip(WordEngine.normalize(answer), WordEngine.normalize(grid.mystery)).prefix { $0 == $1 }.count
+    }
+
     private func mysteryHint() {
         Haptics.selection()
         run.hints += 1
         run.save(.grid)
-        mysteryHints += 1
-        answer = String(WordEngine.normalize(grid.mystery).prefix(mysteryHints))
+        // The next letter after what is already right: "C" typed for CALENDRIER gives "CA", never "C" again
+        // (Yasin's test, 4 Dec: a hint after a right start used to show nothing and still cost 20 s).
+        let target = Array(WordEngine.normalize(grid.mystery))
+        let typed = Array(WordEngine.normalize(answer))
+        let right = zip(typed, target).prefix { $0 == $1 }.count
+        mysteryHints = min(target.count, max(mysteryHints, right) + 1)
+        answer = String(target.prefix(mysteryHints))
+        wrong = false
     }
 
     private func submitMystery() {

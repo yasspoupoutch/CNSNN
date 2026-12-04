@@ -587,9 +587,14 @@ fun GridGameScreen(state: AppViewModel, next: (DefiKind?) -> Unit, close: () -> 
                         Text(if (answer.isEmpty()) AnnotatedString("…") else highlighted(answer, other = if (wrong) Palette.red else Palette.foreground), fontSize = 30.sp,
                             fontWeight = FontWeight.Medium, letterSpacing = 4.sp, color = if (wrong) Palette.red else Palette.foreground,
                             modifier = Modifier.offset { IntOffset((sin(shake.value * Math.PI * 4) * 10 * (1 - shake.value) * density).roundToInt(), 0) })
-                        HintButton("Indice (+20 s)", enabled = mysteryHints < WordEngine.normalize(grid.mystery).length - 1) {
-                            haptics.selection(); mysteryHints++; save(run.copy(hints = run.hints + 1))
-                            answer = WordEngine.normalize(grid.mystery).take(mysteryHints)
+                        // The next letter after what is already right: "C" typed for CALENDRIER gives "CA", never "C"
+                        // again (Yasin's test, 4 Dec: a hint after a right start used to show nothing and still cost 20 s).
+                        val target = WordEngine.normalize(grid.mystery)
+                        val right = WordEngine.normalize(answer).zip(target).takeWhile { it.first == it.second }.size
+                        HintButton("Indice (+20 s)", enabled = maxOf(mysteryHints, right) < target.length - 1) {
+                            haptics.selection(); save(run.copy(hints = run.hints + 1))
+                            mysteryHints = minOf(target.length, maxOf(mysteryHints, right) + 1)
+                            answer = target.take(mysteryHints); wrong = false
                         }
                     }
                 }

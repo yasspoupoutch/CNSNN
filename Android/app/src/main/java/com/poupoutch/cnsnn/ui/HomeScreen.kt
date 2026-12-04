@@ -14,6 +14,9 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.spring
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
@@ -579,23 +582,45 @@ private fun ClassicCard(state: AppViewModel, play: (Category?, Difficulty?) -> U
 @Composable
 private fun TopCards(state: AppViewModel, today: String, playDefi: (DefiKind) -> Unit, daily: @Composable () -> Unit) {
     var page by rememberSaveable { mutableStateOf(0) }
-    var drag by remember { mutableStateOf(0f) }
+    // Where the cards stand, in pages (1.5 = halfway from the Phrase to the Grille): follows the finger, then
+    // springs to the page, so the cards slide like pages instead of jumping (Yasin, 4 Dec: not fluid on Android).
+    val position = remember { Animatable(page.toFloat()) }
+    var width by remember { mutableStateOf(1f) }
+    val scope = rememberCoroutineScope()
     val haptics = rememberHaptics()
     val titles = listOf("Mot du jour", "Phrase du jour", "Grille du jour")
     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Box(Modifier.fillMaxWidth().pointerInput(Unit) {
-            detectHorizontalDragGestures(onDragEnd = {
-                val next = (page + if (drag < 0) 1 else -1).coerceIn(0, 2)
-                if (kotlin.math.abs(drag) > 50.dp.toPx() && next != page) { page = next; haptics.selection() }
-                drag = 0f
-            }, onDragCancel = { drag = 0f }) { change, amount -> drag += amount; change.consume() }
+        Box(Modifier.fillMaxWidth().onSizeChanged { width = maxOf(1f, it.width.toFloat()) }.pointerInput(Unit) {
+            var dragPos = 0f
+            detectHorizontalDragGestures(onDragStart = { scope.launch { position.stop() }; dragPos = position.value }, onDragEnd = {
+                // A short flick is enough: 15 % of the card's width.
+                val moved = dragPos - page
+                val next = when {
+                    moved > 0.15f -> page + 1
+                    moved < -0.15f -> page - 1
+                    else -> page
+                }.coerceIn(0, 2)
+                if (next != page) { page = next; haptics.selection() }
+                scope.launch { position.animateTo(page.toFloat(), spring(dampingRatio = 0.86f, stiffness = 420f)) }
+            }, onDragCancel = { scope.launch { position.animateTo(page.toFloat(), spring(dampingRatio = 0.86f, stiffness = 420f)) } }) { change, amount ->
+                change.consume()
+                // A little resistance past the first and the last card. Kept here, not read back from the
+                // animation, so no move is lost between two frames.
+                val step = amount / width
+                dragPos -= if (dragPos - step < 0f || dragPos - step > 2f) step * 0.3f else step
+                val to = dragPos
+                scope.launch { position.snapTo(to) }
+            }
         }) {
             for (index in 0..2) {
                 val shown = index == page
                 Box(Modifier.zIndex(if (shown) 1f else 0f)
                     .graphicsLayer {
-                        alpha = if (shown) 1f else 0f
-                        translationX = if (shown) drag * 0.35f else (index - page) * 40.dp.toPx()
+                        val offset = index - position.value
+                        translationX = offset * width
+                        alpha = (1f - kotlin.math.abs(offset)).coerceIn(0f, 1f)
+                        val scale = 1f - 0.04f * kotlin.math.abs(offset).coerceAtMost(1f)
+                        scaleX = scale; scaleY = scale
                     }
                     .then(if (shown) Modifier else Modifier.clearAndSetSemantics {})) {
                     when (index) {
