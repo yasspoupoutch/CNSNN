@@ -59,17 +59,15 @@ workflows:
     <<: *mac
     max_build_duration: 60
     # TestFlight alone (about 10 min): a push changing Run/testflight.txt on the 1.7 branch.
+    # TestFlight alone.
+    # Started ONLY by pushing a git tag 'testflight-<n>' (never by a branch push: on 4 Dec a branch push queued this
+    # build by surprise because the changeset filter compares with the last successful build, not the last push).
     triggering:
       events:
-        - push
-      branch_patterns:
-        - pattern: 'claude/project-thread-2xzfy4'
+        - tag
+      tag_patterns:
+        - pattern: 'testflight-*'
           include: true
-          source: true
-    when:
-      changeset:
-        includes:
-          - 'Run/testflight.txt'
     integrations:
       app_store_connect: CNSNN
     environment:
@@ -111,17 +109,15 @@ workflows:
     name: Version 1.7 - tests puis envoi (TestFlight, Android test, règles)
     <<: *mac
     max_build_duration: 75
+    # The whole 1.7 release (tests, rules, Android internal test, TestFlight).
+    # Started ONLY by pushing a git tag 'version-1-7-<n>' (never by a branch push: on 4 Dec a branch push queued this
+    # build by surprise because the changeset filter compares with the last successful build, not the last push).
     triggering:
       events:
-        - push
-      branch_patterns:
-        - pattern: 'claude/project-thread-2xzfy4'
+        - tag
+      tag_patterns:
+        - pattern: 'version-1-7-*'
           include: true
-          source: true
-    when:
-      changeset:
-        includes:
-          - 'Run/version-1-7.txt'
     integrations:
       app_store_connect: CNSNN
     environment:
