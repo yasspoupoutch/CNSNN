@@ -188,4 +188,4 @@ jobs:
           name: CNSNN-TestFlight-diagnostics-${{ github.run_id }}
           path: ${{ runner.temp }}/cnsnn-tf/logs/
           if-no-files-found: warn
-          retention-days: 3
+          retention-days: 1

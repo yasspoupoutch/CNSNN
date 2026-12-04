@@ -201,7 +201,7 @@ jobs:
           name: cnsnn-duel-ios
           path: ${{ runner.temp }}/cnsnn-ci/shots/
           if-no-files-found: warn
-          retention-days: 7
+          retention-days: 1
 
   android:
     name: Duel sur Android (émulateur)
@@ -261,7 +261,7 @@ jobs:
         with:
           name: cnsnn-duel-android
           path: ${{ runner.temp }}/shots/*
-          retention-days: 7
+          retention-days: 1
 
   publier:
     name: Publier sur la branche apercus-duel

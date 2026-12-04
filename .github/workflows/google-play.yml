@@ -133,7 +133,7 @@ jobs:
         with:
           name: cnsnn-screenshots-android
           path: ${{ runner.temp }}/shots/*.png
-          retention-days: 7
+          retention-days: 1
 
   publier-captures:
     name: Publier les captures sur la branche store-screenshots

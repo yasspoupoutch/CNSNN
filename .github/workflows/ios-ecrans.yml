@@ -156,7 +156,7 @@ jobs:
           name: cnsnn-ecrans-ios
           path: ${{ runner.temp }}/cnsnn-ci/screens/
           if-no-files-found: warn
-          retention-days: 14
+          retention-days: 1
 
       - name: Conserver les journaux en cas d'échec
         if: failure()
@@ -165,7 +165,7 @@ jobs:
           name: cnsnn-ecrans-ios-journaux-${{ github.run_id }}
           path: ${{ runner.temp }}/cnsnn-ci/logs/
           if-no-files-found: warn
-          retention-days: 3
+          retention-days: 1
 
   # Seul ce job écrit dans le dépôt, sans rien compiler : les captures vont sur `apercus-ecrans`.
   publish:

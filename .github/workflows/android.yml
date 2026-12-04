@@ -68,13 +68,13 @@ jobs:
         with:
           name: CNSNN-Android-APK
           path: ${{ runner.temp }}/CNSNN.apk
-          retention-days: 7
+          retention-days: 1
       # The file Google Play Console asks for, signed with the upload key (Play App Signing).
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: CNSNN-Android-AAB
           path: ${{ runner.temp }}/CNSNN.aab
-          retention-days: 7
+          retention-days: 1
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: always()
         with:
@@ -154,4 +154,4 @@ jobs:
             Android/app/build/reports/androidTests
             Android/app/build/outputs/androidTest-results
             ${{ runner.temp }}/emulators.log
-          retention-days: 2
+          retention-days: 1
