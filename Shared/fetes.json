@@ -3,43 +3,43 @@
   "24 et 25 décembre",
   "Noël",
   "CHEMINÉE",
-  "Le Père Noël y descend",
+  "Le Père Noël descend par là, au-dessus du feu",
   [
    [
     "SAPIN",
-    "On le décore"
+    "Arbre qu'on décore de boules et de guirlandes"
    ],
    [
     "ÉTOILE",
-    "En haut du sapin"
+    "Elle brille tout en haut du sapin"
    ],
    [
     "GUIRLANDE",
-    "Elle clignote"
+    "Décoration lumineuse qui clignote"
    ],
    [
     "TRAÎNEAU",
-    "Tiré par des rennes"
+    "Le véhicule du Père Noël, tiré par des rennes"
    ],
    [
     "RÉVEILLON",
-    "Le grand repas du soir"
+    "Le grand repas du soir de Noël"
    ],
    [
     "RENNE",
-    "Il tire le traîneau"
+    "Animal à bois qui tire le traîneau"
    ],
    [
     "BÛCHE",
-    "Le dessert de Noël"
+    "Le gâteau roulé du dessert de Noël"
    ],
    [
     "CHAUSSETTE",
-    "Accrochée à la cheminée"
+    "On l'accroche à la cheminée pour les cadeaux"
    ],
    [
     "HOTTE",
-    "Le grand sac du Père Noël"
+    "Le grand sac à cadeaux du Père Noël"
    ]
   ],
   "Noël au balcon, Pâques au tison",
@@ -56,31 +56,31 @@
   "31 décembre et 1er janvier",
   "Nouvel An",
   "MINUIT",
-  "L'heure du compte à rebours",
+  "L'heure du compte à rebours, à douze coups",
   [
    [
     "FÊTE",
-    "On la fait toute la nuit"
+    "Soirée où l'on s'amuse toute la nuit"
    ],
    [
     "BISOU",
-    "On s'en fait à minuit"
+    "On s'en fait à minuit pour la nouvelle année"
    ],
    [
     "SOUHAIT",
-    "On en fait pour l'année"
+    "Ce qu'on espère pour l'année qui vient"
    ],
    [
     "DANSE",
-    "On bouge sur la musique"
+    "On bouge sur la musique toute la nuit"
    ],
    [
     "CALENDRIER",
-    "On en change"
+    "On en change le 1er janvier"
    ],
    [
     "PÉTARD",
-    "Ça fait boum"
+    "Petit explosif qui fait boum"
    ],
    [
     "BONNE",
@@ -88,19 +88,19 @@
    ],
    [
     "HORLOGE",
-    "Elle sonne les douze coups"
+    "Elle sonne les douze coups de minuit"
    ],
    [
     "FEUX",
-    "... d'artifice"
+    "... d'artifice dans le ciel"
    ],
    [
     "VŒUX",
-    "On se les souhaite"
+    "Ce qu'on se souhaite au 1er janvier"
    ],
    [
     "RÉSOLUTION",
-    "Bonne idée pour la nouvelle année"
+    "Bonne décision qu'on prend pour la nouvelle année"
    ]
   ],
   "Les jours se suivent et ne se ressemblent pas",
@@ -116,47 +116,47 @@
   "6 janvier",
   "Épiphanie",
   "GALETTE",
-  "On y cherche la fève",
+  "Gâteau des rois où l'on cherche la fève",
   [
    [
     "REINE",
-    "Elle aussi a une couronne"
+    "Celle qui trouve la fève avec le roi"
    ],
    [
     "COURONNE",
-    "En papier doré"
+    "Celle en papier doré du roi de la fête"
    ],
    [
     "FRANGIPANE",
-    "La crème à l'amande"
+    "La crème aux amandes de la galette"
    ],
    [
     "PART",
-    "Un morceau du gâteau"
+    "Un morceau de la galette"
    ],
    [
     "FOUR",
-    "On y cuit le gâteau"
+    "Là où la galette cuit"
    ],
    [
     "BEURRE",
-    "Ingrédient de la pâte"
+    "Ingrédient de la pâte feuilletée"
    ],
    [
     "ROYAUME",
-    "Le pays du roi"
+    "Le pays dont le roi est le chef"
    ],
    [
     "PARTAGE",
-    "On coupe pour tout le monde"
+    "On coupe la galette pour tout le monde"
    ],
    [
     "DORÉE",
-    "Couleur de la couronne"
+    "La couleur de la couronne"
    ],
    [
     "GOURMAND",
-    "Il veut une deuxième part"
+    "Celui qui veut une deuxième part"
    ]
   ],
   "Il faut de tout pour faire un monde",
@@ -173,11 +173,11 @@
   "2 février",
   "Chandeleur",
   "CRÊPE",
-  "Elle saute dans la poêle",
+  "Fine galette qu'on fait sauter dans la poêle",
   [
    [
     "POÊLE",
-    "Elle chauffe sur le feu"
+    "Ustensile plat pour cuire les crêpes"
    ],
    [
     "FARINE",
@@ -185,35 +185,35 @@
    ],
    [
     "SUCRE",
-    "Ça rend sucré"
+    "On le saupoudre sur la crêpe"
    ],
    [
     "FOUET",
-    "Pour mélanger la pâte"
+    "Ustensile pour mélanger la pâte"
    ],
    [
     "BEURRE",
-    "Fondu dans la poêle"
+    "On le fait fondre dans la poêle"
    ],
    [
     "CITRON",
-    "Jaune et acide"
+    "Fruit jaune et acide qu'on presse"
    ],
    [
     "CHANDELLE",
-    "Elle a donné son nom à la fête"
+    "La bougie qui a donné son nom à la fête"
    ],
    [
     "NUTELLA",
-    "Pâte à tartiner célèbre"
+    "Pâte à tartiner au chocolat et aux noisettes"
    ],
    [
     "LOUCHE",
-    "Pour verser la pâte"
+    "Grande cuillère pour verser la pâte"
    ],
    [
     "GOURMANDISE",
-    "Petit péché sucré"
+    "Le défaut de celui qui aime trop les sucreries"
    ]
   ],
   "À la Chandeleur, l'hiver se meurt ou prend vigueur",
@@ -229,39 +229,39 @@
   "9 février 2027",
   "Mardi gras",
   "MASQUE",
-  "Il cache le visage",
+  "Il cache le visage pour se déguiser",
   [
    [
     "BEIGNET",
-    "Gâteau frit du jour"
+    "Gâteau frit plein de sucre"
    ],
    [
     "CARNAVAL",
-    "Grand défilé coloré"
+    "Grand défilé déguisé dans la rue"
    ],
    [
     "CONFETTIS",
-    "Petits papiers qu'on lance"
+    "Petits ronds de papier qu'on lance"
    ],
    [
     "PIRATE",
-    "Déguisement avec un bandeau"
+    "Déguisement avec un bandeau sur l'œil"
    ],
    [
     "CLOWN",
-    "Nez rouge"
+    "Déguisement au nez rouge"
    ],
    [
     "PRINCESSE",
-    "Déguisement avec une robe"
+    "Déguisement avec une robe et une couronne"
    ],
    [
     "FANFARE",
-    "Musique dans la rue"
+    "Groupe de musiciens qui jouent dans la rue"
    ],
    [
     "COSTUME",
-    "On l'enfile pour se déguiser"
+    "L'habit qu'on enfile pour se déguiser"
    ]
   ],
   "L'habit ne fait pas le moine",
@@ -281,43 +281,43 @@
   [
    [
     "COEUR",
-    "Son symbole"
+    "Le symbole rouge de l'amour"
    ],
    [
     "ROSE",
-    "Fleur rouge offerte"
+    "Fleur rouge qu'on offre"
    ],
    [
     "BISOU",
-    "Ça se donne avec les lèvres"
+    "Il se donne avec les lèvres"
    ],
    [
     "BAGUE",
-    "Pour la demande en mariage"
+    "Bijou offert pour la demande en mariage"
    ],
    [
     "CÂLIN",
-    "On se serre fort"
+    "Quand on se serre fort dans les bras"
    ],
    [
     "BOUQUET",
-    "Plein de fleurs"
+    "Plein de fleurs réunies"
    ],
    [
     "LETTRE",
-    "On y écrit des mots doux"
+    "Papier où l'on écrit des mots doux"
    ],
    [
     "CHOCOLAT",
-    "Gourmandise offerte"
+    "Gourmandise offerte en boîte"
    ],
    [
     "CHANDELLE",
-    "Pour un dîner romantique"
+    "Bougie d'un dîner romantique"
    ],
    [
     "PROMESSE",
-    "On la fait à l'autre"
+    "Ce qu'on jure de tenir"
    ]
   ],
   "L'amour est aveugle",
@@ -332,47 +332,47 @@
   "28 mars 2027",
   "Pâques",
   "CHOCOLAT",
-  "On le cherche dans le jardin",
+  "Œufs en ... qu'on cherche dans le jardin",
   [
    [
     "OEUF",
-    "Il est caché"
+    "Il est caché dans le jardin, en chocolat"
    ],
    [
     "CLOCHE",
-    "Elle revient de Rome"
+    "Elle revient de Rome avec les œufs"
    ],
    [
     "PANIER",
-    "Pour ramasser les trouvailles"
+    "On y met les œufs trouvés"
    ],
    [
     "JARDIN",
-    "On y fait la chasse"
+    "Là où l'on fait la chasse aux œufs"
    ],
    [
     "AGNEAU",
-    "Petit mouton"
+    "Le petit du mouton"
    ],
    [
     "POUSSIN",
-    "Petit et jaune"
+    "Le petit de la poule, tout jaune"
    ],
    [
     "FLEUR",
-    "Elle pousse au printemps"
+    "Elle s'ouvre au printemps"
    ],
    [
     "BRIOCHE",
-    "Pain doux du matin"
+    "Pain sucré et moelleux au beurre"
    ],
    [
     "BOURGEON",
-    "Il pousse sur les branches"
+    "Petite pousse sur les branches au printemps"
    ],
    [
     "CHEVREAU",
-    "Petit de la chèvre"
+    "Le petit de la chèvre"
    ]
   ],
   "Qui vole un œuf vole un bœuf",
@@ -390,23 +390,23 @@
   "1er avril",
   "Poisson d'avril",
   "BLAGUE",
-  "On la fait pour rire",
+  "Histoire drôle qu'on raconte pour rire",
   [
    [
     "FARCE",
-    "Un tour joué à quelqu'un"
+    "Un tour qu'on joue à quelqu'un"
    ],
    [
     "CISEAUX",
-    "Pour découper"
+    "Ils servent à découper le poisson en papier"
    ],
    [
     "SURPRISE",
-    "On ne s'y attend pas"
+    "Ce qu'on n'attendait pas"
    ],
    [
     "BLAGUEUR",
-    "Celui qui fait les farces"
+    "Celui qui fait des farces"
    ],
    [
     "CANULAR",
@@ -414,23 +414,23 @@
    ],
    [
     "NAÏF",
-    "Il croit tout"
+    "Celui qui croit tout"
    ],
    [
     "MALIN",
-    "Il ne se fait pas avoir"
+    "Celui qui ne se fait pas avoir"
    ],
    [
     "ÉCAILLE",
-    "Sur la peau du poisson"
+    "Elle recouvre la peau du poisson"
    ],
    [
     "SCOTCH",
-    "Pour coller dans le dos"
+    "Ruban qui colle le poisson dans le dos"
    ],
    [
     "RIGOLADE",
-    "Moment où on rit beaucoup"
+    "Moment où l'on rit beaucoup"
    ]
   ],
   "Rira bien qui rira le dernier",
@@ -446,35 +446,35 @@
   "1er mai",
   "Fête du travail",
   "MUGUET",
-  "Petite fleur blanche du 1er mai",
+  "Petite fleur blanche qu'on offre le 1er mai",
   [
    [
     "TRAVAIL",
-    "Ce qu'on fête"
+    "Ce qu'on fête le 1er mai"
    ],
    [
     "CLOCHETTE",
-    "Forme des fleurs du muguet"
+    "La forme des fleurs du muguet"
    ],
    [
     "BOUQUET",
-    "On l'offre"
+    "Des fleurs qu'on offre"
    ],
    [
     "CHANCE",
-    "Le muguet en porte"
+    "Le muguet est censé en porter"
    ],
    [
     "DÉFILÉ",
-    "On marche dans la rue"
+    "Marche organisée dans la rue"
    ],
    [
     "REPOS",
-    "Jour sans boulot"
+    "Ce qu'on a quand on ne travaille pas"
    ],
    [
     "SYNDICAT",
-    "Il défend les salariés"
+    "Groupe qui défend les salariés"
    ],
    [
     "SOLEIL",
@@ -482,11 +482,11 @@
    ],
    [
     "OUVRIER",
-    "Il travaille à l'usine"
+    "Celui qui travaille à l'usine"
    ],
    [
     "FLEURISTE",
-    "Elle vend le muguet"
+    "Commerçante qui vend des fleurs"
    ]
   ],
   "C'est en forgeant qu'on devient forgeron",
@@ -502,47 +502,47 @@
   "21 juin",
   "Fête de la musique",
   "GUITARE",
-  "Instrument à six cordes",
+  "Instrument à six cordes qu'on gratte",
   [
    [
     "PIANO",
-    "Touches noires et blanches"
+    "Instrument à touches noires et blanches"
    ],
    [
     "TAMBOUR",
-    "On tape dessus"
+    "Instrument sur lequel on tape"
    ],
    [
     "CHANSON",
-    "On la chante"
+    "Paroles et musique qu'on chante"
    ],
    [
     "VIOLON",
-    "On le joue avec un archet"
+    "Instrument à cordes joué avec un archet"
    ],
    [
     "DANSE",
-    "On bouge en rythme"
+    "On bouge en rythme sur la musique"
    ],
    [
     "MICRO",
-    "Pour chanter fort"
+    "Le chanteur parle dedans pour qu'on l'entende"
    ],
    [
     "RYTHME",
-    "On le suit en tapant du pied"
+    "La cadence qu'on suit en tapant du pied"
    ],
    [
     "CHORALE",
-    "Groupe qui chante"
+    "Groupe de gens qui chantent ensemble"
    ],
    [
     "BATTERIE",
-    "Plein de tambours"
+    "Ensemble de tambours et de cymbales"
    ],
    [
     "HARPE",
-    "Grand instrument à cordes"
+    "Grand instrument à cordes qu'on pince"
    ]
   ],
   "Plus on est de fous, plus on rit",
@@ -558,47 +558,47 @@
   "14 juillet",
   "Fête nationale",
   "DRAPEAU",
-  "Bleu, blanc, rouge",
+  "Bleu, blanc, rouge, il flotte le 14 juillet",
   [
    [
     "FUSÉE",
-    "Elle part dans le ciel"
+    "Feu d'artifice qui part dans le ciel"
    ],
    [
     "DÉFILÉ",
-    "Les soldats marchent"
+    "Les soldats marchent sur les Champs-Élysées"
    ],
    [
     "BAL",
-    "On y danse le soir"
+    "Soirée où l'on danse le 14 juillet"
    ],
    [
     "PÉTARD",
-    "Ça fait boum"
+    "Petit explosif qui fait boum"
    ],
    [
     "LAMPION",
-    "Petite lanterne"
+    "Lanterne en papier"
    ],
    [
     "NATION",
-    "Le pays tout entier"
+    "Le pays et tout son peuple"
    ],
    [
     "SOLDAT",
-    "Il défile"
+    "Militaire qui défile"
    ],
    [
     "MARSEILLAISE",
-    "L'hymne national"
+    "L'hymne national français"
    ],
    [
     "LIBERTÉ",
-    "Premier mot de la devise"
+    "Premier mot de la devise de la France"
    ],
    [
     "PATRIE",
-    "Le pays de nos parents"
+    "Le pays auquel on appartient"
    ]
   ],
   "L'union fait la force",
@@ -614,47 +614,47 @@
   "Rentrée (1er septembre)",
   "Rentrée",
   "CARTABLE",
-  "Le sac de l'écolier",
+  "Sac d'écolier qu'on porte sur le dos",
   [
    [
     "CAHIER",
-    "On écrit dedans"
+    "Feuilles reliées sur lesquelles on écrit"
    ],
    [
     "STYLO",
-    "Il a de l'encre"
+    "Objet pour écrire à l'encre"
    ],
    [
     "CLASSE",
-    "La salle de cours"
+    "Salle où les élèves ont cours"
    ],
    [
     "PROF",
-    "Il fait cours"
+    "Celui qui fait cours au collège"
    ],
    [
     "RÈGLE",
-    "Pour tracer droit"
+    "Objet pour tracer des traits droits"
    ],
    [
     "GOMME",
-    "Pour effacer"
+    "Elle efface le crayon"
    ],
    [
     "COLLE",
-    "Ça fait tenir le papier"
+    "Elle fait tenir le papier"
    ],
    [
     "RÉCRÉ",
-    "La pause dans la cour"
+    "La pause dans la cour de l'école"
    ],
    [
     "COMPAS",
-    "Pour tracer des cercles"
+    "Outil pour tracer des cercles"
    ],
    [
     "TABLEAU",
-    "Le prof écrit dessus"
+    "Grande surface où le prof écrit"
    ]
   ],
   "Petit à petit, l'oiseau fait son nid",
@@ -672,7 +672,7 @@
   "31 octobre",
   "Halloween",
   "CITROUILLE",
-  "Orange et creusée",
+  "Gros légume orange creusé en lanterne",
   [
    [
     "SORCIÈRE",
@@ -680,35 +680,35 @@
    ],
    [
     "FANTÔME",
-    "Drap blanc qui fait peur"
+    "Esprit sous un drap blanc qui fait peur"
    ],
    [
     "SQUELETTE",
-    "Que des os"
+    "Tous les os du corps"
    ],
    [
     "BALAI",
-    "Pour voler... ou balayer"
+    "La sorcière vole dessus"
    ],
    [
     "NUIT",
-    "Quand il fait noir"
+    "Quand il fait noir dehors"
    ],
    [
     "PEUR",
-    "Bouh !"
+    "Ce qu'on ressent quand on fait bouh"
    ],
    [
     "VAMPIRE",
-    "Il a des crocs"
+    "Monstre aux longs crocs qui boit du sang"
    ],
    [
     "MONSTRE",
-    "Il fait peur aux enfants"
+    "Créature qui fait peur aux enfants"
    ],
    [
     "CHAUDRON",
-    "La sorcière y fait sa potion"
+    "Marmite où la sorcière fait sa potion"
    ]
   ],
   "La curiosité est un vilain défaut",

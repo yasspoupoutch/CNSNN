@@ -26,6 +26,9 @@ struct HomeView: View {
     /// The top card (1.7, Yasin): the Mot du jour; swiped left, the Phrase du jour; again, the Grille du jour.
     @State private var topPage = 0
     @GestureState private var topDrag: CGFloat = 0
+    /// True while a finger slides the top card sideways and just after: the Phrase and Grille cards are
+    /// buttons, and a swipe that ends on them must not open the game (Yasin's TestFlight 1.7, 4 Dec).
+    @State private var swipingTop = false
     @AppStorage(Holiday.previewKey) private var preview = ""
     /// A holiday (Noël, Nouvel An, Épiphanie): its pictures on the cards, as in notes/grille-6x6/fetes.
     private var holiday: Holiday? { _ = preview; return Holiday.of(todayKey) }
@@ -162,7 +165,11 @@ struct HomeView: View {
                     .updating($topDrag) { value, drag, _ in
                         if abs(value.translation.width) > abs(value.translation.height) { drag = value.translation.width }
                     }
+                    .onChanged { value in
+                        if abs(value.translation.width) > abs(value.translation.height), !swipingTop { swipingTop = true }
+                    }
                     .onEnded { value in
+                        DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { swipingTop = false }
                         guard abs(value.translation.width) > abs(value.translation.height) * 1.5, abs(value.translation.width) > 50 else { return }
                         let next = min(pages - 1, max(0, topPage + (value.translation.width < 0 ? 1 : -1)))
                         guard next != topPage else { return }
@@ -195,7 +202,10 @@ struct HomeView: View {
     private func defiCard(_ kind: DefiKind) -> some View {
         let result = state.defiResult(kind, day: todayKey)
         let place = AppState.placeText(state.defiPlace(kind, day: todayKey).map { (rank: Optional($0.rank), players: $0.players) })
-        return Button { Haptics.selection(); play(GameRoute(mode: .classic, defi: kind)) } label: {
+        return Button {
+            guard !swipingTop else { return }
+            Haptics.selection(); play(GameRoute(mode: .classic, defi: kind))
+        } label: {
             VStack(alignment: .leading, spacing: 14) {
                 HStack(alignment: .center) {
                     SectionKicker(text: kind.title, color: Palette.foreground)

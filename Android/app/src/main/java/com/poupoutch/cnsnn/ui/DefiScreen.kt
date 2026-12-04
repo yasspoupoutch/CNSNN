@@ -20,7 +20,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
@@ -554,15 +553,20 @@ fun GridGameScreen(state: AppViewModel, next: (DefiKind?) -> Unit, close: () -> 
                                 else { hinted = grid.words.indices.firstOrNull { it !in foundSet }; save(run.copy(hints = run.hints + 1)) }
                             }
                         }
-                        FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        // One line per hidden word, as in the prototype Yasin validated: the clue, then a "_" per
+                        // consonant to find in the grid; once found, the whole word with its vowels in gold.
+                        Column(Modifier.fillMaxWidth().background(Palette.fill1, RoundedCornerShape(20.dp))
+                            .border(1.dp, Palette.border, RoundedCornerShape(20.dp)).padding(horizontal = 14.dp, vertical = 4.dp)) {
                             grid.words.forEachIndexed { index, word ->
                                 val done = index in foundSet
-                                Text(if (done) word.word.uppercase() else word.clue + " (${word.cells.size})", fontSize = 14.sp,
-                                    fontWeight = if (done) FontWeight.SemiBold else FontWeight.Normal,
-                                    color = if (done || hinted == index) Palette.accent else Palette.foreground,
-                                    modifier = Modifier.background(if (done) Palette.accent.copy(alpha = 0.14f) else Palette.fill1, RoundedCornerShape(50))
-                                        .border(1.dp, if (done) Palette.accent.copy(alpha = 0.5f) else Palette.border, RoundedCornerShape(50))
-                                        .padding(horizontal = 12.dp, vertical = 7.dp))
+                                Row(Modifier.fillMaxWidth().padding(vertical = 9.dp).semantics(mergeDescendants = true) {}, verticalAlignment = Alignment.CenterVertically) {
+                                    Text(word.clue, fontSize = 15.sp, modifier = Modifier.weight(1f).padding(end = 12.dp),
+                                        color = if (done) Palette.secondary else if (hinted == index) Palette.accent else Palette.foreground)
+                                    if (done) Text(highlighted(word.word.uppercase()), fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                                    else Text(List(word.cells.size) { "_" }.joinToString(" "), fontSize = 15.sp, fontWeight = FontWeight.SemiBold,
+                                        color = Palette.tertiary, modifier = Modifier.semantics { contentDescription = "${word.cells.size} consonnes" })
+                                }
+                                if (index < grid.words.size - 1) Box(Modifier.fillMaxWidth().height(1.dp).background(Palette.line))
                             }
                         }
                         Text("Glissez le doigt sur les lettres d’un mot, dans n’importe quel sens.", fontSize = 12.sp, color = Palette.tertiary)

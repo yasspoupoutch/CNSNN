@@ -248,18 +248,30 @@ struct GridGameView: View {
                     Text("Indice (+20 s)").scaledFont(14, .semibold).padding(.horizontal, 14).frame(minHeight: 36).glassCapsule()
                 }.buttonStyle(PressStyle(scale: 0.95)).accessibilityIdentifier("grid.hint")
             }
-            FlowLayout(spacing: 8, centred: false) {
+            // One line per hidden word, as in the prototype Yasin validated: the clue, then a "_" per consonant
+            // to find in the grid; once found, the whole word with its vowels in gold.
+            VStack(spacing: 0) {
                 ForEach(grid.words.indices, id: \.self) { index in
+                    let word = grid.words[index]
                     let done = foundSet.contains(index)
-                    Group {
-                        if done { Text(grid.words[index].word.uppercased()).fontWeight(.semibold).foregroundStyle(Palette.accent) }
-                        else { Text(grid.words[index].clue + " (\(grid.words[index].cells.count))").foregroundStyle(hinted == index ? Palette.accent : Palette.foreground) }
+                    HStack(alignment: .firstTextBaseline, spacing: 12) {
+                        Text(word.clue).scaledFont(15).foregroundStyle(done ? Palette.secondary : hinted == index ? Palette.accent : Palette.foreground)
+                            .frame(maxWidth: .infinity, alignment: .leading).fixedSize(horizontal: false, vertical: true)
+                        if done {
+                            Text(GameView.goldVowels(word.word.uppercased())).scaledFont(15, .semibold)
+                        } else {
+                            Text(Array(repeating: "_", count: word.cells.count).joined(separator: " ")).scaledFont(15, .semibold)
+                                .foregroundStyle(Palette.tertiary).accessibilityLabel("\(word.cells.count) consonnes")
+                        }
                     }
-                    .scaledFont(14).padding(.horizontal, 12).padding(.vertical, 8)
-                    .background(Capsule().fill(done ? Palette.accentSoft : Palette.fill1))
-                    .overlay(Capsule().strokeBorder(done ? Palette.accent.opacity(0.5) : Palette.glassBorder, lineWidth: 1))
+                    .padding(.vertical, 9)
+                    .accessibilityElement(children: .combine)
+                    if index < grid.words.count - 1 { Rectangle().fill(Palette.line).frame(height: 1) }
                 }
             }
+            .padding(.horizontal, 14).padding(.vertical, 4)
+            .background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(Palette.fill1))
+            .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).strokeBorder(Palette.glassBorder, lineWidth: 1))
             Text("Glissez le doigt sur les lettres d’un mot, dans n’importe quel sens.").scaledFont(12).foregroundStyle(Palette.tertiary)
         }
     }
