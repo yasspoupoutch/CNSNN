@@ -544,32 +544,42 @@ fun GridGameScreen(state: AppViewModel, next: (DefiKind?) -> Unit, close: () -> 
                         else { haptics.success(); if (hinted == index) hinted = null; save(run.copy(found = run.found + index)) }
                     }
                     if (!allFound) {
-                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                            Text("${run.found.size} sur ${grid.words.size} mots", fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-                            HintButton("Indice (+20 s)", tag = "grid.hint") {
-                                haptics.selection()
-                                val h = hinted
-                                if (h != null && h !in foundSet) { hinted = null; save(run.copy(hints = run.hints + 1, found = run.found + h)) }
-                                else { hinted = grid.words.indices.firstOrNull { it !in foundSet }; save(run.copy(hints = run.hints + 1)) }
+                        // The prototype Yasin validated (notes/grille-6x6/grille.html): one glass card, "MOTS CACHÉS 0/9" on
+                        // top, then one line per hidden word: its clue, and a "_" per consonant to find; once found, a mint
+                        // check and the whole word with its vowels in gold.
+                        Column(Modifier.fillMaxWidth().background(Color.White.copy(alpha = 0.055f), RoundedCornerShape(26.dp))
+                            .border(1.dp, Color.White.copy(alpha = 0.10f), RoundedCornerShape(26.dp))
+                            .padding(start = 18.dp, end = 18.dp, top = 14.dp, bottom = 6.dp)) {
+                            Row(Modifier.fillMaxWidth().padding(bottom = 4.dp).semantics(mergeDescendants = true) {
+                                contentDescription = "${run.found.size} mots trouvés sur ${grid.words.size}" }, verticalAlignment = Alignment.CenterVertically) {
+                                Text("MOTS CACHÉS", fontSize = 13.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.2.sp, color = Palette.secondary, modifier = Modifier.weight(1f))
+                                Text(buildAnnotatedString {
+                                    withStyle(SpanStyle(color = Palette.mint)) { append("${run.found.size}") }
+                                    append("/${grid.words.size}")
+                                }, fontSize = 15.sp, fontWeight = FontWeight.Bold)
                             }
-                        }
-                        // One line per hidden word, as in the prototype Yasin validated: the clue, then a "_" per
-                        // consonant to find in the grid; once found, the whole word with its vowels in gold.
-                        Column(Modifier.fillMaxWidth().background(Palette.fill1, RoundedCornerShape(20.dp))
-                            .border(1.dp, Palette.border, RoundedCornerShape(20.dp)).padding(horizontal = 14.dp, vertical = 4.dp)) {
                             grid.words.forEachIndexed { index, word ->
                                 val done = index in foundSet
-                                Row(Modifier.fillMaxWidth().padding(vertical = 9.dp).semantics(mergeDescendants = true) {}, verticalAlignment = Alignment.CenterVertically) {
+                                if (index > 0) Box(Modifier.fillMaxWidth().height(1.dp).background(Color.White.copy(alpha = 0.06f)))
+                                Row(Modifier.fillMaxWidth().padding(vertical = 10.dp).semantics(mergeDescendants = true) {}, verticalAlignment = Alignment.CenterVertically) {
                                     Text(word.clue, fontSize = 15.sp, modifier = Modifier.weight(1f).padding(end = 12.dp),
-                                        color = if (done) Palette.secondary else if (hinted == index) Palette.accent else Palette.foreground)
-                                    if (done) Text(highlighted(word.word.uppercase()), fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-                                    else Text(List(word.cells.size) { "_" }.joinToString(" "), fontSize = 15.sp, fontWeight = FontWeight.SemiBold,
-                                        color = Palette.tertiary, modifier = Modifier.semantics { contentDescription = "${word.cells.size} consonnes" })
+                                        color = if (done) Palette.secondary else if (hinted == index) Palette.accent else Palette.foreground.copy(alpha = 0.88f))
+                                    if (done) Text(buildAnnotatedString {
+                                        withStyle(SpanStyle(color = Palette.mint, letterSpacing = 0.sp)) { append("✓  ") }
+                                        append(highlighted(word.word.uppercase()))
+                                    }, fontSize = 15.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp, maxLines = 1)
+                                    else Text(List(word.cells.size) { "_" }.joinToString(" "), fontSize = 15.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp,
+                                        maxLines = 1, color = Palette.secondary, modifier = Modifier.semantics { contentDescription = "${word.cells.size} consonnes" })
                                 }
-                                if (index < grid.words.size - 1) Box(Modifier.fillMaxWidth().height(1.dp).background(Palette.line))
                             }
                         }
-                        Text("Glissez le doigt sur les lettres d’un mot, dans n’importe quel sens.", fontSize = 12.sp, color = Palette.tertiary)
+                        HintButton("Indice (+20 s)", tag = "grid.hint") {
+                            haptics.selection()
+                            val h = hinted
+                            if (h != null && h !in foundSet) { hinted = null; save(run.copy(hints = run.hints + 1, found = run.found + h)) }
+                            else { hinted = grid.words.indices.firstOrNull { it !in foundSet }; save(run.copy(hints = run.hints + 1)) }
+                        }
+                        Text("Glissez le doigt sur les lettres d’un mot, dans n’importe quel sens.", fontSize = 13.sp, color = Palette.tertiary, textAlign = TextAlign.Center)
                     } else {
                         Kicker("Mot mystère", Palette.accent)
                         Text(grid.clue, color = Palette.secondary, textAlign = TextAlign.Center)

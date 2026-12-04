@@ -239,40 +239,50 @@ struct GridGameView: View {
         }.padding(.horizontal, 16).padding(.top, 4).padding(.bottom, 6).readableWidth()
     }
 
+    /// The prototype Yasin validated (notes/grille-6x6/grille.html): one glass card, "MOTS CACHÉS 0/9" on top,
+    /// then one line per hidden word: its clue, and a "_" per consonant to find; once found, a mint check and the
+    /// whole word with its vowels in gold.
     private var clues: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            HStack {
-                Text("\(run.found.count) sur \(grid.words.count) mots").scaledFont(15, .semibold)
-                Spacer()
-                Button { hint() } label: {
-                    Text("Indice (+20 s)").scaledFont(14, .semibold).padding(.horizontal, 14).frame(minHeight: 36).glassCapsule()
-                }.buttonStyle(PressStyle(scale: 0.95)).accessibilityIdentifier("grid.hint")
-            }
-            // One line per hidden word, as in the prototype Yasin validated: the clue, then a "_" per consonant
-            // to find in the grid; once found, the whole word with its vowels in gold.
+        VStack(spacing: 12) {
             VStack(spacing: 0) {
+                HStack {
+                    Text("MOTS CACHÉS").scaledFont(13, .bold).tracking(2.2).foregroundStyle(Palette.secondary)
+                    Spacer()
+                    (Text("\(run.found.count)").foregroundColor(Palette.mint) + Text("/\(grid.words.count)"))
+                        .scaledFont(15, .bold).monospacedDigit()
+                }
+                .padding(.bottom, 4)
+                .accessibilityElement(children: .combine).accessibilityLabel("\(run.found.count) mots trouvés sur \(grid.words.count)")
                 ForEach(grid.words.indices, id: \.self) { index in
                     let word = grid.words[index]
                     let done = foundSet.contains(index)
-                    HStack(alignment: .firstTextBaseline, spacing: 12) {
-                        Text(word.clue).scaledFont(15).foregroundStyle(done ? Palette.secondary : hinted == index ? Palette.accent : Palette.foreground)
+                    if index > 0 { Rectangle().fill(Color.white.opacity(0.06)).frame(height: 1) }
+                    HStack(alignment: .center, spacing: 12) {
+                        Text(word.clue).scaledFont(15)
+                            .foregroundStyle(done ? Palette.secondary : hinted == index ? Palette.accent : Palette.foreground.opacity(0.88))
                             .frame(maxWidth: .infinity, alignment: .leading).fixedSize(horizontal: false, vertical: true)
                         if done {
-                            Text(GameView.goldVowels(word.word.uppercased())).scaledFont(15, .semibold)
+                            HStack(spacing: 6) {
+                                Text("✓").foregroundStyle(Palette.mint)
+                                Text(GameView.goldVowels(word.word.uppercased())).tracking(2)
+                            }.scaledFont(15, .bold).lineLimit(1)
                         } else {
-                            Text(Array(repeating: "_", count: word.cells.count).joined(separator: " ")).scaledFont(15, .semibold)
-                                .foregroundStyle(Palette.tertiary).accessibilityLabel("\(word.cells.count) consonnes")
+                            Text(Array(repeating: "_", count: word.cells.count).joined(separator: " ")).scaledFont(15, .bold).tracking(2)
+                                .lineLimit(1).foregroundStyle(Palette.secondary).accessibilityLabel("\(word.cells.count) consonnes")
                         }
                     }
-                    .padding(.vertical, 9)
+                    .padding(.vertical, 10)
                     .accessibilityElement(children: .combine)
-                    if index < grid.words.count - 1 { Rectangle().fill(Palette.line).frame(height: 1) }
                 }
             }
-            .padding(.horizontal, 14).padding(.vertical, 4)
-            .background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(Palette.fill1))
-            .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).strokeBorder(Palette.glassBorder, lineWidth: 1))
-            Text("Glissez le doigt sur les lettres d’un mot, dans n’importe quel sens.").scaledFont(12).foregroundStyle(Palette.tertiary)
+            .padding(.top, 14).padding(.horizontal, 18).padding(.bottom, 6)
+            .background(RoundedRectangle(cornerRadius: 26, style: .continuous).fill(Color.white.opacity(0.055)))
+            .overlay(RoundedRectangle(cornerRadius: 26, style: .continuous).strokeBorder(Color.white.opacity(0.10), lineWidth: 1))
+            Button { hint() } label: {
+                Text("Indice (+20 s)").scaledFont(15, .semibold).padding(.horizontal, 18).frame(minHeight: 40).glassCapsule()
+            }.buttonStyle(PressStyle(scale: 0.95)).accessibilityIdentifier("grid.hint")
+            Text("Glissez le doigt sur les lettres d’un mot, dans n’importe quel sens.").scaledFont(13).foregroundStyle(Palette.tertiary)
+                .multilineTextAlignment(.center)
         }
     }
 
