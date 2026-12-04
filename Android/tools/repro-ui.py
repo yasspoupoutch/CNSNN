@@ -114,10 +114,12 @@ def sprint(src, seconds):
         word = hints.get(hint) if hint else None
         if word and type_word(word) == 0:
             found += 1
+        elif not hint and tap("Suivant", "suivante", "Continuer", "Rejouer une carte", nodes=nodes) == 0:
+            pass
         else:
-            tap("Passer ce mot", "Passer ·", nodes=nodes)
+            tap("Passer ce mot", "Passer ·", "Passer", nodes=nodes)
         time.sleep(1.5)
-    print(f"Sprint : {found} mots tapés")
+    print(f"{found} mots tapés")
     return 0
 
 

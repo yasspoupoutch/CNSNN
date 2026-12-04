@@ -28,28 +28,66 @@ stats() {
   home
 }
 
-# Today's Mot du jour (Paris day) in the emulators: TOURNESOL.
-day=$(TZ=Europe/Paris date +%F)
+# Mots du jour in the emulators: today, and this week's earlier days (to catch up, as players do).
 fs="http://127.0.0.1:8080/v1/projects/demo-cnsnn/databases/(default)/documents"
 put() { curl -s -X PATCH -H "Authorization: Bearer owner" -H "Content-Type: application/json" "$fs/$1" -d "$2" > /dev/null; }
-put "dailyPuzzles/$day" '{"fields":{"consonants":{"stringValue":"TRNSL"},"category":{"stringValue":"Général"},"difficulty":{"stringValue":"Moyen"}}}'
-put "dailyHints/$day" '{"fields":{"hint":{"stringValue":"Une grande fleur jaune qui suit le soleil."}}}'
-put "dailySecrets/$day" '{"fields":{"answer":{"stringValue":"TOURNESOL"},"word":{"stringValue":"Tournesol"},"hint":{"stringValue":"Une grande fleur jaune qui suit le soleil."},"category":{"stringValue":"Général"},"difficulty":{"stringValue":"Moyen"}}}'
+seed() { # day word consonants hint
+  put "dailyPuzzles/$1" "{\"fields\":{\"consonants\":{\"stringValue\":\"$3\"},\"category\":{\"stringValue\":\"Général\"},\"difficulty\":{\"stringValue\":\"Moyen\"}}}"
+  put "dailyHints/$1" "{\"fields\":{\"hint\":{\"stringValue\":\"$4\"}}}"
+  put "dailySecrets/$1" "{\"fields\":{\"answer\":{\"stringValue\":\"$2\"},\"word\":{\"stringValue\":\"$2\"},\"hint\":{\"stringValue\":\"$4\"},\"category\":{\"stringValue\":\"Général\"},\"difficulty\":{\"stringValue\":\"Moyen\"}}}"
+}
+day=$(TZ=Europe/Paris date +%F)
+seed "$day" TOURNESOL TRNSL "Une grande fleur jaune qui suit le soleil."
+words=(PARAPLUIE CHOCOLAT ELEPHANT BOUGIE CAROTTE GIRAFE)
+cons=(PRPL CHCLT LPHNT BG CRTT GRF)
+hints=("On l’ouvre quand il pleut." "Noir, au lait ou blanc." "Le plus gros animal terrestre." "On la souffle sur le gâteau." "Le lapin l’adore." "Elle a un très long cou.")
+for back in 1 2 3 4 5 6; do
+  d=$(TZ=Europe/Paris date -d "$day -$back day" +%F)
+  [ "$(date -d "$d" +%u)" -ge "$(date -d "$day" +%u)" ] && break   # this week only
+  i=$((back - 1)); seed "$d" "${words[$i]}" "${cons[$i]}" "${hints[$i]}"; echo "$d ${words[$i]}" >> "$RUNNER_TEMP/days.txt"
+done
 # A tournament champion this week: what made 1.6 crash at launch.
 week=$(python3 -c 'import datetime as d; t=d.date.today(); print(t - d.timedelta(days=t.weekday()))')
 put "meta/champions" "{\"fields\":{\"tournamentWeek\":{\"stringValue\":\"$week\"},\"tournamentUid\":{\"stringValue\":\"someone-else\"},\"tournamentName\":{\"stringValue\":\"Noritchou\"},\"weekMonday\":{\"stringValue\":\"\"},\"weekUid\":{\"stringValue\":\"\"},\"weekName\":{\"stringValue\":\"\"}}}"
 echo "Mot du jour du $day et champion du tournoi (semaine $week) posés dans les émulateurs"
 
-# 1) 1.5: a new guest who plays Sprint twice and some Classique, and syncs.
+# Plays a catch-up day: taps the first day "à rattraper" in the week strip, then types its word.
+catchup() {
+  ui tap "rattraper avec" > /dev/null || return 1; sleep 3
+  local title; title=$(ui texts | grep -m1 "Rattraper le mot du" || true)
+  ui tap-top "Jouer" > /dev/null || return 1; sleep 6
+  local hint; hint=$(ui texts | grep -m1 "«" | tr -d '«»' | sed 's/^ *//; s/ *$//')
+  local word; word=$(python3 - "$hint" <<'PY'
+import sys
+words = {"On l’ouvre quand il pleut.": "PARAPLUIE", "Noir, au lait ou blanc.": "CHOCOLAT", "Le plus gros animal terrestre.": "ELEPHANT",
+         "On la souffle sur le gâteau.": "BOUGIE", "Le lapin l’adore.": "CAROTTE", "Elle a un très long cou.": "GIRAFE"}
+print(words.get(sys.argv[1].strip(), ""))
+PY
+)
+  echo "$title -> $word"
+  [ -n "$word" ] && ui type "$word"; sleep 8
+  echo "$(screen)"
+  adb shell input keyevent KEYCODE_BACK; sleep 3; settle; home
+}
+
+# 1) 1.5: a new guest with real stats: today's Mot du jour, three caught-up days, Classique, two Sprints.
 adb install "$apks/1.5.apk" > /dev/null
 launch; sleep 8; ui tap "est parti" > /dev/null || true; sleep 6; settle
 note "1.5 accueil" "$(screen)"
+ui tap-top "Jouer" > /dev/null || true; sleep 6
+ui type TOURNESOL; sleep 8
+note "1.5 mot du jour" "$(screen)"
+adb shell input keyevent KEYCODE_BACK; sleep 3; settle; home
+for n in 1 2 3; do note "1.5 rattrapage $n" "$(catchup)"; done
+ui tap-top "Classique" > /dev/null || true; sleep 3; ui tap "Lancer une partie" > /dev/null || true; sleep 3
+ui sprint "$src15" 60
+adb shell input keyevent KEYCODE_BACK; sleep 2; adb shell input keyevent KEYCODE_BACK; sleep 2; settle; home
 for game in 1 2; do
   ui tap-top "Sprint" > /dev/null || ui tap "Sprint" > /dev/null || true; sleep 4
-  ui tap-any "Lancer" "Commencer" "C’est parti" > /dev/null || true; sleep 3
+  ui tap-any "Lancer" "Commencer" > /dev/null || true; sleep 3
   ui sprint "$src15" 100
   note "1.5 fin du Sprint $game" "$(screen)"
-  adb shell input keyevent KEYCODE_BACK; sleep 2; adb shell input keyevent KEYCODE_BACK; sleep 2; home
+  adb shell input keyevent KEYCODE_BACK; sleep 2; adb shell input keyevent KEYCODE_BACK; sleep 2; settle; home
 done
 stats "1.5"
 launch; alive 10; settle; stats "1.5 relancée"
@@ -66,17 +104,12 @@ launch; alive 15 || note "1.6.1" "fermée au lancement"; settle
 note "1.6.1 accueil" "$(screen)"
 stats "1.6.1 premier lancement"
 launch; alive 12; settle; stats "1.6.1 deuxième lancement"
-ui tap-top "Jouer" > /dev/null || true; sleep 8
-daily=$(ui texts)
-if echo "$daily" | grep -qi "indisponible\|connexion"; then
-  note "1.6.1 MOT DU JOUR BLOQUÉ" "$(echo "$daily" | head -30 | tr '\n' '|')"
-else
-  ui type TOURNESOL; sleep 8
-  note "1.6.1 mot du jour joué" "$(screen)"
-fi
-adb shell input keyevent KEYCODE_BACK; sleep 3; settle; home
+# The Mot du jour on 1.6.1: a day still to catch up (today's was played on 1.5).
+out=$(catchup)
+if echo "$out" | grep -qi "indisponible\|connexion"; then note "1.6.1 MOT DU JOUR BLOQUÉ" "$out"; else note "1.6.1 mot du jour (rattrapage)" "$out"; fi
 
 # 4) 1.7 with the repair: three launches (the repair runs at the launch after 3 failures).
 adb install -r "$apks/1.7.apk" > /dev/null
 for i in 1 2 3; do launch; alive 15; settle; stats "1.7 lancement $i"; done
+out=$(catchup); note "1.7 mot du jour (rattrapage)" "$out"
 exit 0
