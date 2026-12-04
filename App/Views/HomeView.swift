@@ -197,56 +197,98 @@ struct HomeView: View {
         }
     }
 
-    /// The Phrase or the Grille du jour on the home page: to play (what to find), or done (the answer, the
-    /// time with its hints, the place). A tap opens the game, as from the Défi tab.
+    /// The Phrase or the Grille du jour on the home page, built like the Mot du jour card (Yasin, 4 Dec, mockup
+    /// notes/accueil-1-7/maquette-accueil-v2.png): the kicker with Classement, then nothing to read before the clock
+    /// starts ("· · ·" for the Phrase, a decoy grid always the same for the Grille) with Jouer, an italic line,
+    /// and this week's 7 days of that challenge. Done: the answer, the time with its hints and the place.
     private func defiCard(_ kind: DefiKind) -> some View {
         let result = state.defiResult(kind, day: todayKey)
         let place = AppState.placeText(state.defiPlace(kind, day: todayKey).map { (rank: Optional($0.rank), players: $0.players) })
-        return Button {
+        let open = {
             guard !swipingTop else { return }
             Haptics.selection(); play(GameRoute(mode: .classic, defi: kind))
-        } label: {
-            VStack(alignment: .leading, spacing: 14) {
-                HStack(alignment: .center) {
-                    SectionKicker(text: kind.title, color: Palette.foreground)
-                    Spacer()
-                    if result == nil {
-                        Text("À jouer").scaledFont(14, .semibold).foregroundStyle(Palette.onAccent)
-                            .padding(.horizontal, 12).frame(minHeight: 30).background(Capsule().fill(Palette.accent))
-                    } else {
-                        Label("trouvé", systemImage: "checkmark").scaledFont(14, .semibold).foregroundStyle(Palette.mint)
-                    }
-                }
-                if kind == .grid {
-                    let grid = DefiSchedule.grid(forKey: todayKey)
-                    HStack(alignment: .center, spacing: 14) {
-                        VStack(alignment: .leading, spacing: 6) {
-                            Text(result == nil ? "\(grid.words.count) mots cachés" : grid.mystery.uppercased()).scaledFont(24, .bold)
-                                .lineLimit(1).minimumScaleFactor(0.5)
-                            Text(result == nil ? "puis un mot mystère avec les lettres restantes" : "Le mot mystère")
-                                .scaledFont(15).foregroundStyle(Palette.secondary).fixedSize(horizontal: false, vertical: true)
-                        }
-                        Spacer(minLength: 0)
-                        MiniGrid(letters: grid.letters)
-                    }
-                } else {
-                    let phrase = DefiSchedule.phrase(forKey: todayKey)
-                    Text(result == nil ? phrase.shown : phrase.text.uppercased()).font(Typo.serif(result == nil ? 38 : 28))
-                        .lineLimit(3).minimumScaleFactor(0.5).foregroundStyle(Palette.foreground)
-                    if result == nil {
-                        Text("Une expression à retrouver").scaledFont(15).foregroundStyle(Palette.secondary)
-                    }
-                }
-                if let result {
-                    Text([Format.clock(result.timeMs), place].compactMap { $0 }.joined(separator: " · "))
-                        .scaledFont(17, .bold).monospacedDigit().foregroundStyle(Palette.accent)
+        }
+        return VStack(alignment: .leading, spacing: 0) {
+            HStack(alignment: .center, spacing: 8) {
+                SectionKicker(text: kind.title, color: Palette.foreground)
+                if result != nil { Label("trouvé", systemImage: "checkmark").scaledFont(13, .semibold).foregroundStyle(Palette.mint) }
+                Spacer(minLength: 4)
+                if state.cloud != nil || result != nil {
+                    Button { Haptics.selection(); state.leaderboardRequest += 1 } label: { cornerIcon(.ranking) }
+                        .buttonStyle(PressStyle()).accessibilityLabel("Classement")
                 }
             }
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-            .glassCard(radius: 32, padding: 20)
+            if kind == .grid {
+                let grid = DefiSchedule.grid(forKey: todayKey)
+                HStack(alignment: .center, spacing: 14) {
+                    MiniGrid(letters: Self.decoyGrid)
+                    VStack(alignment: .leading, spacing: 4) {
+                        if let result {
+                            HighlightedWord(word: grid.mystery.uppercased(), font: Typo.serif(30)).lineLimit(1).minimumScaleFactor(0.5)
+                            defiTime(result, place: place)
+                        } else {
+                            Text(grid.theme).font(Typo.serif(30)).lineLimit(1).minimumScaleFactor(0.6)
+                            Text("\(grid.words.count) mots + 1 mot mystère").scaledFont(13).foregroundStyle(Palette.secondary)
+                            Button("Jouer", action: open).buttonStyle(PrimaryPillStyle(height: 46)).frame(width: 116).padding(.top, 6)
+                                .accessibilityIdentifier("home.defi.grille.play")
+                        }
+                    }
+                    Spacer(minLength: 0)
+                }.padding(.top, 10)
+            } else if let result {
+                HighlightedWord(word: DefiSchedule.phrase(forKey: todayKey).text.uppercased(), font: Typo.serif(26))
+                    .lineLimit(2).minimumScaleFactor(0.5).padding(.top, 10)
+                defiTime(result, place: place).padding(.top, 6)
+            } else {
+                HStack(alignment: .center, spacing: 14) {
+                    Text("· · ·").font(Typo.serif(34)).tracking(6).foregroundStyle(Palette.tertiary).accessibilityLabel("Phrase masquée")
+                    Spacer(minLength: 4)
+                    Button("Jouer", action: open).buttonStyle(PrimaryPillStyle(height: 54)).frame(width: 128)
+                        .accessibilityIdentifier("home.defi.phrase.play")
+                }.padding(.top, 4)
+                Text("Un proverbe, une morale, un chrono.").font(Typo.serifItalic(18)).foregroundStyle(Palette.secondary).padding(.top, 8)
+            }
+            Spacer(minLength: 0)
+            Rectangle().fill(Palette.line).frame(height: 1).padding(.top, 14).padding(.bottom, 12)
+            defiWeek(kind)
         }
-        .buttonStyle(PressStyle(scale: 0.98))
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .glassCard(radius: 32, padding: 20)
+        .contentShape(Rectangle())
+        .onTapGesture { if result != nil { open() } }
         .accessibilityIdentifier("home.defi.\(kind.rawValue)")
+    }
+
+    /// Always the same made-up consonants: the Grille card shows what the game looks like, never today's grid
+    /// (it could be searched before the clock starts).
+    static let decoyGrid = "BRTMSLCPNDVTGRLSMCHNTBPRFLDSKMTNRCVL"
+
+    private func defiTime(_ result: DefiResult, place: String?) -> some View {
+        Text([Format.clock(result.timeMs), place].compactMap { $0 }.joined(separator: " · "))
+            .scaledFont(17, .bold).monospacedDigit().foregroundStyle(Palette.accent).lineLimit(1).minimumScaleFactor(0.7)
+    }
+
+    /// This week's days of one challenge, Monday to Sunday: a mint check when it was done that day.
+    private func defiWeek(_ kind: DefiKind) -> some View {
+        let letters = ["L", "M", "M", "J", "V", "S", "D"]
+        return HStack {
+            ForEach(Array(DefiProgress.week(todayKey).enumerated()), id: \.offset) { index, day in
+                let done = state.defiResult(kind, day: day) != nil
+                let today = day == todayKey
+                let coming = day > todayKey
+                let shape = RoundedRectangle(cornerRadius: 10, style: .continuous)
+                VStack(spacing: 4) {
+                    shape.fill(done ? Palette.mint : coming ? Color.clear : Palette.fill1).frame(width: 30, height: 30)
+                        .overlay(shape.strokeBorder(today ? Palette.foreground : Palette.line,
+                                                    style: StrokeStyle(lineWidth: today ? 1.5 : 1, dash: coming ? [3, 3] : [])))
+                        .overlay { if done { Image(systemName: "checkmark").font(.system(size: 13, weight: .bold)).foregroundStyle(Palette.ink) } }
+                    Text(letters[index]).scaledFont(11, today ? .bold : .regular).foregroundStyle(today ? Palette.foreground : Palette.tertiary)
+                }
+                .frame(maxWidth: .infinity)
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(Format.day(day) + (done ? " : fait" : today ? " : à jouer" : ""))
+            }
+        }
     }
 
     private var dailyCard: some View {

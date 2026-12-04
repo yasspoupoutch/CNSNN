@@ -466,19 +466,24 @@ struct PhraseGameView: View {
             DefiTopBar(title: "Phrase du jour", subtitle: "\(phrase.wordCount) mots", time: { run.totalMs() }, close: { dismiss() })
             ScrollView {
                 VStack(spacing: 14) {
-                    Text(phrase.hinted(run.hints))
+                    // Like the Mot du jour (Yasin, 4 Dec): first the consonants alone, the 1st hint gives the moral,
+                    // then each hint one more word in full.
+                    let words = max(0, run.hints - 1)
+                    Text(phrase.hinted(words))
                         .font(Typo.serif(40)).tracking(2).multilineTextAlignment(.center)
                         .lineLimit(4).minimumScaleFactor(0.4)
                         .frame(maxWidth: .infinity).padding(.top, 18)
-                        .accessibilityLabel("Consonnes : " + phrase.hinted(run.hints))
-                    VStack(spacing: 4) {
-                        SectionKicker(text: "La morale", color: Palette.accent)
-                        Text(phrase.moral).scaledFont(16).foregroundStyle(Palette.secondary).multilineTextAlignment(.center)
+                        .accessibilityLabel("Consonnes : " + phrase.hinted(words))
+                    if run.hints >= 1 {
+                        VStack(spacing: 4) {
+                            SectionKicker(text: "La morale", color: Palette.accent)
+                            Text(phrase.moral).scaledFont(16).foregroundStyle(Palette.secondary).multilineTextAlignment(.center)
+                        }.transition(.opacity)
                     }
                     Button { hint() } label: {
-                        Text(run.hints == 0 ? "Indice : un mot (+20 s)" : "Encore un mot (+20 s)").scaledFont(14, .semibold)
+                        Text(run.hints == 0 ? "Indice : la morale (+20 s)" : run.hints == 1 ? "Indice : un mot (+20 s)" : "Encore un mot (+20 s)").scaledFont(14, .semibold)
                             .padding(.horizontal, 14).frame(minHeight: 36).glassCapsule()
-                    }.buttonStyle(PressStyle(scale: 0.95)).disabled(run.hints >= phrase.wordCount)
+                    }.buttonStyle(PressStyle(scale: 0.95)).disabled(run.hints >= phrase.wordCount + 1)
                         .accessibilityIdentifier("phrase.hint")
                 }.padding(.horizontal, 4)
             }.scrollIndicators(.hidden).scrollBounceBehavior(.basedOnSize)
@@ -515,7 +520,7 @@ struct PhraseGameView: View {
 
     private func hint() {
         Haptics.selection()
-        run.hints += 1
+        withAnimation(CNSNNTheme.ease) { run.hints += 1 }
         run.save(.phrase)
     }
 

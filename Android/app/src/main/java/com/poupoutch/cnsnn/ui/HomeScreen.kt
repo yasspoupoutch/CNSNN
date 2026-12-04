@@ -29,6 +29,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import com.poupoutch.cnsnn.core.DefiSchedule
 import com.poupoutch.cnsnn.core.DefiKind
+import com.poupoutch.cnsnn.core.DefiProgress
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
@@ -615,34 +616,86 @@ private fun TopCards(state: AppViewModel, today: String, playDefi: (DefiKind) ->
     }
 }
 
-/** The Phrase or the Grille du jour on the home page: to play (what to find), or done (the answer, the time with its hints, the place). */
+/**
+ * The Phrase or the Grille du jour on the home page, built like the Mot du jour card (Yasin, 4 Dec, mockup
+ * notes/accueil-1-7/maquette-accueil-v2.png): the kicker with Classement, then nothing to read before the clock starts
+ * ("· · ·" for the Phrase, a decoy grid always the same for the Grille) with Jouer, an italic line, and this week's 7
+ * days of that challenge. Done: the answer, the time with its hints and the place.
+ */
 @Composable
 private fun HomeDefiCard(state: AppViewModel, today: String, kind: DefiKind, open: () -> Unit) {
     val result = state.defiResult(kind, today)
     val place = placeText(state.defiPlace(kind, today)?.let { (rank, players) -> rank to players })
-    SectionCard(Modifier.fillMaxWidth().clickable(onClick = open).testTag("home.defi.${kind.key}"), radius = 28.dp, padding = 18.dp) {
+    val time = result?.let { listOfNotNull(Format.clock(it.timeMs), place).joinToString(" · ") }
+    SectionCard(Modifier.fillMaxWidth().then(if (result != null) Modifier.clickable(onClick = open) else Modifier).testTag("home.defi.${kind.key}"),
+        radius = 28.dp, padding = 18.dp) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Kicker(kind.title, Palette.foreground, Modifier.weight(1f))
-            if (result == null) Text("À jouer", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = Palette.onAccent,
-                modifier = Modifier.background(Palette.accent, RoundedCornerShape(50)).padding(horizontal = 12.dp, vertical = 5.dp))
-            else Text("✓ trouvé", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = Palette.mint)
+            Kicker(kind.title, Palette.foreground)
+            if (result != null) Text("✓ trouvé", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = Palette.mint, modifier = Modifier.padding(start = 8.dp))
+            Spacer(Modifier.weight(1f))
+            if (state.uid != null || result != null) CornerIcon(Picto.RANKING, "Classement") { state.leaderboardRequest++ }
         }
         if (kind == DefiKind.GRID) {
             val grid = DefiSchedule.grid(today)
-            Row(Modifier.padding(top = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text(if (result == null) "${grid.words.size} mots cachés" else grid.mystery.uppercase(), fontSize = 24.sp, fontWeight = FontWeight.Bold, maxLines = 1)
-                    Text(if (result == null) "puis un mot mystère avec les lettres restantes" else "Le mot mystère", color = Palette.secondary, fontSize = 15.sp,
-                        modifier = Modifier.padding(top = 6.dp))
+            Row(Modifier.padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                MiniGrid(DECOY_GRID)
+                Column(Modifier.weight(1f).padding(start = 14.dp)) {
+                    if (result != null) {
+                        Text(highlighted(grid.mystery.uppercase()), style = Type.serif(30), maxLines = 1)
+                        Text(time ?: "", fontSize = 17.sp, fontWeight = FontWeight.Bold, color = Palette.accent, maxLines = 1, modifier = Modifier.padding(top = 4.dp))
+                    } else {
+                        Text(grid.theme, style = Type.serif(30), maxLines = 1)
+                        Text("${grid.words.size} mots + 1 mot mystère", fontSize = 13.sp, color = Palette.secondary)
+                        Button(open, Modifier.padding(top = 8.dp).height(46.dp).width(116.dp).testTag("home.defi.grille.play"), shape = RoundedCornerShape(23.dp)) {
+                            Text("Jouer", fontWeight = FontWeight.Bold, fontSize = 17.sp, maxLines = 1)
+                        }
+                    }
                 }
-                MiniGrid(grid.letters, Modifier.padding(start = 12.dp))
             }
+        } else if (result != null) {
+            Text(highlighted(DefiSchedule.phrase(today).text.uppercase()), style = Type.serif(26), maxLines = 2, modifier = Modifier.padding(top = 8.dp))
+            Text(time ?: "", fontSize = 17.sp, fontWeight = FontWeight.Bold, color = Palette.accent, maxLines = 1, modifier = Modifier.padding(top = 6.dp))
         } else {
-            val phrase = DefiSchedule.phrase(today)
-            BoardLetters(if (result == null) phrase.shown else phrase.text.uppercase(), if (result == null) 38 else 28, Modifier.fillMaxWidth().padding(top = 12.dp))
-            if (result == null) Text("Une expression à retrouver", color = Palette.secondary, fontSize = 15.sp, modifier = Modifier.padding(top = 6.dp))
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp), modifier = Modifier.padding(top = 4.dp)) {
+                Text("· · ·", style = Type.serif(34), letterSpacing = 6.sp, maxLines = 1, color = Palette.tertiary,
+                    modifier = Modifier.weight(1f).semantics { contentDescription = "Phrase masquée" })
+                Button(open, Modifier.height(54.dp).width(128.dp).testTag("home.defi.phrase.play"), shape = RoundedCornerShape(27.dp)) {
+                    Text("Jouer", fontWeight = FontWeight.Bold, fontSize = 17.sp, maxLines = 1)
+                }
+            }
+            Text("Un proverbe, une morale, un chrono.", style = Type.serifItalic(18), color = Palette.secondary, modifier = Modifier.padding(top = 8.dp))
         }
-        if (result != null) Text(listOfNotNull(Format.clock(result.timeMs), place).joinToString(" · "), fontSize = 17.sp, fontWeight = FontWeight.Bold,
-            color = Palette.accent, modifier = Modifier.padding(top = 12.dp))
+        Box(Modifier.padding(top = 16.dp, bottom = 12.dp).fillMaxWidth().height(1.dp).background(Palette.border))
+        DefiWeekRow(state, today, kind)
+    }
+}
+
+/** Always the same made-up consonants: the Grille card shows what the game looks like, never today's grid (it could be searched before the clock starts). */
+private const val DECOY_GRID = "BRTMSLCPNDVTGRLSMCHNTBPRFLDSKMTNRCVL"
+
+/** This week's days of one challenge, Monday to Sunday: a mint check when it was done that day. */
+@Composable
+private fun DefiWeekRow(state: AppViewModel, today: String, kind: DefiKind) {
+    val letters = listOf("L", "M", "M", "J", "V", "S", "D")
+    Row {
+        DefiProgress.week(today).forEachIndexed { index, day ->
+            val done = state.defiResult(kind, day) != null
+            val isToday = day == today
+            val coming = day > today
+            Column(Modifier.weight(1f).semantics(mergeDescendants = true) { contentDescription = Format.day(day) + if (done) " : fait" else if (isToday) " : à jouer" else "" },
+                horizontalAlignment = Alignment.CenterHorizontally) {
+                Box(Modifier.size(30.dp)
+                    .background(if (done) Palette.mint else if (coming) Color.Transparent else Palette.fill1, RoundedCornerShape(10.dp))
+                    .then(if (coming) Modifier.drawBehind {
+                        drawRoundRect(Palette.border, cornerRadius = CornerRadius(10.dp.toPx()),
+                            style = Stroke(1.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(3.dp.toPx(), 3.dp.toPx()))))
+                    } else Modifier.border(if (isToday) 1.5.dp else 1.dp, if (isToday) Palette.foreground else Palette.border, RoundedCornerShape(10.dp))),
+                    contentAlignment = Alignment.Center) {
+                    if (done) Icon(Icons.Filled.Check, null, Modifier.size(18.dp), tint = Palette.ink)
+                }
+                Text(letters[index], fontSize = 11.sp, fontWeight = if (isToday) FontWeight.Bold else FontWeight.Normal,
+                    color = if (isToday) Palette.foreground else Palette.tertiary, modifier = Modifier.padding(top = 4.dp))
+            }
+        }
     }
 }

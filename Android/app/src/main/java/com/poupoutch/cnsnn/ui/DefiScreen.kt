@@ -668,11 +668,16 @@ fun PhraseGameScreen(state: AppViewModel, next: (DefiKind?) -> Unit, close: () -
             DefiTopBar("Phrase du jour", "${phrase.wordCount} mots", { run.totalMs() }, close)
             Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                Text(phrase.hinted(run.hints), style = Type.serif(38), letterSpacing = 2.sp, textAlign = TextAlign.Center,
+                // Like the Mot du jour (Yasin, 4 Dec): first the consonants alone, the 1st hint gives the moral,
+                // then each hint one more word in full.
+                Text(phrase.hinted(maxOf(0, run.hints - 1)), style = Type.serif(38), letterSpacing = 2.sp, textAlign = TextAlign.Center,
                     modifier = Modifier.fillMaxWidth().padding(top = 18.dp))
-                Kicker("La morale", Palette.accent)
-                Text(phrase.moral, color = Palette.secondary, textAlign = TextAlign.Center)
-                HintButton(if (run.hints == 0) "Indice : un mot (+20 s)" else "Encore un mot (+20 s)", enabled = run.hints < phrase.wordCount, tag = "phrase.hint") {
+                if (run.hints >= 1) {
+                    Kicker("La morale", Palette.accent)
+                    Text(phrase.moral, color = Palette.secondary, textAlign = TextAlign.Center)
+                }
+                HintButton(when (run.hints) { 0 -> "Indice : la morale (+20 s)"; 1 -> "Indice : un mot (+20 s)"; else -> "Encore un mot (+20 s)" },
+                    enabled = run.hints < phrase.wordCount + 1, tag = "phrase.hint") {
                     haptics.selection(); run = run.copy(hints = run.hints + 1); state.local.saveDefiRun(DefiKind.PHRASE, run)
                 }
             }
