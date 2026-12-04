@@ -144,7 +144,7 @@ fun ProfileScreen(state: AppViewModel) {
                 Divider(); NavRow("Modération", Icons.Outlined.Shield) { moderation = true }
                 Divider(); NavRow("Fréquentation", Icons.Outlined.BarChart) { attendance = true }
                 // The holidays' pictures on the home page and the Défi tab, any day: each tap shows the next one.
-                Divider(); NavRow("Aperçu des fêtes : " + (Holiday.preview?.title ?? "aucune"), Icons.Outlined.AutoAwesome) { Holiday.nextPreview() }
+                Divider(); NavRow("Aperçu des fêtes : " + ((Holiday.preview?.title ?: "aucune")), Icons.Outlined.AutoAwesome) { Holiday.nextPreview() }
             }
         }
         if (state.isSuspended) SectionCard(radius = 24.dp) { Text(AppViewModel.SUSPENDED_TEXT, color = Palette.red, fontSize = 14.sp) }
