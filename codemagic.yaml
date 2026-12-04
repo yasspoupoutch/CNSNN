@@ -109,14 +109,16 @@ workflows:
     <<: *mac
     max_build_duration: 75
     # The whole 1.7 release (tests, rules, Android internal test, TestFlight).
-    # Started ONLY by pushing a git tag 'version-1-7-<n>' (never by a branch push: on 4 Dec a branch push queued this
-    # build by surprise because the changeset filter compares with the last successful build, not the last push).
+    # Started by a push on the 1.7 branch WITHOUT "[skip ci]" in the commit message. Every other commit on this
+    # branch carries "[skip ci]". No changeset filter: on 4 Dec it compared with the last successful build, not the
+    # last push, and queued a build by surprise. (Tags would be cleaner but cannot be pushed from Claude's sessions.)
     triggering:
       events:
-        - tag
-      tag_patterns:
-        - pattern: 'version-1-7-*'
+        - push
+      branch_patterns:
+        - pattern: 'claude/project-thread-2xzfy4'
           include: true
+          source: true
     integrations:
       app_store_connect: CNSNN
     environment:
