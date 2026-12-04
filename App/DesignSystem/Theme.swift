@@ -178,7 +178,7 @@ extension View {
 @MainActor enum DuelSound {
     private static var player: AVAudioPlayer?
     static func found() {
-        guard let url = Bundle.main.url(forResource: "duel-found", withExtension: "m4a") else { return }
+        guard !RuntimeFlags.isTesting, let url = Bundle.main.url(forResource: "duel-found", withExtension: "m4a") else { return }
         try? AVAudioSession.sharedInstance().setCategory(.ambient)
         guard let player = try? AVAudioPlayer(contentsOf: url) else { return }
         player.play()
@@ -203,7 +203,10 @@ extension View {
     /// Loads the 8 sounds once, when a game opens: playing one then starts at once (loading it at the
     /// moment the word is found made the animation skip its first images).
     static func warm() {
-        guard players.isEmpty else { return }
+        // Tests: no sound. On a build machine's simulator without an audio output (Codemagic), loading or playing
+        // one blocked the main thread about 90 s (HALC_ProxyIOContext::_StartIO failed), so the Sprint clock ran
+        // out mid-test and the game screens never went idle (4 Dec 2026).
+        guard !RuntimeFlags.isTesting, players.isEmpty else { return }
         for n in 1...landings.count {
             guard let url = Bundle.main.url(forResource: "word-found\(n)", withExtension: "m4a"),
                   let player = try? AVAudioPlayer(contentsOf: url) else { continue }
@@ -256,6 +259,7 @@ extension View {
     }
 
     private static func play(_ key: String, make: () -> [(Int, Double)]) {
+        guard !RuntimeFlags.isTesting else { return }
         let data: Data
         if let cached = cache[key] {
             data = cached
