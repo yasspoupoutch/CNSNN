@@ -168,7 +168,7 @@ workflows:
           case "$FIREBASE_SERVICE_ACCOUNT" in "{"*) printf '%s' "$FIREBASE_SERVICE_ACCOUNT" ;; *) printf '%s' "$FIREBASE_SERVICE_ACCOUNT" | base64 --decode ;; esac > "$HOME/cnsnn-tmp/sa.json"
           export GOOGLE_APPLICATION_CREDENTIALS="$HOME/cnsnn-tmp/sa.json"
           node -e "const k=require(process.argv[1]);if(k.project_id!=='cnsnn-9ctosy'){console.error('Clé pour un autre projet');process.exit(1)}" "$GOOGLE_APPLICATION_CREDENTIALS"
-          cd Firebase && (npm ci --no-audit --no-fund || npm install --no-audit --no-fund) > /dev/null && node tools/deploy.mjs
+          cd Firebase && (npm ci --no-audit --no-fund || npm install --no-audit --no-fund) > /dev/null && node tools/deploy.mjs 2>&1 | tee "$CM_BUILD_DIR/build/ci/logs/firebase-regles.log"
           mkdir -p "$CM_BUILD_DIR/build/ci" && echo "Firebase - publier les règles et index" >> "$CM_BUILD_DIR/build/ci/etapes.txt"
       - name: Android - ouvrir la clé de signature
         script: |
@@ -183,9 +183,9 @@ workflows:
           trap 'rm -rf "$HOME/cnsnn-tmp"' EXIT
           RUNNER_TEMP="$HOME/cnsnn-tmp"
           export CNSNN_VERSION_CODE=$((20000 + BUILD_NUMBER))
-          (cd Android && ./gradlew --no-daemon :app:bundleRelease)
+          (cd Android && ./gradlew --no-daemon :app:bundleRelease) 2>&1 | tee "$CM_BUILD_DIR/build/ci/logs/android-aab.log"
           rm -f "$RUNNER_TEMP/release.p12"
-          GOOGLE_APPLICATION_CREDENTIALS="$RUNNER_TEMP/sa.json" node Store/google-play/play.mjs test-interne Android/app/build/outputs/bundle/release/app-release.aab
+          GOOGLE_APPLICATION_CREDENTIALS="$RUNNER_TEMP/sa.json" node Store/google-play/play.mjs test-interne Android/app/build/outputs/bundle/release/app-release.aab 2>&1 | tee "$CM_BUILD_DIR/build/ci/logs/google-play.log"
           mkdir -p "$CM_BUILD_DIR/build/ci" && echo "Android - compiler l'AAB signé et l'envoyer en test interne" >> "$CM_BUILD_DIR/build/ci/etapes.txt"
       - name: iPhone - compiler et signer l'IPA pour TestFlight
         script: |

@@ -16,7 +16,6 @@ out="$(mktemp)"
   for log in "$root"/logs/*.log; do
     [ -f "$log" ] || continue
     name="$(basename "$log")"
-    case "$name" in xcode-version.log|packages.log|simulator-boot.log) continue ;; esac
     echo; echo "<details><summary>$name</summary>"; echo; echo '```'
     reasons="$(grep -E "error: |XCTAssert|failed -|Failed to|timed out|FAILED|e: file|BUILD FAILED|Exception" "$log" | sed -E 's#^.*/(Tests|App|Core|Android)/#\1/#' | tail -30)"
     [ -n "$reasons" ] && { echo "Raisons :"; echo "$reasons"; echo "---"; }
