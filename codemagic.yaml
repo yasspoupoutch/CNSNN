@@ -74,6 +74,8 @@ workflows:
       app_store_connect: CNSNN
     environment:
       xcode: latest
+      groups:
+        - firebase   # GITHUB_REPORT_TOKEN for the report on issue 141
       vars:
         # Version shown in TestFlight (empty = the one in the Xcode project). 1.5 is closed at Apple.
         VERSION: "1.7"
