@@ -220,7 +220,7 @@ struct HomeView: View {
     private func defiCard(_ kind: DefiKind) -> some View {
         let result = state.defiResult(kind, day: todayKey)
         let place = AppState.placeText(state.defiPlace(kind, day: todayKey).map { (rank: Optional($0.rank), players: $0.players) })
-        let open = {
+        let open: () -> Void = {
             guard !swipingTop else { return }
             Haptics.selection(); play(GameRoute(mode: .classic, defi: kind))
         }
