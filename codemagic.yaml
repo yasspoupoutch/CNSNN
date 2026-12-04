@@ -160,18 +160,14 @@ workflows:
       - name: iPhone - tests UI (nouveau et ancien joueur, chaque onglet)
         script: |
           Scripts/ci_ios.sh test ui-tests CNSNNUITests/CNSNNUITests && { mkdir -p "$CM_BUILD_DIR/build/ci" && echo "iPhone - tests UI (nouveau et ancien joueur, chaque onglet)" >> "$CM_BUILD_DIR/build/ci/etapes.txt"; }
-      - name: Firebase - publier les règles et index
+      # No Firebase rules step any more (4 Dec 2026): the 1.7 rules are published, and a publish is only ever done
+      # on purpose with Yasin's OK (workflow firebase-regles), never as part of an app build.
+      - name: Android - ouvrir la clé de signature
         script: |
           set -euo pipefail
           mkdir -p "$HOME/cnsnn-tmp" && chmod 700 "$HOME/cnsnn-tmp"
           case "$FIREBASE_SERVICE_ACCOUNT" in "{"*) printf '%s' "$FIREBASE_SERVICE_ACCOUNT" ;; *) printf '%s' "$FIREBASE_SERVICE_ACCOUNT" | base64 --decode ;; esac > "$HOME/cnsnn-tmp/sa.json"
-          export GOOGLE_APPLICATION_CREDENTIALS="$HOME/cnsnn-tmp/sa.json"
-          node -e "const k=require(process.argv[1]);if(k.project_id!=='cnsnn-9ctosy'){console.error('Clé pour un autre projet');process.exit(1)}" "$GOOGLE_APPLICATION_CREDENTIALS"
-          cd Firebase && (npm ci --no-audit --no-fund || npm install --no-audit --no-fund) > /dev/null && node tools/deploy.mjs 2>&1 | tee "$CM_BUILD_DIR/build/ci/logs/firebase-regles.log"
-          mkdir -p "$CM_BUILD_DIR/build/ci" && echo "Firebase - publier les règles et index" >> "$CM_BUILD_DIR/build/ci/etapes.txt"
-      - name: Android - ouvrir la clé de signature
-        script: |
-          set -euo pipefail
+          node -e "const k=require(process.argv[1]);if(k.project_id!=='cnsnn-9ctosy'){console.error('Clé pour un autre projet');process.exit(1)}" "$HOME/cnsnn-tmp/sa.json"
           export RUNNER_TEMP="$HOME/cnsnn-tmp" GITHUB_ENV="$CM_ENV"
           # Writes the key's password for the next step (CM_ENV); its output is never printed here.
           GOOGLE_APPLICATION_CREDENTIALS="$RUNNER_TEMP/sa.json" node Android/signing/signing.mjs decrypt > /dev/null
