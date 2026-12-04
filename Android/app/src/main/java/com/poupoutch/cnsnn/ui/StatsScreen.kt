@@ -223,7 +223,7 @@ private fun ModeRecordsCard(state: AppViewModel) {
     }
 }
 
-private enum class Board(val label: String) { TODAY("Aujourd’hui"), GRID("Grille"), PHRASE("Phrase"), WEEK("Semaine"), SPRINT("Sprint") }
+private enum class Board(val label: String) { TODAY("Aujourd’hui"), WEEK("Semaine"), GRID("Grille"), PHRASE("Phrase"), SPRINT("Sprint") }
 
 /** "4/6 jours": words found this week out of the days gone (Monday is day 1). */
 private fun weekDays(week: DailyScore.Week, day: String = DailySchedule.key()): String =

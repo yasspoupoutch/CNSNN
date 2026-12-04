@@ -9,7 +9,7 @@ struct LeaderboardView: View {
     @AppStorage(CNSNNTheme.avatarKey) private var myAvatar = 0
     @AppStorage(CNSNNTheme.signKey) private var mySign: String?
     enum Board: String, CaseIterable, Identifiable {
-        case today = "Aujourd’hui", grid = "Grille", phrase = "Phrase", week = "Semaine", sprint = "Sprint"
+        case today = "Aujourd’hui", week = "Semaine", grid = "Grille", phrase = "Phrase", sprint = "Sprint"
         var id: String { rawValue }
     }
     /// Bumped by the Stats page's pull to refresh.
