@@ -21,8 +21,10 @@ final class CNSNNUITests: XCTestCase {
         // Profil > Mes amis (1.7; no server in UI tests: the offline line).
         app.buttons["profile.friends"].tap()
         XCTAssertTrue(app.staticTexts["friends.offline"].waitForExistence(timeout:5))
-        app.swipeDown(velocity: .fast)
-        XCTAssertTrue(app.buttons["profile.friends"].waitForExistence(timeout:5))
+        // Its page scrolls and refreshes when pulled down: it closes with its own button.
+        app.buttons["Fermer"].firstMatch.tap()
+        XCTAssertTrue(app.staticTexts["friends.offline"].waitForNonExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["profile.friends"].isHittable)
         // The Défi tab: its three steps, none played yet.
         app.buttons["Défi"].tap()
         XCTAssertTrue(app.buttons["defi.open.1"].waitForExistence(timeout:5))
@@ -178,7 +180,11 @@ final class CNSNNUITests: XCTestCase {
 
         let ranking = app.buttons["Classement"]
         XCTAssertTrue(ranking.waitForExistence(timeout: 5))
-        XCTAssertTrue(app.staticTexts["19:51:25 · compté 10:00 au classement"].exists, "Un temps de plus d’une heure s’affiche en h:mm:ss, avec les 10 min comptées")
+        // Since 30 November the time sits by the word and the 10 counted minutes on the line under it.
+        let result = app.descendants(matching: .any)["dailyResult"]
+        XCTAssertTrue(result.exists && result.label.contains("19:51:25"), "Un temps de plus d’une heure s’affiche en h:mm:ss")
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Compté 10:00 au classement")).firstMatch.exists,
+                      "avec les 10 min comptées au classement")
         let screen = app.windows.firstMatch.frame
         let elements: [(String, XCUIElement)] = [
             ("Bonjour", app.staticTexts["Bonjour,"]), ("Classement", ranking), ("Partager", app.buttons["Partager"]),
