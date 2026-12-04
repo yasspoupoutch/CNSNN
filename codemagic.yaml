@@ -58,6 +58,18 @@ workflows:
     name: iPhone - envoyer sur TestFlight
     <<: *mac
     max_build_duration: 60
+    # TestFlight alone (about 10 min): a push changing Run/testflight.txt on the 1.7 branch.
+    triggering:
+      events:
+        - push
+      branch_patterns:
+        - pattern: 'claude/project-thread-2xzfy4'
+          include: true
+          source: true
+    when:
+      changeset:
+        includes:
+          - 'Run/testflight.txt'
     integrations:
       app_store_connect: CNSNN
     environment:
@@ -70,11 +82,17 @@ workflows:
         bundle_identifier: com.poupoutch.cnsnn
     scripts:
       - name: Compiler et signer l'IPA
-        script: Scripts/codemagic/testflight.sh
+        script: |
+          set -o pipefail
+          mkdir -p build/ci/logs
+          Scripts/codemagic/testflight.sh 2>&1 | tee build/ci/logs/testflight.log && touch "$HOME/BUILD_OK" && echo "Compiler et signer l'IPA" >> build/ci/etapes.txt
     artifacts:
       - build/ios/ipa/*.ipa
       - build/ios/logs/**
     publishing:
+      scripts:
+        - name: Rapport pour Claude (issue GitHub 141)
+          script: Scripts/codemagic/report.sh
       app_store_connect:
         auth: integration
         # The internal group "Moi" gets every processed build by itself (Apple refuses adding a
@@ -171,7 +189,8 @@ workflows:
           mkdir -p "$CM_BUILD_DIR/build/ci" && echo "Android - compiler l'AAB signé et l'envoyer en test interne" >> "$CM_BUILD_DIR/build/ci/etapes.txt"
       - name: iPhone - compiler et signer l'IPA pour TestFlight
         script: |
-          Scripts/codemagic/testflight.sh && touch "$HOME/BUILD_OK" && { mkdir -p "$CM_BUILD_DIR/build/ci" && echo "iPhone - compiler et signer l'IPA pour TestFlight" >> "$CM_BUILD_DIR/build/ci/etapes.txt"; }
+          set -o pipefail
+          Scripts/codemagic/testflight.sh 2>&1 | tee "$CM_BUILD_DIR/build/ci/logs/testflight.log" && touch "$HOME/BUILD_OK" && { mkdir -p "$CM_BUILD_DIR/build/ci" && echo "iPhone - compiler et signer l'IPA pour TestFlight" >> "$CM_BUILD_DIR/build/ci/etapes.txt"; }
     artifacts:
       - build/ios/ipa/*.ipa
       - build/ios/logs/**

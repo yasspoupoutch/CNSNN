@@ -5,7 +5,7 @@ import json,plistlib,re,xml.etree.ElementTree as ET
 root=Path(__file__).resolve().parents[1]
 count=0
 for path in list(root.rglob('*.json')):
- if any(part in ('node_modules','.git','work') for part in path.parts):continue
+ if any(part in ('node_modules','.git','work','build','DerivedData','SourcePackages','.build') for part in path.relative_to(root).parts):continue
  json.loads(path.read_text());count+=1
 for path in [root/'App/Resources/Info.plist',root/'App/Resources/PrivacyInfo.xcprivacy']:
  plistlib.loads(path.read_bytes());count+=1
