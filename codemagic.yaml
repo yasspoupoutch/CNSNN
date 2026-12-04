@@ -58,8 +58,7 @@ workflows:
     name: iPhone - envoyer sur TestFlight
     <<: *mac
     max_build_duration: 60
-    # TestFlight alone (about 10 min): a push changing Run/testflight.txt on the 1.7 branch.
-    # TestFlight alone.
+    # TestFlight alone (about 10 min).
     # Started ONLY by pushing a git tag 'testflight-<n>' (never by a branch push: on 4 Dec a branch push queued this
     # build by surprise because the changeset filter compares with the last successful build, not the last push).
     triggering:
@@ -103,7 +102,7 @@ workflows:
   # test first (Android on the emulator with the Firebase emulators, then the iPhone UI tests, among them a
   # new and a returning player opening every tab), then only if they pass: the Firebase rules, the Android
   # internal test, and TestFlight (uploaded by the publishing section, which runs only when every script
-  # passed). Started by a push that changes Run/version-1-7.txt on the 1.7 branch, sent only with the
+  # passed). Started by a tag 'version-1-7-<n>', sent only with the
   # coordinator's go. ~70 min of the 500 free minutes.
   version-1-7:
     name: Version 1.7 - tests puis envoi (TestFlight, Android test, règles)
