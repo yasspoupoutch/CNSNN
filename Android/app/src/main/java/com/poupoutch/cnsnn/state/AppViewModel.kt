@@ -35,6 +35,7 @@ import com.poupoutch.cnsnn.core.Submission
 import com.poupoutch.cnsnn.core.WordEngine
 import com.poupoutch.cnsnn.core.CatchUp
 import com.poupoutch.cnsnn.data.CloudError
+import com.poupoutch.cnsnn.data.CloudHealth
 import com.poupoutch.cnsnn.data.CloudProfile
 import com.poupoutch.cnsnn.data.CloudRepository
 import com.poupoutch.cnsnn.data.LocalStore
@@ -466,7 +467,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     var serverFullUntil by mutableStateOf(0L); private set
     val isServerFull: Boolean get() = System.currentTimeMillis() < serverFullUntil
     fun note(error: Throwable) {
-        if (CloudError.code(error) == CloudError.Code.SERVER_FULL) serverFullUntil = CloudError.quotaReset().toEpochMilli()
+        val code = CloudError.code(error)
+        if (code == CloudError.Code.SERVER_FULL) serverFullUntil = CloudError.quotaReset().toEpochMilli()
+        // Failures the app expects (full quota, a pseudo taken, offline seen by the app) are not a stuck phone.
+        else if (error !is CloudError && code != CloudError.Code.TOO_MANY) CloudHealth.failed(getApplication())
     }
 
     // ---- Results
@@ -719,7 +723,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
     /** Pictures only: the crowns shown without reading them. */
     fun showChampions(value: com.poupoutch.cnsnn.data.Champions) { champions = value; championsReadAt = Long.MAX_VALUE / 2 }
-    fun rankingRead(key: String) { rankings = rankings.copy(readAt = rankings.readAt + (key to System.currentTimeMillis())) }
+    fun rankingRead(key: String) {
+        rankings = rankings.copy(readAt = rankings.readAt + (key to System.currentTimeMillis()))
+        // Only a real answer from the server counts (a profile read at launch can come from the phone's copy).
+        CloudHealth.succeeded(getApplication())
+    }
     fun forgetRankings() { rankings = rankings.copy(readAt = emptyMap()) }
     /** A new friend: the friends ranking is read again next time it shows. */
     /** A friend link: adds that player as soon as there is an account (a new player picks a pseudo first). */

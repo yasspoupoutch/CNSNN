@@ -13,6 +13,8 @@ class CnsnnApp : Application() {
         super.onCreate()
         val host = BuildConfig.EMULATOR_HOST
         if (host.isNotEmpty()) Cloud.useEmulators(this, host)
+        // A phone left stuck after the 1.6 crash loop: Firebase's local copy is wiped before first use.
+        com.poupoutch.cnsnn.data.CloudHealth.repairAtLaunch(this)
         Reminders.createChannel(this)
         ChallengeWatch.createChannel(this)
         com.poupoutch.cnsnn.reminders.TournamentAlarms.createChannel(this)
