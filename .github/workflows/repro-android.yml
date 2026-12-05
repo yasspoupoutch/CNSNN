@@ -42,7 +42,7 @@ jobs:
           CNSNN_EMULATOR_HOST: 10.0.2.2
         run: |
           mkdir -p "$RUNNER_TEMP/apks"
-          for pair in 1.5:a48f347 1.6:1ba31c1 1.6.1:56295e2 1.7:61c2b4b; do
+          for pair in 1.5:a48f347 1.6:1ba31c1 1.6.1:56295e2 1.7:5b86190; do
             name=${pair%%:*}; ref=${pair#*:}
             dir="$RUNNER_TEMP/src-$name"
             git worktree add --detach "$dir" "$ref"
