@@ -219,7 +219,7 @@ struct HomeView: View {
     /// and this week's 7 days of that challenge. Done: the answer, the time with its hints and the place.
     private func defiCard(_ kind: DefiKind) -> some View {
         let result = state.defiResult(kind, day: todayKey)
-        let place = AppState.placeText(state.defiPlace(kind, day: todayKey).map { (rank: Optional($0.rank), players: $0.players) })
+        let place = state.defiPlace(kind, day: todayKey)
         let open: () -> Void = {
             guard !swipingTop else { return }
             Haptics.selection(); play(GameRoute(mode: .classic, defi: kind))
@@ -236,25 +236,39 @@ struct HomeView: View {
             }
             if kind == .grid {
                 let grid = DefiSchedule.grid(forKey: todayKey)
-                HStack(alignment: .center, spacing: 14) {
-                    MiniGrid(letters: Self.decoyGrid)
-                    VStack(alignment: .leading, spacing: 4) {
-                        if let result {
-                            HighlightedWord(word: grid.mystery.uppercased(), font: Typo.serif(30)).lineLimit(1).minimumScaleFactor(0.5)
-                            defiTime(result, place: place)
-                        } else {
+                if let result {
+                    // Done: today's real grid, the mystery word's letters in gold, the word, then the 3 numbers
+                    // (Yasin, 5 Dec: the card was too empty; mockup notes/accueil-1-7/grille-apres.png).
+                    HStack(alignment: .center, spacing: 14) {
+                        DoneGrid(grid: grid)
+                        VStack(alignment: .leading, spacing: 3) {
+                            HighlightedWord(word: grid.mystery.uppercased(), font: Typo.serif(38)).lineLimit(1).minimumScaleFactor(0.5)
+                            Text("\(grid.theme) · \(grid.words.count) mots").scaledFont(13, .semibold).foregroundStyle(Palette.secondary).lineLimit(1)
+                            Text(grid.clue).font(Typo.serifItalic(16)).foregroundStyle(Palette.secondary).lineLimit(2).minimumScaleFactor(0.8)
+                        }
+                        Spacer(minLength: 0)
+                    }.padding(.top, 10)
+                    defiNumbers(result, place: place).padding(.top, 12)
+                } else {
+                    HStack(alignment: .center, spacing: 14) {
+                        MiniGrid(letters: Self.decoyGrid)
+                        VStack(alignment: .leading, spacing: 4) {
                             Text(grid.theme).font(Typo.serif(30)).lineLimit(1).minimumScaleFactor(0.6)
                             Text("\(grid.words.count) mots + 1 mot mystère").scaledFont(13).foregroundStyle(Palette.secondary)
                             Button("Jouer", action: open).buttonStyle(PrimaryPillStyle(height: 46)).frame(width: 116).padding(.top, 6)
                                 .accessibilityIdentifier("home.defi.grille.play")
                         }
-                    }
-                    Spacer(minLength: 0)
-                }.padding(.top, 10)
+                        Spacer(minLength: 0)
+                    }.padding(.top, 10)
+                }
             } else if let result {
-                HighlightedWord(word: DefiSchedule.phrase(forKey: todayKey).text.uppercased(), font: Typo.serif(26))
-                    .lineLimit(2).minimumScaleFactor(0.5).padding(.top, 10)
-                defiTime(result, place: place).padding(.top, 6)
+                // Done: the phrase big, its moral, then the 3 numbers (Yasin, 5 Dec, notes/accueil-1-7/phrase-apres.png).
+                let phrase = DefiSchedule.phrase(forKey: todayKey)
+                HighlightedWord(word: phrase.text.uppercased(), font: Typo.serif(36))
+                    .lineLimit(3).minimumScaleFactor(0.5).padding(.top, 8)
+                Text(phrase.moral + ".").font(Typo.serifItalic(19)).foregroundStyle(Palette.secondary)
+                    .lineLimit(2).minimumScaleFactor(0.8).padding(.top, 6)
+                defiNumbers(result, place: place).padding(.top, 12)
             } else {
                 HStack(alignment: .center, spacing: 14) {
                     Text("· · ·").font(Typo.serif(34)).tracking(6).foregroundStyle(Palette.tertiary).accessibilityLabel("Phrase masquée")
@@ -279,9 +293,27 @@ struct HomeView: View {
     /// (it could be searched before the clock starts).
     static let decoyGrid = "BRTMSLCPNDVTGRLSMCHNTBPRFLDSKMTNRCVL"
 
-    private func defiTime(_ result: DefiResult, place: String?) -> some View {
-        Text([Format.clock(result.timeMs), place].compactMap { $0 }.joined(separator: " · "))
-            .scaledFont(17, .bold).monospacedDigit().foregroundStyle(Palette.accent).lineLimit(1).minimumScaleFactor(0.7)
+    /// Time (30 min at most), place and hints, in three small boxes.
+    private func defiNumbers(_ result: DefiResult, place: (rank: Int, players: Int)?) -> some View {
+        let boxes: [(value: String, label: String)] = [
+            (Format.clock(min(result.timeMs, DefiSchedule.maxMs)), "temps"),
+            place.map { (Format.ordinal($0.rank), "sur " + Format.number($0.players) + ($0.players > 1 ? " joueurs" : " joueur")) } ?? ("–", "classement"),
+            ("\(result.hints)", result.hints > 1 ? "indices" : "indice"),
+        ]
+        return HStack(spacing: 8) {
+            ForEach(boxes.indices, id: \.self) { index in
+                VStack(spacing: 1) {
+                    Text(boxes[index].value).scaledFont(20, .bold).monospacedDigit().foregroundStyle(Palette.accent)
+                    Text(boxes[index].label).scaledFont(11).foregroundStyle(Palette.secondary)
+                }
+                .lineLimit(1).minimumScaleFactor(0.6)
+                .frame(maxWidth: .infinity).padding(.vertical, 8)
+                .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Palette.fill1))
+                .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(Palette.glassBorder, lineWidth: 1))
+            }
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("home.defi.numbers")
     }
 
     /// This week's days of one challenge, Monday to Sunday: a mint check when it was done that day.

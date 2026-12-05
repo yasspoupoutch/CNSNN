@@ -22,7 +22,7 @@ struct DefiRun: Codable {
     }
     func elapsedMs(_ now: Date = Date()) -> Int { max(0, Int(now.timeIntervalSince(startedAt) * 1000)) }
     /// The time counted: the clock plus 20 s per hint.
-    func totalMs(_ now: Date = Date()) -> Int { elapsedMs(now) + hints * DefiSchedule.hintMs }
+    func totalMs(_ now: Date = Date()) -> Int { min(elapsedMs(now) + hints * DefiSchedule.hintMs, DefiSchedule.maxMs) }
 }
 
 /// The top of a Défi game: close, title, clock (hints already counted in).

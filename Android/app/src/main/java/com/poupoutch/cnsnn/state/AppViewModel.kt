@@ -22,6 +22,7 @@ import com.poupoutch.cnsnn.core.DailySchedule
 import com.poupoutch.cnsnn.core.DefiDay
 import com.poupoutch.cnsnn.core.DefiKind
 import com.poupoutch.cnsnn.core.DefiResult
+import com.poupoutch.cnsnn.core.DefiSchedule
 import com.poupoutch.cnsnn.core.ExtraCards
 import com.poupoutch.cnsnn.core.GameMode
 import com.poupoutch.cnsnn.core.Glance
@@ -680,7 +681,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun recordDefi(kind: DefiKind, timeMs: Int, hints: Int) {
         val day = DailySchedule.key()
         if (defiResult(kind, day) != null) return
-        val result = DefiResult(timeMs, hints)
+        val result = DefiResult(timeMs.coerceAtMost(DefiSchedule.MAX_MS), hints)
         update { p ->
             val entry = p.defi?.get(day) ?: DefiDay()
             val next = if (kind == DefiKind.GRID) entry.copy(grid = result) else entry.copy(phrase = result)

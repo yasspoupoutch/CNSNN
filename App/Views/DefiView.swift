@@ -234,12 +234,12 @@ struct DefiView: View {
             return ("Mot du jour", word, [time, place].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · "))
         case 1:
             let grid = DefiSchedule.grid(forKey: today)
-            let time = state.defiResult(.grid, day: today).map { Format.clock($0.timeMs) } ?? ""
+            let time = state.defiResult(.grid, day: today).map { Format.clock(min($0.timeMs, DefiSchedule.maxMs)) } ?? ""
             let place = AppState.placeText(state.defiPlace(.grid, day: today).map { (rank: Optional($0.rank), players: $0.players) })
             return ("Grille du jour", grid.mystery.uppercased(), [time, place].compactMap { $0 }.joined(separator: " · "))
         default:
             let phrase = DefiSchedule.phrase(forKey: today)
-            let time = state.defiResult(.phrase, day: today).map { Format.clock($0.timeMs) } ?? ""
+            let time = state.defiResult(.phrase, day: today).map { Format.clock(min($0.timeMs, DefiSchedule.maxMs)) } ?? ""
             let place = AppState.placeText(state.defiPlace(.phrase, day: today).map { (rank: Optional($0.rank), players: $0.players) })
             return ("Phrase du jour", phrase.text.uppercased(), [time, place].compactMap { $0 }.joined(separator: " · "))
         }
@@ -349,6 +349,33 @@ struct MiniGrid: View {
             }
         }
         .padding(8)
+        .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Palette.fill1))
+        .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(Palette.glassBorder, lineWidth: 1))
+        .accessibilityHidden(true)
+    }
+}
+
+/// Today's grid once it is done (home card): the words' cells in mint, the mystery word's letters in gold.
+struct DoneGrid: View {
+    let grid: DefiGrid
+    var body: some View {
+        let chars = Array(grid.letters)
+        let free = Set(grid.freeCells)
+        VStack(spacing: 2) {
+            ForEach(0..<DefiGrid.size, id: \.self) { row in
+                HStack(spacing: 2) {
+                    ForEach(0..<DefiGrid.size, id: \.self) { col in
+                        let cell = row * DefiGrid.size + col
+                        let gold = free.contains(cell)
+                        Text(String(chars[cell])).font(.system(size: 11, weight: .bold))
+                            .foregroundStyle(gold ? Palette.accent : Palette.secondary)
+                            .frame(width: 17, height: 17)
+                            .background(RoundedRectangle(cornerRadius: 4, style: .continuous).fill(gold ? Palette.accent.opacity(0.16) : Palette.mint.opacity(0.13)))
+                    }
+                }
+            }
+        }
+        .padding(6)
         .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Palette.fill1))
         .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(Palette.glassBorder, lineWidth: 1))
         .accessibilityHidden(true)

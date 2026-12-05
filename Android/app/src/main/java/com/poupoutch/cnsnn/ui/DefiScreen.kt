@@ -98,6 +98,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
@@ -303,9 +304,9 @@ private fun DoneRow(state: AppViewModel, step: Int, today: String, open: (() -> 
             val time = attempt?.let { if (it.correct) Format.clock(it.shownMs) else "Raté" }
             word to listOfNotNull(time, placeText(state.homeDayRank(today))).joinToString(" · ")
         }
-        1 -> DefiSchedule.grid(today).mystery.uppercase() to listOfNotNull(state.defiResult(DefiKind.GRID, today)?.let { Format.clock(it.timeMs) },
+        1 -> DefiSchedule.grid(today).mystery.uppercase() to listOfNotNull(state.defiResult(DefiKind.GRID, today)?.let { Format.clock(it.timeMs.coerceAtMost(DefiSchedule.MAX_MS)) },
             placeText(state.defiPlace(DefiKind.GRID, today)?.let { it.first to it.second })).joinToString(" · ")
-        else -> DefiSchedule.phrase(today).text.uppercase() to listOfNotNull(state.defiResult(DefiKind.PHRASE, today)?.let { Format.clock(it.timeMs) },
+        else -> DefiSchedule.phrase(today).text.uppercase() to listOfNotNull(state.defiResult(DefiKind.PHRASE, today)?.let { Format.clock(it.timeMs.coerceAtMost(DefiSchedule.MAX_MS)) },
             placeText(state.defiPlace(DefiKind.PHRASE, today)?.let { it.first to it.second })).joinToString(" · ")
     }
     Surface(Modifier.fillMaxWidth().testTag("defi.done.$step").then(if (open != null) Modifier.clickable(onClick = open) else Modifier),
@@ -367,6 +368,25 @@ internal fun MiniGrid(letters: String, modifier: Modifier = Modifier) {
         for (row in 0 until DefiGrid.SIZE) Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
             for (col in 0 until DefiGrid.SIZE) Text(letters[row * DefiGrid.SIZE + col].toString(), fontSize = 11.sp, fontWeight = FontWeight.Bold,
                 color = Palette.secondary, textAlign = TextAlign.Center, modifier = Modifier.width(11.dp))
+        }
+    }
+}
+
+/** Today's grid once it is done (home card): the words' cells in mint, the mystery word's letters in gold. */
+@Composable
+internal fun DoneGrid(grid: DefiGrid, modifier: Modifier = Modifier) {
+    val free = grid.freeCells.toSet()
+    Column(modifier.background(Palette.fill1, RoundedCornerShape(12.dp)).border(1.dp, Palette.border, RoundedCornerShape(12.dp)).padding(6.dp)
+        .clearAndSetSemantics { }, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        for (row in 0 until DefiGrid.SIZE) Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+            for (col in 0 until DefiGrid.SIZE) {
+                val cell = row * DefiGrid.SIZE + col
+                val gold = cell in free
+                Box(Modifier.size(17.dp).background(if (gold) Palette.accent.copy(alpha = 0.16f) else Palette.mint.copy(alpha = 0.13f), RoundedCornerShape(4.dp)),
+                    contentAlignment = Alignment.Center) {
+                    Text(grid.letters[cell].toString(), fontSize = 11.sp, fontWeight = FontWeight.Bold, color = if (gold) Palette.accent else Palette.secondary)
+                }
+            }
         }
     }
 }

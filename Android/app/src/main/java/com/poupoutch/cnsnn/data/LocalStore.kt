@@ -227,5 +227,6 @@ data class ModeRun(
 data class DefiRun(val day: String, val startedAt: Long, val hints: Int = 0, val found: List<Int> = emptyList(), val words: Int? = null) {
     fun elapsedMs(now: Long = System.currentTimeMillis()): Int = (now - startedAt).coerceIn(0L, Int.MAX_VALUE.toLong() / 2).toInt()
     /** The time counted: the clock plus 20 s per hint. */
-    fun totalMs(now: Long = System.currentTimeMillis()): Int = elapsedMs(now) + hints * com.poupoutch.cnsnn.core.DefiSchedule.HINT_MS
+    fun totalMs(now: Long = System.currentTimeMillis()): Int =
+        minOf(elapsedMs(now) + hints * com.poupoutch.cnsnn.core.DefiSchedule.HINT_MS, com.poupoutch.cnsnn.core.DefiSchedule.MAX_MS)
 }

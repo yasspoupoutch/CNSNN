@@ -94,7 +94,8 @@ object DefiSchedule {
     /** Rankings: one number per result, the day first, then the time (as dailyRank, ×10 for 1 h). */
     const val DAY_SPAN = 10_000_000L
     const val MIN_MS = 3_000
-    const val MAX_MS = 3_600_000
+    /** A time counts 30 min at most, like the Mot du jour's 10 min (Yasin, 5 Dec). The rules accept up to 1 h. */
+    const val MAX_MS = 1_800_000
 
     private fun index(key: String, count: Int): Int {
         val day = DailySchedule.dayNumber(key) ?: 0

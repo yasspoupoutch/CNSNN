@@ -31,6 +31,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import com.poupoutch.cnsnn.core.DefiSchedule
+import com.poupoutch.cnsnn.core.DefiResult
 import com.poupoutch.cnsnn.core.DefiKind
 import com.poupoutch.cnsnn.core.DefiProgress
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -650,8 +651,7 @@ private fun TopCards(state: AppViewModel, today: String, playDefi: (DefiKind) ->
 @Composable
 private fun HomeDefiCard(state: AppViewModel, today: String, kind: DefiKind, open: () -> Unit) {
     val result = state.defiResult(kind, today)
-    val place = placeText(state.defiPlace(kind, today)?.let { (rank, players) -> rank to players })
-    val time = result?.let { listOfNotNull(Format.clock(it.timeMs), place).joinToString(" · ") }
+    val place = state.defiPlace(kind, today)
     SectionCard(Modifier.fillMaxWidth().then(if (result != null) Modifier.clickable(onClick = open) else Modifier).testTag("home.defi.${kind.key}"),
         radius = 28.dp, padding = 18.dp) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -662,13 +662,22 @@ private fun HomeDefiCard(state: AppViewModel, today: String, kind: DefiKind, ope
         }
         if (kind == DefiKind.GRID) {
             val grid = DefiSchedule.grid(today)
-            Row(Modifier.padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                MiniGrid(DECOY_GRID)
-                Column(Modifier.weight(1f).padding(start = 14.dp)) {
-                    if (result != null) {
-                        Text(highlighted(grid.mystery.uppercase()), style = Type.serif(30), maxLines = 1)
-                        Text(time ?: "", fontSize = 17.sp, fontWeight = FontWeight.Bold, color = Palette.accent, maxLines = 1, modifier = Modifier.padding(top = 4.dp))
-                    } else {
+            if (result != null) {
+                // Done: today's real grid, the mystery word's letters in gold, the word, then the 3 numbers
+                // (Yasin, 5 Dec: the card was too empty; mockup notes/accueil-1-7/grille-apres.png).
+                Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    DoneGrid(grid)
+                    Column(Modifier.weight(1f).padding(start = 14.dp)) {
+                        Text(highlighted(grid.mystery.uppercase()), style = Type.serif(38), maxLines = 1, softWrap = false)
+                        Text("${grid.theme} · ${grid.words.size} mots", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = Palette.secondary, maxLines = 1)
+                        Text(grid.clue, style = Type.serifItalic(16), color = Palette.secondary, maxLines = 2)
+                    }
+                }
+                DefiNumbers(result, place, Modifier.padding(top = 12.dp))
+            } else {
+                Row(Modifier.padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    MiniGrid(DECOY_GRID)
+                    Column(Modifier.weight(1f).padding(start = 14.dp)) {
                         Text(grid.theme, style = Type.serif(30), maxLines = 1)
                         Text("${grid.words.size} mots + 1 mot mystère", fontSize = 13.sp, color = Palette.secondary)
                         Button(open, Modifier.padding(top = 8.dp).height(46.dp).width(116.dp).testTag("home.defi.grille.play"), shape = RoundedCornerShape(23.dp)) {
@@ -678,8 +687,11 @@ private fun HomeDefiCard(state: AppViewModel, today: String, kind: DefiKind, ope
                 }
             }
         } else if (result != null) {
-            Text(highlighted(DefiSchedule.phrase(today).text.uppercase()), style = Type.serif(26), maxLines = 2, modifier = Modifier.padding(top = 8.dp))
-            Text(time ?: "", fontSize = 17.sp, fontWeight = FontWeight.Bold, color = Palette.accent, maxLines = 1, modifier = Modifier.padding(top = 6.dp))
+            // Done: the phrase big, its moral, then the 3 numbers (Yasin, 5 Dec, notes/accueil-1-7/phrase-apres.png).
+            val phrase = DefiSchedule.phrase(today)
+            Text(highlighted(phrase.text.uppercase()), style = Type.serif(36), maxLines = 3, modifier = Modifier.padding(top = 8.dp))
+            Text(phrase.moral + ".", style = Type.serifItalic(19), color = Palette.secondary, maxLines = 2, modifier = Modifier.padding(top = 6.dp))
+            DefiNumbers(result, place, Modifier.padding(top = 12.dp))
         } else {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp), modifier = Modifier.padding(top = 4.dp)) {
                 Text("· · ·", style = Type.serif(34), letterSpacing = 6.sp, maxLines = 1, color = Palette.tertiary,
@@ -692,6 +704,25 @@ private fun HomeDefiCard(state: AppViewModel, today: String, kind: DefiKind, ope
         }
         Box(Modifier.padding(top = 16.dp, bottom = 12.dp).fillMaxWidth().height(1.dp).background(Palette.border))
         DefiWeekRow(state, today, kind)
+    }
+}
+
+/** Time (30 min at most), place and hints, in three small boxes. */
+@Composable
+private fun DefiNumbers(result: DefiResult, place: Pair<Int, Int>?, modifier: Modifier = Modifier) {
+    val boxes = listOf(
+        Format.clock(result.timeMs.coerceAtMost(DefiSchedule.MAX_MS)) to "temps",
+        (place?.let { (rank, players) -> Format.ordinal(rank) to "sur " + Format.number(players) + if (players > 1) " joueurs" else " joueur" } ?: ("–" to "classement")),
+        "${result.hints}" to if (result.hints > 1) "indices" else "indice",
+    )
+    Row(modifier.fillMaxWidth().testTag("home.defi.numbers").semantics(mergeDescendants = true) { }, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        boxes.forEach { (value, label) ->
+            Column(Modifier.weight(1f).background(Palette.fill1, RoundedCornerShape(12.dp)).border(1.dp, Palette.border, RoundedCornerShape(12.dp))
+                .padding(vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(value, fontSize = 20.sp, fontWeight = FontWeight.Bold, color = Palette.accent, maxLines = 1, softWrap = false)
+                Text(label, fontSize = 11.sp, color = Palette.secondary, maxLines = 1, softWrap = false)
+            }
+        }
     }
 }
 

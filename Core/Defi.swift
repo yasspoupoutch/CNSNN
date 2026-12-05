@@ -110,7 +110,9 @@ public enum DefiSchedule {
     /// Rankings: one number per result, the day first, then the time.
     public static let daySpan = 10_000_000
     public static let minMs = 3_000
-    public static let maxMs = 3_600_000
+    /// A time counts 30 min at most, like the Mot du jour's 10 min (Yasin, 5 Dec): a grid opened at midnight and
+    /// finished in the afternoon shows 30:00, not 15 hours. The rules accept up to 1 h.
+    public static let maxMs = 1_800_000
 
     private static func index(_ key: String, _ count: Int) -> Int {
         let day = DailySchedule.dayNumber(forKey: key) ?? 0

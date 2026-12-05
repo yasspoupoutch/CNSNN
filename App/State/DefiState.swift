@@ -16,7 +16,7 @@ extension AppState {
         let day = defiToday
         guard defiResult(kind, day: day) == nil else { return }
         var entry = progress.defi?[day] ?? DefiDay()
-        let result = DefiResult(timeMs: timeMs, hints: hints)
+        let result = DefiResult(timeMs: min(timeMs, DefiSchedule.maxMs), hints: hints)
         if kind == .grid { entry.grid = result } else { entry.phrase = result }
         var all = progress.defi ?? [:]
         all[day] = entry
