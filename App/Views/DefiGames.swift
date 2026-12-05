@@ -304,10 +304,16 @@ struct GridGameView: View {
                     HStack(alignment: .center, spacing: 12) {
                         // One line per clue, a long one in smaller letters, so the grid gets the room (Yasin chose the
                         // compact list, 5 Dec, notes/grille-6x6/grille-plus-grande-A-B.png).
-                        Text(word.clue).scaledFont(compact ? 12.5 : 13.5)
-                            .foregroundStyle(done ? Palette.secondary : hinted == index ? Palette.accent : Palette.foreground.opacity(0.88))
-                            .lineLimit(1).minimumScaleFactor(0.65)
-                            .frame(maxWidth: .infinity, alignment: .leading)
+                        // A clue a bit too long goes a little smaller; a really long one takes two lines rather than
+                        // tiny letters (S9 capture, 5 Dec).
+                        let size: CGFloat = compact ? 12.5 : 13.5
+                        ViewThatFits(in: .horizontal) {
+                            Text(word.clue).scaledFont(size).lineLimit(1)
+                            Text(word.clue).scaledFont(size * 0.87).lineLimit(1)
+                            Text(word.clue).scaledFont(size).lineLimit(2).fixedSize(horizontal: false, vertical: true)
+                        }
+                        .foregroundStyle(done ? Palette.secondary : hinted == index ? Palette.accent : Palette.foreground.opacity(0.88))
+                        .frame(maxWidth: .infinity, alignment: .leading)
                         if done {
                             HStack(spacing: 6) {
                                 Text("✓").foregroundStyle(Palette.mint)

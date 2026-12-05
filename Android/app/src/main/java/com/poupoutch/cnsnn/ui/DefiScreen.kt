@@ -641,10 +641,14 @@ fun GridGameScreen(state: AppViewModel, next: (DefiKind?) -> Unit, close: () -> 
                                 Row(Modifier.fillMaxWidth().padding(vertical = if (compact) 3.dp else 4.dp).semantics(mergeDescendants = true) {}, verticalAlignment = Alignment.CenterVertically) {
                                     // One line per clue, a long one in smaller letters, so the grid gets the room (Yasin chose
                                     // the compact list, 5 Dec, notes/grille-6x6/grille-plus-grande-A-B.png).
+                                    // A clue a bit too long goes a little smaller; a really long one takes two lines rather than
+                                    // tiny letters (S9 capture, 5 Dec).
                                     var clueScale by remember(word.clue) { mutableFloatStateOf(1f) }
-                                    Text(word.clue, fontSize = fs * clueScale, maxLines = 1, softWrap = false, modifier = Modifier.weight(1f).padding(end = 10.dp),
+                                    val wrap = clueScale <= 0.86f
+                                    Text(word.clue, fontSize = if (wrap) fs else fs * clueScale, maxLines = if (wrap) 2 else 1, softWrap = wrap,
+                                        modifier = Modifier.weight(1f).padding(end = 10.dp),
                                         color = if (done) Palette.secondary else if (hinted == index) Palette.accent else Palette.foreground.copy(alpha = 0.88f),
-                                        onTextLayout = { if (it.didOverflowWidth && clueScale > 0.65f) clueScale = maxOf(0.65f, clueScale * 0.92f) })
+                                        onTextLayout = { if (!wrap && it.didOverflowWidth) clueScale = maxOf(0.86f, clueScale * 0.93f) })
                                     if (done) Text(buildAnnotatedString {
                                         withStyle(SpanStyle(color = Palette.mint, letterSpacing = 0.sp)) { append("✓  ") }
                                         append(highlighted(word.word.uppercase()))
