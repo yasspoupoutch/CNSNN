@@ -1,5 +1,7 @@
 package com.poupoutch.cnsnn.state
 
+import com.poupoutch.cnsnn.data.cloudCatching
+
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -172,7 +174,7 @@ class LiveDuelViewModel : ViewModel() {
             while (System.currentTimeMillis() - since < LiveDuelRules.SEARCH_MS) {
                 delay(LiveDuelRules.SEARCH_EVERY_MS)
                 if (phase !is Phase.Searching) return@launch
-                val found = runCatching { state.cloud.takeOpponent(uid, username, draw(state), clock) }.getOrNull()
+                val found = cloudCatching { state.cloud.takeOpponent(uid, username, draw(state), clock) }.getOrNull()
                 if (found != null) {
                     stopQueue()
                     found.second?.let { clock.offsetMs = it.offsetMs }
@@ -191,7 +193,7 @@ class LiveDuelViewModel : ViewModel() {
         if (duel != null) return
         stopQueue()
         viewModelScope.launch {
-            val found = runCatching { state.cloud.duel(id) }.getOrNull()
+            val found = cloudCatching { state.cloud.duel(id) }.getOrNull()
                 ?: run { phase = Phase.Failed(CloudError.Kind.OFFLINE.message); return@launch }
             state.uid?.let { state.cloud.leaveDuelQueue(it) }
             watch(found, state)

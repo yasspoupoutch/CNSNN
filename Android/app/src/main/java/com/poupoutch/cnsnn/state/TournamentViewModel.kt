@@ -1,5 +1,7 @@
 package com.poupoutch.cnsnn.state
 
+import com.poupoutch.cnsnn.data.cloudCatching
+
 import android.content.Context
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -202,7 +204,7 @@ class TournamentPlayViewModel : ViewModel() {
         this.week = week; this.round = round
         val me = state.uid ?: return
         viewModelScope.launch {
-            val known = state.tournament.run(round, me) ?: runCatching { state.cloud.tournamentRun(week, round, me) }.getOrNull()?.also { state.tournament.note(it) }
+            val known = state.tournament.run(round, me) ?: cloudCatching { state.cloud.tournamentRun(week, round, me) }.getOrNull()?.also { state.tournament.note(it) }
             if (known != null) {
                 myRun = known
                 if (known.finishedMs != null) phase = Phase.Done else start(state)
@@ -281,9 +283,9 @@ class TournamentPlayViewModel : ViewModel() {
         val current = game ?: return
         phase = Phase.Sending
         viewModelScope.launch {
-            val sent = runCatching { state.cloud.finishTournamentRound(week, round, me, current.skips, current.errors) }
+            val sent = cloudCatching { state.cloud.finishTournamentRound(week, round, me, current.skips, current.errors) }
             // Read back in any case: a finish sent twice is refused, but the first one counts.
-            val fresh = runCatching { state.cloud.tournamentRun(week, round, me) }.getOrNull()
+            val fresh = cloudCatching { state.cloud.tournamentRun(week, round, me) }.getOrNull()
             if (fresh?.finishedMs != null) {
                 myRun = fresh; state.tournament.note(fresh)
                 prefs(state).edit().remove(saveKey).apply()

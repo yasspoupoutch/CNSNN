@@ -1,5 +1,7 @@
 package com.poupoutch.cnsnn.state
 
+import com.poupoutch.cnsnn.data.cloudCatching
+
 import android.os.SystemClock
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -61,7 +63,7 @@ class ChallengeViewModel : ViewModel() {
     fun begin(id: String, state: AppViewModel) = viewModelScope.launch {
         phase = Phase.Starting
         val uid = state.uid
-        val known = state.challenges.firstOrNull { it.id == id } ?: runCatching { state.cloud.challenge(id) }.getOrNull()
+        val known = state.challenges.firstOrNull { it.id == id } ?: cloudCatching { state.cloud.challenge(id) }.getOrNull()
         if (uid == null || known == null) { phase = Phase.Failed(CloudError.Kind.OFFLINE.message); return@launch }
         challenge = known
         if (known.mine(uid).finished) { state.local.clearChallengeRun(id); phase = Phase.Done; return@launch }

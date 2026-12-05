@@ -150,9 +150,12 @@ async function publier() {
     const draft = (track.releases ?? []).find((r) => r.status === 'draft');
     if (!draft) throw new Error('Aucune version brouillon en production : lancer d\'abord « production ».');
     console.log(`Brouillon trouvé : ${draft.name} (version ${draft.versionCodes?.join(', ')})`);
-    await call('PUT', `${api}/edits/${id}/tracks/production`, { track: 'production', releases: [{ ...draft, status: 'completed' }] });
+    // Staged rollout (lesson of 1.6): a share of the players first, so a bad version can be halted.
+    const share = Number(process.env.CNSNN_ROLLOUT ?? '0.2');
+    const release = share >= 1 ? { ...draft, status: 'completed' } : { ...draft, status: 'inProgress', userFraction: share };
+    await call('PUT', `${api}/edits/${id}/tracks/production`, { track: 'production', releases: [release] });
   });
-  console.log('Version de production envoyée à Google : en ligne pour tout le monde après l\'examen.');
+  console.log(`Version de production envoyée à Google : après l'examen, en ligne pour ${Math.round(Number(process.env.CNSNN_ROLLOUT ?? '0.2') * 100)} % des joueurs.`);
 }
 
 const [action, arg] = process.argv.slice(2);
