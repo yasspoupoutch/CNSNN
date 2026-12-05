@@ -1,5 +1,10 @@
 package com.poupoutch.cnsnn.ui
 
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.AnimatedVisibility
 import com.poupoutch.cnsnn.core.TypedAnswer
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.material3.ButtonDefaults
@@ -517,6 +522,7 @@ fun GridGameScreen(state: AppViewModel, next: (DefiKind?) -> Unit, close: () -> 
     var mistakeTick by remember { mutableIntStateOf(0) }
     var mysteryHints by remember { mutableIntStateOf(0) }
     var finished by remember { mutableStateOf(state.defiResult(DefiKind.GRID, day)) }
+    val doneBefore = remember { finished != null }
     val haptics = rememberHaptics()
     val shake = remember { Animatable(0f) }
     val scope = rememberCoroutineScope()
@@ -545,7 +551,7 @@ fun GridGameScreen(state: AppViewModel, next: (DefiKind?) -> Unit, close: () -> 
                 // The clock starts now: the tutorial does not count.
                 if (run.found.isEmpty() && run.hints == 0) save(DefiRun(day, System.currentTimeMillis()))
             }
-            result != null -> DefiResultCard(state, DefiKind.GRID, grid.mystery.uppercase(), grid.clue, result) { continueDefi ->
+            result != null -> DefiResultCard(state, DefiKind.GRID, grid.mystery.uppercase(), grid.clue, result, celebrate = !doneBefore) { continueDefi ->
                 next(if (continueDefi && state.defiResult(DefiKind.PHRASE, day) == null) DefiKind.PHRASE else null)
             }
             else -> Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().readableWidth().padding(horizontal = 16.dp)) {
@@ -681,6 +687,7 @@ fun PhraseGameScreen(state: AppViewModel, next: (DefiKind?) -> Unit, close: () -
     // Where the caret is (null: at the end), moved with the space bar or the arrows (Yasin, 5 Dec).
     var cursor by remember { mutableStateOf<Int?>(null) }
     var finished by remember { mutableStateOf(state.defiResult(DefiKind.PHRASE, day)) }
+    val doneBefore = remember { finished != null }
     val haptics = rememberHaptics()
     val shake = remember { Animatable(0f) }
     val scope = rememberCoroutineScope()
@@ -700,7 +707,7 @@ fun PhraseGameScreen(state: AppViewModel, next: (DefiKind?) -> Unit, close: () -
     Box(Modifier.fillMaxSize()) {
         AmbientBackground(dimmed = finished == null)
         val result = finished
-        if (result != null) DefiResultCard(state, DefiKind.PHRASE, phrase.text, phrase.moral, result) { continueDefi ->
+        if (result != null) DefiResultCard(state, DefiKind.PHRASE, phrase.text, phrase.moral, result, celebrate = !doneBefore) { continueDefi ->
             next(if (continueDefi && state.defiResult(DefiKind.GRID, day) == null) DefiKind.GRID else null)
         }
         else Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().readableWidth().padding(horizontal = 16.dp)) {
@@ -752,11 +759,13 @@ fun PhraseGameScreen(state: AppViewModel, next: (DefiKind?) -> Unit, close: () -
 
 /** The end of a Grille or a Phrase: the answer, the time and the place among today's players. */
 @Composable
-private fun DefiResultCard(state: AppViewModel, kind: DefiKind, answer: String, detail: String, result: DefiResult, next: (Boolean) -> Unit) {
+private fun DefiResultCard(state: AppViewModel, kind: DefiKind, answer: String, detail: String, result: DefiResult, celebrate: Boolean = false, next: (Boolean) -> Unit) {
     val day = DailySchedule.key()
     LaunchedEffect(Unit) { state.refreshDefiPlace(kind, day) }
     val left = 3 - DefiProgress.done(state.progress, day)
     val place = state.defiPlace(kind, day)
+    var celebrating by remember { mutableStateOf(celebrate) }
+    Box(Modifier.fillMaxSize()) {
     Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().readableWidth().padding(8.dp), verticalArrangement = Arrangement.Bottom) {
         SectionCard(radius = 34.dp, padding = 22.dp) {
             Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -777,6 +786,47 @@ private fun DefiResultCard(state: AppViewModel, kind: DefiKind, answer: String, 
                     PrimaryButton("Continuer le défi", Modifier.weight(1.4f).testTag("defi.result.next")) { next(true) }
                 } else PrimaryButton("Terminer", Modifier.testTag("defi.result.next")) { next(false) }
             }
+        }
+    }
+    // Just finished (not reopened): the place counted up first, like the end of the Mot du jour (Yasin, 5 Dec).
+    AnimatedVisibility(celebrating, enter = fadeIn(), exit = fadeOut(tween(350))) {
+        DefiRankCelebration({ state.defiPlace(kind, day) }) { celebrating = false }
+    }
+    }
+}
+
+/**
+ * The place among today's players, counted up from 9 below and slowing down, a tap each step and a stronger one
+ * when it lands, then held: the same as the end of the Mot du jour (Celebration.kt). A tap skips it.
+ */
+@Composable
+private fun DefiRankCelebration(place: () -> Pair<Int, Int>?, done: () -> Unit) {
+    val haptics = rememberHaptics()
+    var shown by remember { mutableStateOf<Pair<Int, Int>?>(null) }
+    var pop by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        var waited = 0
+        while (place() == null && waited < 3000) { delay(100); waited += 100 }
+        val found = place()
+        if (found == null || found.first <= 0) { done(); return@LaunchedEffect }
+        val values = rankSteps(found.first)
+        val players = maxOf(found.second, found.first)
+        shown = values[0] to players; haptics.key()
+        for (index in 1 until values.size) {
+            delay((rankDelay(index, values.size) * 1000).toLong())
+            shown = values[index] to players; haptics.key()
+        }
+        delay(100)
+        haptics.success()
+        pop = true; delay(250); pop = false
+        delay(RANK_HOLD_MS)
+        done()
+    }
+    Box(Modifier.fillMaxSize().background(Palette.ink.copy(alpha = 0.62f))
+        .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { done() },
+        contentAlignment = Alignment.Center) {
+        AnimatedVisibility(shown != null, enter = fadeIn() + scaleIn(initialScale = 0.85f)) {
+            shown?.let { RankReveal(RevealKind.Place, it.first, it.second, pop) }
         }
     }
 }

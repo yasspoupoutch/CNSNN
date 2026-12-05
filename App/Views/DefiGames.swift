@@ -201,7 +201,7 @@ struct GridGameView: View {
                 GridTutorial { tutorialSeen = true; run = DefiRun.load(.grid, day: day).keeping(grid.words.count).restarted(.grid) }
                     .transition(.opacity)
             } else if let result = finished ?? state.defiResult(.grid, day: day) {
-                DefiResultView(kind: .grid, answer: grid.mystery.uppercased(), detail: grid.clue, result: result, next: finish)
+                DefiResultView(kind: .grid, answer: grid.mystery.uppercased(), detail: grid.clue, result: result, celebrate: finished != nil, next: finish)
             } else if loaded {
                 game
             }
@@ -496,7 +496,7 @@ struct PhraseGameView: View {
         ZStack {
             AmbientBackground(dimmed: finished == nil)
             if let result = finished ?? state.defiResult(.phrase, day: day) {
-                DefiResultView(kind: .phrase, answer: phrase.text, detail: phrase.moral, result: result, next: finish)
+                DefiResultView(kind: .phrase, answer: phrase.text, detail: phrase.moral, result: result, celebrate: finished != nil, next: finish)
             } else if loaded {
                 game
             }
@@ -622,13 +622,57 @@ struct PhraseGameView: View {
 // MARK: - Result
 
 /// The end of a Grille or a Phrase: the answer, the time and the place among today's players.
+/// The place among today's players, counted up from 9 below and slowing down, a tap each step and a stronger one
+/// when it lands, then held: the same as the end of the Mot du jour (GameView's celebration). A tap skips it.
+struct DefiRankCelebration: View {
+    var place: () -> (rank: Int, players: Int)?
+    var done: () -> Void
+    @State private var shown: (value: Int, players: Int)?
+    @State private var pop = false
+    var body: some View {
+        ZStack {
+            Palette.ink.opacity(0.62).ignoresSafeArea()
+            if let shown {
+                RankReveal(kind: .place, shown: shown.value, players: shown.players, pop: pop)
+                    .transition(.opacity.combined(with: .scale(scale: 0.85)))
+            }
+        }
+        .contentShape(Rectangle())
+        .onTapGesture { done() }
+        .task {
+            var waited = 0.0
+            while place() == nil, waited < 3 { try? await Task.sleep(for: .seconds(0.1)); waited += 0.1 }
+            guard let found = place(), found.rank > 0 else { done(); return }
+            let values = RankReveal.steps(to: found.rank)
+            let players = max(found.players, found.rank)
+            withAnimation(.spring(response: 0.4, dampingFraction: 0.8)) { shown = (values[0], players) }
+            Haptics.key()
+            for index in values.indices.dropFirst() {
+                try? await Task.sleep(for: .seconds(RankReveal.delay(index, of: values.count)))
+                shown = (values[index], players)
+                Haptics.key()
+            }
+            try? await Task.sleep(for: .seconds(0.1))
+            Haptics.success()
+            withAnimation(.spring(response: 0.25, dampingFraction: 0.45)) { pop = true }
+            try? await Task.sleep(for: .seconds(0.25))
+            withAnimation(.spring(response: 0.3, dampingFraction: 0.7)) { pop = false }
+            try? await Task.sleep(for: .seconds(RankReveal.hold))
+            done()
+        }
+    }
+}
+
 struct DefiResultView: View {
     @Environment(AppState.self) private var state
     var kind: DefiKind
     var answer: String
     var detail: String
     var result: DefiResult
+    /// Just finished (not reopened): the place counted up first, like the end of the Mot du jour (Yasin, 5 Dec).
+    var celebrate = false
     var next: (Bool) -> Void
+    @State private var celebrated = false
     private var day: String { state.defiToday }
     var body: some View {
         let stepsLeft = 3 - DefiProgress.done(state.progress, day: day)
@@ -665,6 +709,12 @@ struct DefiResultView: View {
             .padding(.horizontal, 8).padding(.bottom, 8)
         }
         .readableWidth()
+        .overlay {
+            if celebrate && !celebrated {
+                DefiRankCelebration(place: { state.defiPlace(kind, day: day) }) { withAnimation(.easeOut(duration: 0.35)) { celebrated = true } }
+                    .transition(.opacity)
+            }
+        }
         .task { await state.refreshDefiPlace(kind, day: day) }
     }
     private func stat(_ value: String, _ label: String) -> some View {

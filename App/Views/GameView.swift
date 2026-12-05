@@ -1103,7 +1103,7 @@ private struct BoardSpot: ViewModifier {
 
 /// "Vous êtes" / "12e" in big gold / "sur 87 joueurs aujourd'hui"; or "Vous avez battu" / "29 %" / "des joueurs
 /// aujourd'hui"; or "Bien joué !" / "2:07" / "3 jours de suite" (DailyStanding.reveal).
-private struct RankReveal: View {
+struct RankReveal: View {
     enum Kind: Equatable { case place, beaten, bravo(time: String, streak: Int) }
     var kind: Kind
     var shown: Int

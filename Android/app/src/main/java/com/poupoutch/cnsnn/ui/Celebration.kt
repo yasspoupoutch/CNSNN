@@ -433,13 +433,13 @@ private fun burstParticles(letters: List<Char>, points: List<Offset>, middle: Fl
 }
 
 /** How long the place stays once counted (same as the iPhone's RankReveal.hold). */
-private const val RANK_HOLD_MS = 2200L
+internal const val RANK_HOLD_MS = 2200L
 
 /** What RankReveal shows: the place, the share of players beaten, or « Bien joué ! » with the time and the streak. */
-private sealed interface RevealKind { data object Place : RevealKind; data object Beaten : RevealKind; data class Bravo(val time: String, val streak: Int) : RevealKind }
+internal sealed interface RevealKind { data object Place : RevealKind; data object Beaten : RevealKind; data class Bravo(val time: String, val streak: Int) : RevealKind }
 
 @Composable
-private fun RankReveal(kind: RevealKind, shown: Int, players: Int, pop: Boolean) {
+internal fun RankReveal(kind: RevealKind, shown: Int, players: Int, pop: Boolean) {
     val scale by animateFloatAsState(if (pop) 1.12f else 1f, spring(dampingRatio = 0.45f), label = "pop")
     val gold = Brush.verticalGradient(listOf(Color(0xFFFFF0C4), Palette.accent))
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
