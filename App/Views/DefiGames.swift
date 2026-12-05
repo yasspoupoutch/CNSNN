@@ -219,16 +219,19 @@ struct GridGameView: View {
         VStack(spacing: 0) {
             DefiTopBar(title: "Grille du jour", subtitle: grid.theme, time: { run.totalMs() }, close: { dismiss() })
             ScrollView {
-                VStack(spacing: 16) {
+                VStack(spacing: 12) {
                     GridBoard(letters: grid.letters, found: run.found.map { grid.words[$0].cells },
                               glow: allFound ? Set(grid.freeCells) : Set(hinted.map { [grid.words[$0].cells[0]] } ?? []),
                               dimmed: allFound ? Set(grid.words.flatMap(\.cells)) : [],
                               enabled: !allFound, select: pick)
-                        .frame(maxWidth: 380)
-                        .padding(.top, 8)
+                        .frame(maxWidth: allFound ? 210 : 310)
+                        .padding(.top, allFound ? 0 : 4)
+                        .animation(CNSNNTheme.ease, value: allFound)
                     if allFound { mystery } else { clues }
                 }.padding(.bottom, allFound ? 8 : 30)
             }.scrollIndicators(.hidden).scrollBounceBehavior(.basedOnSize)
+            // Back to the top when the mystery word starts: the small grid, the clue and the answer line all show.
+            .id(allFound)
             if allFound {
                 LetterKeyboard(press: { letter in
                     wrong = false
@@ -271,7 +274,7 @@ struct GridGameView: View {
                                 .lineLimit(1).foregroundStyle(Palette.secondary).accessibilityLabel("\(word.cells.count) consonnes")
                         }
                     }
-                    .padding(.vertical, 10)
+                    .padding(.vertical, 7)
                     .accessibilityElement(children: .combine)
                 }
             }
@@ -281,8 +284,6 @@ struct GridGameView: View {
             Button { hint() } label: {
                 Text("Indice (+20 s)").scaledFont(15, .semibold).padding(.horizontal, 18).frame(minHeight: 40).glassCapsule()
             }.buttonStyle(PressStyle(scale: 0.95)).accessibilityIdentifier("grid.hint")
-            Text("Glissez le doigt sur les lettres d’un mot, dans n’importe quel sens.").scaledFont(13).foregroundStyle(Palette.tertiary)
-                .multilineTextAlignment(.center)
         }
     }
 
@@ -291,11 +292,22 @@ struct GridGameView: View {
             SectionKicker(text: "Mot mystère", color: Palette.accent)
             Text(grid.clue).scaledFont(16).multilineTextAlignment(.center).foregroundStyle(Palette.secondary)
             Text("Les lettres dorées, dans le désordre : \(grid.freeCells.count) consonnes").scaledFont(12).foregroundStyle(Palette.tertiary)
+            // Where the word goes, as in the prototype: "votre réponse" on a line until the first letter.
             HStack(spacing: 0) {
-                AnswerLetters(answer: answer.isEmpty ? " " : answer, wrong: wrong)
-                if !answer.isEmpty { Caret() }
+                if answer.isEmpty {
+                    Text("votre réponse").font(Typo.serifItalic(24)).foregroundStyle(Palette.tertiary)
+                    Caret()
+                } else {
+                    AnswerLetters(answer: answer, wrong: wrong)
+                    Caret()
+                }
             }
-            .frame(minHeight: 44).modifier(Shake(animatableData: shakes))
+            .frame(maxWidth: .infinity, minHeight: 44)
+            .padding(.bottom, 6)
+            .overlay(alignment: .bottom) { Rectangle().fill(Palette.foreground.opacity(0.55)).frame(height: 1).padding(.horizontal, 30) }
+            .modifier(Shake(animatableData: shakes))
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(answer.isEmpty ? "Votre réponse, vide. Tapez le mot mystère sur le clavier." : "Votre réponse : " + answer)
             Button { mysteryHint() } label: {
                 Text("Indice (+20 s)").scaledFont(14, .semibold).padding(.horizontal, 14).frame(minHeight: 36).glassCapsule()
             }.buttonStyle(PressStyle(scale: 0.95)).disabled(max(mysteryHints, rightLetters) >= WordEngine.normalize(grid.mystery).count - 1)

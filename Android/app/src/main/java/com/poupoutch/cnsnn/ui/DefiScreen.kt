@@ -1,5 +1,9 @@
 package com.poupoutch.cnsnn.ui
 
+import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.runtime.key
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.Animatable
@@ -534,9 +538,10 @@ fun GridGameScreen(state: AppViewModel, next: (DefiKind?) -> Unit, close: () -> 
             }
             else -> Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().readableWidth().padding(horizontal = 16.dp)) {
                 DefiTopBar("Grille du jour", grid.theme, { run.totalMs() }, close)
-                Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(14.dp),
+                // A new scroll state once the grid is done: the mystery word starts at the top, nothing to scroll (Yasin, iPhone, 5 Dec).
+                Column(Modifier.weight(1f).verticalScroll(key(allFound) { rememberScrollState() }), verticalArrangement = Arrangement.spacedBy(12.dp),
                     horizontalAlignment = Alignment.CenterHorizontally) {
-                    GridBoard(grid.letters, run.found.map { grid.words[it].cells }, Modifier.widthIn(max = 380.dp).padding(top = 8.dp),
+                    GridBoard(grid.letters, run.found.map { grid.words[it].cells }, Modifier.widthIn(max = animateDpAsState(if (allFound) 220.dp else 330.dp, label = "grid").value).padding(top = 4.dp),
                         glow = if (allFound) grid.freeCells.toSet() else setOfNotNull(hinted?.let { grid.words[it].cells.first() }),
                         dimmed = if (allFound) grid.words.flatMap { it.cells }.toSet() else emptySet(), enabled = !allFound) { selection ->
                         val index = grid.match(selection, foundSet)
@@ -561,7 +566,7 @@ fun GridGameScreen(state: AppViewModel, next: (DefiKind?) -> Unit, close: () -> 
                             grid.words.forEachIndexed { index, word ->
                                 val done = index in foundSet
                                 if (index > 0) Box(Modifier.fillMaxWidth().height(1.dp).background(Color.White.copy(alpha = 0.06f)))
-                                Row(Modifier.fillMaxWidth().padding(vertical = 10.dp).semantics(mergeDescendants = true) {}, verticalAlignment = Alignment.CenterVertically) {
+                                Row(Modifier.fillMaxWidth().padding(vertical = 7.dp).semantics(mergeDescendants = true) {}, verticalAlignment = Alignment.CenterVertically) {
                                     Text(word.clue, fontSize = 15.sp, modifier = Modifier.weight(1f).padding(end = 12.dp),
                                         color = if (done) Palette.secondary else if (hinted == index) Palette.accent else Palette.foreground.copy(alpha = 0.88f))
                                     if (done) Text(buildAnnotatedString {
@@ -579,14 +584,16 @@ fun GridGameScreen(state: AppViewModel, next: (DefiKind?) -> Unit, close: () -> 
                             if (h != null && h !in foundSet) { hinted = null; save(run.copy(hints = run.hints + 1, found = run.found + h)) }
                             else { hinted = grid.words.indices.firstOrNull { it !in foundSet }; save(run.copy(hints = run.hints + 1)) }
                         }
-                        Text("Glissez le doigt sur les lettres d’un mot, dans n’importe quel sens.", fontSize = 13.sp, color = Palette.tertiary, textAlign = TextAlign.Center)
                     } else {
                         Kicker("Mot mystère", Palette.accent)
                         Text(grid.clue, color = Palette.secondary, textAlign = TextAlign.Center)
                         Text("Les lettres dorées, dans le désordre : ${grid.freeCells.size} consonnes", fontSize = 12.sp, color = Palette.tertiary)
-                        Text(if (answer.isEmpty()) AnnotatedString("…") else highlighted(answer, other = if (wrong) Palette.red else Palette.foreground), fontSize = 30.sp,
+                        // Where to type must be obvious: an underlined answer line with "votre réponse" until the first letter.
+                        if (answer.isEmpty()) Text("votre réponse", fontSize = 24.sp, fontStyle = FontStyle.Italic, color = Palette.tertiary,
+                            modifier = Modifier.drawBehind { drawLine(Palette.foreground.copy(alpha = 0.55f), Offset(-30.dp.toPx(), size.height), Offset(size.width + 30.dp.toPx(), size.height), 1.dp.toPx()) }.padding(bottom = 6.dp))
+                        else Text(highlighted(answer, other = if (wrong) Palette.red else Palette.foreground), fontSize = 30.sp,
                             fontWeight = FontWeight.Medium, letterSpacing = 4.sp, color = if (wrong) Palette.red else Palette.foreground,
-                            modifier = Modifier.offset { IntOffset((sin(shake.value * Math.PI * 4) * 10 * (1 - shake.value) * density).roundToInt(), 0) })
+                            modifier = Modifier.drawBehind { drawLine(Palette.foreground.copy(alpha = 0.55f), Offset(-30.dp.toPx(), size.height), Offset(size.width + 30.dp.toPx(), size.height), 1.dp.toPx()) }.padding(bottom = 6.dp).offset { IntOffset((sin(shake.value * Math.PI * 4) * 10 * (1 - shake.value) * density).roundToInt(), 0) })
                         // The next letter after what is already right: "C" typed for CALENDRIER gives "CA", never "C"
                         // again (Yasin's test, 4 Dec: a hint after a right start used to show nothing and still cost 20 s).
                         val target = WordEngine.normalize(grid.mystery)
