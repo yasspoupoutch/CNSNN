@@ -408,12 +408,12 @@ private fun RewardLine(state: AppViewModel, complete: Boolean, open: () -> Unit)
                 justUnlocked != null -> {
                     append("Couleur ")
                     withStyle(SpanStyle(fontWeight = FontWeight.Bold, color = Palette.vowelColor(justUnlocked))) { append(justUnlocked.title) }
-                    append(" débloquée !" + (next?.let { " Prochaine : ${it.title} ($done sur ${it.defis})" } ?: ""))
+                    append(" débloquée !" + (next?.let { " Prochaine : ${it.title} · $done/${it.defis} jours" } ?: ""))
                 }
                 next != null -> {
                     append(if (complete) "Prochaine couleur : " else "Faites les 3 pour avancer vers votre prochaine couleur : ")
                     withStyle(SpanStyle(fontWeight = FontWeight.Bold, color = Palette.vowelColor(next))) { append(next.title) }
-                    append(" ($done ${if (done > 1) "défis" else "défi"} sur ${next.defis})")
+                    append(" · $done/${next.defis} jours")
                 }
                 else -> append("Toutes les couleurs sont à vous. Choisissez-la dans Profil.")
             }
@@ -915,7 +915,7 @@ fun VowelColorsContent(state: AppViewModel, close: () -> Unit) {
     val selected = VowelTheme.chosen
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp),
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        Text("$done ${if (done > 1) "défis du jour réussis" else "défi du jour réussi"}", color = Palette.secondary)
+        Text("$done ${if (done > 1) "jours complets" else "jour complet"}", color = Palette.secondary)
         Text(highlighted("PARAPLUIE", Palette.vowelColor(selected)), fontSize = 46.sp, fontWeight = FontWeight.Black, maxLines = 1)
         Text("Aperçu : les voyelles prennent votre couleur", fontSize = 13.sp, color = Palette.tertiary)
         VowelColor.entries.chunked(3).forEach { row ->
@@ -926,11 +926,11 @@ fun VowelColorsContent(state: AppViewModel, close: () -> Unit) {
                     Box(Modifier.weight(1f).background(Palette.fill1, RoundedCornerShape(20.dp))
                         .border(if (chosen) 2.dp else 1.dp, if (chosen) Palette.vowelColor(color) else Palette.border, RoundedCornerShape(20.dp))
                         .clickable(enabled = open) { state.chooseVowelColor(color) }.padding(vertical = 14.dp)
-                        .semantics(mergeDescendants = true) { contentDescription = color.title + if (chosen) ", choisie" else if (open) "" else ", ${color.defis} défis" }) {
+                        .semantics(mergeDescendants = true) { contentDescription = color.title + if (chosen) ", choisie" else if (open) "" else ", ${color.defis} jours complets" }) {
                         Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
                             Text("A", fontSize = 40.sp, fontWeight = FontWeight.Black, color = Palette.vowelColor(color).copy(alpha = if (open) 1f else 0.35f))
                             Text(color.title, fontWeight = FontWeight.SemiBold, color = if (open) Palette.foreground else Palette.tertiary)
-                            Text(if (chosen) "Choisie" else if (open) "Débloquée" else "${color.defis} défis", fontSize = 12.sp,
+                            Text(if (chosen) "Choisie" else if (open) "Débloquée" else "${color.defis} jours", fontSize = 12.sp,
                                 color = if (chosen) Palette.vowelColor(color) else Palette.tertiary)
                         }
                         if (!open) Icon(Icons.Filled.Lock, null, tint = Palette.tertiary, modifier = Modifier.align(Alignment.TopEnd).padding(10.dp).size(14.dp))
@@ -942,7 +942,7 @@ fun VowelColorsContent(state: AppViewModel, close: () -> Unit) {
             SectionCard(radius = 22.dp) {
                 Kicker("Prochaine couleur", Palette.accent)
                 val left = next.defis - done
-                Text("${next.title} dans $left ${if (left > 1) "défis" else "défi"}", fontWeight = FontWeight.SemiBold, fontSize = 17.sp, modifier = Modifier.padding(top = 6.dp))
+                Text("${next.title} dans $left ${if (left > 1) "jours complets" else "jour complet"}", fontWeight = FontWeight.SemiBold, fontSize = 17.sp, modifier = Modifier.padding(top = 6.dp))
                 val previous = VowelColor.entries.lastOrNull { it.defis <= done }?.defis ?: 0
                 LinearProgressIndicator(progress = { (done - previous).toFloat() / maxOf(1, next.defis - previous) },
                     Modifier.fillMaxWidth().padding(top = 10.dp).height(6.dp), color = Palette.accent, trackColor = Palette.fill1,

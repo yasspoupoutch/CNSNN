@@ -312,11 +312,11 @@ struct DefiView: View {
                 Group {
                     if let justUnlocked {
                         Text("Couleur ") + Text(justUnlocked.title).fontWeight(.bold).foregroundColor(Palette.vowelColor(justUnlocked))
-                            + Text(" débloquée !" + (next.map { " Prochaine : \($0.title) (\(done) sur \($0.defis))" } ?? ""))
+                            + Text(" débloquée !" + (next.map { " Prochaine : \($0.title) · \(done)/\($0.defis) jours" } ?? ""))
                     } else if let next {
                         Text(complete ? "Prochaine couleur : " : "Faites les 3 pour avancer vers votre prochaine couleur : ")
                             + Text(next.title).fontWeight(.bold).foregroundColor(Palette.vowelColor(next))
-                            + Text(" (\(done) \(done > 1 ? "défis" : "défi") sur \(next.defis))")
+                            + Text(" · \(done)/\(next.defis) jours")
                     } else {
                         Text("Toutes les couleurs sont à vous. Choisissez-la dans Profil.")
                     }
@@ -422,7 +422,7 @@ struct VowelColorsView: View {
             VStack(spacing: 18) {
                 VStack(spacing: 4) {
                     Text("Mes couleurs").scaledFont(24, .bold).accessibilityAddTraits(.isHeader)
-                    Text("\(done) \(done > 1 ? "défis du jour réussis" : "défi du jour réussi")").scaledFont(15).foregroundStyle(Palette.secondary)
+                    Text("\(done) \(done > 1 ? "jours complets" : "jour complet")").scaledFont(15).foregroundStyle(Palette.secondary)
                 }.padding(.top, 22)
                 preview(selected).padding(.top, 6)
                 Text("Aperçu : les voyelles prennent votre couleur").scaledFont(13).foregroundStyle(Palette.tertiary)
@@ -433,7 +433,7 @@ struct VowelColorsView: View {
                     VStack(alignment: .leading, spacing: 8) {
                         SectionKicker(text: "Prochaine couleur", color: Palette.accent)
                         let left = next.defis - done
-                        Text("\(next.title) dans \(left) \(left > 1 ? "défis" : "défi")").scaledFont(17, .semibold)
+                        Text("\(next.title) dans \(left) \(left > 1 ? "jours complets" : "jour complet")").scaledFont(17, .semibold)
                         let previous = VowelColor.allCases.last(where: { $0.defis <= done })?.defis ?? 0
                         ProgressBar(value: Double(done - previous) / Double(max(1, next.defis - previous)), color: Palette.accent)
                     }.frame(maxWidth: .infinity, alignment: .leading).glassPanel(radius: 22, padding: 18)
@@ -461,7 +461,7 @@ struct VowelColorsView: View {
             VStack(spacing: 4) {
                 Text("A").font(.system(size: 40, weight: .heavy)).foregroundStyle(Palette.vowelColor(color).opacity(open ? 1 : 0.35))
                 Text(color.title).scaledFont(15, .semibold).foregroundStyle(open ? Palette.foreground : Palette.tertiary)
-                Text(selected ? "Choisie" : open ? "Débloquée" : "\(color.defis) défis").scaledFont(12)
+                Text(selected ? "Choisie" : open ? "Débloquée" : "\(color.defis) jours").scaledFont(12)
                     .foregroundStyle(selected ? Palette.vowelColor(color) : Palette.tertiary)
             }
             .frame(maxWidth: .infinity).padding(.vertical, 14)
@@ -472,7 +472,7 @@ struct VowelColorsView: View {
             }
         }
         .buttonStyle(PressStyle(scale: 0.96))
-        .accessibilityLabel(color.title + (selected ? ", choisie" : open ? "" : ", \(color.defis) défis"))
+        .accessibilityLabel(color.title + (selected ? ", choisie" : open ? "" : ", \(color.defis) jours complets"))
         .accessibilityAddTraits(selected ? .isSelected : [])
     }
 }
