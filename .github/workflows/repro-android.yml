@@ -51,9 +51,12 @@ jobs:
             rm -rf "$dir/Android/app/build"
           done
           ls -la "$RUNNER_TEMP/apks"
-      - name: Démarrer les émulateurs Firebase (règles 1.7, celles en ligne)
+      - name: Démarrer les émulateurs Firebase (anciennes règles d'abord)
         working-directory: Firebase
         run: |
+          # Start on the rules of before 4 December (main, 1.6.1); the script switches to the 1.7 rules later.
+          cp firestore.rules "$RUNNER_TEMP/rules-1.7"
+          git show 56295e2:Firebase/firestore.rules > firestore.rules
           npm ci --no-audit --no-fund || npm install --no-audit --no-fund
           nohup npx firebase emulators:start --only auth,firestore --project demo-cnsnn > "$RUNNER_TEMP/emulators.log" 2>&1 &
           for i in $(seq 1 90); do

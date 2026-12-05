@@ -76,6 +76,14 @@ PY
 adb install "$apks/1.5.apk" > /dev/null
 launch; sleep 8; ui tap "est parti" > /dev/null || true; sleep 6; settle
 note "1.5 accueil" "$(screen)"
+# The player is "Ingrid7" on the server (profile and reserved pseudo), like the real one.
+uid=$(curl -s -H "Authorization: Bearer owner" "http://127.0.0.1:9099/emulator/v1/projects/demo-cnsnn/accounts" | python3 -c 'import json,sys; print(json.load(sys.stdin)["userInfo"][0]["localId"])' 2>/dev/null || true)
+if [ -n "$uid" ]; then
+  put "users/$uid?updateMask.fieldPaths=username" '{"fields":{"username":{"stringValue":"Ingrid7"}}}'
+  put "usernames/ingrid7" "{\"fields\":{\"uid\":{\"stringValue\":\"$uid\"}}}"
+  launch; sleep 10; settle
+fi
+note "1.5 pseudo" "uid=$uid $(screen)"
 ui tap-top "Jouer" > /dev/null || true; sleep 6
 ui type TOURNESOL; sleep 8
 note "1.5 mot du jour" "$(screen)"
@@ -106,10 +114,14 @@ launch; alive 15 || note "1.6.1" "fermée au lancement"; settle
 note "1.6.1 accueil" "$(screen)"
 stats "1.6.1 premier lancement"
 launch; alive 12; settle; stats "1.6.1 deuxième lancement"
-# The Mot du jour on 1.6.1: a day still to catch up (today's was played on 1.5).
+# The Mot du jour on 1.6.1, still on the old rules (the morning of 4 December): ŒIL, to catch up.
 out=$(catchup)
 if echo "$out" | grep -qi "indisponible\|connexion"; then note "1.6.1 MOT DU JOUR BLOQUÉ" "$out"; else note "1.6.1 mot du jour (rattrapage, ŒIL)" "$out"; fi
-stats "1.6.1 après ŒIL"
+stats "1.6.1 après ŒIL (anciennes règles)"
+# 4 December, 15h31: the 1.7 rules go online (the emulator reloads the file).
+cp "$RUNNER_TEMP/rules-1.7" Firebase/firestore.rules; sleep 15
+grep -q "validLook" Firebase/firestore.rules && note "Règles" "Passage aux règles 1.7 (celles en ligne depuis le 4/12 15h31)"
+stats "1.6.1 juste après les nouvelles règles"
 launch; alive 12; settle; stats "1.6.1 relancée après ŒIL"
 
 # 4) 1.7 with the repair: three launches (the repair runs at the launch after 3 failures).
