@@ -9,6 +9,15 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.geometry.Offset
+import androidx.lifecycle.ViewModelProvider
+import com.poupoutch.cnsnn.core.DefiKind
+import com.poupoutch.cnsnn.state.AppViewModel
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -103,5 +112,33 @@ class DefiSmallScreenTest {
         Thread.sleep(800)
         onScreen("Phrase, Valider", rule.onNodeWithText("Valider").fetchSemanticsNode().boundsInWindow)
         shot("22-phrase")
+        rule.onNodeWithContentDescription("Fermer").performClick()
+        // 4. Grille and Phrase done (the Mot du jour was played by SmallScreenTest): the home's 3 top cards keep
+        // about the Mot du jour's height and the modes start on screen, then the Défi tab (Yasin, 5 Dec 23h23).
+        rule.activityRule.scenario.onActivity { activity ->
+            val state = ViewModelProvider(activity)[AppViewModel::class.java]
+            state.recordDefi(DefiKind.GRID, 252_000, 2)
+            state.recordDefi(DefiKind.PHRASE, 1_800_000, 4)
+        }
+        val playTab = hasText("Jouer") and SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Tab)
+        rule.waitUntil(10_000) { rule.onAllNodes(playTab).fetchSemanticsNodes().isNotEmpty() }
+        rule.onNode(playTab).performClick()
+        rule.waitUntil(10_000) { rule.onAllNodes(hasTestTag("home.topDots")).fetchSemanticsNodes().isNotEmpty() }
+        Thread.sleep(1_500)
+        shot("30-accueil-mot-du-jour")
+        val dots = rule.onNodeWithTag("home.topDots").fetchSemanticsNode().boundsInWindow
+        val density = context.resources.displayMetrics.density
+        listOf("31-accueil-phrase", "32-accueil-grille").forEach { name ->
+            rule.onRoot().performTouchInput {
+                val y = dots.top - 120 * density
+                swipe(Offset(width * 0.8f, y), Offset(width * 0.15f, y), 250)
+            }
+            Thread.sleep(1_200)
+            notes.appendLine("$name : modes à ${((bottom() - rule.onNodeWithTag("home.topDots").fetchSemanticsNode().boundsInWindow.bottom) / density).toInt()} dp du bas sous les points")
+            shot(name)
+        }
+        rule.onNodeWithText("Défi").performClick()
+        Thread.sleep(1_200)
+        shot("33-defi-fini")
     }
 }

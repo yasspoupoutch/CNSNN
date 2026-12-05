@@ -323,6 +323,33 @@ final class CNSNNScreenshotTests: XCTestCase {
         capture("21-grille-mot-mystere")
     }
 
+    /// The home top cards once the 3 challenges are done, then the Défi tab: the 3 cards keep about the Mot du jour's
+    /// height and the modes start on screen (Yasin, 5 Dec 23h23). Pictures 30-33, looked at before every build.
+    @MainActor func testHomeDefiDone() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["--uitesting", "--screenshots", "--mode-seed=7", "--pseudo", "Camille", "--defi-done"]
+        app.launch()
+        if UIDevice.current.userInterfaceIdiom == .pad { XCUIDevice.shared.orientation = .portrait }
+        let start = app.buttons["C’est parti"]
+        if start.waitForExistence(timeout: 10) { start.tap() }
+        let dots = app.descendants(matching: .any)["home.topDots"]
+        XCTAssertTrue(dots.waitForExistence(timeout: 10))
+        sleep(1)
+        capture("30-accueil-mot-du-jour")
+        for name in ["31-accueil-phrase", "32-accueil-grille"] {
+            let card = dots.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0)).withOffset(CGVector(dx: 120, dy: -120))
+            card.press(forDuration: 0.05, thenDragTo: card.withOffset(CGVector(dx: -260, dy: 0)))
+            sleep(1)
+            capture(name)
+        }
+        let tab = app.buttons["Défi"].firstMatch
+        XCTAssertTrue(tab.waitForExistence(timeout: 10))
+        tab.tap()
+        sleep(1)
+        capture("33-defi-fini")
+    }
+
     @MainActor private func openDefi(_ app: XCUIApplication, step: Int) {
         let tab = app.buttons["Défi"].firstMatch
         XCTAssertTrue(tab.waitForExistence(timeout: 10))
