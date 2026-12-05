@@ -295,10 +295,11 @@ struct HomeView: View {
 
     /// Time (30 min at most), place and hints, in three small boxes.
     private func defiNumbers(_ result: DefiResult, place: (rank: Int, players: Int)?) -> some View {
+        let hints = result.hints ?? 0
         let boxes: [(value: String, label: String)] = [
             (Format.clock(min(result.timeMs, DefiSchedule.maxMs)), "temps"),
             place.map { (Format.ordinal($0.rank), "sur " + Format.number($0.players) + ($0.players > 1 ? " joueurs" : " joueur")) } ?? ("–", "classement"),
-            ("\(result.hints)", result.hints > 1 ? "indices" : "indice"),
+            ("\(hints)", hints > 1 ? "indices" : "indice"),
         ]
         return HStack(spacing: 8) {
             ForEach(boxes.indices, id: \.self) { index in
