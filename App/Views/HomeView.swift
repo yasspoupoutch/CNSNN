@@ -237,18 +237,18 @@ struct HomeView: View {
             if kind == .grid {
                 let grid = DefiSchedule.grid(forKey: todayKey)
                 if let result {
-                    // Done: today's real grid, the mystery word's letters in gold, the word, then the 3 numbers
-                    // (Yasin, 5 Dec: the card was too empty; mockup notes/accueil-1-7/grille-apres.png).
+                    // Done: today's real grid, the mystery word's letters in gold, the word, then one line time · place like the
+                    // Mot du jour (Yasin, 5 Dec 23h23: the card was too tall, the hints count doesn't matter).
                     HStack(alignment: .center, spacing: 14) {
                         DoneGrid(grid: grid)
                         VStack(alignment: .leading, spacing: 3) {
-                            HighlightedWord(word: grid.mystery.uppercased(), font: Typo.serif(38)).lineLimit(1).minimumScaleFactor(0.5)
+                            HighlightedWord(word: grid.mystery.uppercased(), font: Typo.serif(30)).lineLimit(1).minimumScaleFactor(0.5)
                             Text("\(grid.theme) · \(grid.words.count) mots").scaledFont(13, .semibold).foregroundStyle(Palette.secondary).lineLimit(1)
-                            Text(grid.clue).font(Typo.serifItalic(16)).foregroundStyle(Palette.secondary).lineLimit(2).minimumScaleFactor(0.8)
+                            Text(grid.clue).font(Typo.serifItalic(14)).foregroundStyle(Palette.secondary).lineLimit(1).minimumScaleFactor(0.8)
+                            defiLine(result, place: place).padding(.top, 4)
                         }
                         Spacer(minLength: 0)
                     }.padding(.top, 10)
-                    defiNumbers(result, place: place).padding(.top, 12)
                 } else {
                     HStack(alignment: .center, spacing: 14) {
                         MiniGrid(letters: Self.decoyGrid)
@@ -262,13 +262,14 @@ struct HomeView: View {
                     }.padding(.top, 10)
                 }
             } else if let result {
-                // Done: the phrase big, its moral, then the 3 numbers (Yasin, 5 Dec, notes/accueil-1-7/phrase-apres.png).
+                // Done: the phrase on 2 lines at most, its moral on one, then time · place like the Mot du jour
+                // (Yasin, 5 Dec 23h23: the phrase took the whole card and pushed the modes off screen).
                 let phrase = DefiSchedule.phrase(forKey: todayKey)
-                HighlightedWord(word: phrase.text.uppercased(), font: Typo.serif(36))
-                    .lineLimit(3).minimumScaleFactor(0.5).padding(.top, 8)
-                Text(phrase.moral + ".").font(Typo.serifItalic(19)).foregroundStyle(Palette.secondary)
-                    .lineLimit(2).minimumScaleFactor(0.8).padding(.top, 6)
-                defiNumbers(result, place: place).padding(.top, 12)
+                HighlightedWord(word: phrase.text.uppercased(), font: Typo.serif(24))
+                    .lineLimit(2).minimumScaleFactor(0.6).padding(.top, 8)
+                Text(phrase.moral + ".").font(Typo.serifItalic(15)).foregroundStyle(Palette.secondary)
+                    .lineLimit(1).minimumScaleFactor(0.75).padding(.top, 4)
+                defiLine(result, place: place).padding(.top, 8)
             } else {
                 HStack(alignment: .center, spacing: 14) {
                     Text("· · ·").font(Typo.serif(34)).tracking(6).foregroundStyle(Palette.tertiary).accessibilityLabel("Phrase masquée")
@@ -293,26 +294,16 @@ struct HomeView: View {
     /// (it could be searched before the clock starts).
     static let decoyGrid = "BRTMSLCPNDVTGRLSMCHNTBPRFLDSKMTNRCVL"
 
-    /// Time (30 min at most), place and hints, in three small boxes.
-    private func defiNumbers(_ result: DefiResult, place: (rank: Int, players: Int)?) -> some View {
-        let hints = result.hints ?? 0
-        let boxes: [(value: String, label: String)] = [
-            (Format.clock(min(result.timeMs, DefiSchedule.maxMs)), "temps"),
-            place.map { (Format.ordinal($0.rank), "sur " + Format.number($0.players) + ($0.players > 1 ? " joueurs" : " joueur")) } ?? ("–", "classement"),
-            ("\(hints)", hints > 1 ? "indices" : "indice"),
-        ]
-        return HStack(spacing: 8) {
-            ForEach(boxes.indices, id: \.self) { index in
-                VStack(spacing: 1) {
-                    Text(boxes[index].value).scaledFont(20, .bold).monospacedDigit().foregroundStyle(Palette.accent)
-                    Text(boxes[index].label).scaledFont(11).foregroundStyle(Palette.secondary)
-                }
-                .lineLimit(1).minimumScaleFactor(0.6)
-                .frame(maxWidth: .infinity).padding(.vertical, 8)
-                .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Palette.fill1))
-                .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(Palette.glassBorder, lineWidth: 1))
+    /// Time (30 min at most) in gold, then the place, on one line like the Mot du jour.
+    private func defiLine(_ result: DefiResult, place: (rank: Int, players: Int)?) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 8) {
+            Text(Format.clock(min(result.timeMs, DefiSchedule.maxMs))).scaledFont(20, .bold).monospacedDigit().foregroundStyle(Palette.accent)
+            if let place {
+                Text("· " + Format.ordinal(place.rank) + " / " + Format.number(place.players) + " joueur" + (place.players > 1 ? "s" : ""))
+                    .scaledFont(13, .semibold).foregroundStyle(Palette.foreground.opacity(0.85))
             }
         }
+        .lineLimit(1).minimumScaleFactor(0.7)
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("home.defi.numbers")
     }

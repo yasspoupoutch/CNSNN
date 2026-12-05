@@ -664,22 +664,22 @@ private fun HomeDefiCard(state: AppViewModel, today: String, kind: DefiKind, ope
         if (kind == DefiKind.GRID) {
             val grid = DefiSchedule.grid(today)
             if (result != null) {
-                // Done: today's real grid, the mystery word's letters in gold, the word, then the 3 numbers
-                // (Yasin, 5 Dec: the card was too empty; mockup notes/accueil-1-7/grille-apres.png).
+                // Done: today's real grid, the mystery word's letters in gold, the word, then one line time · place like the
+                // Mot du jour (Yasin, 5 Dec 23h23: the card was too tall, the hints count doesn't matter).
                 Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                     DoneGrid(grid)
                     Column(Modifier.weight(1f).padding(start = 14.dp)) {
                         // The word always whole: smaller when it would go past the card (ORCHESTR, Yasin's S9, 5 Dec).
                         // No BoxWithConstraints here (the 1.6 crash rule): the text shrinks itself after its first layout.
-                        var wordSize by remember(grid.mystery) { mutableIntStateOf(38) }
+                        var wordSize by remember(grid.mystery) { mutableIntStateOf(30) }
                         Text(highlighted(grid.mystery.uppercase()), style = Type.serif(wordSize), maxLines = 1, softWrap = false,
                             modifier = Modifier.fillMaxWidth(),
-                            onTextLayout = { if ((it.didOverflowWidth || it.getLineRight(0) > it.size.width) && wordSize > 20) wordSize -= 2 })
+                            onTextLayout = { if ((it.didOverflowWidth || it.getLineRight(0) > it.size.width) && wordSize > 16) wordSize -= 2 })
                         Text("${grid.theme} · ${grid.words.size} mots", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = Palette.secondary, maxLines = 1)
-                        Text(grid.clue, style = Type.serifItalic(16), color = Palette.secondary, maxLines = 2)
+                        Text(grid.clue, style = Type.serifItalic(14), color = Palette.secondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        DefiLine(result, place, Modifier.padding(top = 4.dp))
                     }
                 }
-                DefiNumbers(result, place, Modifier.padding(top = 12.dp))
             } else {
                 Row(Modifier.padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                     MiniGrid(DECOY_GRID)
@@ -693,11 +693,15 @@ private fun HomeDefiCard(state: AppViewModel, today: String, kind: DefiKind, ope
                 }
             }
         } else if (result != null) {
-            // Done: the phrase big, its moral, then the 3 numbers (Yasin, 5 Dec, notes/accueil-1-7/phrase-apres.png).
+            // Done: the phrase on 2 lines at most, its moral on one, then time · place like the Mot du jour
+            // (Yasin, 5 Dec 23h23: the phrase took the whole card and pushed the modes off screen).
             val phrase = DefiSchedule.phrase(today)
-            Text(highlighted(phrase.text.uppercase()), style = Type.serif(36), maxLines = 3, modifier = Modifier.padding(top = 8.dp))
-            Text(phrase.moral + ".", style = Type.serifItalic(19), color = Palette.secondary, maxLines = 2, modifier = Modifier.padding(top = 6.dp))
-            DefiNumbers(result, place, Modifier.padding(top = 12.dp))
+            var phraseSize by remember(phrase.text) { mutableIntStateOf(24) }
+            Text(highlighted(phrase.text.uppercase()), style = Type.serif(phraseSize), maxLines = 2, modifier = Modifier.padding(top = 8.dp),
+                onTextLayout = { if (it.hasVisualOverflow && phraseSize > 15) phraseSize -= 1 })
+            Text(phrase.moral + ".", style = Type.serifItalic(15), color = Palette.secondary, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(top = 4.dp))
+            DefiLine(result, place, Modifier.padding(top = 8.dp))
         } else {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp), modifier = Modifier.padding(top = 4.dp)) {
                 Text("· · ·", style = Type.serif(34), letterSpacing = 6.sp, maxLines = 1, color = Palette.tertiary,
@@ -713,21 +717,17 @@ private fun HomeDefiCard(state: AppViewModel, today: String, kind: DefiKind, ope
     }
 }
 
-/** Time (30 min at most), place and hints, in three small boxes. */
+/** Time (30 min at most) in gold, then the place, on one line like the Mot du jour. */
 @Composable
-private fun DefiNumbers(result: DefiResult, place: Pair<Int, Int>?, modifier: Modifier = Modifier) {
-    val boxes = listOf(
-        Format.clock(result.timeMs.coerceAtMost(DefiSchedule.MAX_MS)) to "temps",
-        (place?.let { (rank, players) -> Format.ordinal(rank) to "sur " + Format.number(players) + if (players > 1) " joueurs" else " joueur" } ?: ("–" to "classement")),
-        "${result.hints}" to if (result.hints > 1) "indices" else "indice",
-    )
-    Row(modifier.fillMaxWidth().testTag("home.defi.numbers").semantics(mergeDescendants = true) { }, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        boxes.forEach { (value, label) ->
-            Column(Modifier.weight(1f).background(Palette.fill1, RoundedCornerShape(12.dp)).border(1.dp, Palette.border, RoundedCornerShape(12.dp))
-                .padding(vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                Text(value, fontSize = 20.sp, fontWeight = FontWeight.Bold, color = Palette.accent, maxLines = 1, softWrap = false)
-                Text(label, fontSize = 11.sp, color = Palette.secondary, maxLines = 1, softWrap = false)
-            }
+private fun DefiLine(result: DefiResult, place: Pair<Int, Int>?, modifier: Modifier = Modifier) {
+    Row(modifier.testTag("home.defi.numbers").semantics(mergeDescendants = true) { }, verticalAlignment = Alignment.Bottom) {
+        Text(Format.clock(result.timeMs.coerceAtMost(DefiSchedule.MAX_MS)), fontSize = 20.sp, fontWeight = FontWeight.Bold,
+            color = Palette.accent, maxLines = 1, softWrap = false)
+        if (place != null) {
+            val (rank, players) = place
+            Text("· " + Format.ordinal(rank) + " / " + Format.number(players) + " joueur" + if (players > 1) "s" else "",
+                fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = Palette.foreground.copy(alpha = 0.85f), maxLines = 1,
+                overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 8.dp, bottom = 2.dp))
         }
     }
 }
