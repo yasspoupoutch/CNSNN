@@ -623,10 +623,16 @@ fun GridGameScreen(state: AppViewModel, next: (DefiKind?) -> Unit, close: () -> 
                         // again (Yasin's test, 4 Dec: a hint after a right start used to show nothing and still cost 20 s).
                         val target = WordEngine.normalize(grid.mystery)
                         val right = WordEngine.normalize(answer).zip(target).takeWhile { it.first == it.second }.size
-                        HintButton("Indice (+20 s)", enabled = maxOf(mysteryHints, right) < target.length - 1) {
-                            haptics.selection(); save(run.copy(hints = run.hints + 1))
+                        // Like the Mot du jour: when the next hint would be the last letter, it shows the word (Yasin, 5 Dec).
+                        val reveals = maxOf(mysteryHints, right) + 1 >= target.length
+                        HintButton(if (reveals) "Afficher le mot (+20 s)" else "Indice (+20 s)", tag = "grid.mysteryHint") {
+                            haptics.selection()
+                            // The word already typed whole and right: nothing to give, it is just sent (no penalty).
+                            if (right >= target.length) { submit(); return@HintButton }
+                            save(run.copy(hints = run.hints + 1))
                             mysteryHints = minOf(target.length, maxOf(mysteryHints, right) + 1)
-                            answer = target.take(mysteryHints); cursor = null; wrong = false
+                            answer = if (reveals) target else target.take(mysteryHints); cursor = null; wrong = false
+                            if (reveals) submit()
                         }
                     }
                     }

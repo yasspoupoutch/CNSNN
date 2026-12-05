@@ -331,9 +331,10 @@ struct GridGameView: View {
             .accessibilityElement(children: .ignore)
             .accessibilityIdentifier("grid.answer")
             .accessibilityLabel(answer.isEmpty ? "Votre réponse, vide. Tapez le mot mystère sur le clavier." : "Votre réponse : " + answer)
+            // Like the Mot du jour: when the next hint would be the last letter, it shows the word (Yasin, 5 Dec).
             Button { mysteryHint() } label: {
-                Text("Indice (+20 s)").scaledFont(14, .semibold).padding(.horizontal, 14).frame(minHeight: 36).glassCapsule()
-            }.buttonStyle(PressStyle(scale: 0.95)).disabled(max(mysteryHints, rightLetters) >= WordEngine.normalize(grid.mystery).count - 1)
+                Text(revealsWord ? "Afficher le mot (+20 s)" : "Indice (+20 s)").scaledFont(14, .semibold).padding(.horizontal, 14).frame(minHeight: 36).glassCapsule()
+            }.buttonStyle(PressStyle(scale: 0.95)).accessibilityIdentifier("grid.mysteryHint")
         }.frame(maxWidth: .infinity)
     }
 
@@ -364,6 +365,8 @@ struct GridGameView: View {
     private var rightLetters: Int {
         zip(WordEngine.normalize(answer), WordEngine.normalize(grid.mystery)).prefix { $0 == $1 }.count
     }
+    /// The next hint would give the last letter (or the word is already typed whole): it shows the word instead.
+    private var revealsWord: Bool { max(mysteryHints, rightLetters) + 1 >= WordEngine.normalize(grid.mystery).count }
 
     private func editMystery(_ change: (inout TypedAnswer) -> Void) {
         var typed = TypedAnswer(text: answer, cursor: cursor, limit: 20)
@@ -373,8 +376,12 @@ struct GridGameView: View {
 
     private func mysteryHint() {
         Haptics.selection()
+        // The word already typed whole and right: nothing to give, it is just sent (no penalty).
+        if rightLetters >= WordEngine.normalize(grid.mystery).count { submitMystery(); return }
+        let reveal = revealsWord
         run.hints += 1
         run.save(.grid)
+        if reveal { answer = WordEngine.normalize(grid.mystery); cursor = nil; wrong = false; submitMystery(); return }
         // The next letter after what is already right: "C" typed for CALENDRIER gives "CA", never "C" again
         // (Yasin's test, 4 Dec: a hint after a right start used to show nothing and still cost 20 s).
         let target = Array(WordEngine.normalize(grid.mystery))
