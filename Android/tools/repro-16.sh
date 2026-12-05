@@ -31,20 +31,22 @@ stats() {
 # Mots du jour in the emulators: today, and this week's earlier days (to catch up, as players do).
 fs="http://127.0.0.1:8080/v1/projects/demo-cnsnn/databases/(default)/documents"
 put() { curl -s -X PATCH -H "Authorization: Bearer owner" -H "Content-Type: application/json" "$fs/$1" -d "$2" > /dev/null; }
-seed() { # day word consonants hint
+seed() { # day word consonants hint [answer]
   put "dailyPuzzles/$1" "{\"fields\":{\"consonants\":{\"stringValue\":\"$3\"},\"category\":{\"stringValue\":\"Général\"},\"difficulty\":{\"stringValue\":\"Moyen\"}}}"
   put "dailyHints/$1" "{\"fields\":{\"hint\":{\"stringValue\":\"$4\"}}}"
-  put "dailySecrets/$1" "{\"fields\":{\"answer\":{\"stringValue\":\"$2\"},\"word\":{\"stringValue\":\"$2\"},\"hint\":{\"stringValue\":\"$4\"},\"category\":{\"stringValue\":\"Général\"},\"difficulty\":{\"stringValue\":\"Moyen\"}}}"
+  put "dailySecrets/$1" "{\"fields\":{\"answer\":{\"stringValue\":\"${5:-$2}\"},\"word\":{\"stringValue\":\"$2\"},\"hint\":{\"stringValue\":\"$4\"},\"category\":{\"stringValue\":\"Général\"},\"difficulty\":{\"stringValue\":\"Moyen\"}}}"
 }
 day=$(TZ=Europe/Paris date +%F)
 seed "$day" TOURNESOL TRNSL "Une grande fleur jaune qui suit le soleil."
-words=(PARAPLUIE CHOCOLAT ELEPHANT BOUGIE CAROTTE GIRAFE)
-cons=(PRPL CHCLT LPHNT BG CRTT GRF)
-hints=("On l’ouvre quand il pleut." "Noir, au lait ou blanc." "Le plus gros animal terrestre." "On la souffle sur le gâteau." "Le lapin l’adore." "Elle a un très long cou.")
+# The 1.6.1 catch-up (the 4th open day, Thursday when run on a Saturday) is ŒIL, like on 4 December.
+words=(PARAPLUIE ŒIL ELEPHANT BOUGIE CAROTTE GIRAFE)
+cons=(PRPL L LPHNT BG CRTT GRF)
+answers=(PARAPLUIE OEIL ELEPHANT BOUGIE CAROTTE GIRAFE)
+hints=("On l’ouvre quand il pleut." "On l’utilise pour voir." "Le plus gros animal terrestre." "On la souffle sur le gâteau." "Le lapin l’adore." "Elle a un très long cou.")
 for back in 1 2 3 4 5 6; do
   d=$(TZ=Europe/Paris date -d "$day -$back day" +%F)
   [ "$(date -d "$d" +%u)" -ge "$(date -d "$day" +%u)" ] && break   # this week only
-  i=$((back - 1)); seed "$d" "${words[$i]}" "${cons[$i]}" "${hints[$i]}"; echo "$d ${words[$i]}" >> "$RUNNER_TEMP/days.txt"
+  i=$((back - 1)); seed "$d" "${words[$i]}" "${cons[$i]}" "${hints[$i]}" "${answers[$i]}"; echo "$d ${words[$i]}" >> "$RUNNER_TEMP/days.txt"
 done
 # A tournament champion this week: what made 1.6 crash at launch.
 week=$(python3 -c 'import datetime as d; t=d.date.today(); print(t - d.timedelta(days=t.weekday()))')
@@ -59,7 +61,7 @@ catchup() {
   local hint; hint=$(ui texts | grep -m1 "«" | tr -d '«»' | sed 's/^ *//; s/ *$//')
   local word; word=$(python3 - "$hint" <<'PY'
 import sys
-words = {"On l’ouvre quand il pleut.": "PARAPLUIE", "Noir, au lait ou blanc.": "CHOCOLAT", "Le plus gros animal terrestre.": "ELEPHANT",
+words = {"On l’ouvre quand il pleut.": "PARAPLUIE", "On l’utilise pour voir.": "OEIL", "Le plus gros animal terrestre.": "ELEPHANT",
          "On la souffle sur le gâteau.": "BOUGIE", "Le lapin l’adore.": "CAROTTE", "Elle a un très long cou.": "GIRAFE"}
 print(words.get(sys.argv[1].strip(), ""))
 PY
@@ -106,7 +108,9 @@ stats "1.6.1 premier lancement"
 launch; alive 12; settle; stats "1.6.1 deuxième lancement"
 # The Mot du jour on 1.6.1: a day still to catch up (today's was played on 1.5).
 out=$(catchup)
-if echo "$out" | grep -qi "indisponible\|connexion"; then note "1.6.1 MOT DU JOUR BLOQUÉ" "$out"; else note "1.6.1 mot du jour (rattrapage)" "$out"; fi
+if echo "$out" | grep -qi "indisponible\|connexion"; then note "1.6.1 MOT DU JOUR BLOQUÉ" "$out"; else note "1.6.1 mot du jour (rattrapage, ŒIL)" "$out"; fi
+stats "1.6.1 après ŒIL"
+launch; alive 12; settle; stats "1.6.1 relancée après ŒIL"
 
 # 4) 1.7 with the repair: three launches (the repair runs at the launch after 3 failures).
 adb install -r "$apks/1.7.apk" > /dev/null
