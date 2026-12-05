@@ -254,12 +254,8 @@ fun DefiScreen(state: AppViewModel, playDaily: () -> Unit, play: (DefiKind) -> U
                 }
             }
             WeekStrip(state, today)
-            val done = steps.count { it }
+            // No "1 sur 3" any more: the week's dots already show it (Yasin, 5 Dec).
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(buildAnnotatedString {
-                    withStyle(SpanStyle(fontWeight = FontWeight.Bold, color = Palette.foreground)) { append("$done") }
-                    append(if (done == 3) " sur 3, bravo !" else " sur 3 aujourd’hui")
-                }, color = Palette.secondary, fontSize = 15.sp, modifier = Modifier.weight(1f))
                 val seconds = Duration.between(Instant.ofEpochMilli(now), DailySchedule.nextDay(Instant.ofEpochMilli(now))).seconds
                 Text("Nouveau défi dans " + Format.nextWord(seconds), color = Palette.secondary, fontSize = 15.sp, maxLines = 1)
             }
@@ -317,14 +313,15 @@ private fun DoneRow(state: AppViewModel, step: Int, today: String, open: (() -> 
         border = androidx.compose.foundation.BorderStroke(1.dp, Palette.border)) {
         Row(Modifier.padding(horizontal = 18.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
             Icon(Icons.Filled.Check, null, tint = Palette.mint, modifier = Modifier.size(20.dp))
-            Column(Modifier.weight(1f).padding(start = 12.dp)) {
+            // The title and the answer take their room first; the time and place shrink to what is left.
+            Column(Modifier.widthIn(max = 190.dp).padding(start = 12.dp)) {
                 // The title on one line ("Grille du jour" went on two, Yasin 5 Dec): the time and place shrink instead.
                 Text(stepTitles[step], fontWeight = FontWeight.Bold, fontSize = 17.sp, maxLines = 1, softWrap = false)
                 if (detail != null) Text(detail, fontSize = 13.sp, color = Palette.secondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             var lineScale by remember(line) { mutableFloatStateOf(1f) }
             Text(line, fontSize = 14.sp * lineScale, fontWeight = FontWeight.SemiBold, color = Palette.foreground.copy(alpha = 0.85f), maxLines = 1, softWrap = false,
-                modifier = Modifier.padding(start = 8.dp).widthIn(max = 190.dp),
+                textAlign = TextAlign.End, modifier = Modifier.weight(1f).padding(start = 8.dp),
                 onTextLayout = { if (it.didOverflowWidth && lineScale > 0.7f) lineScale = maxOf(0.7f, lineScale * 0.92f) })
         }
     }

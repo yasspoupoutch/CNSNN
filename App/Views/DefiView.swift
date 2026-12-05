@@ -176,15 +176,13 @@ struct DefiView: View {
     }
 
     private var progressLine: some View {
-        let done = steps.filter { $0 }.count
-        return HStack {
-            (Text("\(done)").fontWeight(.bold).foregroundColor(Palette.foreground) + Text(done == 3 ? " sur 3, bravo !" : " sur 3 aujourd’hui"))
-                .scaledFont(15).foregroundStyle(Palette.secondary)
-            Spacer(minLength: 8)
+        // No "1 sur 3" any more: the week's dots already show it (Yasin, 5 Dec).
+        HStack {
             TimelineView(.periodic(from: .now, by: 30)) { context in
                 Text("Nouveau défi dans " + Format.nextWord(seconds: secondsToNextDay(from: context.date)))
                     .scaledFont(15).foregroundStyle(Palette.secondary).lineLimit(1).minimumScaleFactor(0.7)
             }
+            Spacer(minLength: 0)
         }.padding(.horizontal, 2)
     }
 
