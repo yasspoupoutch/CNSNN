@@ -311,18 +311,20 @@ private fun DoneRow(state: AppViewModel, step: Int, today: String, open: (() -> 
     Surface(Modifier.fillMaxWidth().testTag("defi.done.$step").then(if (open != null) Modifier.clickable(onClick = open) else Modifier),
         shape = RoundedCornerShape(24.dp), color = Palette.surface.copy(alpha = 0.82f), contentColor = Palette.foreground,
         border = androidx.compose.foundation.BorderStroke(1.dp, Palette.border)) {
-        Row(Modifier.padding(horizontal = 18.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-            Icon(Icons.Filled.Check, null, tint = Palette.mint, modifier = Modifier.size(20.dp))
-            // The title and the answer take their room first; the time and place shrink to what is left.
-            Column(Modifier.widthIn(max = 190.dp).padding(start = 12.dp)) {
-                // The title on one line ("Grille du jour" went on two, Yasin 5 Dec): the time and place shrink instead.
-                Text(stepTitles[step], fontWeight = FontWeight.Bold, fontSize = 17.sp, maxLines = 1, softWrap = false)
-                if (detail != null) Text(detail, fontSize = 13.sp, color = Palette.secondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        // The title and the time · place on the first line, the word or phrase under them across the whole row:
+        // a long phrase never squeezes the time again (Yasin, 5 Dec 23h30: "3" only).
+        Column(Modifier.padding(horizontal = 18.dp, vertical = 14.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Filled.Check, null, tint = Palette.mint, modifier = Modifier.size(20.dp))
+                Text(stepTitles[step], fontWeight = FontWeight.Bold, fontSize = 17.sp, maxLines = 1, softWrap = false,
+                    modifier = Modifier.padding(start = 12.dp))
+                var lineScale by remember(line) { mutableFloatStateOf(1f) }
+                Text(line, fontSize = 14.sp * lineScale, fontWeight = FontWeight.SemiBold, color = Palette.foreground.copy(alpha = 0.85f), maxLines = 1, softWrap = false,
+                    textAlign = TextAlign.End, modifier = Modifier.weight(1f).padding(start = 8.dp),
+                    onTextLayout = { if ((it.didOverflowWidth || it.getLineRight(0) > it.size.width) && lineScale > 0.7f) lineScale = maxOf(0.7f, lineScale * 0.92f) })
             }
-            var lineScale by remember(line) { mutableFloatStateOf(1f) }
-            Text(line, fontSize = 14.sp * lineScale, fontWeight = FontWeight.SemiBold, color = Palette.foreground.copy(alpha = 0.85f), maxLines = 1, softWrap = false,
-                textAlign = TextAlign.End, modifier = Modifier.weight(1f).padding(start = 8.dp),
-                onTextLayout = { if (it.didOverflowWidth && lineScale > 0.7f) lineScale = maxOf(0.7f, lineScale * 0.92f) })
+            if (detail != null) Text(detail, fontSize = 13.sp, color = Palette.secondary, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(start = 32.dp, top = 2.dp))
         }
     }
 }

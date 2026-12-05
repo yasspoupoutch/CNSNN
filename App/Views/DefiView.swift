@@ -202,16 +202,20 @@ struct DefiView: View {
     private func doneRow(_ step: Int) -> some View {
         let (title, detail, place) = summary(step)
         return Button { open(step) } label: {
+            // The title and the time · place on the first line, the word or phrase under them across the whole row:
+            // a long phrase never squeezes the time again (Yasin, 5 Dec 23h30: "3" only).
             HStack(alignment: .firstTextBaseline, spacing: 12) {
                 Image(systemName: "checkmark").font(.system(size: 15, weight: .bold)).foregroundStyle(Palette.mint)
-                // The title on one line ("Grille du jour" went on two, Yasin 5 Dec): the time and place shrink first.
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(title).scaledFont(17, .bold).foregroundStyle(Palette.foreground).lineLimit(1).minimumScaleFactor(0.85)
+                    HStack(alignment: .firstTextBaseline, spacing: 8) {
+                        Text(title).scaledFont(17, .bold).foregroundStyle(Palette.foreground).lineLimit(1).minimumScaleFactor(0.85)
+                            .layoutPriority(1)
+                        Spacer(minLength: 0)
+                        Text(place).scaledFont(14, .semibold).monospacedDigit().foregroundStyle(Palette.foreground.opacity(0.85))
+                            .lineLimit(1).minimumScaleFactor(0.7)
+                    }
                     if let detail { Text(detail).scaledFont(13).foregroundStyle(Palette.secondary).lineLimit(1).truncationMode(.tail) }
-                }.layoutPriority(1)
-                Spacer(minLength: 8)
-                Text(place).scaledFont(14, .semibold).monospacedDigit().foregroundStyle(Palette.foreground.opacity(0.85))
-                    .lineLimit(1).minimumScaleFactor(0.7)
+                }
             }
             .padding(.horizontal, 18).padding(.vertical, 14).frame(maxWidth: .infinity, alignment: .leading)
             .glassPanel(radius: 24, padding: 0)
