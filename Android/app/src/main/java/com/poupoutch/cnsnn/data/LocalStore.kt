@@ -149,7 +149,11 @@ class LocalStore(context: Context) {
         prefs.getString("run.${mode.key}", null)?.let { json -> runCatching { ProgressJson.decodeFromString(ModeRun.serializer(), json) }.getOrNull() }
     fun saveRun(run: ModeRun) { prefs.edit().putString("run.${run.mode}", ProgressJson.encodeToString(ModeRun.serializer(), run)).apply() }
     fun clearRun(mode: PlayMode) { prefs.edit().remove("run.${mode.key}").apply() }
-    fun clearRuns() { PlayMode.entries.forEach(::clearRun) }
+    fun clearRuns() {
+        PlayMode.entries.forEach(::clearRun)
+        // A Grille or Phrase started by the account that leaves never goes on to the next one (Yasin, 5 Dec).
+        com.poupoutch.cnsnn.core.DefiKind.entries.forEach { prefs.edit().remove("defiRun.${it.key}").apply() }
+    }
 
     /** An unfinished friend challenge: "index,found,skips,errors", the play time and when it was saved. */
     fun loadChallengeRun(id: String): Triple<String, Long, Long>? {

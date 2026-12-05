@@ -227,6 +227,8 @@ import CNSNNCore
     }
     private func resetToGuest() {
         ModeRunStore.clearAll()
+        // A Grille or Phrase started by the account that leaves never goes on to the next one (Yasin, 5 Dec).
+        DefiKind.allCases.forEach { UserDefaults.standard.removeObject(forKey: DefiRun.key($0)) }
         uid = nil; isAnonymous = true; email = nil; isAdmin = false; isSuspended = false; official = nil; challenges = []; challengesReadAt = nil; rankings = Rankings()
         ChallengeWatch.setActive(false)
         progress = CNSNNCore.Progress(); cards = SeedCards.all + ExtraCards.all
