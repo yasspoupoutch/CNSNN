@@ -108,7 +108,7 @@ jobs:
             -clonedSourcePackagesDirPath "$CI_ROOT/SourcePackages" -derivedDataPath "$CI_ROOT/DerivedData" \
             -disableAutomaticPackageResolution \
             ARCHS=arm64 ONLY_ACTIVE_ARCH=NO CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY='' DEVELOPMENT_TEAM='' \
-            > "$CI_ROOT/logs/build.log" 2>&1 || { tail -80 "$CI_ROOT/logs/build.log"; exit 1; }
+            > "$CI_ROOT/logs/build.log" 2>&1 || { grep -E "error:" -A3 "$CI_ROOT/logs/build.log" | head -60; tail -30 "$CI_ROOT/logs/build.log"; exit 1; }
           tail -5 "$CI_ROOT/logs/build.log"
 
       - name: Lancer les tests d'écran sur chaque appareil
