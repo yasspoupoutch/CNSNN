@@ -776,12 +776,14 @@ fun PhraseGameScreen(state: AppViewModel, next: (DefiKind?) -> Unit, close: () -
             val inside = TypedAnswer(answer, cursor).inside
             var layout by remember { mutableStateOf<TextLayoutResult?>(null) }
             var blink by remember { mutableStateOf(true) }
-            LaunchedEffect(inside != null) { while (inside != null) { delay(530); blink = !blink } }
+            // Always blinking, at the end too and before "Tapez la phrase", like a text field (Yasin, 5 Dec).
+            LaunchedEffect(Unit) { while (true) { delay(530); blink = !blink } }
+            val caretAt = inside ?: answer.length
             val other = if (wrong) Palette.red else Palette.foreground
-            Text(if (answer.isEmpty()) AnnotatedString("Tapez la phrase") else if (inside == null) highlighted(answer, other = other) else buildAnnotatedString {
-                    append(highlighted(answer.take(inside), other = other))
+            Text(buildAnnotatedString {
+                    if (answer.isNotEmpty()) append(highlighted(answer.take(caretAt), other = other))
                     withStyle(SpanStyle(color = if (blink) Palette.foreground else Color.Transparent)) { append("|") }
-                    append(highlighted(answer.drop(inside), other = other))
+                    if (answer.isEmpty()) append("Tapez la phrase") else append(highlighted(answer.drop(caretAt), other = other))
                 },
                 fontSize = if (answer.isEmpty()) 20.sp else 24.sp, fontWeight = FontWeight.Medium, letterSpacing = 1.5.sp, textAlign = TextAlign.Center, maxLines = 3,
                 color = if (answer.isEmpty()) Palette.tertiary else Palette.foreground,
@@ -789,12 +791,12 @@ fun PhraseGameScreen(state: AppViewModel, next: (DefiKind?) -> Unit, close: () -
                 modifier = Modifier.fillMaxWidth().heightIn(min = 70.dp).padding(vertical = 8.dp)
                     .offset { IntOffset((sin(shake.value * Math.PI * 4) * 10 * (1 - shake.value) * density).roundToInt(), 0) }
                     // A touch on the phrase puts the caret there (Yasin, 5 Dec), not only the space bar.
-                    .pointerInput(answer, inside) {
+                    .pointerInput(answer, caretAt) {
                         detectTapGestures { point ->
                             val shown = layout ?: return@detectTapGestures
                             if (answer.isEmpty()) return@detectTapGestures
                             var offset = shown.getOffsetForPosition(point)
-                            if (inside != null && offset > inside) offset -= 1 // the "|" drawn inside the phrase
+                            if (offset > caretAt) offset -= 1 // the "|" drawn in the phrase
                             cursor = TypedAnswer(answer, cursor).place(offset).cursor
                             haptics.selection()
                         }

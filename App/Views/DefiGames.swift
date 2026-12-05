@@ -587,7 +587,7 @@ struct PhraseGameView: View {
         words.append((start, current))
         return Group {
             if answer.isEmpty {
-                HStack(spacing: 0) { Text("Tapez la phrase").scaledFont(20, .medium).foregroundStyle(Palette.tertiary); Caret() }
+                HStack(spacing: 0) { Caret(); Text("Tapez la phrase").scaledFont(20, .medium).foregroundStyle(Palette.tertiary) }
             } else {
                 FlowLayout(spacing: 12) {
                     ForEach(words.indices, id: \.self) { number in
