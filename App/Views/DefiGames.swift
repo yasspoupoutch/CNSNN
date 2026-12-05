@@ -184,6 +184,8 @@ struct GridGameView: View {
     @State private var wrong = false
     @State private var shakes: CGFloat = 0
     @State private var mysteryHints = 0
+    /// Asked before the hint that shows the whole word (Yasin, 5 Dec).
+    @State private var confirmReveal = false
     /// Where the caret is in the mystery word (nil: at the end), moved like in the other games (Yasin, 5 Dec).
     @State private var cursor: Int?
     /// Height of what sits under the grid (the clue card, or the mystery word): the grid takes what is left.
@@ -332,10 +334,16 @@ struct GridGameView: View {
             .accessibilityIdentifier("grid.answer")
             .accessibilityLabel(answer.isEmpty ? "Votre réponse, vide. Tapez le mot mystère sur le clavier." : "Votre réponse : " + answer)
             // Like the Mot du jour: when the next hint would be the last letter, it shows the word (Yasin, 5 Dec).
-            Button { mysteryHint() } label: {
+            Button {
+                if revealsWord && rightLetters < WordEngine.normalize(grid.mystery).count { confirmReveal = true } else { mysteryHint() }
+            } label: {
                 Text(revealsWord ? "Afficher le mot (+20 s)" : "Indice (+20 s)").scaledFont(14, .semibold).padding(.horizontal, 14).frame(minHeight: 36).glassCapsule()
             }.buttonStyle(PressStyle(scale: 0.95)).accessibilityIdentifier("grid.mysteryHint")
         }.frame(maxWidth: .infinity)
+        .confirmationDialog("Afficher le mot ? La grille se termine, avec 20 s de plus.", isPresented: $confirmReveal, titleVisibility: .visible) {
+            Button("Afficher le mot") { mysteryHint() }
+            Button("Continuer", role: .cancel) {}
+        }
     }
 
     private func pick(_ selection: [Int]) {
@@ -490,7 +498,6 @@ struct PhraseGameView: View {
     var next: (GameRoute?) -> Void
     @State private var day = DailySchedule.key()
     @State private var run = DefiRun(day: "", startedAt: Date())
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var cursor: Int?
     @State private var answer = ""
     @State private var wrong = false
@@ -566,37 +573,48 @@ struct PhraseGameView: View {
         answer = typed.text; cursor = typed.cursor
     }
 
-    /// What the player typed, on up to three lines, the vowels in their colour. The caret can sit inside the
-    /// phrase (moved with the space bar or the arrows, like in the other games; Yasin, 5 Dec).
+    /// What the player typed, word by word on as many lines as needed, the vowels in their colour. The caret
+    /// moves with the space bar or the arrows, or a touch on a letter puts it there (Yasin, 5 Dec).
     private var typed: some View {
         let inside = TypedAnswer(text: answer, cursor: cursor).inside
-        func line(caretVisible: Bool) -> AttributedString {
-            var line = AttributedString()
-            for (index, character) in answer.enumerated() {
-                if index == inside {
-                    var bar = AttributedString("|")
-                    bar.foregroundColor = caretVisible ? Palette.foreground : .clear
-                    line += bar
-                }
-                var letter = AttributedString(String(character))
-                letter.foregroundColor = wrong ? Palette.red : Vowels.contains(character) ? Palette.vowel : Palette.foreground
-                line += letter
-            }
-            return line
+        let caretAt = inside ?? answer.count
+        // Each word with the index of its first letter; the space after it is the index after its last letter.
+        var words: [(start: Int, letters: [Character])] = []
+        var current: [Character] = [], start = 0
+        for (index, character) in answer.enumerated() {
+            if character == " " { words.append((start, current)); current = []; start = index + 1 } else { current.append(character) }
         }
-        return HStack(spacing: 0) {
+        words.append((start, current))
+        return Group {
             if answer.isEmpty {
-                Text("Tapez la phrase").scaledFont(20, .medium).foregroundStyle(Palette.tertiary)
-            } else if inside != nil {
-                TimelineView(.periodic(from: .now, by: 0.5)) { context in
-                    Text(line(caretVisible: reduceMotion || Int(context.date.timeIntervalSinceReferenceDate * 2) % 2 == 0))
-                        .scaledFont(24, .medium).tracking(1.5).multilineTextAlignment(.center).lineLimit(3).minimumScaleFactor(0.5)
-                }
+                HStack(spacing: 0) { Text("Tapez la phrase").scaledFont(20, .medium).foregroundStyle(Palette.tertiary); Caret() }
             } else {
-                Text(line(caretVisible: false)).scaledFont(24, .medium).tracking(1.5).multilineTextAlignment(.center).lineLimit(3).minimumScaleFactor(0.5)
+                FlowLayout(spacing: 12) {
+                    ForEach(words.indices, id: \.self) { number in
+                        let word = words[number]
+                        HStack(spacing: 0) {
+                            ForEach(word.letters.indices, id: \.self) { offset in
+                                let index = word.start + offset
+                                if index == caretAt { Caret().scaleEffect(0.8) }
+                                Text(String(word.letters[offset])).scaledFont(24, .medium).tracking(1.5)
+                                    .foregroundStyle(wrong ? Palette.red : Vowels.contains(word.letters[offset]) ? Palette.vowel : Palette.foreground)
+                                    .overlay {
+                                        GeometryReader { geo in
+                                            Color.clear.contentShape(Rectangle())
+                                                .onTapGesture { point in edit { $0.place(point.x > geo.size.width / 2 ? index + 1 : index) } }
+                                        }
+                                    }
+                            }
+                            if caretAt == word.start + word.letters.count { Caret().scaleEffect(0.8) }
+                        }
+                        .frame(minWidth: 8, minHeight: 32)
+                    }
+                }
             }
-            if inside == nil { Caret() }
-        }.frame(maxWidth: .infinity)
+        }
+        .frame(maxWidth: .infinity)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(answer.isEmpty ? "Votre réponse, vide" : "Votre réponse : " + answer)
     }
 
     private var shownWords: Int { run.words ?? max(0, run.hints - 1) }

@@ -7,6 +7,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.AnimatedVisibility
 import com.poupoutch.cnsnn.core.TypedAnswer
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.ui.text.font.FontStyle
@@ -100,6 +101,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -520,6 +522,7 @@ fun GridGameScreen(state: AppViewModel, next: (DefiKind?) -> Unit, close: () -> 
     // Where the caret is (null: at the end), moved like in the other games (Yasin, 5 Dec).
     var cursor by remember { mutableStateOf<Int?>(null) }
     var mistakeTick by remember { mutableIntStateOf(0) }
+    var confirmReveal by remember { mutableStateOf(false) }
     var mysteryHints by remember { mutableIntStateOf(0) }
     var finished by remember { mutableStateOf(state.defiResult(DefiKind.GRID, day)) }
     val doneBefore = remember { finished != null }
@@ -625,15 +628,27 @@ fun GridGameScreen(state: AppViewModel, next: (DefiKind?) -> Unit, close: () -> 
                         val right = WordEngine.normalize(answer).zip(target).takeWhile { it.first == it.second }.size
                         // Like the Mot du jour: when the next hint would be the last letter, it shows the word (Yasin, 5 Dec).
                         val reveals = maxOf(mysteryHints, right) + 1 >= target.length
-                        HintButton(if (reveals) "Afficher le mot (+20 s)" else "Indice (+20 s)", tag = "grid.mysteryHint") {
-                            haptics.selection()
-                            // The word already typed whole and right: nothing to give, it is just sent (no penalty).
-                            if (right >= target.length) { submit(); return@HintButton }
+                        val giveHint = {
                             save(run.copy(hints = run.hints + 1))
                             mysteryHints = minOf(target.length, maxOf(mysteryHints, right) + 1)
                             answer = if (reveals) target else target.take(mysteryHints); cursor = null; wrong = false
                             if (reveals) submit()
                         }
+                        HintButton(if (reveals) "Afficher le mot (+20 s)" else "Indice (+20 s)", tag = "grid.mysteryHint") {
+                            haptics.selection()
+                            // The word already typed whole and right: nothing to give, it is just sent (no penalty).
+                            // Showing the whole word is asked first (Yasin, 5 Dec).
+                            when {
+                                right >= target.length -> submit()
+                                reveals -> confirmReveal = true
+                                else -> giveHint()
+                            }
+                        }
+                        if (confirmReveal) AlertDialog({ confirmReveal = false },
+                            confirmButton = { TextButton({ confirmReveal = false; giveHint() }, Modifier.testTag("grid.confirmReveal")) { Text("Afficher le mot") } },
+                            dismissButton = { TextButton({ confirmReveal = false }) { Text("Continuer") } },
+                            title = { Text("Afficher le mot ?") },
+                            text = { Text("La grille se termine, avec 20 s de plus.") })
                     }
                     }
                 }
@@ -737,8 +752,9 @@ fun PhraseGameScreen(state: AppViewModel, next: (DefiKind?) -> Unit, close: () -
                     state.local.saveDefiRun(DefiKind.PHRASE, run)
                 }
             }
-            // The caret inside the phrase, blinking, when the space bar or the arrows moved it back.
+            // The caret inside the phrase, blinking, when the space bar, the arrows or a touch on a letter moved it.
             val inside = TypedAnswer(answer, cursor).inside
+            var layout by remember { mutableStateOf<TextLayoutResult?>(null) }
             var blink by remember { mutableStateOf(true) }
             LaunchedEffect(inside != null) { while (inside != null) { delay(530); blink = !blink } }
             val other = if (wrong) Palette.red else Palette.foreground
@@ -749,8 +765,20 @@ fun PhraseGameScreen(state: AppViewModel, next: (DefiKind?) -> Unit, close: () -
                 },
                 fontSize = if (answer.isEmpty()) 20.sp else 24.sp, fontWeight = FontWeight.Medium, letterSpacing = 1.5.sp, textAlign = TextAlign.Center, maxLines = 3,
                 color = if (answer.isEmpty()) Palette.tertiary else Palette.foreground,
+                onTextLayout = { layout = it },
                 modifier = Modifier.fillMaxWidth().heightIn(min = 70.dp).padding(vertical = 8.dp)
-                    .offset { IntOffset((sin(shake.value * Math.PI * 4) * 10 * (1 - shake.value) * density).roundToInt(), 0) })
+                    .offset { IntOffset((sin(shake.value * Math.PI * 4) * 10 * (1 - shake.value) * density).roundToInt(), 0) }
+                    // A touch on the phrase puts the caret there (Yasin, 5 Dec), not only the space bar.
+                    .pointerInput(answer, inside) {
+                        detectTapGestures { point ->
+                            val shown = layout ?: return@detectTapGestures
+                            if (answer.isEmpty()) return@detectTapGestures
+                            var offset = shown.getOffsetForPosition(point)
+                            if (inside != null && offset > inside) offset -= 1 // the "|" drawn inside the phrase
+                            cursor = TypedAnswer(answer, cursor).place(offset).cursor
+                            haptics.selection()
+                        }
+                    })
             LetterKeyboard(press = { l ->
                 wrong = false
                 val t = TypedAnswer(answer, cursor, 80).insert(l); answer = t.text; cursor = t.cursor; haptics.key()
