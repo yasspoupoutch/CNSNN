@@ -5,6 +5,8 @@
   repro-ui.py tap-any T1 T2 ...        first element matching any of them (exit 1 if none)
   repro-ui.py tap-top TEXT             highest element whose text is exactly TEXT (not the tab bar)
   repro-ui.py tap-bottom TEXT          lowest element whose text is exactly TEXT (the tab bar)
+  repro-ui.py scroll-tap TEXT         scrolls down until TEXT shows, taps it
+  repro-ui.py daily CONS=WORD,...      types the Mot du jour whose consonants are on screen
   repro-ui.py type WORD                types WORD on the game keyboard, then Valider
   repro-ui.py sprint SRC SECONDS       plays Sprint: reads the hint, finds its word in SRC's cards, types it
 """
@@ -141,6 +143,30 @@ if __name__ == "__main__":
             sys.exit(1)
         press(*max(spots, key=lambda p: p[1]))
         sys.exit(0)
+    if command == "scroll-tap":
+        # Scrolls the page down until an element starting with TEXT shows, then taps it.
+        for _ in range(8):
+            nodes = screen()
+            spots = [(x, y) for label, x, y in nodes if label.startswith(sys.argv[2])]
+            if spots:
+                press(*min(spots, key=lambda p: p[1]))
+                print(f"tap « {sys.argv[2]} »")
+                sys.exit(0)
+            subprocess.run(["adb", "shell", "input", "swipe", "540", "1600", "540", "700", "400"])
+            time.sleep(1)
+        sys.exit(1)
+    if command == "daily":
+        # The day's word from its consonants on screen ("Consonnes : C, R, T, T"); argv[2] = "CONS=WORD,...".
+        answers = dict(pair.split("=") for pair in sys.argv[2].split(","))
+        for _ in range(5):
+            label = next((l for l, _, _ in screen() if l.startswith("Consonnes : ")), None)
+            if label:
+                cons = label.removeprefix("Consonnes : ").replace(", ", "").replace(" ", "")
+                word = answers.get(cons)
+                print(f"consonnes {cons} -> {word}")
+                sys.exit(type_word(word) if word else 1)
+            time.sleep(2)
+        sys.exit(1)
     if command == "type":
         sys.exit(type_word(sys.argv[2]))
     if command == "sprint":

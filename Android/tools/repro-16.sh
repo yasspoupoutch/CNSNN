@@ -6,7 +6,7 @@ set -uo pipefail
 apks=$1; src15=$2
 pkg=com.poupoutch.cnsnn
 ui() { python3 Android/tools/repro-ui.py "$@"; }
-note() { echo "::notice title=$1::$2"; printf '### %s\n%s\n\n' "$1" "$2" >> "$GITHUB_STEP_SUMMARY"; }
+note() { echo "RESULTAT [$1] $2"; printf '### %s\n%s\n\n' "$1" "$2" >> "$GITHUB_STEP_SUMMARY"; }
 screen() { ui texts | head -40 | tr '\n' '|'; }
 
 launch() { adb shell am force-stop $pkg; adb logcat -c; adb shell am start -W -n $pkg/.MainActivity > /dev/null; }
@@ -14,7 +14,7 @@ alive() { sleep "${1:-12}"; adb shell pidof $pkg > /dev/null; }
 crashes() { adb logcat -d -s AndroidRuntime:E | grep -c "FATAL EXCEPTION" || true; }
 # Closes whatever stands between the app and its tabs (tutorial, questions, errors). Never in a game.
 settle() { for _ in 1 2 3 4 5; do ui tap-any "Passer" "Non merci" "Compris" "J’accepte" "OK" > /dev/null || true; sleep 2; done; }
-home() { ui tap-bottom "Jouer" > /dev/null || true; sleep 3; }
+home() { ui tap-bottom "Jouer" > /dev/null || { adb shell am start -n $pkg/.MainActivity > /dev/null; sleep 6; settle; ui tap-bottom "Jouer" > /dev/null; } || true; sleep 3; }
 # Opens Stats and reports what the Classement shows (Aujourd'hui, then Semaine).
 stats() {
   local label=$1 verdict="Classement OK" texts week
@@ -58,18 +58,11 @@ catchup() {
   ui tap "rattraper avec" > /dev/null || return 1; sleep 3
   local title; title=$(ui texts | grep -m1 "Rattraper le mot du" || true)
   ui tap-top "Jouer" > /dev/null || return 1; sleep 6
-  local hint; hint=$(ui texts | grep -m1 "«" | tr -d '«»' | sed 's/^ *//; s/ *$//')
-  local word; word=$(python3 - "$hint" <<'PY'
-import sys
-words = {"On l’ouvre quand il pleut.": "PARAPLUIE", "On l’utilise pour voir.": "OEIL", "Le plus gros animal terrestre.": "ELEPHANT",
-         "On la souffle sur le gâteau.": "BOUGIE", "Le lapin l’adore.": "CAROTTE", "Elle a un très long cou.": "GIRAFE"}
-print(words.get(sys.argv[1].strip(), ""))
-PY
-)
+  local word; word=$(ui daily "TRNSL=TOURNESOL,PRPL=PARAPLUIE,L=OEIL,LPHNT=ELEPHANT,BG=BOUGIE,CRTT=CAROTTE,GRF=GIRAFE" | tail -2 | tr '\n' ' ')
   echo "$title -> $word"
-  [ -n "$word" ] && ui type "$word"; sleep 8
+  sleep 8
   echo "$(screen)"
-  adb shell input keyevent KEYCODE_BACK; sleep 3; settle; home
+  ui tap-any "Terminer" "Fermer" > /dev/null || true; sleep 3; settle; home
 }
 
 # 1) 1.5: a new guest with real stats: today's Mot du jour, three caught-up days, Classique, two Sprints.
@@ -87,17 +80,18 @@ note "1.5 pseudo" "uid=$uid $(screen)"
 ui tap-top "Jouer" > /dev/null || true; sleep 6
 ui type TOURNESOL; sleep 8
 note "1.5 mot du jour" "$(screen)"
-adb shell input keyevent KEYCODE_BACK; sleep 3; settle; home
+ui tap "Terminer" > /dev/null || adb shell input keyevent KEYCODE_BACK; sleep 3; settle; home
 for n in 1 2 3; do note "1.5 rattrapage $n" "$(catchup)"; done
-ui tap-top "Classique" > /dev/null || true; sleep 3; ui tap "Lancer une partie" > /dev/null || true; sleep 3
+ui scroll-tap "Classique" > /dev/null || true; sleep 3; ui tap "Lancer une partie" > /dev/null || true; sleep 3
+note "1.5 Classique" "$(screen)"
 ui sprint "$src15" 60
-adb shell input keyevent KEYCODE_BACK; sleep 2; adb shell input keyevent KEYCODE_BACK; sleep 2; settle; home
+adb shell input keyevent KEYCODE_BACK; sleep 2; settle; home
 for game in 1 2; do
-  ui tap-top "Sprint" > /dev/null || ui tap "Sprint" > /dev/null || true; sleep 4
+  ui scroll-tap "Sprint" > /dev/null || true; sleep 4
   ui tap-any "Lancer" "Commencer" > /dev/null || true; sleep 3
   ui sprint "$src15" 100
   note "1.5 fin du Sprint $game" "$(screen)"
-  adb shell input keyevent KEYCODE_BACK; sleep 2; adb shell input keyevent KEYCODE_BACK; sleep 2; settle; home
+  ui tap-any "Terminer" "Fermer" > /dev/null || adb shell input keyevent KEYCODE_BACK; sleep 2; settle; home
 done
 stats "1.5"
 launch; alive 10; settle; stats "1.5 relancée"
