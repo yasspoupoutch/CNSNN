@@ -95,6 +95,7 @@ jobs:
             -derivedDataPath "$TF_ROOT/DerivedData" \
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY='' \
             CURRENT_PROJECT_VERSION="$CNSNN_BUILD" \
+            MARKETING_VERSION="$(sed -n 's/^ *VERSION: "\(.*\)"$/\1/p' codemagic.yaml | head -1)" \
             2>&1 | tee "$TF_ROOT/logs/archive.log"
           app="$TF_ROOT/CNSNN.xcarchive/Products/Applications/CNSNN.app"
           test -d "$app/PlugIns/CNSNNWidget.appex" || { echo '::error::Widget absent de l archive.'; exit 1; }
