@@ -112,7 +112,16 @@ final class CNSNNUITests: XCTestCase {
         let start = app.buttons["C’est parti"]
         XCTAssertTrue(start.waitForExistence(timeout: 5))
         start.tap()
-        func tile(_ title: String) -> XCUIElement { app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", title + ".")).firstMatch }
+        // The 1.7 home is taller (Défi cards with their week): a tile low on the page can sit under the tab bar,
+        // where a tap would land on the tab bar. Scroll it into view first, as a player would.
+        func tile(_ title: String) -> XCUIElement {
+            let element = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", title + ".")).firstMatch
+            guard element.waitForExistence(timeout: 5) else { return element }
+            let bar = app.tabBars.firstMatch.exists ? app.tabBars.firstMatch.frame.minY : app.buttons["Profil"].firstMatch.frame.minY - 20
+            var tries = 0
+            while element.frame.maxY > bar - 8 && tries < 4 { app.swipeUp(velocity: .slow); tries += 1 }
+            return element
+        }
 
         // Survie: three skips cost the three lives.
         let survival = tile("Survie")
