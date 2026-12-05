@@ -26,7 +26,7 @@ jobs:
         run: |
           set -euo pipefail
           printf '%s' "$FIREBASE_SERVICE_ACCOUNT" > "$RUNNER_TEMP/sa.json"
-          GOOGLE_APPLICATION_CREDENTIALS="$RUNNER_TEMP/sa.json" node tools/inspect-players.mjs $(cat ../Run/inspect-players.txt)
+          GOOGLE_APPLICATION_CREDENTIALS="$RUNNER_TEMP/sa.json" node tools/$(head -1 ../Run/inspect-players.txt)
       - name: Effacer la clé
         if: ${{ always() }}
         run: rm -f "$RUNNER_TEMP/sa.json"
