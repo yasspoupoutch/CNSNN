@@ -64,6 +64,7 @@ import com.poupoutch.cnsnn.core.GameMode
 import com.poupoutch.cnsnn.core.GoldWord
 import com.poupoutch.cnsnn.core.WordEngine
 import com.poupoutch.cnsnn.data.GoldPuzzle
+import com.poupoutch.cnsnn.data.Diagnostics
 import com.poupoutch.cnsnn.state.AppViewModel
 import kotlinx.coroutines.launch
 
@@ -225,7 +226,7 @@ private fun GoldWordDialog(state: AppViewModel, sunday: String, days: List<Strin
             try {
                 if (state.cloud.guessGold(uid, sunday, days, typed.text)) { haptics.success(); found = true; onFound() }
                 else { haptics.retry(); mistakes++; message = "Ce n’est pas le mot. Essayez encore !" }
-            } catch (e: Exception) {
+            } catch (e: Exception) { Diagnostics.report(e);
                 message = "Pas de connexion. Réessayez dans un instant."
             }
             busy = false

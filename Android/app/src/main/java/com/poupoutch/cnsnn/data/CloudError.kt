@@ -63,8 +63,9 @@ class CloudError(val kind: Kind) : Exception(kind.message) {
             else -> Code.OTHER
         }
 
-        /** A short French explanation for any error shown to the player. */
+        /** A short French explanation for any error shown to the player. The failure also goes to Crashlytics (Diagnostics). */
         fun message(error: Throwable): String {
+            Diagnostics.report(error)
             if (code(error) == Code.SERVER_FULL) return serverFull()
             if (error is CloudError) return error.kind.message
             return when (code(error)) {

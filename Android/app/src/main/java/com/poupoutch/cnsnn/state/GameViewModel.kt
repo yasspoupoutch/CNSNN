@@ -21,6 +21,7 @@ import com.poupoutch.cnsnn.core.SecretDaily
 import com.poupoutch.cnsnn.core.TypedAnswer
 import com.poupoutch.cnsnn.core.WordEngine
 import com.poupoutch.cnsnn.data.CloudError
+import com.poupoutch.cnsnn.data.Diagnostics
 import com.poupoutch.cnsnn.data.CloudRepository
 import kotlinx.coroutines.launch
 import java.time.Duration
@@ -362,7 +363,7 @@ class GameViewModel : ViewModel() {
                 lastGuess = guess
                 // A secret word is checked by the server only; a known one is checked here first.
                 if (secret || WordEngine.matches(answer, shown.wordFull)) {
-                    val confirmed = try { state.cloud.finishDaily(uid, day, true, count - 1, guess) } catch (e: Exception) {
+                    val confirmed = try { state.cloud.finishDaily(uid, day, true, count - 1, guess) } catch (e: Exception) { Diagnostics.report(e);
                         if (CloudError.code(e) != CloudError.Code.PERMISSION_DENIED) throw e
                         null
                     }
@@ -382,7 +383,7 @@ class GameViewModel : ViewModel() {
                 missed(count)
                 // The 20th wrong guess ends the game as lost.
                 if (count >= Guesses.MAX) outOfGuesses(state, uid, day)
-            } catch (e: Exception) {
+            } catch (e: Exception) { Diagnostics.report(e);
                 when ((e as? CloudError)?.kind) {
                     CloudError.Kind.GUESS_LIMIT -> { wrongAnswers = Guesses.MAX; outOfGuesses(state, uid, day) }
                     // Finished on another device: show the official result.
@@ -410,7 +411,7 @@ class GameViewModel : ViewModel() {
      */
     private suspend fun recordLoss(cloud: CloudRepository, uid: String, day: String): Boolean = try {
         cloud.finishDaily(uid, day, false, wrongAnswers, revealed = revealedWord)
-    } catch (e: Exception) {
+    } catch (e: Exception) { Diagnostics.report(e);
         if (CloudError.code(e) != CloudError.Code.PERMISSION_DENIED) throw e
         val session = cloud.dailySession(uid, day) ?: throw e
         if (session.finished) true

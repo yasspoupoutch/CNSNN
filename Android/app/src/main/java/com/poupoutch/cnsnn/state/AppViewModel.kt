@@ -36,6 +36,7 @@ import com.poupoutch.cnsnn.core.WordEngine
 import com.poupoutch.cnsnn.core.CatchUp
 import com.poupoutch.cnsnn.data.CloudError
 import com.poupoutch.cnsnn.data.CloudHealth
+import com.poupoutch.cnsnn.data.Diagnostics
 import com.poupoutch.cnsnn.data.CloudProfile
 import com.poupoutch.cnsnn.data.CloudRepository
 import com.poupoutch.cnsnn.data.LocalStore
@@ -368,7 +369,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         try {
             cloud.deleteAccount(user, null)
             error = "La suppression de votre compte est terminée."
-        } catch (e: Exception) {
+        } catch (e: Exception) { Diagnostics.report(e);
             if (CloudError.code(e) != CloudError.Code.RECENT_LOGIN) {
                 // Offline: still signed in, so the next launch tries again.
                 error = "La suppression de votre compte n’est pas terminée. Elle reprendra au prochain lancement avec du réseau."
@@ -467,6 +468,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     var serverFullUntil by mutableStateOf(0L); private set
     val isServerFull: Boolean get() = System.currentTimeMillis() < serverFullUntil
     fun note(error: Throwable) {
+        Diagnostics.report(error)
         val code = CloudError.code(error)
         if (code == CloudError.Code.SERVER_FULL) serverFullUntil = CloudError.quotaReset().toEpochMilli()
         // Failures the app expects (full quota, a pseudo taken, offline seen by the app) are not a stuck phone.

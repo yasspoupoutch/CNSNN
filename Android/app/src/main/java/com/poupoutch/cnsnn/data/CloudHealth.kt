@@ -31,17 +31,10 @@ object CloudHealth {
         caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) && caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
     }.getOrDefault(false)
 
-    private val reported = mutableSetOf<String>()
-
     /** A call to the server failed (not a full quota, not a refusal the app expects). */
     @Synchronized fun failed(context: Context, error: Throwable? = null) {
         val before = load(context)
         val isOnline = online(context)
-        // Online failures go to Crashlytics as non-fatal reports (once per kind of error and launch), so a phone
-        // stuck without its rankings tells us why. No pseudo, no e-mail: only the error.
-        if (isOnline && error != null && reported.add(error.javaClass.name + ":" + (error as? com.google.firebase.firestore.FirebaseFirestoreException)?.code)) {
-            runCatching { com.google.firebase.crashlytics.FirebaseCrashlytics.getInstance().recordException(error) }
-        }
         val after = CloudRepair.failed(before, isOnline, System.currentTimeMillis())
         if (after == before) return
         save(context, after)

@@ -427,6 +427,7 @@ import CNSNNCore
             await state.refreshOfficial()
             await loadStanding(cloud: cloud, attempt: official)
         } catch {
+            Diagnostics.report(error)
             // Stays pending: AppState.finishPendingDaily publishes it on a later launch.
         }
     }

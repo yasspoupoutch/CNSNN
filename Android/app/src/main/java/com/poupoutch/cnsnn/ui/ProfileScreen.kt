@@ -87,6 +87,7 @@ import com.poupoutch.cnsnn.core.NameFilter
 import com.poupoutch.cnsnn.core.Format
 import com.poupoutch.cnsnn.core.Site
 import com.poupoutch.cnsnn.data.CloudError
+import com.poupoutch.cnsnn.data.Diagnostics
 import androidx.compose.material.icons.outlined.Campaign
 import com.poupoutch.cnsnn.reminders.Reminders
 import com.poupoutch.cnsnn.state.AppViewModel
@@ -322,7 +323,7 @@ private fun AccountContent(state: AppViewModel, close: () -> Unit) {
                         try {
                             if (login) state.signIn(trimmed, password) else state.createAccount(trimmed, password)
                             close()
-                        } catch (e: Exception) {
+                        } catch (e: Exception) { Diagnostics.report(e);
                             // The address already has an account: offer to sign in to it instead.
                             if (CloudError.code(e) == CloudError.Code.EMAIL_IN_USE) login = true
                             throw e

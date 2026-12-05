@@ -289,6 +289,7 @@ import CNSNNCore
             try? cloud.signOut()
             self.error = "Vos données sont supprimées. Reconnectez-vous une fois avec votre email pour supprimer aussi le compte."
         } catch {
+            Diagnostics.report(error)
             // Offline: still signed in, so the next launch tries again.
             self.error = "La suppression de votre compte n’est pas terminée. Elle reprendra au prochain lancement avec du réseau."
             return
@@ -404,7 +405,8 @@ import CNSNNCore
     /// again, the app says so once instead of failing everywhere, and reads nothing more.
     var serverFullUntil: Date?
     var isServerFull: Bool { serverFullUntil.map { Date() < $0 } ?? false }
-    func note(_ error: Error) {
+    func note(_ error: Error, file: String = #fileID, line: Int = #line, function: String = #function) {
+        Diagnostics.report(error, file: file, line: line, function: function)
         if CloudError.code(error) == .serverFull { serverFullUntil = CloudError.quotaReset() }
     }
     private var syncedAt: Date?

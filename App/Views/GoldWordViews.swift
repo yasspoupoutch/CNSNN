@@ -288,6 +288,7 @@ struct GoldWordView: View {
                 withAnimation(.linear(duration: 0.4)) { shakes += 1 }
             }
         } catch {
+            Diagnostics.report(error)
             message = "Pas de connexion. Réessayez dans un instant."
         }
     }

@@ -18,6 +18,7 @@ import com.poupoutch.cnsnn.core.TournamentRun
 import com.poupoutch.cnsnn.core.TypedAnswer
 import com.poupoutch.cnsnn.core.WordEngine
 import com.poupoutch.cnsnn.data.CloudError
+import com.poupoutch.cnsnn.data.Diagnostics
 import kotlinx.coroutines.launch
 
 /**
@@ -86,7 +87,7 @@ class TournamentStore {
             failures = 0; message = null
             if (currentMine || currentLoaded) loadBracket(state, force)
             ready = true
-        } catch (e: Exception) {
+        } catch (e: Exception) { Diagnostics.report(e);
             if (e is kotlinx.coroutines.CancellationException) throw e
             // A read in the background: try again a little later instead of showing an error.
             failures++
@@ -125,7 +126,7 @@ class TournamentStore {
             runsReadAt = now
             settled = maxOf(settled, (1..total).lastOrNull { (TournamentRules.roundEndMs(currentWeek, it) ?: Long.MAX_VALUE) <= now } ?: 0)
             changed()
-        } catch (e: Exception) {
+        } catch (e: Exception) { Diagnostics.report(e);
             if (e is kotlinx.coroutines.CancellationException) throw e
             // Read again quietly next time (runsReadAt unchanged): no message for a background read.
         }

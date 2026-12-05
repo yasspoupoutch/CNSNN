@@ -1533,8 +1533,10 @@ enum CloudError: LocalizedError {
         default: return .other
         }
     }
-    /// A short French explanation for any error shown to the player.
-    static func message(_ error: Error) -> String {
+    /// A short French explanation for any error shown to the player. The failure also goes to Crashlytics with
+    /// the place it happened (the caller's file and function).
+    static func message(_ error: Error, file: String = #fileID, line: Int = #line, function: String = #function) -> String {
+        Diagnostics.report(error, file: file, line: line, function: function)
         if let error = error as? CloudError { return error.errorDescription ?? "" }
         switch code(error) {
         case .emailInUse: return "Cette adresse a déjà un compte CNSNN. Activez « J’ai déjà un compte » pour vous y connecter."
