@@ -791,7 +791,8 @@ fun PhraseGameScreen(state: AppViewModel, next: (DefiKind?) -> Unit, close: () -
                 // Like the Mot du jour (Yasin, 4 Dec): first the consonants alone, the 1st hint gives the moral,
                 // then each hint one more word in full.
                 val shownWords = run.words ?: maxOf(0, run.hints - 1)
-                Text(phrase.hinted(shownWords), style = Type.serif(38), letterSpacing = 2.sp, textAlign = TextAlign.Center,
+                // The words given by a hint with their vowels in gold, like every other mode (Yasin, 5 Dec).
+                Text(highlighted(phrase.hinted(shownWords)), style = Type.serif(38), letterSpacing = 2.sp, textAlign = TextAlign.Center,
                     modifier = Modifier.fillMaxWidth().padding(top = 18.dp))
                 if (run.hints >= 1) {
                     Kicker("La morale", Palette.accent)

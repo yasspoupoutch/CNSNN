@@ -560,7 +560,8 @@ struct PhraseGameView: View {
                     // Like the Mot du jour (Yasin, 4 Dec): first the consonants alone, the 1st hint gives the moral,
                     // then each hint one more word in full.
                     let words = shownWords
-                    Text(phrase.hinted(words))
+                    // The words given by a hint with their vowels in gold, like every other mode (Yasin, 5 Dec).
+                    Text(GameView.goldVowels(phrase.hinted(words)))
                         .font(Typo.serif(40)).tracking(2).multilineTextAlignment(.center)
                         .lineLimit(4).minimumScaleFactor(0.4)
                         .frame(maxWidth: .infinity).padding(.top, 18)
