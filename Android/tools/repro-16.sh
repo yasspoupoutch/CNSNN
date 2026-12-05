@@ -126,5 +126,5 @@ launch; alive 12; settle; stats "1.6.1 relancée après ŒIL"
 # 4) 1.7 with the repair: three launches (the repair runs at the launch after 3 failures).
 adb install -r "$apks/1.7.apk" > /dev/null
 for i in 1 2 3; do launch; alive 15; settle; stats "1.7 lancement $i"; done
-out=$(catchup); note "1.7 mot du jour (rattrapage)" "$out"
+out=$(catchup); note "1.6.2 mot du jour (rattrapage)" "$out"
 exit 0
