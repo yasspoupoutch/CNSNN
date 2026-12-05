@@ -32,16 +32,27 @@ object CloudHealth {
     }.getOrDefault(false)
 
     private val reported = mutableSetOf<String>()
+    private var app: Context? = null
+
+    /**
+     * A server call failed while Internet works: sent to Crashlytics as a non-fatal report (once per kind of
+     * error and per launch), so a player's problem tells us where it comes from. No pseudo, no e-mail: only the error.
+     */
+    @Synchronized fun report(error: Throwable) {
+        if (error is kotlinx.coroutines.CancellationException) return
+        val context = app ?: return
+        if (!online(context)) return
+        val code = (error as? com.google.firebase.firestore.FirebaseFirestoreException)?.code
+        val where = error.stackTrace.firstOrNull { it.className.startsWith("com.poupoutch") }?.let { "${it.className.substringAfterLast('.')}.${it.methodName}" }
+        if (!reported.add("${error.javaClass.name}:$code:$where")) return
+        runCatching { com.google.firebase.crashlytics.FirebaseCrashlytics.getInstance().recordException(error) }
+    }
 
     /** A call to the server failed (not a full quota, not a refusal the app expects). */
     @Synchronized fun failed(context: Context, error: Throwable? = null) {
         val before = load(context)
         val isOnline = online(context)
-        // Online failures go to Crashlytics as non-fatal reports (once per kind of error and launch), so a phone
-        // stuck without its rankings tells us why. No pseudo, no e-mail: only the error.
-        if (isOnline && error != null && reported.add(error.javaClass.name + ":" + (error as? com.google.firebase.firestore.FirebaseFirestoreException)?.code)) {
-            runCatching { com.google.firebase.crashlytics.FirebaseCrashlytics.getInstance().recordException(error) }
-        }
+        if (error != null) report(error)
         val after = CloudRepair.failed(before, isOnline, System.currentTimeMillis())
         if (after == before) return
         save(context, after)
@@ -58,6 +69,7 @@ object CloudHealth {
 
     /** Application.onCreate, before anything uses Firestore: wipes its local copy if a repair waits. */
     fun repairAtLaunch(context: Context) {
+        app = context.applicationContext
         val (run, after) = CloudRepair.launch(load(context), System.currentTimeMillis())
         if (!run) return
         save(context, after)
@@ -66,3 +78,6 @@ object CloudHealth {
         runCatching { Cloud.db.clearPersistence() }
     }
 }
+
+/** Like runCatching, for a call to the server: a failure is also reported (see CloudHealth.report). */
+inline fun <T> cloudCatching(block: () -> T): Result<T> = runCatching(block).onFailure { CloudHealth.report(it) }
