@@ -234,6 +234,9 @@ struct HomeView: View {
                         .buttonStyle(PressStyle()).accessibilityLabel("Classement")
                 }
             }
+            // The three cards keep the tallest one's height: what's left is shared above and below the middle,
+            // never one hole under it (Yasin, 5 Dec 23h29).
+            Spacer(minLength: 0)
             if kind == .grid {
                 let grid = DefiSchedule.grid(forKey: todayKey)
                 if let result {
