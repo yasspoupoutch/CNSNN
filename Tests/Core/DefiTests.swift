@@ -44,7 +44,7 @@ final class DefiTests: XCTestCase {
         XCTAssertEqual(phrase.wordCount, 7)
         XCTAssertTrue(phrase.matches("petit a petit loiseau fait son nid"))
         XCTAssertFalse(phrase.matches("petit a petit"))
-        XCTAssertEqual(phrase.hinted(2), "PETIT A PTT LS FT SN ND")
+        XCTAssertEqual(phrase.hinted(2), "PETIT À PTT LS FT SN ND")
         for p in DefiContent.phrases { XCTAssertTrue(p.matches(p.text)) }
     }
 

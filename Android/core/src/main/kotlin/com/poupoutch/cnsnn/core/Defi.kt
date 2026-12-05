@@ -65,7 +65,9 @@ data class DefiPhrase(val text: String, val moral: String) {
     fun hinted(words: Int): String {
         val full = text.split(Regex("[\\s\\-‐‑–—]+")).filter { WordEngine.normalize(it).isNotEmpty() }
         val board = shown.split(" ")
-        return board.indices.joinToString(" ") { if (it < words) WordEngine.normalize(full[it]) else board[it] }
+        // A word given in full keeps its accents ("VÉRITÉ", Yasin 5 Dec); only punctuation around it goes.
+        fun shownWord(word: String) = word.uppercase(java.util.Locale.FRENCH).filter { c -> c.isLetter() || c in "'’" }
+        return board.indices.joinToString(" ") { if (it < words && it < full.size) shownWord(full[it]) else board[it] }
     }
 }
 

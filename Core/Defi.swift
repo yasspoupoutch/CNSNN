@@ -71,7 +71,11 @@ public struct DefiPhrase: Hashable, Sendable {
     public func hinted(_ words: Int) -> String {
         let full = text.split(whereSeparator: { $0.isWhitespace || "-‐‑–—".contains($0) }).map(String.init).filter { !WordEngine.normalize($0).isEmpty }
         let board = shown.split(separator: " ").map(String.init)
-        return board.indices.map { $0 < words && $0 < full.count ? WordEngine.normalize(full[$0]) : board[$0] }.joined(separator: " ")
+        // A word given in full keeps its accents ("VÉRITÉ", Yasin 5 Dec); only punctuation around it goes.
+        func shown(_ word: String) -> String {
+            String(word.uppercased(with: Locale(identifier: "fr_FR")).filter { $0.isLetter || "'’".contains($0) })
+        }
+        return board.indices.map { $0 < words && $0 < full.count ? shown(full[$0]) : board[$0] }.joined(separator: " ")
     }
 }
 

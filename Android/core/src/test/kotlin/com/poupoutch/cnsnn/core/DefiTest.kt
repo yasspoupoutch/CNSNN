@@ -52,7 +52,7 @@ class DefiTest {
         assertEquals(7, phrase.wordCount)
         assertTrue(phrase.matches("petit a petit loiseau fait son nid"))
         assertFalse(phrase.matches("petit a petit"))
-        assertEquals("PETIT A PTT LS FT SN ND", phrase.hinted(2))
+        assertEquals("PETIT À PTT LS FT SN ND", phrase.hinted(2))
         for (p in DefiContent.phrases) assertTrue(p.matches(p.text))
     }
 
