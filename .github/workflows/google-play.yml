@@ -232,7 +232,8 @@ jobs:
       - name: Compiler l'AAB signé
         run: |
           set -euo pipefail
-          export CNSNN_VERSION_CODE=$((10000 + GITHUB_RUN_NUMBER))
+          # Above the Codemagic builds too (20000 + their number: 1.7 test builds of 4 Dec).
+          export CNSNN_VERSION_CODE=$((20100 + GITHUB_RUN_NUMBER))
           ./gradlew --no-daemon :core:test :app:bundleRelease
           rm -f "$RUNNER_TEMP/release.p12"
       - name: Envoyer l'AAB (brouillon)
