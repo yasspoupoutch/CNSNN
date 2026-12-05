@@ -123,8 +123,19 @@ public enum DefiSchedule {
         let first = DailySchedule.dayNumber(forKey: start) ?? 0
         return ((day - first) % count + count) % count
     }
-    public static func grid(forKey key: String) -> DefiGrid { DefiContent.dated[key]?.grid ?? DefiContent.grids[index(key, DefiContent.grids.count)] }
-    public static func phrase(forKey key: String) -> DefiPhrase { DefiContent.dated[key]?.phrase ?? DefiContent.phrases[index(key, DefiContent.phrases.count)] }
+    public static func grid(forKey key: String) -> DefiGrid {
+        if longest { return longestGrid }
+        return DefiContent.dated[key]?.grid ?? DefiContent.grids[index(key, DefiContent.grids.count)]
+    }
+    public static func phrase(forKey key: String) -> DefiPhrase {
+        if longest { return longestPhrase }
+        return DefiContent.dated[key]?.phrase ?? DefiContent.phrases[index(key, DefiContent.phrases.count)]
+    }
+    /// UI tests only (`--uitesting --defi-longest`): every day shows the longest mystery word and the longest phrase,
+    /// to look at the worst case on every screen size. Never on for players (no such launch argument).
+    static let longest: Bool = ProcessInfo.processInfo.arguments.contains("--uitesting") && ProcessInfo.processInfo.arguments.contains("--defi-longest")
+    static let longestGrid: DefiGrid = (DefiContent.grids + DefiContent.dated.values.map(\.grid)).max { $0.mystery.count < $1.mystery.count }!
+    static let longestPhrase: DefiPhrase = (DefiContent.phrases + DefiContent.dated.values.map(\.phrase)).max { $0.text.count < $1.text.count }!
     public static func rank(day: String, timeMs: Int) -> Int? { DailyScore.dayIndex(day).map { $0 * daySpan + min(max(timeMs, minMs), maxMs) } }
     public static func dayBase(_ day: String) -> Int? { DailyScore.dayIndex(day).map { $0 * daySpan } }
 }

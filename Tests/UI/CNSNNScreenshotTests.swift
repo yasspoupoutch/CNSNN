@@ -323,31 +323,64 @@ final class CNSNNScreenshotTests: XCTestCase {
         capture("21-grille-mot-mystere")
     }
 
-    /// The home top cards once the 3 challenges are done, then the Défi tab: the 3 cards keep about the Mot du jour's
-    /// height and the modes start on screen (Yasin, 5 Dec 23h23). Pictures 30-33, looked at before every build.
+    /// The home top cards and the Défi games with the LONGEST mystery word and phrase (`--defi-longest`), first before
+    /// they are played (a long word typed in each answer), then once done: the 3 cards keep about the Mot du jour's
+    /// height and the modes start on screen (Yasin, 5 Dec 23h23-23h40). Pictures 18-33, looked at before every build.
     @MainActor func testHomeDefiDone() {
         continueAfterFailure = false
         let app = XCUIApplication()
-        app.launchArguments = ["--uitesting", "--screenshots", "--mode-seed=7", "--pseudo", "Camille", "--defi-done"]
+        let base = ["--uitesting", "--screenshots", "--mode-seed=7", "--pseudo", "Camille", "--defi-longest"]
+        let start = app.buttons["C’est parti"]
+        // 1. Before: the home cards, then a long word typed as the mystery word and the start of the phrase typed.
+        app.launchArguments = base + ["--grid-solved"]
         app.launch()
         if UIDevice.current.userInterfaceIdiom == .pad { XCUIDevice.shared.orientation = .portrait }
-        let start = app.buttons["C’est parti"]
         if start.waitForExistence(timeout: 10) { start.tap() }
         let dots = app.descendants(matching: .any)["home.topDots"]
         XCTAssertTrue(dots.waitForExistence(timeout: 10))
         sleep(1)
+        swipeTopCard(dots); capture("18-accueil-phrase-avant")
+        swipeTopCard(dots); capture("19-accueil-grille-avant")
+        openDefi(app, step: 1)
+        XCTAssertTrue(app.buttons["Valider"].waitForExistence(timeout: 10))
+        typeIfPresent(app, "ABCDEFGHIJKLMNOP")
+        capture("26-mot-mystere-long-tape")
+        app.buttons["Fermer"].firstMatch.tap()
+        openDefi(app, step: 2)
+        XCTAssertTrue(app.buttons["Valider"].waitForExistence(timeout: 10))
+        typeIfPresent(app, "BCDFGHJKLMNPRSTVBCDFGHJKLMNPRSTVBCDFGHJK")
+        capture("27-phrase-longue-tapee")
+        app.buttons["Fermer"].firstMatch.tap()
+        app.terminate()
+        // 2. Done: the 3 home cards, then the Défi tab.
+        app.launchArguments = base + ["--defi-done"]
+        app.launch()
+        if start.waitForExistence(timeout: 5) { start.tap() }
+        XCTAssertTrue(dots.waitForExistence(timeout: 10))
+        sleep(1)
         capture("30-accueil-mot-du-jour")
-        for name in ["31-accueil-phrase", "32-accueil-grille"] {
-            let card = dots.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0)).withOffset(CGVector(dx: 120, dy: -120))
-            card.press(forDuration: 0.05, thenDragTo: card.withOffset(CGVector(dx: -260, dy: 0)))
-            sleep(1)
-            capture(name)
-        }
+        swipeTopCard(dots); capture("31-accueil-phrase")
+        swipeTopCard(dots); capture("32-accueil-grille")
         let tab = app.buttons["Défi"].firstMatch
         XCTAssertTrue(tab.waitForExistence(timeout: 10))
         tab.tap()
         sleep(1)
         capture("33-defi-fini")
+    }
+
+    /// The home's top cards: a swipe left to the next one, above the dots.
+    @MainActor private func swipeTopCard(_ dots: XCUIElement) {
+        let card = dots.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0)).withOffset(CGVector(dx: 120, dy: -120))
+        card.press(forDuration: 0.05, thenDragTo: card.withOffset(CGVector(dx: -260, dy: 0)))
+        sleep(1)
+    }
+
+    /// Taps letters on the game keyboard; a missing key is skipped.
+    @MainActor private func typeIfPresent(_ app: XCUIApplication, _ letters: String) {
+        for letter in letters {
+            let key = app.buttons[String(letter)].firstMatch
+            if key.exists && key.isHittable { key.tap() }
+        }
     }
 
     @MainActor private func openDefi(_ app: XCUIApplication, step: Int) {

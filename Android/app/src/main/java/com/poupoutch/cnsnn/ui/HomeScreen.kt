@@ -73,6 +73,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -294,7 +296,7 @@ private fun syncLabel(state: AppViewModel): String = when {
 
 @Composable
 private fun Header(state: AppViewModel) {
-    Row(Modifier.fillMaxWidth().padding(top = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
             Text("Bonjour,", color = Palette.secondary)
             Text(state.progress.username, style = MaterialTheme.typography.headlineMedium, maxLines = 1)
@@ -340,6 +342,7 @@ private fun DailyCard(state: AppViewModel, today: String, play: () -> Unit, catc
         .holidayPicture(holiday, Holiday.Spot.CORNER2, 60.dp, Alignment.TopEnd, x = 14.dp, y = (-24).dp)
         .holidayPicture(holiday, Holiday.Spot.EDGE, null, Alignment.TopCenter, y = (-9).dp, inset = 16.dp)
         .holidayPicture(holiday, Holiday.Spot.SCENE, 120.dp, Alignment.BottomEnd, x = (-6).dp, y = 16.dp)
+        .heightIn(min = LocalTopCardHeight.current)
         .then(edge), radius = 28.dp, padding = 18.dp) {
         if (crown != null) WeekCrown(crown.second, crowned)
         if (attempt != null) {
@@ -363,6 +366,8 @@ private fun DailyCard(state: AppViewModel, today: String, play: () -> Unit, catc
                     .semantics { contentDescription = (if (consonants == null) "Un mot, un indice, un chrono." else "Votre chrono tourne.") +
                         if (state.uid == null) " Connectez-vous à Internet pour jouer le mot du jour." else " Le même mot pour tous, une seule partie classée par jour." })
         }
+        // The room left by a taller Phrase or Grille card goes here, above the week, never under the card.
+        Spacer(Modifier.weight(1f))
         if (state.uid != null) {
             Box(Modifier.padding(top = 16.dp, bottom = 12.dp).fillMaxWidth().height(1.dp).background(Palette.border))
             WeekRow(state, today, playToday = play, catchUp = catchUp)
@@ -381,7 +386,7 @@ private fun WeekCrown(name: String, mine: Boolean) {
         withStyle(SpanStyle(color = Palette.accent)) { append("  ·  ") }
         append(highlighted(name.uppercase()))
     }
-    BoxWithConstraints(Modifier.fillMaxWidth().padding(bottom = 12.dp).testTag("weekCrown")
+    BoxWithConstraints(Modifier.fillMaxWidth().padding(bottom = 4.dp).testTag("weekCrown")
         .semantics(mergeDescendants = true) { contentDescription = if (mine) "Vous êtes champion de la semaine" else "Champion de la semaine : $name" }) {
         // About 0.8 em per bold capital with the spacing: shrink so the whole line fits, never under 9 sp.
         val size = with(LocalDensity.current) { (maxWidth.toPx() / (maxOf(line.length, 1) * 0.8f)).toSp().value }.coerceIn(9f, 12f)
@@ -591,6 +596,12 @@ private fun TopCards(state: AppViewModel, today: String, playDefi: (DefiKind) ->
     val scope = rememberCoroutineScope()
     val haptics = rememberHaptics()
     val titles = listOf("Mot du jour", "Phrase du jour", "Grille du jour")
+    // The tallest card's own height, measured once per state of the day: the other two take it inside their glass
+    // (a weighted spacer above their week), so there is never an empty band under a short card (Yasin's S9, 5 Dec).
+    val dayState = listOf(today, state.progress.attempts.any { it.dailyKey == today }, state.defiResult(DefiKind.GRID, today) != null,
+        state.defiResult(DefiKind.PHRASE, today) != null, state.champions?.weekCrown(today), state.uid != null)
+    var tallest by remember(dayState) { mutableIntStateOf(0) }
+    val density = LocalDensity.current
     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Box(Modifier.fillMaxWidth().onSizeChanged { width = maxOf(1f, it.width.toFloat()) }.pointerInput(Unit) {
             var dragPos = 0f
@@ -624,11 +635,14 @@ private fun TopCards(state: AppViewModel, today: String, playDefi: (DefiKind) ->
                         val scale = 1f - 0.04f * kotlin.math.abs(offset).coerceAtMost(1f)
                         scaleX = scale; scaleY = scale
                     }
+                    .onSizeChanged { if (it.height > tallest) tallest = it.height }
                     .then(if (shown) Modifier else Modifier.clearAndSetSemantics {})) {
-                    when (index) {
-                        0 -> daily()
-                        1 -> HomeDefiCard(state, today, DefiKind.PHRASE) { playDefi(DefiKind.PHRASE) }
-                        else -> HomeDefiCard(state, today, DefiKind.GRID) { playDefi(DefiKind.GRID) }
+                    CompositionLocalProvider(LocalTopCardHeight provides with(density) { tallest.toDp() }) {
+                        when (index) {
+                            0 -> daily()
+                            1 -> HomeDefiCard(state, today, DefiKind.PHRASE) { playDefi(DefiKind.PHRASE) }
+                            else -> HomeDefiCard(state, today, DefiKind.GRID) { playDefi(DefiKind.GRID) }
+                        }
                     }
                 }
             }
@@ -653,7 +667,8 @@ private fun TopCards(state: AppViewModel, today: String, playDefi: (DefiKind) ->
 private fun HomeDefiCard(state: AppViewModel, today: String, kind: DefiKind, open: () -> Unit) {
     val result = state.defiResult(kind, today)
     val place = state.defiPlace(kind, today)
-    SectionCard(Modifier.fillMaxWidth().then(if (result != null) Modifier.clickable(onClick = open) else Modifier).testTag("home.defi.${kind.key}"),
+    SectionCard(Modifier.fillMaxWidth().heightIn(min = LocalTopCardHeight.current)
+        .then(if (result != null) Modifier.clickable(onClick = open) else Modifier).testTag("home.defi.${kind.key}"),
         radius = 28.dp, padding = 18.dp) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Kicker(kind.title, Palette.foreground)
@@ -712,6 +727,7 @@ private fun HomeDefiCard(state: AppViewModel, today: String, kind: DefiKind, ope
             }
             Text("Un proverbe, une morale, un chrono.", style = Type.serifItalic(18), color = Palette.secondary, modifier = Modifier.padding(top = 8.dp))
         }
+        Spacer(Modifier.weight(1f))
         Box(Modifier.padding(top = 16.dp, bottom = 12.dp).fillMaxWidth().height(1.dp).background(Palette.border))
         DefiWeekRow(state, today, kind)
     }
@@ -731,6 +747,9 @@ private fun DefiLine(result: DefiResult, place: Pair<Int, Int>?, modifier: Modif
         }
     }
 }
+
+/** The height the top cards share (the tallest one's), given by TopCards. */
+private val LocalTopCardHeight = compositionLocalOf { 0.dp }
 
 /** Always the same made-up consonants: the Grille card shows what the game looks like, never today's grid (it could be searched before the clock starts). */
 private const val DECOY_GRID = "BRTMSLCPNDVTGRLSMCHNTBPRFLDSKMTNRCVL"

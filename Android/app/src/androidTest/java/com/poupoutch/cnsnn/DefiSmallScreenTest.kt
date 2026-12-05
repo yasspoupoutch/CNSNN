@@ -3,6 +3,7 @@ package com.poupoutch.cnsnn
 import android.graphics.Bitmap
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -81,11 +82,36 @@ class DefiSmallScreenTest {
         assumeTrue(InstrumentationRegistry.getArguments().getString("smallScreen") == "true")
         try { run() } catch (e: Throwable) { runCatching { shot("zz-defi-echec") }; throw e } finally {
             DefiTestHooks.gridSolved = false
+            DefiSchedule.longest = false
             File(context.filesDir, "shots").apply { mkdirs() }.resolve("mesures-defi.txt").writeText(notes.toString())
         }
     }
 
+    /** The home's top cards: a swipe left to the next one. */
+    private fun swipeTopCard() {
+        val dots = rule.onNodeWithTag("home.topDots").fetchSemanticsNode().boundsInWindow
+        val density = context.resources.displayMetrics.density
+        rule.onRoot().performTouchInput {
+            val y = dots.top - 120 * density
+            swipe(Offset(width * 0.8f, y), Offset(width * 0.15f, y), 250)
+        }
+        Thread.sleep(1_200)
+    }
+
+    /** Taps letters on the game keyboard (a vowel key may read « A, voyelle du mot »); a missing key is skipped. */
+    private fun typeLetters(letters: String) = letters.forEach { letter ->
+        runCatching {
+            val key = if (rule.onAllNodes(hasContentDescription(letter.toString())).fetchSemanticsNodes().isNotEmpty()) letter.toString() else "$letter, voyelle du mot"
+            rule.onNodeWithContentDescription(key).performClick()
+        }
+    }
+
     private fun run() {
+        // 0. The home's Phrase and Grille cards before they are played (the Mot du jour was played by SmallScreenTest).
+        rule.waitUntil(20_000) { rule.onAllNodes(hasTestTag("home.topDots")).fetchSemanticsNodes().isNotEmpty() }
+        Thread.sleep(1_000)
+        swipeTopCard(); shot("18-accueil-phrase-avant")
+        swipeTopCard(); shot("19-accueil-grille-avant")
         val grid = DefiSchedule.grid(DailySchedule.key())
         // 1. The Grille while searching: the grid, the last clue and the hint button, no scrolling.
         openDefi(1)
@@ -113,6 +139,29 @@ class DefiSmallScreenTest {
         onScreen("Phrase, Valider", rule.onNodeWithText("Valider").fetchSemanticsNode().boundsInWindow)
         shot("22-phrase")
         rule.onNodeWithContentDescription("Fermer").performClick()
+        // Then the worst case: the longest mystery word and the longest phrase, a long word typed in each answer.
+        DefiSchedule.longest = true
+        openDefi(1)
+        rule.waitUntil(10_000) { has("MOTS CACHÉS") }
+        Thread.sleep(800)
+        shot("25-grille-la-plus-longue")
+        rule.onNodeWithContentDescription("Fermer").performClick()
+        DefiTestHooks.gridSolved = true
+        openDefi(1)
+        rule.waitUntil(10_000) { has("votre réponse") }
+        typeLetters(DefiSchedule.grid(DailySchedule.key()).mystery.uppercase().filter { it in 'A'..'Z' }.reversed())
+        Thread.sleep(800)
+        runCatching { onScreen("Mot mystère long, Valider", rule.onNodeWithText("Valider").fetchSemanticsNode().boundsInWindow) }
+        shot("26-mot-mystere-long-tape")
+        rule.onNodeWithContentDescription("Fermer").performClick()
+        DefiTestHooks.gridSolved = false
+        openDefi(2)
+        rule.waitUntil(10_000) { has("Valider") }
+        typeLetters(DefiSchedule.phrase(DailySchedule.key()).text.uppercase().filter { it in 'A'..'Z' }.take(40))
+        Thread.sleep(800)
+        runCatching { onScreen("Phrase longue, Valider", rule.onNodeWithText("Valider").fetchSemanticsNode().boundsInWindow) }
+        shot("27-phrase-longue-tapee")
+        rule.onNodeWithContentDescription("Fermer").performClick()
         // 4. Grille and Phrase done (the Mot du jour was played by SmallScreenTest): the home's 3 top cards keep
         // about the Mot du jour's height and the modes start on screen, then the Défi tab (Yasin, 5 Dec 23h23).
         rule.activityRule.scenario.onActivity { activity ->
@@ -126,14 +175,9 @@ class DefiSmallScreenTest {
         rule.waitUntil(10_000) { rule.onAllNodes(hasTestTag("home.topDots")).fetchSemanticsNodes().isNotEmpty() }
         Thread.sleep(1_500)
         shot("30-accueil-mot-du-jour")
-        val dots = rule.onNodeWithTag("home.topDots").fetchSemanticsNode().boundsInWindow
         val density = context.resources.displayMetrics.density
         listOf("31-accueil-phrase", "32-accueil-grille").forEach { name ->
-            rule.onRoot().performTouchInput {
-                val y = dots.top - 120 * density
-                swipe(Offset(width * 0.8f, y), Offset(width * 0.15f, y), 250)
-            }
-            Thread.sleep(1_200)
+            swipeTopCard()
             notes.appendLine("$name : modes à ${((bottom() - rule.onNodeWithTag("home.topDots").fetchSemanticsNode().boundsInWindow.bottom) / density).toInt()} dp du bas sous les points")
             shot(name)
         }

@@ -104,8 +104,12 @@ object DefiSchedule {
         val start = DailySchedule.dayNumber(START) ?: 0
         return Math.floorMod(day - start, count)
     }
-    fun grid(key: String): DefiGrid = DefiContent.dated[key]?.first ?: DefiContent.grids[index(key, DefiContent.grids.size)]
-    fun phrase(key: String): DefiPhrase = DefiContent.dated[key]?.second ?: DefiContent.phrases[index(key, DefiContent.phrases.size)]
+    fun grid(key: String): DefiGrid = if (longest) longestGrid else DefiContent.dated[key]?.first ?: DefiContent.grids[index(key, DefiContent.grids.size)]
+    fun phrase(key: String): DefiPhrase = if (longest) longestPhrase else DefiContent.dated[key]?.second ?: DefiContent.phrases[index(key, DefiContent.phrases.size)]
+    /** Screen tests only (DefiSmallScreenTest): every day shows the longest mystery word and the longest phrase. */
+    @Volatile var longest = false
+    private val longestGrid by lazy { (DefiContent.grids + DefiContent.dated.values.map { it.first }).maxBy { it.mystery.length } }
+    private val longestPhrase by lazy { (DefiContent.phrases + DefiContent.dated.values.map { it.second }).maxBy { it.text.length } }
     fun rank(day: String, timeMs: Int): Long? = DailyScore.dayIndex(day)?.let { it * DAY_SPAN + timeMs.coerceIn(MIN_MS, MAX_MS) }
     fun dayBase(day: String): Long? = DailyScore.dayIndex(day)?.let { it * DAY_SPAN }
 }
