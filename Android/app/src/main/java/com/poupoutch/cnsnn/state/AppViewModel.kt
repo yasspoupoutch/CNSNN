@@ -470,7 +470,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val code = CloudError.code(error)
         if (code == CloudError.Code.SERVER_FULL) serverFullUntil = CloudError.quotaReset().toEpochMilli()
         // Failures the app expects (full quota, a pseudo taken, offline seen by the app) are not a stuck phone.
-        else if (error !is CloudError && code != CloudError.Code.TOO_MANY) CloudHealth.failed(getApplication())
+        else if (error !is CloudError && code != CloudError.Code.TOO_MANY) CloudHealth.failed(getApplication(), error)
     }
 
     // ---- Results
