@@ -676,6 +676,8 @@ private fun HomeDefiCard(state: AppViewModel, today: String, kind: DefiKind, ope
             Spacer(Modifier.weight(1f))
             if (state.uid != null || result != null) CornerIcon(Picto.RANKING, "Classement") { state.leaderboardRequest++ }
         }
+        // The room left by a taller card is shared above and below the middle, never one hole in it.
+        Spacer(Modifier.weight(1f))
         if (kind == DefiKind.GRID) {
             val grid = DefiSchedule.grid(today)
             if (result != null) {

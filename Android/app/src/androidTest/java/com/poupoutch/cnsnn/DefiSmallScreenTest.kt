@@ -89,12 +89,12 @@ class DefiSmallScreenTest {
     }
 
     /** The home's top cards: a swipe left to the next one. */
-    private fun swipeTopCard() {
+    private fun swipeTopCard(back: Boolean = false) {
         val dots = rule.onNodeWithTag("home.topDots").fetchSemanticsNode().boundsInWindow
         val density = context.resources.displayMetrics.density
         rule.onRoot().performTouchInput {
             val y = dots.top - 120 * density
-            swipe(Offset(width * 0.8f, y), Offset(width * 0.15f, y), 250)
+            if (back) swipe(Offset(width * 0.15f, y), Offset(width * 0.8f, y), 250) else swipe(Offset(width * 0.8f, y), Offset(width * 0.15f, y), 250)
         }
         Thread.sleep(1_200)
     }
@@ -175,6 +175,8 @@ class DefiSmallScreenTest {
         rule.onNode(playTab).performClick()
         rule.waitUntil(10_000) { rule.onAllNodes(hasTestTag("home.topDots")).fetchSemanticsNodes().isNotEmpty() }
         Thread.sleep(1_500)
+        // The cards stayed on the Grille (step 0): back to the Mot du jour first.
+        swipeTopCard(back = true); swipeTopCard(back = true)
         shot("30-accueil-mot-du-jour")
         val density = context.resources.displayMetrics.density
         listOf("31-accueil-phrase", "32-accueil-grille").forEach { name ->
