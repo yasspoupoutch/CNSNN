@@ -182,6 +182,8 @@ struct GridGameView: View {
     @State private var wrong = false
     @State private var shakes: CGFloat = 0
     @State private var mysteryHints = 0
+    /// Height of what sits under the grid (the clue card, or the mystery word): the grid takes what is left.
+    @State private var belowHeight: CGFloat = 0
     @State private var finished: DefiResult?
     @State private var loaded = false
     private var grid: DefiGrid { DefiSchedule.grid(forKey: day) }
@@ -218,20 +220,32 @@ struct GridGameView: View {
     private var game: some View {
         VStack(spacing: 0) {
             DefiTopBar(title: "Grille du jour", subtitle: grid.theme, time: { run.totalMs() }, close: { dismiss() })
-            ScrollView {
-                VStack(spacing: 12) {
-                    GridBoard(letters: grid.letters, found: run.found.map { grid.words[$0].cells },
-                              glow: allFound ? Set(grid.freeCells) : Set(hinted.map { [grid.words[$0].cells[0]] } ?? []),
-                              dimmed: allFound ? Set(grid.words.flatMap(\.cells)) : [],
-                              enabled: !allFound, select: pick)
-                        .frame(maxWidth: allFound ? 210 : 310)
-                        .padding(.top, allFound ? 0 : 4)
-                        .animation(CNSNNTheme.ease, value: allFound)
-                    if allFound { mystery } else { clues }
-                }.padding(.bottom, allFound ? 8 : 30)
-            }.scrollIndicators(.hidden).scrollBounceBehavior(.basedOnSize)
-            // Back to the top when the mystery word starts: the small grid, the clue and the answer line all show.
-            .id(allFound)
+            // Everything on one screen, without scrolling (Yasin, iPhone and Galaxy S9, 5 Dec): the grid takes the
+            // height the clues leave, between 200 and 310 points (still big enough to slide a finger on), and
+            // shrinks once every word is found. The ScrollView only helps on the very longest clue lists.
+            GeometryReader { geo in
+                let compact = geo.size.height < 660
+                let room = geo.size.height - belowHeight - 22
+                let side = allFound ? min(200, max(140, room)) : min(310, geo.size.width, max(200, room))
+                ScrollView {
+                    VStack(spacing: compact ? 8 : 10) {
+                        GridBoard(letters: grid.letters, found: run.found.map { grid.words[$0].cells },
+                                  glow: allFound ? Set(grid.freeCells) : Set(hinted.map { [grid.words[$0].cells[0]] } ?? []),
+                                  dimmed: allFound ? Set(grid.words.flatMap(\.cells)) : [],
+                                  enabled: !allFound, select: pick)
+                            .frame(width: side, height: side)
+                            .padding(.top, 4)
+                            .animation(CNSNNTheme.ease, value: side)
+                        Group { if allFound { mystery } else { clues(compact: compact) } }
+                            .background(GeometryReader { below in
+                                Color.clear.onAppear { belowHeight = below.size.height }
+                                    .onChange(of: below.size.height) { _, height in belowHeight = height }
+                            })
+                    }.padding(.bottom, 8).frame(maxWidth: .infinity)
+                }.scrollIndicators(.hidden).scrollBounceBehavior(.basedOnSize)
+                // Back to the top when the mystery word starts: the small grid, the clue and the answer line all show.
+                .id(allFound)
+            }
             if allFound {
                 LetterKeyboard(press: { letter in
                     wrong = false
@@ -245,53 +259,52 @@ struct GridGameView: View {
     /// The prototype Yasin validated (notes/grille-6x6/grille.html): one glass card, "MOTS CACHÉS 0/9" on top,
     /// then one line per hidden word: its clue, and a "_" per consonant to find; once found, a mint check and the
     /// whole word with its vowels in gold.
-    private var clues: some View {
-        VStack(spacing: 12) {
+    /// The hint button sits in the card's header, next to the count (validated mockup, 5 Dec), to save a line.
+    private func clues(compact: Bool) -> some View {
             VStack(spacing: 0) {
-                HStack {
+                HStack(spacing: 8) {
                     Text("MOTS CACHÉS").scaledFont(13, .bold).tracking(2.2).foregroundStyle(Palette.secondary)
-                    Spacer()
                     (Text("\(run.found.count)").foregroundColor(Palette.mint) + Text("/\(grid.words.count)"))
                         .scaledFont(15, .bold).monospacedDigit()
+                        .accessibilityElement(children: .ignore).accessibilityLabel("\(run.found.count) mots trouvés sur \(grid.words.count)")
+                    Spacer(minLength: 4)
+                    Button { hint() } label: {
+                        Text("Indice +20 s").scaledFont(13, .semibold).padding(.horizontal, 12).frame(minHeight: 30).glassCapsule()
+                    }.buttonStyle(PressStyle(scale: 0.95)).accessibilityIdentifier("grid.hint").accessibilityLabel("Indice, plus 20 secondes")
                 }
                 .padding(.bottom, 4)
-                .accessibilityElement(children: .combine).accessibilityLabel("\(run.found.count) mots trouvés sur \(grid.words.count)")
                 ForEach(grid.words.indices, id: \.self) { index in
                     let word = grid.words[index]
                     let done = foundSet.contains(index)
                     if index > 0 { Rectangle().fill(Color.white.opacity(0.06)).frame(height: 1) }
                     HStack(alignment: .center, spacing: 12) {
-                        Text(word.clue).scaledFont(15)
+                        Text(word.clue).scaledFont(compact ? 13 : 14)
                             .foregroundStyle(done ? Palette.secondary : hinted == index ? Palette.accent : Palette.foreground.opacity(0.88))
                             .frame(maxWidth: .infinity, alignment: .leading).fixedSize(horizontal: false, vertical: true)
                         if done {
                             HStack(spacing: 6) {
                                 Text("✓").foregroundStyle(Palette.mint)
                                 Text(GameView.goldVowels(word.word.uppercased())).tracking(2)
-                            }.scaledFont(15, .bold).lineLimit(1)
+                            }.scaledFont(compact ? 13 : 14, .bold).lineLimit(1)
                         } else {
-                            Text(Array(repeating: "_", count: word.cells.count).joined(separator: " ")).scaledFont(15, .bold).tracking(2)
+                            Text(Array(repeating: "_", count: word.cells.count).joined(separator: " ")).scaledFont(compact ? 13 : 14, .bold).tracking(2)
                                 .lineLimit(1).foregroundStyle(Palette.secondary).accessibilityLabel("\(word.cells.count) consonnes")
                         }
                     }
-                    .padding(.vertical, 7)
+                    .padding(.vertical, compact ? 4 : 5)
                     .accessibilityElement(children: .combine)
                 }
             }
             .padding(.top, 14).padding(.horizontal, 18).padding(.bottom, 6)
             .background(RoundedRectangle(cornerRadius: 26, style: .continuous).fill(Color.white.opacity(0.055)))
             .overlay(RoundedRectangle(cornerRadius: 26, style: .continuous).strokeBorder(Color.white.opacity(0.10), lineWidth: 1))
-            Button { hint() } label: {
-                Text("Indice (+20 s)").scaledFont(15, .semibold).padding(.horizontal, 18).frame(minHeight: 40).glassCapsule()
-            }.buttonStyle(PressStyle(scale: 0.95)).accessibilityIdentifier("grid.hint")
-        }
     }
 
     private var mystery: some View {
         VStack(spacing: 10) {
             SectionKicker(text: "Mot mystère", color: Palette.accent)
             Text(grid.clue).scaledFont(16).multilineTextAlignment(.center).foregroundStyle(Palette.secondary)
-            Text("Les lettres dorées, dans le désordre : \(grid.freeCells.count) consonnes").scaledFont(12).foregroundStyle(Palette.tertiary)
+            Text("\(grid.freeCells.count) lettres dorées, dans le désordre").scaledFont(12).foregroundStyle(Palette.tertiary)
             // Where the word goes, as in the prototype: "votre réponse" on a line until the first letter.
             HStack(spacing: 0) {
                 if answer.isEmpty {
@@ -302,7 +315,7 @@ struct GridGameView: View {
                     Caret()
                 }
             }
-            .frame(maxWidth: .infinity, minHeight: 44)
+            .frame(maxWidth: .infinity, minHeight: 40)
             .padding(.bottom, 6)
             .overlay(alignment: .bottom) { Rectangle().fill(Palette.foreground.opacity(0.55)).frame(height: 1).padding(.horizontal, 30) }
             .modifier(Shake(animatableData: shakes))

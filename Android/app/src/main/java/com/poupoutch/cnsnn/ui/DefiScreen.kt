@@ -1,5 +1,8 @@
 package com.poupoutch.cnsnn.ui
 
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.animation.core.animateDpAsState
@@ -484,9 +487,10 @@ private fun DefiTopBar(title: String, subtitle: String, time: () -> Int, close: 
 }
 
 @Composable
-private fun HintButton(text: String, enabled: Boolean = true, tag: String = "", onClick: () -> Unit) {
-    TextButton(onClick, enabled = enabled, modifier = Modifier.testTag(tag).background(Palette.fill1, RoundedCornerShape(50))) {
-        Text(text, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+private fun HintButton(text: String, enabled: Boolean = true, tag: String = "", small: Boolean = false, onClick: () -> Unit) {
+    TextButton(onClick, enabled = enabled, modifier = Modifier.testTag(tag).background(Palette.fill1, RoundedCornerShape(50)).then(if (small) Modifier.height(32.dp) else Modifier),
+        contentPadding = if (small) PaddingValues(horizontal = 12.dp) else ButtonDefaults.TextButtonContentPadding) {
+        Text(text, fontWeight = FontWeight.SemiBold, fontSize = if (small) 13.sp else 14.sp)
     }
 }
 
@@ -538,16 +542,25 @@ fun GridGameScreen(state: AppViewModel, next: (DefiKind?) -> Unit, close: () -> 
             }
             else -> Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().readableWidth().padding(horizontal = 16.dp)) {
                 DefiTopBar("Grille du jour", grid.theme, { run.totalMs() }, close)
-                // A new scroll state once the grid is done: the mystery word starts at the top, nothing to scroll (Yasin, iPhone, 5 Dec).
-                Column(Modifier.weight(1f).verticalScroll(key(allFound) { rememberScrollState() }), verticalArrangement = Arrangement.spacedBy(12.dp),
+                // Everything on one screen, without scrolling (Yasin, iPhone and Galaxy S9, 5 Dec): the grid takes the
+                // height the clues leave, between 200 and 310 dp (still big enough to slide a finger on), and shrinks
+                // once every word is found. A new scroll state then: the mystery word starts at the top.
+                BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
+                val compact = maxHeight < 660.dp
+                var belowPx by remember { mutableIntStateOf(0) }
+                val room = maxHeight - with(LocalDensity.current) { belowPx.toDp() } - 22.dp
+                val side = if (allFound) room.coerceIn(140.dp, 200.dp) else minOf(310.dp, maxWidth, maxOf(200.dp, room))
+                Column(Modifier.fillMaxSize().verticalScroll(key(allFound) { rememberScrollState() }), verticalArrangement = Arrangement.spacedBy(if (compact) 8.dp else 10.dp),
                     horizontalAlignment = Alignment.CenterHorizontally) {
-                    GridBoard(grid.letters, run.found.map { grid.words[it].cells }, Modifier.widthIn(max = animateDpAsState(if (allFound) 220.dp else 330.dp, label = "grid").value).padding(top = 4.dp),
+                    GridBoard(grid.letters, run.found.map { grid.words[it].cells }, Modifier.padding(top = 4.dp).size(animateDpAsState(side, label = "grid").value),
                         glow = if (allFound) grid.freeCells.toSet() else setOfNotNull(hinted?.let { grid.words[it].cells.first() }),
                         dimmed = if (allFound) grid.words.flatMap { it.cells }.toSet() else emptySet(), enabled = !allFound) { selection ->
                         val index = grid.match(selection, foundSet)
                         if (index == null) haptics.retry()
                         else { haptics.success(); if (hinted == index) hinted = null; save(run.copy(found = run.found + index)) }
                     }
+                    Column(Modifier.fillMaxWidth().onSizeChanged { belowPx = it.height }, verticalArrangement = Arrangement.spacedBy(if (compact) 8.dp else 10.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally) {
                     if (!allFound) {
                         // The prototype Yasin validated (notes/grille-6x6/grille.html): one glass card, "MOTS CACHÉS 0/9" on
                         // top, then one line per hidden word: its clue, and a "_" per consonant to find; once found, a mint
@@ -555,39 +568,40 @@ fun GridGameScreen(state: AppViewModel, next: (DefiKind?) -> Unit, close: () -> 
                         Column(Modifier.fillMaxWidth().background(Color.White.copy(alpha = 0.055f), RoundedCornerShape(26.dp))
                             .border(1.dp, Color.White.copy(alpha = 0.10f), RoundedCornerShape(26.dp))
                             .padding(start = 18.dp, end = 18.dp, top = 14.dp, bottom = 6.dp)) {
-                            Row(Modifier.fillMaxWidth().padding(bottom = 4.dp).semantics(mergeDescendants = true) {
-                                contentDescription = "${run.found.size} mots trouvés sur ${grid.words.size}" }, verticalAlignment = Alignment.CenterVertically) {
-                                Text("MOTS CACHÉS", fontSize = 13.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.2.sp, color = Palette.secondary, modifier = Modifier.weight(1f))
+                            // The hint button sits in the header, next to the count (validated mockup, 5 Dec), to save a line.
+                            Row(Modifier.fillMaxWidth().padding(bottom = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Text("MOTS CACHÉS", fontSize = 13.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.2.sp, color = Palette.secondary)
                                 Text(buildAnnotatedString {
                                     withStyle(SpanStyle(color = Palette.mint)) { append("${run.found.size}") }
                                     append("/${grid.words.size}")
-                                }, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                                }, fontSize = 15.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f).semantics { contentDescription = "${run.found.size} mots trouvés sur ${grid.words.size}" })
+                                HintButton("Indice +20 s", tag = "grid.hint", small = true) {
+                                    haptics.selection()
+                                    val h = hinted
+                                    if (h != null && h !in foundSet) { hinted = null; save(run.copy(hints = run.hints + 1, found = run.found + h)) }
+                                    else { hinted = grid.words.indices.firstOrNull { it !in foundSet }; save(run.copy(hints = run.hints + 1)) }
+                                }
                             }
                             grid.words.forEachIndexed { index, word ->
                                 val done = index in foundSet
                                 if (index > 0) Box(Modifier.fillMaxWidth().height(1.dp).background(Color.White.copy(alpha = 0.06f)))
-                                Row(Modifier.fillMaxWidth().padding(vertical = 7.dp).semantics(mergeDescendants = true) {}, verticalAlignment = Alignment.CenterVertically) {
-                                    Text(word.clue, fontSize = 15.sp, modifier = Modifier.weight(1f).padding(end = 12.dp),
+                                val fs = if (compact) 13.sp else 14.sp
+                                Row(Modifier.fillMaxWidth().padding(vertical = if (compact) 4.dp else 5.dp).semantics(mergeDescendants = true) {}, verticalAlignment = Alignment.CenterVertically) {
+                                    Text(word.clue, fontSize = fs, modifier = Modifier.weight(1f).padding(end = 12.dp),
                                         color = if (done) Palette.secondary else if (hinted == index) Palette.accent else Palette.foreground.copy(alpha = 0.88f))
                                     if (done) Text(buildAnnotatedString {
                                         withStyle(SpanStyle(color = Palette.mint, letterSpacing = 0.sp)) { append("✓  ") }
                                         append(highlighted(word.word.uppercase()))
-                                    }, fontSize = 15.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp, maxLines = 1)
-                                    else Text(List(word.cells.size) { "_" }.joinToString(" "), fontSize = 15.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp,
+                                    }, fontSize = fs, fontWeight = FontWeight.Bold, letterSpacing = 2.sp, maxLines = 1)
+                                    else Text(List(word.cells.size) { "_" }.joinToString(" "), fontSize = fs, fontWeight = FontWeight.Bold, letterSpacing = 2.sp,
                                         maxLines = 1, color = Palette.secondary, modifier = Modifier.semantics { contentDescription = "${word.cells.size} consonnes" })
                                 }
                             }
                         }
-                        HintButton("Indice (+20 s)", tag = "grid.hint") {
-                            haptics.selection()
-                            val h = hinted
-                            if (h != null && h !in foundSet) { hinted = null; save(run.copy(hints = run.hints + 1, found = run.found + h)) }
-                            else { hinted = grid.words.indices.firstOrNull { it !in foundSet }; save(run.copy(hints = run.hints + 1)) }
-                        }
                     } else {
                         Kicker("Mot mystère", Palette.accent)
                         Text(grid.clue, color = Palette.secondary, textAlign = TextAlign.Center)
-                        Text("Les lettres dorées, dans le désordre : ${grid.freeCells.size} consonnes", fontSize = 12.sp, color = Palette.tertiary)
+                        Text("${grid.freeCells.size} lettres dorées, dans le désordre", fontSize = 12.sp, color = Palette.tertiary)
                         // Where to type must be obvious: an underlined answer line with "votre réponse" until the first letter.
                         if (answer.isEmpty()) Text("votre réponse", fontSize = 24.sp, fontStyle = FontStyle.Italic, color = Palette.tertiary,
                             modifier = Modifier.drawBehind { drawLine(Palette.foreground.copy(alpha = 0.55f), Offset(-30.dp.toPx(), size.height), Offset(size.width + 30.dp.toPx(), size.height), 1.dp.toPx()) }.padding(bottom = 6.dp))
@@ -604,6 +618,8 @@ fun GridGameScreen(state: AppViewModel, next: (DefiKind?) -> Unit, close: () -> 
                             answer = target.take(mysteryHints); wrong = false
                         }
                     }
+                    }
+                }
                 }
                 if (allFound) LetterKeyboard(press = { l -> wrong = false; if (l != " " && answer.length < 20) { answer += l; haptics.key() } },
                     delete = { wrong = false; answer = answer.dropLast(1) }, submit = ::submit, enabled = true, clear = { answer = "" })
