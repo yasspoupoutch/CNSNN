@@ -1,5 +1,6 @@
 package com.poupoutch.cnsnn.ui
 
+import com.poupoutch.cnsnn.core.TypedAnswer
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.foundation.layout.PaddingValues
@@ -511,6 +512,9 @@ fun GridGameScreen(state: AppViewModel, next: (DefiKind?) -> Unit, close: () -> 
     var hinted by remember { mutableStateOf<Int?>(null) }
     var answer by remember { mutableStateOf("") }
     var wrong by remember { mutableStateOf(false) }
+    // Where the caret is (null: at the end), moved like in the other games (Yasin, 5 Dec).
+    var cursor by remember { mutableStateOf<Int?>(null) }
+    var mistakeTick by remember { mutableIntStateOf(0) }
     var mysteryHints by remember { mutableIntStateOf(0) }
     var finished by remember { mutableStateOf(state.defiResult(DefiKind.GRID, day)) }
     val haptics = rememberHaptics()
@@ -528,7 +532,7 @@ fun GridGameScreen(state: AppViewModel, next: (DefiKind?) -> Unit, close: () -> 
             finished = result
         } else {
             haptics.retry(); wrong = true
-            scope.launch { shake.snapTo(0f); shake.animateTo(1f, tween(400)) }
+            mistakeTick++; scope.launch { shake.snapTo(0f); shake.animateTo(1f, tween(400)) }
         }
     }
     BackHandler(onBack = close)
@@ -606,12 +610,9 @@ fun GridGameScreen(state: AppViewModel, next: (DefiKind?) -> Unit, close: () -> 
                         Kicker("Mot mystère", Palette.accent)
                         Text(grid.clue, color = Palette.secondary, textAlign = TextAlign.Center)
                         Text("${grid.freeCells.size} lettres dorées, dans le désordre", fontSize = 12.sp, color = Palette.tertiary)
-                        // Where to type must be obvious: an underlined answer line with "votre réponse" until the first letter.
-                        if (answer.isEmpty()) Text("votre réponse", fontSize = 24.sp, fontStyle = FontStyle.Italic, color = Palette.tertiary,
-                            modifier = Modifier.drawBehind { drawLine(Palette.foreground.copy(alpha = 0.55f), Offset(-30.dp.toPx(), size.height), Offset(size.width + 30.dp.toPx(), size.height), 1.dp.toPx()) }.padding(bottom = 6.dp))
-                        else Text(highlighted(answer, other = if (wrong) Palette.red else Palette.foreground), fontSize = 30.sp,
-                            fontWeight = FontWeight.Medium, letterSpacing = 4.sp, color = if (wrong) Palette.red else Palette.foreground,
-                            modifier = Modifier.drawBehind { drawLine(Palette.foreground.copy(alpha = 0.55f), Offset(-30.dp.toPx(), size.height), Offset(size.width + 30.dp.toPx(), size.height), 1.dp.toPx()) }.padding(bottom = 6.dp).offset { IntOffset((sin(shake.value * Math.PI * 4) * 10 * (1 - shake.value) * density).roundToInt(), 0) })
+                        // Where to type must be obvious: the answer line of the other games, "votre réponse" until the first
+                        // letter, and a caret that a touch or the space bar moves inside the word.
+                        AnswerLine(answer, mistakeTick, true, wrong, cursor) { cursor = TypedAnswer(answer, cursor).place(it).cursor }
                         // The next letter after what is already right: "C" typed for CALENDRIER gives "CA", never "C"
                         // again (Yasin's test, 4 Dec: a hint after a right start used to show nothing and still cost 20 s).
                         val target = WordEngine.normalize(grid.mystery)
@@ -619,14 +620,18 @@ fun GridGameScreen(state: AppViewModel, next: (DefiKind?) -> Unit, close: () -> 
                         HintButton("Indice (+20 s)", enabled = maxOf(mysteryHints, right) < target.length - 1) {
                             haptics.selection(); save(run.copy(hints = run.hints + 1))
                             mysteryHints = minOf(target.length, maxOf(mysteryHints, right) + 1)
-                            answer = target.take(mysteryHints); wrong = false
+                            answer = target.take(mysteryHints); cursor = null; wrong = false
                         }
                     }
                     }
                 }
                 }
-                if (allFound) LetterKeyboard(press = { l -> wrong = false; if (l != " " && answer.length < 20) { answer += l; haptics.key() } },
-                    delete = { wrong = false; answer = answer.dropLast(1) }, submit = ::submit, enabled = true, clear = { answer = "" })
+                if (allFound) LetterKeyboard(press = { l ->
+                        wrong = false
+                        if (l != " ") { val t = TypedAnswer(answer, cursor, 20).insert(l); answer = t.text; cursor = t.cursor; haptics.key() }
+                    }, delete = { wrong = false; val t = TypedAnswer(answer, cursor, 20).deleteBackward(); answer = t.text; cursor = t.cursor },
+                    submit = ::submit, enabled = true, clear = { answer = ""; cursor = null },
+                    moveCursor = { steps -> cursor = TypedAnswer(answer, cursor).move(steps).cursor })
             }
         }
     }
@@ -673,6 +678,8 @@ fun PhraseGameScreen(state: AppViewModel, next: (DefiKind?) -> Unit, close: () -
     var run by remember { mutableStateOf(state.local.loadDefiRun(DefiKind.PHRASE, day)) }
     var answer by remember { mutableStateOf("") }
     var wrong by remember { mutableStateOf(false) }
+    // Where the caret is (null: at the end), moved with the space bar or the arrows (Yasin, 5 Dec).
+    var cursor by remember { mutableStateOf<Int?>(null) }
     var finished by remember { mutableStateOf(state.defiResult(DefiKind.PHRASE, day)) }
     val haptics = rememberHaptics()
     val shake = remember { Animatable(0f) }
@@ -717,15 +724,26 @@ fun PhraseGameScreen(state: AppViewModel, next: (DefiKind?) -> Unit, close: () -
                     state.local.saveDefiRun(DefiKind.PHRASE, run)
                 }
             }
-            Text(if (answer.isEmpty()) AnnotatedString("Tapez la phrase") else highlighted(answer, other = if (wrong) Palette.red else Palette.foreground),
+            // The caret inside the phrase, blinking, when the space bar or the arrows moved it back.
+            val inside = TypedAnswer(answer, cursor).inside
+            var blink by remember { mutableStateOf(true) }
+            LaunchedEffect(inside != null) { while (inside != null) { delay(530); blink = !blink } }
+            val other = if (wrong) Palette.red else Palette.foreground
+            Text(if (answer.isEmpty()) AnnotatedString("Tapez la phrase") else if (inside == null) highlighted(answer, other = other) else buildAnnotatedString {
+                    append(highlighted(answer.take(inside), other = other))
+                    withStyle(SpanStyle(color = if (blink) Palette.foreground else Color.Transparent)) { append("|") }
+                    append(highlighted(answer.drop(inside), other = other))
+                },
                 fontSize = if (answer.isEmpty()) 20.sp else 24.sp, fontWeight = FontWeight.Medium, letterSpacing = 1.5.sp, textAlign = TextAlign.Center, maxLines = 3,
                 color = if (answer.isEmpty()) Palette.tertiary else Palette.foreground,
                 modifier = Modifier.fillMaxWidth().heightIn(min = 70.dp).padding(vertical = 8.dp)
                     .offset { IntOffset((sin(shake.value * Math.PI * 4) * 10 * (1 - shake.value) * density).roundToInt(), 0) })
             LetterKeyboard(press = { l ->
                 wrong = false
-                if (answer.length < 80 && !(l == " " && (answer.isEmpty() || answer.endsWith(" ")))) { answer += l; haptics.key() }
-            }, delete = { wrong = false; answer = answer.dropLast(1) }, submit = ::submit, enabled = true, clear = { answer = "" })
+                val t = TypedAnswer(answer, cursor, 80).insert(l); answer = t.text; cursor = t.cursor; haptics.key()
+            }, delete = { wrong = false; val t = TypedAnswer(answer, cursor, 80).deleteBackward(); answer = t.text; cursor = t.cursor },
+                submit = ::submit, enabled = true, clear = { answer = ""; cursor = null },
+                moveCursor = { steps -> cursor = TypedAnswer(answer, cursor).move(steps).cursor })
         }
     }
 }

@@ -184,6 +184,8 @@ struct GridGameView: View {
     @State private var wrong = false
     @State private var shakes: CGFloat = 0
     @State private var mysteryHints = 0
+    /// Where the caret is in the mystery word (nil: at the end), moved like in the other games (Yasin, 5 Dec).
+    @State private var cursor: Int?
     /// Height of what sits under the grid (the clue card, or the mystery word): the grid takes what is left.
     @State private var belowHeight: CGFloat = 0
     @State private var finished: DefiResult?
@@ -253,9 +255,11 @@ struct GridGameView: View {
             if allFound {
                 LetterKeyboard(press: { letter in
                     wrong = false
-                    if answer.count < 20 { answer += letter == " " ? "" : letter; Haptics.key() }
-                }, delete: { wrong = false; if !answer.isEmpty { answer.removeLast() } },
-                   clear: { answer = "" }, submit: submitMystery)
+                    guard letter != " " else { return }
+                    editMystery { $0.insert(letter) }; Haptics.key()
+                }, delete: { wrong = false; editMystery { $0.deleteBackward() } },
+                   clear: { answer = ""; cursor = nil },
+                   moveCursor: { steps in editMystery { $0.move(by: steps) } }, submit: submitMystery)
             }
         }.padding(.horizontal, 16).padding(.top, 4).padding(.bottom, 6).readableWidth()
     }
@@ -316,8 +320,8 @@ struct GridGameView: View {
                     Text("votre réponse").font(Typo.serifItalic(24)).foregroundStyle(Palette.tertiary)
                     Caret()
                 } else {
-                    AnswerLetters(answer: answer, wrong: wrong)
-                    Caret()
+                    AnswerLetters(answer: answer, wrong: wrong, cursor: cursor, place: { index in editMystery { $0.place(index) } })
+                    if TypedAnswer(text: answer, cursor: cursor).inside == nil { Caret() }
                 }
             }
             .frame(maxWidth: .infinity, minHeight: 40)
@@ -361,6 +365,12 @@ struct GridGameView: View {
         zip(WordEngine.normalize(answer), WordEngine.normalize(grid.mystery)).prefix { $0 == $1 }.count
     }
 
+    private func editMystery(_ change: (inout TypedAnswer) -> Void) {
+        var typed = TypedAnswer(text: answer, cursor: cursor, limit: 20)
+        change(&typed)
+        answer = typed.text; cursor = typed.cursor
+    }
+
     private func mysteryHint() {
         Haptics.selection()
         run.hints += 1
@@ -371,7 +381,7 @@ struct GridGameView: View {
         let typed = Array(WordEngine.normalize(answer))
         let right = zip(typed, target).prefix { $0 == $1 }.count
         mysteryHints = min(target.count, max(mysteryHints, right) + 1)
-        answer = String(target.prefix(mysteryHints))
+        answer = String(target.prefix(mysteryHints)); cursor = nil
         wrong = false
     }
 
@@ -473,6 +483,8 @@ struct PhraseGameView: View {
     var next: (GameRoute?) -> Void
     @State private var day = DailySchedule.key()
     @State private var run = DefiRun(day: "", startedAt: Date())
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var cursor: Int?
     @State private var answer = ""
     @State private var wrong = false
     @State private var shakes: CGFloat = 0
@@ -534,29 +546,49 @@ struct PhraseGameView: View {
                 .padding(.vertical, 8)
             LetterKeyboard(press: { letter in
                 wrong = false
-                guard answer.count < 80 else { return }
-                if letter == " " && (answer.isEmpty || answer.hasSuffix(" ")) { return }
-                answer += letter; Haptics.key()
-            }, delete: { wrong = false; if !answer.isEmpty { answer.removeLast() } },
-               clear: { answer = "" }, submit: submit)
+                edit { $0.insert(letter) }; Haptics.key()
+            }, delete: { wrong = false; edit { $0.deleteBackward() } },
+               clear: { answer = ""; cursor = nil },
+               moveCursor: { steps in edit { $0.move(by: steps) } }, submit: submit)
         }.padding(.horizontal, 16).padding(.top, 4).padding(.bottom, 6).readableWidth()
     }
 
-    /// What the player typed, on up to three lines, the vowels in their colour.
+    private func edit(_ change: (inout TypedAnswer) -> Void) {
+        var typed = TypedAnswer(text: answer, cursor: cursor, limit: 80)
+        change(&typed)
+        answer = typed.text; cursor = typed.cursor
+    }
+
+    /// What the player typed, on up to three lines, the vowels in their colour. The caret can sit inside the
+    /// phrase (moved with the space bar or the arrows, like in the other games; Yasin, 5 Dec).
     private var typed: some View {
-        var line = AttributedString()
-        for character in answer {
-            var letter = AttributedString(String(character))
-            letter.foregroundColor = wrong ? Palette.red : Vowels.contains(character) ? Palette.vowel : Palette.foreground
-            line += letter
+        let inside = TypedAnswer(text: answer, cursor: cursor).inside
+        func line(caretVisible: Bool) -> AttributedString {
+            var line = AttributedString()
+            for (index, character) in answer.enumerated() {
+                if index == inside {
+                    var bar = AttributedString("|")
+                    bar.foregroundColor = caretVisible ? Palette.foreground : .clear
+                    line += bar
+                }
+                var letter = AttributedString(String(character))
+                letter.foregroundColor = wrong ? Palette.red : Vowels.contains(character) ? Palette.vowel : Palette.foreground
+                line += letter
+            }
+            return line
         }
         return HStack(spacing: 0) {
             if answer.isEmpty {
                 Text("Tapez la phrase").scaledFont(20, .medium).foregroundStyle(Palette.tertiary)
+            } else if inside != nil {
+                TimelineView(.periodic(from: .now, by: 0.5)) { context in
+                    Text(line(caretVisible: reduceMotion || Int(context.date.timeIntervalSinceReferenceDate * 2) % 2 == 0))
+                        .scaledFont(24, .medium).tracking(1.5).multilineTextAlignment(.center).lineLimit(3).minimumScaleFactor(0.5)
+                }
             } else {
-                Text(line).scaledFont(24, .medium).tracking(1.5).multilineTextAlignment(.center).lineLimit(3).minimumScaleFactor(0.5)
+                Text(line(caretVisible: false)).scaledFont(24, .medium).tracking(1.5).multilineTextAlignment(.center).lineLimit(3).minimumScaleFactor(0.5)
             }
-            Caret()
+            if inside == nil { Caret() }
         }.frame(maxWidth: .infinity)
     }
 

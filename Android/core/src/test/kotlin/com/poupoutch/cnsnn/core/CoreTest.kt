@@ -451,4 +451,14 @@ class TypedAnswerTest {
         val lost = DailyScore.rank("2026-11-15", 600_000, false)!!
         assertTrue(found < revealed && revealed < lost)
     }
+
+    @Test fun typedAnswerTakesALongerLimitForThePhrase() {
+        val long = "A".repeat(40)
+        assertEquals(long, TypedAnswer(long).insert("B").text)
+        val phrase = TypedAnswer(long, limit = 80).insert("B")
+        assertEquals(long + "B", phrase.text)
+        assertEquals(80, phrase.insert("C").limit)
+        // The caret moved back: a letter goes where it is.
+        assertEquals("LA VERITE", TypedAnswer("L VERITE", 1, 80).insert("A").text)
+    }
 }

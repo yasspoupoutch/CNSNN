@@ -86,7 +86,8 @@ object WordEngine {
  * in at the caret, ⌫ erases the letter before it, and a slide on the space bar or on the answer moves it.
  * `cursor` counts the characters before the caret; null keeps it at the end, where typing normally happens.
  */
-data class TypedAnswer(val text: String, val cursor: Int? = null) {
+/** [limit]: the longest answer accepted (the Phrase du jour takes more than an expression). */
+data class TypedAnswer(val text: String, val cursor: Int? = null, val limit: Int = MAX_LENGTH) {
     /** Where the caret really is, even after the text was replaced behind its back. */
     val position: Int get() = (cursor ?: text.length).coerceIn(0, text.length)
     val before: String get() = text.take(position)
@@ -94,17 +95,17 @@ data class TypedAnswer(val text: String, val cursor: Int? = null) {
     /** The caret's place when it sits inside the text, null when it is at the end. */
     val inside: Int? get() = position.takeIf { it < text.length }
 
-    /** No space at the start or next to another space, and 40 characters at most. */
+    /** No space at the start or next to another space, and [limit] characters at most (40 by default). */
     fun insert(letter: String): TypedAnswer {
-        if (text.length + letter.length > MAX_LENGTH) return this
+        if (text.length + letter.length > limit) return this
         if (letter == " " && (before.isEmpty() || before.endsWith(" ") || after.startsWith(" "))) return this
-        return TypedAnswer(before + letter + after).place(position + letter.length)
+        return copy(text = before + letter + after, cursor = null).place(position + letter.length)
     }
 
     fun deleteBackward(): TypedAnswer {
         val at = position
         if (at == 0) return this
-        return TypedAnswer(text.take(at - 1) + after).place(at - 1)
+        return copy(text = text.take(at - 1) + after, cursor = null).place(at - 1)
     }
 
     /** Moves the caret by a number of characters, staying inside the text. */
