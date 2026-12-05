@@ -74,8 +74,14 @@ struct GridBoard: View {
             let side = min(geo.size.width, geo.size.height)
             let cell = side / CGFloat(size)
             ZStack(alignment: .topLeading) {
+                // The mystery word to find: only its letters stay in gold, on full gold discs; the words found go grey
+                // and quiet (Yasin, 5 Dec, notes/grille-6x6/mot-mystere-lettres-or.png, left).
+                let mystery = !dimmed.isEmpty
                 Canvas { context, _ in
-                    for cells in found { capsule(context, cells, cell: cell, fill: Palette.accent.opacity(0.2), stroke: Palette.accent) }
+                    for cells in found {
+                        if mystery { capsule(context, cells, cell: cell, fill: Color.white.opacity(0.04), stroke: Color.white.opacity(0.16)) }
+                        else { capsule(context, cells, cell: cell, fill: Palette.accent.opacity(0.2), stroke: Palette.accent) }
+                    }
                     if selection.count > 0 { capsule(context, selection, cell: cell, fill: Color.white.opacity(0.16), stroke: Color.white.opacity(0.5)) }
                 }
                 let chars = Array(letters)
@@ -83,11 +89,19 @@ struct GridBoard: View {
                 ForEach(0..<(size * size), id: \.self) { index in
                     Text(String(chars[index]))
                         .font(.system(size: cell * 0.44, weight: .semibold, design: .rounded))
-                        .foregroundStyle(glow.contains(index) ? Palette.accent : inFound.contains(index) ? Palette.accent : Palette.foreground)
+                        .fontWeight(mystery && glow.contains(index) ? .heavy : .semibold)
+                        .foregroundStyle(mystery ? (glow.contains(index) ? Palette.ink : Palette.secondary)
+                                         : glow.contains(index) || inFound.contains(index) ? Palette.accent : Palette.foreground)
                         .opacity(dimmed.contains(index) ? 0.3 : 1)
                         .frame(width: cell, height: cell)
                         .background {
-                            if glow.contains(index) { Circle().strokeBorder(Palette.accent, lineWidth: 2).padding(cell * 0.1) }
+                            if glow.contains(index) {
+                                if mystery {
+                                    Circle().fill(Palette.accent).padding(cell * 0.12).shadow(color: Palette.accent.opacity(0.55), radius: cell * 0.18)
+                                } else {
+                                    Circle().strokeBorder(Palette.accent, lineWidth: 2).padding(cell * 0.1)
+                                }
+                            }
                         }
                         .position(x: (CGFloat(index % size) + 0.5) * cell, y: (CGFloat(index / size) + 0.5) * cell)
                 }

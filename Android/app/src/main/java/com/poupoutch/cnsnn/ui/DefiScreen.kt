@@ -445,6 +445,7 @@ fun GridBoard(letters: String, found: List<List<Int>>, modifier: Modifier = Modi
     var selection by remember { mutableStateOf(emptyList<Int>()) }
     val haptics = rememberHaptics()
     val inFound = found.flatten().toSet()
+    val mystery = dimmed.isNotEmpty()
     BoxWithConstraints(modifier.fillMaxWidth().aspectRatio(1f).semantics { contentDescription = "Grille de consonnes : " + letters.chunked(size).joinToString(", ") }) {
         val side = constraints.maxWidth.toFloat()
         val cell = side / size
@@ -485,14 +486,25 @@ fun GridBoard(letters: String, found: List<List<Int>>, modifier: Modifier = Modi
                     }
                 }
             }
-            found.forEach { capsule(it, Palette.accent.copy(alpha = 0.2f), Palette.accent) }
+            // The mystery word to find: only its letters stay in gold, on full gold discs; the words found go grey and
+            // quiet (Yasin, 5 Dec, notes/grille-6x6/mot-mystere-lettres-or.png, left).
+            if (mystery) found.forEach { capsule(it, Color.White.copy(alpha = 0.04f), Color.White.copy(alpha = 0.16f)) }
+            else found.forEach { capsule(it, Palette.accent.copy(alpha = 0.2f), Palette.accent) }
             if (selection.isNotEmpty()) capsule(selection, Color.White.copy(alpha = 0.16f), Color.White.copy(alpha = 0.5f))
-            glow.forEach { i -> drawCircle(Palette.accent, cell * 0.4f, Offset((i % size + 0.5f) * cell, (i / size + 0.5f) * cell), style = Stroke(2.dp.toPx())) }
+            glow.forEach { i ->
+                val c = Offset((i % size + 0.5f) * cell, (i / size + 0.5f) * cell)
+                if (mystery) {
+                    drawCircle(Palette.accent.copy(alpha = 0.25f), cell * 0.48f, c)
+                    drawCircle(Palette.accent, cell * 0.38f, c)
+                } else drawCircle(Palette.accent, cell * 0.4f, c, style = Stroke(2.dp.toPx()))
+            }
         }
         val cellDp = with(LocalDensity.current) { cell.toDp() }
         for (index in 0 until size * size) {
-            Text(letters[index].toString(), fontSize = (cellDp.value * 0.44f).sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center,
-                color = if (index in glow || index in inFound) Palette.accent else Palette.foreground,
+            Text(letters[index].toString(), fontSize = (cellDp.value * 0.44f).sp,
+                fontWeight = if (mystery && index in glow) FontWeight.ExtraBold else FontWeight.SemiBold, textAlign = TextAlign.Center,
+                color = if (mystery) (if (index in glow) Palette.ink else Palette.secondary)
+                    else if (index in glow || index in inFound) Palette.accent else Palette.foreground,
                 modifier = Modifier.offset { IntOffset(((index % size) * cell).roundToInt(), ((index / size) * cell + cell * 0.2f).roundToInt()) }
                     .width(cellDp).alpha(if (index in dimmed) 0.3f else 1f))
         }
