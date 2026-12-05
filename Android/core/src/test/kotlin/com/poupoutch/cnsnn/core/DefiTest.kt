@@ -83,4 +83,16 @@ class DefiTest {
         assertTrue(a < b && b < c)
         assertEquals(DefiSchedule.dayBase("2026-12-09")!! + 45_000, a)
     }
+
+    @Test fun wordHintSkipsWordsAlreadyTyped() {
+        val phrase = DefiPhrase("La vérité sort de la bouche des enfants", "")
+        assertEquals(1, phrase.rightWords("LA"))
+        assertEquals(2, phrase.rightWords("la verite s"))
+        assertEquals(0, phrase.rightWords("LE"))
+        // Typed "LA": the first word hint gives VÉRITÉ, not LA again.
+        assertEquals(2, phrase.nextWords(0, "LA"))
+        assertEquals(1, phrase.nextWords(0, ""))
+        assertEquals(3, phrase.nextWords(2, "LA"))
+        assertEquals(8, phrase.nextWords(8, "LA"))
+    }
 }

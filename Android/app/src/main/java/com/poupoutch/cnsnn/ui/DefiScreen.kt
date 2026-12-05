@@ -702,15 +702,19 @@ fun PhraseGameScreen(state: AppViewModel, next: (DefiKind?) -> Unit, close: () -
                 verticalArrangement = Arrangement.spacedBy(14.dp)) {
                 // Like the Mot du jour (Yasin, 4 Dec): first the consonants alone, the 1st hint gives the moral,
                 // then each hint one more word in full.
-                Text(phrase.hinted(maxOf(0, run.hints - 1)), style = Type.serif(38), letterSpacing = 2.sp, textAlign = TextAlign.Center,
+                val shownWords = run.words ?: maxOf(0, run.hints - 1)
+                Text(phrase.hinted(shownWords), style = Type.serif(38), letterSpacing = 2.sp, textAlign = TextAlign.Center,
                     modifier = Modifier.fillMaxWidth().padding(top = 18.dp))
                 if (run.hints >= 1) {
                     Kicker("La morale", Palette.accent)
                     Text(phrase.moral, color = Palette.secondary, textAlign = TextAlign.Center)
                 }
                 HintButton(when (run.hints) { 0 -> "Indice : la morale (+20 s)"; 1 -> "Indice : un mot (+20 s)"; else -> "Encore un mot (+20 s)" },
-                    enabled = run.hints < phrase.wordCount + 1, tag = "phrase.hint") {
-                    haptics.selection(); run = run.copy(hints = run.hints + 1); state.local.saveDefiRun(DefiKind.PHRASE, run)
+                    enabled = run.hints == 0 || shownWords < phrase.wordCount, tag = "phrase.hint") {
+                    // The 1st hint gives the moral; each next one the word after those shown or already typed right.
+                    haptics.selection()
+                    run = run.copy(hints = run.hints + 1, words = if (run.hints >= 1) phrase.nextWords(shownWords, answer) else run.words)
+                    state.local.saveDefiRun(DefiKind.PHRASE, run)
                 }
             }
             Text(if (answer.isEmpty()) AnnotatedString("Tapez la phrase") else highlighted(answer, other = if (wrong) Palette.red else Palette.foreground),

@@ -64,14 +64,14 @@ class LocalStore(context: Context) {
     /** A Grille or Phrase in progress: "day|startedAtMs|hints|found,found…", so leaving does not restart the clock. */
     fun loadDefiRun(kind: com.poupoutch.cnsnn.core.DefiKind, day: String): DefiRun {
         val parts = prefs.getString("defiRun.${kind.key}", null)?.split("|")
-        if (parts != null && parts.size == 4 && parts[0] == day) {
+        if (parts != null && parts.size >= 4 && parts[0] == day) {
             return DefiRun(day, parts[1].toLongOrNull() ?: System.currentTimeMillis(), parts[2].toIntOrNull() ?: 0,
-                parts[3].split(",").mapNotNull { it.toIntOrNull() })
+                parts[3].split(",").mapNotNull { it.toIntOrNull() }, parts.getOrNull(4)?.toIntOrNull())
         }
         return DefiRun(day, System.currentTimeMillis()).also { saveDefiRun(kind, it) }
     }
     fun saveDefiRun(kind: com.poupoutch.cnsnn.core.DefiKind, run: DefiRun) {
-        prefs.edit().putString("defiRun.${kind.key}", "${run.day}|${run.startedAt}|${run.hints}|${run.found.joinToString(",")}").apply()
+        prefs.edit().putString("defiRun.${kind.key}", "${run.day}|${run.startedAt}|${run.hints}|${run.found.joinToString(",")}" + (run.words?.let { "|$it" } ?: "")).apply()
     }
     /** Players this phone chose to hide from the leaderboards. */
     /** Challenges by link whose joiner was added to the friends (so it is done once). */
@@ -223,7 +223,8 @@ data class ModeRun(
 }
 
 /** A Grille or Phrase in progress (see LocalStore.loadDefiRun). */
-data class DefiRun(val day: String, val startedAt: Long, val hints: Int = 0, val found: List<Int> = emptyList()) {
+/** [words]: Phrase only, the words shown in full (null in a run saved before 5 Dec: one per word hint). */
+data class DefiRun(val day: String, val startedAt: Long, val hints: Int = 0, val found: List<Int> = emptyList(), val words: Int? = null) {
     fun elapsedMs(now: Long = System.currentTimeMillis()): Int = (now - startedAt).coerceIn(0L, Int.MAX_VALUE.toLong() / 2).toInt()
     /** The time counted: the clock plus 20 s per hint. */
     fun totalMs(now: Long = System.currentTimeMillis()): Int = elapsedMs(now) + hints * com.poupoutch.cnsnn.core.DefiSchedule.HINT_MS

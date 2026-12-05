@@ -53,6 +53,15 @@ data class DefiPhrase(val text: String, val moral: String) {
     val wordCount: Int get() = shown.split(" ").size
     fun matches(answer: String): Boolean = WordEngine.matches(answer, text)
     /** Hint n (1…): the first n words given in full, the rest still in consonants. */
+    /** How many words at the start of the answer are already right (Yasin, 5 Dec: typed "LA", the word hint must give the next word). */
+    fun rightWords(answer: String): Int {
+        val split = Regex("[\\s\\-‐‑–—]+")
+        val full = text.split(split).map { WordEngine.normalize(it) }.filter { it.isNotEmpty() }
+        val typed = answer.split(split).map { WordEngine.normalize(it) }.filter { it.isNotEmpty() }
+        return typed.zip(full).takeWhile { it.first == it.second }.size
+    }
+    /** The words shown in full after a word hint: one after those already shown or already typed right. */
+    fun nextWords(shown: Int, answer: String): Int = minOf(wordCount, maxOf(shown, rightWords(answer)) + 1)
     fun hinted(words: Int): String {
         val full = text.split(Regex("[\\s\\-‐‑–—]+")).filter { WordEngine.normalize(it).isNotEmpty() }
         val board = shown.split(" ")

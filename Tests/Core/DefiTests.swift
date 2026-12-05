@@ -76,4 +76,16 @@ final class DefiTests: XCTestCase {
         XCTAssertTrue(a < b && b < c)
         XCTAssertEqual(a, DefiSchedule.dayBase("2026-12-09")! + 45_000)
     }
+
+    func testWordHintSkipsWordsAlreadyTyped() {
+        let phrase = DefiPhrase(text: "La vérité sort de la bouche des enfants", moral: "")
+        XCTAssertEqual(phrase.rightWords("LA"), 1)
+        XCTAssertEqual(phrase.rightWords("la verite s"), 2)
+        XCTAssertEqual(phrase.rightWords("LE"), 0)
+        // Typed "LA": the first word hint gives VÉRITÉ, not LA again.
+        XCTAssertEqual(phrase.nextWords(shown: 0, answer: "LA"), 2)
+        XCTAssertEqual(phrase.nextWords(shown: 0, answer: ""), 1)
+        XCTAssertEqual(phrase.nextWords(shown: 2, answer: "LA"), 3)
+        XCTAssertEqual(phrase.nextWords(shown: 8, answer: "LA"), 8)
+    }
 }

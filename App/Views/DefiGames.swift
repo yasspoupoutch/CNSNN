@@ -8,6 +8,8 @@ struct DefiRun: Codable {
     var startedAt: Date
     var hints = 0
     var found: [Int] = []
+    /// Phrase: the words shown in full (nil in a run saved before 5 Dec: one per word hint).
+    var words: Int?
     static func key(_ kind: DefiKind) -> String { "cnsnn.defiRun." + kind.rawValue }
     static func load(_ kind: DefiKind, day: String) -> DefiRun {
         if let data = UserDefaults.standard.data(forKey: key(kind)), let run = try? JSONDecoder().decode(DefiRun.self, from: data), run.day == day { return run }
@@ -508,7 +510,7 @@ struct PhraseGameView: View {
                 VStack(spacing: 14) {
                     // Like the Mot du jour (Yasin, 4 Dec): first the consonants alone, the 1st hint gives the moral,
                     // then each hint one more word in full.
-                    let words = max(0, run.hints - 1)
+                    let words = shownWords
                     Text(phrase.hinted(words))
                         .font(Typo.serif(40)).tracking(2).multilineTextAlignment(.center)
                         .lineLimit(4).minimumScaleFactor(0.4)
@@ -523,7 +525,7 @@ struct PhraseGameView: View {
                     Button { hint() } label: {
                         Text(run.hints == 0 ? "Indice : la morale (+20 s)" : run.hints == 1 ? "Indice : un mot (+20 s)" : "Encore un mot (+20 s)").scaledFont(14, .semibold)
                             .padding(.horizontal, 14).frame(minHeight: 36).glassCapsule()
-                    }.buttonStyle(PressStyle(scale: 0.95)).disabled(run.hints >= phrase.wordCount + 1)
+                    }.buttonStyle(PressStyle(scale: 0.95)).disabled(run.hints >= 1 && shownWords >= phrase.wordCount)
                         .accessibilityIdentifier("phrase.hint")
                 }.padding(.horizontal, 4)
             }.scrollIndicators(.hidden).scrollBounceBehavior(.basedOnSize)
@@ -558,9 +560,15 @@ struct PhraseGameView: View {
         }.frame(maxWidth: .infinity)
     }
 
+    private var shownWords: Int { run.words ?? max(0, run.hints - 1) }
+
+    /// The 1st hint gives the moral; each next one the word after those shown or already typed right.
     private func hint() {
         Haptics.selection()
-        withAnimation(CNSNNTheme.ease) { run.hints += 1 }
+        withAnimation(CNSNNTheme.ease) {
+            if run.hints >= 1 { run.words = phrase.nextWords(shown: shownWords, answer: answer) }
+            run.hints += 1
+        }
         run.save(.phrase)
     }
 

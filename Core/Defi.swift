@@ -59,6 +59,15 @@ public struct DefiPhrase: Hashable, Sendable {
     public var wordCount: Int { shown.split(separator: " ").count }
     public func matches(_ answer: String) -> Bool { WordEngine.matches(answer, word: text) }
     /// Hint n (1…): the first n words given in full, the rest still in consonants.
+    /// How many words at the start of the answer are already right (Yasin, 5 Dec: typed "LA", the word hint must
+    /// give the next word, not "LA" again).
+    public func rightWords(_ answer: String) -> Int {
+        let full = text.split(whereSeparator: { $0.isWhitespace || "-‐‑–—".contains($0) }).map { WordEngine.normalize(String($0)) }.filter { !$0.isEmpty }
+        let typed = answer.split(whereSeparator: { $0.isWhitespace || "-‐‑–—".contains($0) }).map { WordEngine.normalize(String($0)) }.filter { !$0.isEmpty }
+        return zip(typed, full).prefix { $0 == $1 }.count
+    }
+    /// The words shown in full after a word hint: one after those already shown or already typed right.
+    public func nextWords(shown: Int, answer: String) -> Int { min(wordCount, max(shown, rightWords(answer)) + 1) }
     public func hinted(_ words: Int) -> String {
         let full = text.split(whereSeparator: { $0.isWhitespace || "-‐‑–—".contains($0) }).map(String.init).filter { !WordEngine.normalize($0).isEmpty }
         let board = shown.split(separator: " ").map(String.init)
