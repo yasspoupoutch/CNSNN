@@ -368,11 +368,17 @@ private fun OpenCard(step: Int, today: String, holiday: Holiday?, first: Boolean
 
 @Composable
 internal fun MiniGrid(letters: String, modifier: Modifier = Modifier) {
-    Column(modifier.background(Palette.fill1, RoundedCornerShape(12.dp)).border(1.dp, Palette.border, RoundedCornerShape(12.dp)).padding(8.dp),
+    // Square cells of a fixed size, like DoneGrid: a 6 × 6 grid stays a square on every phone (Yasin, 6 Dec: it was
+    // a tall rectangle on Android, the text's line height made the rows taller than the columns).
+    Column(modifier.background(Palette.fill1, RoundedCornerShape(12.dp)).border(1.dp, Palette.border, RoundedCornerShape(12.dp)).padding(6.dp),
         verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        for (row in 0 until DefiGrid.SIZE) Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-            for (col in 0 until DefiGrid.SIZE) Text(letters[row * DefiGrid.SIZE + col].toString(), fontSize = 11.sp, fontWeight = FontWeight.Bold,
-                color = Palette.secondary, textAlign = TextAlign.Center, modifier = Modifier.width(11.dp))
+        for (row in 0 until DefiGrid.SIZE) Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+            for (col in 0 until DefiGrid.SIZE) Box(Modifier.size(17.dp), contentAlignment = Alignment.Center) {
+                Text(letters[row * DefiGrid.SIZE + col].toString(), fontSize = with(LocalDensity.current) { 11.dp.toSp() }, fontWeight = FontWeight.Bold,
+                    color = Palette.secondary, textAlign = TextAlign.Center,
+                    style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false),
+                        lineHeightStyle = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.Both)))
+            }
         }
     }
 }

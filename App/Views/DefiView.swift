@@ -341,17 +341,18 @@ struct MiniGrid: View {
     let letters: String
     var body: some View {
         let chars = Array(letters)
-        VStack(spacing: 3) {
+        // Square cells of a fixed size, like DoneGrid: the 6 × 6 grid stays a square (Yasin, 6 Dec).
+        VStack(spacing: 2) {
             ForEach(0..<DefiGrid.size, id: \.self) { row in
-                HStack(spacing: 5) {
+                HStack(spacing: 2) {
                     ForEach(0..<DefiGrid.size, id: \.self) { col in
-                        Text(String(chars[row * DefiGrid.size + col])).font(.system(size: 11, weight: .bold)).frame(width: 12)
+                        Text(String(chars[row * DefiGrid.size + col])).font(.system(size: 11, weight: .bold)).frame(width: 17, height: 17)
                             .foregroundStyle(Palette.secondary)
                     }
                 }
             }
         }
-        .padding(8)
+        .padding(6)
         .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Palette.fill1))
         .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(Palette.glassBorder, lineWidth: 1))
         .accessibilityHidden(true)
