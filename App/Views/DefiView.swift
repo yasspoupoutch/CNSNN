@@ -206,13 +206,14 @@ struct DefiView: View {
         return Button { open(step) } label: {
             HStack(alignment: .firstTextBaseline, spacing: 12) {
                 Image(systemName: "checkmark").font(.system(size: 15, weight: .bold)).foregroundStyle(Palette.mint)
+                // The title on one line ("Grille du jour" went on two, Yasin 5 Dec): the time and place shrink first.
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(title).scaledFont(17, .bold).foregroundStyle(Palette.foreground)
+                    Text(title).scaledFont(17, .bold).foregroundStyle(Palette.foreground).lineLimit(1).minimumScaleFactor(0.85)
                     if let detail { Text(detail).scaledFont(13).foregroundStyle(Palette.secondary).lineLimit(1).truncationMode(.tail) }
-                }
+                }.layoutPriority(1)
                 Spacer(minLength: 8)
                 Text(place).scaledFont(14, .semibold).monospacedDigit().foregroundStyle(Palette.foreground.opacity(0.85))
-                    .lineLimit(1).fixedSize()
+                    .lineLimit(1).minimumScaleFactor(0.7)
             }
             .padding(.horizontal, 18).padding(.vertical, 14).frame(maxWidth: .infinity, alignment: .leading)
             .glassPanel(radius: 24, padding: 0)

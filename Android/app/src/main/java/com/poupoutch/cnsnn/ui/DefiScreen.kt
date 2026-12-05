@@ -315,11 +315,14 @@ private fun DoneRow(state: AppViewModel, step: Int, today: String, open: (() -> 
         Row(Modifier.padding(horizontal = 18.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
             Icon(Icons.Filled.Check, null, tint = Palette.mint, modifier = Modifier.size(20.dp))
             Column(Modifier.weight(1f).padding(start = 12.dp)) {
-                Text(stepTitles[step], fontWeight = FontWeight.Bold, fontSize = 17.sp)
+                // The title on one line ("Grille du jour" went on two, Yasin 5 Dec): the time and place shrink instead.
+                Text(stepTitles[step], fontWeight = FontWeight.Bold, fontSize = 17.sp, maxLines = 1, softWrap = false)
                 if (detail != null) Text(detail, fontSize = 13.sp, color = Palette.secondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
-            Text(line, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = Palette.foreground.copy(alpha = 0.85f), maxLines = 1,
-                modifier = Modifier.padding(start = 8.dp))
+            var lineScale by remember(line) { mutableFloatStateOf(1f) }
+            Text(line, fontSize = 14.sp * lineScale, fontWeight = FontWeight.SemiBold, color = Palette.foreground.copy(alpha = 0.85f), maxLines = 1, softWrap = false,
+                modifier = Modifier.padding(start = 8.dp).widthIn(max = 190.dp),
+                onTextLayout = { if (it.didOverflowWidth && lineScale > 0.7f) lineScale = maxOf(0.7f, lineScale * 0.92f) })
         }
     }
 }
