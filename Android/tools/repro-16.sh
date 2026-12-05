@@ -69,19 +69,24 @@ catchup() {
 adb install "$apks/1.5.apk" > /dev/null
 launch; sleep 8; ui tap "est parti" > /dev/null || true; sleep 6; settle
 note "1.5 accueil" "$(screen)"
-# The player is "Ingrid7" on the server (profile and reserved pseudo), like the real one.
-uid=$(curl -s -H "Authorization: Bearer owner" "http://127.0.0.1:9099/emulator/v1/projects/demo-cnsnn/accounts" | python3 -c 'import json,sys; print(json.load(sys.stdin)["userInfo"][0]["localId"])' 2>/dev/null || true)
-if [ -n "$uid" ]; then
-  put "users/$uid?updateMask.fieldPaths=username" '{"fields":{"username":{"stringValue":"Ingrid7"}}}'
-  put "usernames/ingrid7" "{\"fields\":{\"uid\":{\"stringValue\":\"$uid\"}}}"
-  launch; sleep 10; settle
-fi
-note "1.5 pseudo" "uid=$uid $(screen)"
+# Like Ingrid: a pseudo chosen in the app ("ngrd7"), renamed the next day ("ingrid7") from Profil.
+rename() {
+  ui tap-bottom "Profil" > /dev/null || true; sleep 3
+  ui tap-any "Choisir mon pseudo" "Modifier le pseudo" > /dev/null || true; sleep 2
+  adb shell input keyevent KEYCODE_MOVE_END
+  for _ in $(seq 1 25); do adb shell input keyevent KEYCODE_DEL; done
+  adb shell input text "$1"; sleep 1
+  ui tap "Enregistrer" > /dev/null || true; sleep 6
+  note "1.5 pseudo -> $1" "$(screen)"
+  home
+}
+rename ngrd7
 ui tap-top "Jouer" > /dev/null || true; sleep 6
 ui type TOURNESOL; sleep 8
 note "1.5 mot du jour" "$(screen)"
 ui tap "Terminer" > /dev/null || adb shell input keyevent KEYCODE_BACK; sleep 3; settle; home
 for n in 1 2 3; do note "1.5 rattrapage $n" "$(catchup)"; done
+rename ingrid7
 ui scroll-tap "Classique" > /dev/null || true; sleep 3; ui tap "Lancer une partie" > /dev/null || true; sleep 3
 note "1.5 Classique" "$(screen)"
 ui sprint "$src15" 60
