@@ -102,6 +102,9 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.style.LineHeightStyle
+import androidx.compose.ui.text.PlatformTextStyle
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
@@ -387,7 +390,11 @@ internal fun DoneGrid(grid: DefiGrid, modifier: Modifier = Modifier) {
                 val gold = cell in free
                 Box(Modifier.size(17.dp).background(if (gold) Palette.accent.copy(alpha = 0.16f) else Palette.mint.copy(alpha = 0.13f), RoundedCornerShape(4.dp)),
                     contentAlignment = Alignment.Center) {
-                    Text(grid.letters[cell].toString(), fontSize = 11.sp, fontWeight = FontWeight.Bold, color = if (gold) Palette.accent else Palette.secondary)
+                    // Centred in its square whatever the phone's text size (Yasin's S9, 5 Dec): fixed size, no font padding.
+                    Text(grid.letters[cell].toString(), fontSize = with(LocalDensity.current) { 11.dp.toSp() }, fontWeight = FontWeight.Bold,
+                        color = if (gold) Palette.accent else Palette.secondary, textAlign = TextAlign.Center,
+                        style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false),
+                            lineHeightStyle = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.Both)))
                 }
             }
         }

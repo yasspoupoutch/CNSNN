@@ -75,6 +75,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -668,7 +669,12 @@ private fun HomeDefiCard(state: AppViewModel, today: String, kind: DefiKind, ope
                 Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                     DoneGrid(grid)
                     Column(Modifier.weight(1f).padding(start = 14.dp)) {
-                        Text(highlighted(grid.mystery.uppercase()), style = Type.serif(38), maxLines = 1, softWrap = false)
+                        // The word always whole: smaller when it would go past the card (ORCHESTR, Yasin's S9, 5 Dec).
+                        // No BoxWithConstraints here (the 1.6 crash rule): the text shrinks itself after its first layout.
+                        var wordSize by remember(grid.mystery) { mutableIntStateOf(38) }
+                        Text(highlighted(grid.mystery.uppercase()), style = Type.serif(wordSize), maxLines = 1, softWrap = false,
+                            modifier = Modifier.fillMaxWidth(),
+                            onTextLayout = { if ((it.didOverflowWidth || it.getLineRight(0) > it.size.width) && wordSize > 20) wordSize -= 2 })
                         Text("${grid.theme} · ${grid.words.size} mots", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = Palette.secondary, maxLines = 1)
                         Text(grid.clue, style = Type.serifItalic(16), color = Palette.secondary, maxLines = 2)
                     }
