@@ -428,9 +428,18 @@ fun AnswerLine(answer: String, mistakeTick: Int, active: Boolean, wrong: Boolean
         val typed = TypedAnswer(answer, if (active) cursor else null)
         // A long answer (an expression) shrinks to stay whole on the line, the caret included.
         val start = if (answer.length > 14) 22 else 30
-        val size = fitToWidth(answer, androidx.compose.material3.LocalTextStyle.current.merge(TextStyle(fontSize = start.sp, fontWeight = FontWeight.Medium, letterSpacing = 2.sp)), room - with(LocalDensity.current) { 12.dp.roundToPx() }, min = 10).sp
+        val fit = fitToWidth(answer, androidx.compose.material3.LocalTextStyle.current.merge(TextStyle(fontSize = start.sp, fontWeight = FontWeight.Medium, letterSpacing = 2.sp)), room - with(LocalDensity.current) { 12.dp.roundToPx() }, min = 10)
+        // Some phones draw with their own system font (Xiaomi's MiSans), wider than the one measured above: the
+        // text as really laid out shrinks again until it stays on one line, whole (Ingrid's Sprint, 5 Dec 2026).
+        var shrink by remember(answer, room) { mutableStateOf(1f) }
+        val size = (fit * shrink).coerceAtLeast(9f).sp
         val letters: @Composable (String) -> Unit = { part ->
-            if (part.isNotEmpty()) Text(if (wrong) highlighted(part, Palette.red, Palette.red) else highlighted(part), fontSize = size, fontWeight = FontWeight.Medium, letterSpacing = 2.sp, maxLines = 1, softWrap = false)
+            if (part.isNotEmpty()) Text(if (wrong) highlighted(part, Palette.red, Palette.red) else highlighted(part), fontSize = size, fontWeight = FontWeight.Medium, letterSpacing = 2.sp, maxLines = 1, softWrap = false,
+                onTextLayout = { layout ->
+                    // hasVisualOverflow is wrong without soft wrap: compare the line's real end to the room given.
+                    val cut = layout.lineCount > 1 || layout.getLineRight(0) > layout.size.width + 1
+                    if (cut && fit * shrink > 9f) shrink *= 0.9f
+                })
         }
         var width by remember { mutableIntStateOf(0) }
         Row(Modifier.onSizeChanged { width = it.width }.then(if (place == null || !active) Modifier else Modifier.pointerInput(answer) {
