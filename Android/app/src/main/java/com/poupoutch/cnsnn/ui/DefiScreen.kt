@@ -507,13 +507,19 @@ fun GridBoard(letters: String, found: List<List<Int>>, modifier: Modifier = Modi
             }
         }
         val cellDp = with(LocalDensity.current) { cell.toDp() }
+        // Each letter centred in its square (and so in its gold disc), whatever the phone's text size: the size
+        // follows the cell, not the font setting, and the font's extra padding is removed (Yasin's S9, 5 Dec).
+        val letterSize = with(LocalDensity.current) { (cellDp * 0.44f).toSp() }
         for (index in 0 until size * size) {
-            Text(letters[index].toString(), fontSize = (cellDp.value * 0.44f).sp,
-                fontWeight = if (mystery && index in glow) FontWeight.ExtraBold else FontWeight.SemiBold, textAlign = TextAlign.Center,
-                color = if (mystery) (if (index in glow) Palette.ink else Palette.secondary)
-                    else if (index in glow || index in inFound) Palette.accent else Palette.foreground,
-                modifier = Modifier.offset { IntOffset(((index % size) * cell).roundToInt(), ((index / size) * cell + cell * 0.2f).roundToInt()) }
-                    .width(cellDp).alpha(if (index in dimmed) 0.3f else 1f))
+            Box(Modifier.offset { IntOffset(((index % size) * cell).roundToInt(), ((index / size) * cell).roundToInt()) }.size(cellDp)
+                .alpha(if (index in dimmed) 0.3f else 1f), contentAlignment = Alignment.Center) {
+                Text(letters[index].toString(), fontSize = letterSize,
+                    fontWeight = if (mystery && index in glow) FontWeight.ExtraBold else FontWeight.SemiBold, textAlign = TextAlign.Center,
+                    color = if (mystery) (if (index in glow) Palette.ink else Palette.secondary)
+                        else if (index in glow || index in inFound) Palette.accent else Palette.foreground,
+                    style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false),
+                        lineHeightStyle = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.Both)))
+            }
         }
     }
 }
