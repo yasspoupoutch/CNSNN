@@ -31,6 +31,11 @@ object CloudHealth {
         caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) && caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
     }.getOrDefault(false)
 
+    private var app: Context? = null
+
+    /** A server call failed (cloudCatching and others): sent to Crashlytics with its origin, see Diagnostics. */
+    fun report(error: Throwable) = Diagnostics.report(error)
+
     /** A call to the server failed (not a full quota, not a refusal the app expects). */
     @Synchronized fun failed(context: Context, error: Throwable? = null) {
         val before = load(context)
@@ -51,6 +56,7 @@ object CloudHealth {
 
     /** Application.onCreate, before anything uses Firestore: wipes its local copy if a repair waits. */
     fun repairAtLaunch(context: Context) {
+        app = context.applicationContext
         val (run, after) = CloudRepair.launch(load(context), System.currentTimeMillis())
         if (!run) return
         save(context, after)
@@ -59,3 +65,6 @@ object CloudHealth {
         runCatching { Cloud.db.clearPersistence() }
     }
 }
+
+/** Like runCatching, for a call to the server: a failure is also reported (see CloudHealth.report). */
+inline fun <T> cloudCatching(block: () -> T): Result<T> = runCatching(block).onFailure { CloudHealth.report(it) }

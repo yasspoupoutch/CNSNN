@@ -1,5 +1,7 @@
 package com.poupoutch.cnsnn.state
 
+import com.poupoutch.cnsnn.data.cloudCatching
+
 import android.os.SystemClock
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
@@ -130,7 +132,7 @@ class GameViewModel : ViewModel() {
             viewModelScope.launch {
                 if (state.uid == null) state.refreshAll()
                 val uid = state.uid ?: run { phase = Phase.Failed(if (state.isServerFull) CloudError.serverFull() else CloudError.Kind.OFFLINE.message); return@launch }
-                if (state.isSuspended && runCatching { state.cloud.dailySession(uid, key) }.getOrNull() == null) {
+                if (state.isSuspended && cloudCatching { state.cloud.dailySession(uid, key) }.getOrNull() == null) {
                     phase = Phase.Failed(AppViewModel.SUSPENDED_TEXT); return@launch
                 }
                 loadRankedDaily(key, catchUp != null, state.cloud, uid, state)
@@ -168,7 +170,7 @@ class GameViewModel : ViewModel() {
                 usedHint = session.hintUsed; usedVowels = session.vowelsUsed
                 if (session.vowelsUsed || session.hintUsed) {
                     // Taken before leaving: lit again (a secret word's vowels come back from the server).
-                    vowels = if (secret) runCatching { cloud.dailyVowels(key) }.getOrNull() else card?.let { WordEngine.vowels(it.wordFull) }
+                    vowels = if (secret) cloudCatching { cloud.dailyVowels(key) }.getOrNull() else card?.let { WordEngine.vowels(it.wordFull) }
                 }
                 if (session.hintUsed) {
                     // The vowels already placed come back too.
@@ -231,8 +233,8 @@ class GameViewModel : ViewModel() {
             placed = local.steps.getOrNull(lettersUsed - 1)
             return
         }
-        letterCount = runCatching { cloud.dailyLetterCount(day) }.getOrNull()
-        if (lettersUsed > 0) placed = runCatching { cloud.dailyLetters(day, lettersUsed) }.getOrNull()
+        letterCount = cloudCatching { cloud.dailyLetterCount(day) }.getOrNull()
+        if (lettersUsed > 0) placed = cloudCatching { cloud.dailyLetters(day, lettersUsed) }.getOrNull()
     }
     /** One more vowel in its place in the word (30 s). */
     private fun placeLetter(state: AppViewModel) {
@@ -242,7 +244,7 @@ class GameViewModel : ViewModel() {
         if (!secret) {
             val steps = card?.wordFull?.let { WordEngine.placedVowels(it).steps } ?: return
             placed = steps.getOrNull(k - 1) ?: return; lettersUsed = k
-            if (ranked && uid != null && day != null) viewModelScope.launch { runCatching { state.cloud.revealSecretLetter(uid, day, k) } }
+            if (ranked && uid != null && day != null) viewModelScope.launch { cloudCatching { state.cloud.revealSecretLetter(uid, day, k) } }
             return
         }
         if (uid == null || day == null) return
@@ -265,7 +267,7 @@ class GameViewModel : ViewModel() {
         checking = true; notice = null
         viewModelScope.launch {
             try {
-                val ok = runCatching { recordLoss(state.cloud, uid, day) }.getOrDefault(false)
+                val ok = cloudCatching { recordLoss(state.cloud, uid, day) }.getOrDefault(false)
                 if (!ok) { revealedWord = false; notice = CloudError.Kind.OFFLINE.message; return@launch }
                 reveal(state, day)
                 finish(false, state, alreadyFinished = true)
@@ -280,7 +282,7 @@ class GameViewModel : ViewModel() {
         val uid = state.uid; val day = dailyKey
         if (!ranked || uid == null || day == null || !secret) {
             vowels = localVowels(); usedVowels = true
-            if (ranked && uid != null && day != null) viewModelScope.launch { runCatching { state.cloud.revealSecretVowels(uid, day) } }
+            if (ranked && uid != null && day != null) viewModelScope.launch { cloudCatching { state.cloud.revealSecretVowels(uid, day) } }
             return
         }
         // The server opens the vowels only once it has recorded their use.
@@ -310,7 +312,7 @@ class GameViewModel : ViewModel() {
                 if (hint == null || shown == null) { notice = CloudError.Kind.OFFLINE.message; return@launch }
                 card = shown.copy(hint = hint); usedHint = true
                 state.storeDailyWord(card!!, day)
-                if (vowels.isNullOrEmpty()) vowels = runCatching { state.cloud.dailyVowels(day) }.getOrNull()
+                if (vowels.isNullOrEmpty()) vowels = cloudCatching { state.cloud.dailyVowels(day) }.getOrNull()
                 loadLetters(state.cloud, day)
             } catch (e: Exception) { notice = CloudError.message(e) } finally { checking = false }
         }
@@ -400,7 +402,7 @@ class GameViewModel : ViewModel() {
     }
     /** Records the loss on the server, then reveals the word and shows the result. */
     private suspend fun loseSecret(state: AppViewModel, uid: String, day: String) {
-        val ok = runCatching { recordLoss(state.cloud, uid, day) }.getOrDefault(false)
+        val ok = cloudCatching { recordLoss(state.cloud, uid, day) }.getOrDefault(false)
         if (!ok) { notice = CloudError.Kind.OFFLINE.message; return }
         reveal(state, day)
         finish(false, state, alreadyFinished = true)
@@ -418,7 +420,7 @@ class GameViewModel : ViewModel() {
         else { wrongAnswers = session.guesses; cloud.finishDaily(uid, day, false, session.guesses, revealed = revealedWord) }
     }
     private suspend fun reveal(state: AppViewModel, day: String) {
-        runCatching { state.cloud.dailySecret(day) }.getOrNull()?.let { card = it; state.storeDailyWord(it, day) }
+        cloudCatching { state.cloud.dailySecret(day) }.getOrNull()?.let { card = it; state.storeDailyWord(it, day) }
     }
 
     /** Ends the card. Giving up on a secret word records the loss on the server first, then reveals the word. */
@@ -470,7 +472,7 @@ class GameViewModel : ViewModel() {
         if (catchUpDay != null) return
         val day = attempt.dailyKey ?: return
         val rank = DailyScore.rank(day, officialMs(attempt), attempt.correct) ?: return
-        standing = runCatching { cloud.standing(day, rank, attempt.correct) }.getOrNull()
+        standing = cloudCatching { cloud.standing(day, rank, attempt.correct) }.getOrNull()
     }
 
     companion object {

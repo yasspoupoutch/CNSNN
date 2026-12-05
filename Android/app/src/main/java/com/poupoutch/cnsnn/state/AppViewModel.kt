@@ -1,5 +1,7 @@
 package com.poupoutch.cnsnn.state
 
+import com.poupoutch.cnsnn.data.cloudCatching
+
 import android.app.Application
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -282,13 +284,13 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         finishPendingDaily()
         refreshOfficial()
         refreshChallenges()
-        isAdmin = runCatching { cloud.isAdmin() }.getOrDefault(false)
-        uid?.let { user -> isSuspended = runCatching { cloud.isSuspended(user) }.getOrDefault(isSuspended) }
+        isAdmin = cloudCatching { cloud.isAdmin() }.getOrDefault(false)
+        uid?.let { user -> isSuspended = cloudCatching { cloud.isSuspended(user) }.getOrDefault(isSuspended) }
         sendUsage()
     }
     fun refreshModeration() = viewModelScope.launch {
-        isAdmin = runCatching { cloud.isAdmin() }.getOrDefault(isAdmin)
-        uid?.let { user -> isSuspended = runCatching { cloud.isSuspended(user) }.getOrDefault(isSuspended) }
+        isAdmin = cloudCatching { cloud.isAdmin() }.getOrDefault(isAdmin)
+        uid?.let { user -> isSuspended = cloudCatching { cloud.isSuspended(user) }.getOrDefault(isSuspended) }
     }
 
     private fun activate(profile: CloudProfile, preservingGuest: Boolean) {
@@ -304,7 +306,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         persist()
         // Accepted on this phone (offline, or before the profile kept it): record it on the profile too.
         if (accepted != null && (profile.rulesVersion ?: 0) < accepted) {
-            viewModelScope.launch { runCatching { cloud.acceptRules(profile.uid, accepted) } }
+            viewModelScope.launch { cloudCatching { cloud.acceptRules(profile.uid, accepted) } }
         }
     }
 
@@ -312,7 +314,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun acceptRules() {
         update { it.copy(rulesVersion = CommunityRules.VERSION) }
         val user = uid ?: return
-        viewModelScope.launch { runCatching { cloud.acceptRules(user, CommunityRules.VERSION) } }
+        viewModelScope.launch { cloudCatching { cloud.acceptRules(user, CommunityRules.VERSION) } }
     }
     fun signOut() {
         persist(); cloudSave?.cancel()
@@ -448,9 +450,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val week = CatchUp.days(today, emptyMap()).map { it.key }.toSet()
         val caughtUp = progress.attempts.filter { it.catchUp == true }.mapNotNull { it.dailyKey }.filter { it in week }
         for (day in (listOf(DailySchedule.shift(today, -1), today) + caughtUp).distinct()) {
-            val session = runCatching { cloud.dailySession(user, day) }.getOrNull() ?: continue
+            val session = cloudCatching { cloud.dailySession(user, day) }.getOrNull() ?: continue
             if (!session.finished) continue
-            runCatching { cloud.publishDailyResult(user, day) }.getOrNull()?.let { recordOfficial(it) }
+            cloudCatching { cloud.publishDailyResult(user, day) }.getOrNull()?.let { recordOfficial(it) }
         }
     }
     suspend fun refreshOfficial() {
@@ -534,7 +536,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val previous = sprintPublishing
         sprintPublishing = viewModelScope.launch {
             previous?.join()
-            if (runCatching { cloud.publishSprint(user, name, found) }.getOrDefault(false)) {
+            if (cloudCatching { cloud.publishSprint(user, name, found) }.getOrDefault(false)) {
                 rankings = rankings.copy(readAt = rankings.readAt - "sprint" - "sprintLeader")
                 viewModelScope.launch { refreshSprintLeader() }
             }
@@ -553,7 +555,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         if (isServerFull) return
         val (counts, left) = local.usage.take(DailySchedule.shift(DailySchedule.key(), -3), signedIn = uid != null)
         if (counts.isEmpty()) return
-        runCatching { cloud.addUsage(counts) }.onSuccess { local.usage = left }
+        cloudCatching { cloud.addUsage(counts) }.onSuccess { local.usage = left }
     }
 
     // ---- Community
@@ -568,7 +570,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     } catch (e: Exception) { error = CloudError.message(e); false }
     fun refreshSubmissions() = viewModelScope.launch {
         val user = uid ?: return@launch
-        runCatching { cloud.submissions(user) }.onSuccess { list -> update { it.copy(submissions = list) } }
+        cloudCatching { cloud.submissions(user) }.onSuccess { list -> update { it.copy(submissions = list) } }
     }
 
     // ---- Friend challenges
@@ -641,7 +643,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         if (uid == null || !sprintRankingIsStale(false)) return
         val at = rankings.readAt["sprintLeader"]
         if (at != null && System.currentTimeMillis() - at < SPRINT_LEADER_KEEP_MS) return
-        val top = runCatching { cloud.sprintTop(1) }.getOrNull() ?: return
+        val top = cloudCatching { cloud.sprintTop(1) }.getOrNull() ?: return
         rankings = rankings.copy(sprintLeader = top.firstOrNull(), readAt = rankings.readAt + ("sprintLeader" to System.currentTimeMillis()))
     }
     fun refreshSprintLeaderSoon() { viewModelScope.launch { refreshSprintLeader() } }
@@ -656,7 +658,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         if (isServerFull || progress.attempts.none { it.dailyKey == day }) return
         val at = rankings.readAt["homeDayRank"]
         if (rankings.dayRankDay == day && at != null && System.currentTimeMillis() - at < RANKING_KEEP_MS) return
-        val read = runCatching { cloud.dayRank(me, day) }.getOrNull() ?: return
+        val read = cloudCatching { cloud.dayRank(me, day) }.getOrNull() ?: return
         rankings = rankings.copy(dayRank = read, dayRankDay = day, readAt = rankings.readAt + ("homeDayRank" to System.currentTimeMillis()))
     }
     /** Today's rank, only when it was read today. */
@@ -720,7 +722,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     private var championsReadAt = 0L
     suspend fun refreshChampions() {
         if (uid == null || isServerFull || System.currentTimeMillis() - championsReadAt < 6 * 3_600_000L) return
-        val read = runCatching { cloud.champions() }.getOrNull() ?: return
+        val read = cloudCatching { cloud.champions() }.getOrNull() ?: return
         champions = read; championsReadAt = System.currentTimeMillis(); local.champions = read
     }
     /** Pictures only: the crowns shown without reading them. */
@@ -759,10 +761,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val cached = local.loadChallenges(user)
         var fullAt = cached?.second ?: 0L
         val list = if (cached != null && now - cached.second < ChallengeRules.FULL_REFRESH_MS) {
-            val recent = runCatching { cloud.recentChallenges(user, now) }.getOrNull() ?: return
+            val recent = cloudCatching { cloud.recentChallenges(user, now) }.getOrNull() ?: return
             ChallengeRules.merge(cached.first, recent, now)
         } else {
-            val all = runCatching { cloud.challenges(user) }.getOrNull() ?: return
+            val all = cloudCatching { cloud.challenges(user) }.getOrNull() ?: return
             fullAt = now
             all
         }.map { it.renaming(currentNames) }
@@ -776,7 +778,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         befriendJoiners(list, user)
         // Background checks only for players someone can challenge (one read, once a week at most).
         if (list.isNotEmpty()) ChallengeWatch.setActive(getApplication(), true)
-        else if (fullAt == now) ChallengeWatch.setActive(getApplication(), runCatching { cloud.hasFriends(user) }.getOrDefault(local.challengeWatch))
+        else if (fullAt == now) ChallengeWatch.setActive(getApplication(), cloudCatching { cloud.hasFriends(user) }.getOrDefault(local.challengeWatch))
     }
     /**
      * The challenge the home tile shows: a friend's challenge to play first (the closest deadline),
@@ -853,7 +855,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val before = done.size
         for (c in list) {
             if (c.code == null || c.from.uid != user || c.isOpen || c.id in done) continue
-            if (runCatching { cloud.addFriend(user, c.to.uid, c.to.name) }.isSuccess) done += c.id
+            if (cloudCatching { cloud.addFriend(user, c.to.uid, c.to.name) }.isSuccess) done += c.id
         }
         if (done.size != before) { local.setBefriended(user, done); forgetFriendsRanking() }
     }
@@ -874,9 +876,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
      */
     suspend fun finishChallenge(challenge: Challenge, skips: Int, errors: Int): Pair<Challenge, ChallengeSend> {
         val user = uid ?: return challenge to ChallengeSend.PENDING
-        val refused = runCatching { cloud.finishChallenge(challenge, user, skips, errors) }
+        val refused = cloudCatching { cloud.finishChallenge(challenge, user, skips, errors) }
             .exceptionOrNull()?.let { CloudError.code(it) == CloudError.Code.PERMISSION_DENIED } ?: false
-        val fresh = runCatching { cloud.challenge(challenge.id) }.getOrNull() ?: return challenge to ChallengeSend.PENDING
+        val fresh = cloudCatching { cloud.challenge(challenge.id) }.getOrNull() ?: return challenge to ChallengeSend.PENDING
         replace(fresh)
         if (fresh.mine(user).finished && !challenge.mine(user).finished) notePlayed("challenge")
         return fresh to when {
