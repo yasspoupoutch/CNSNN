@@ -586,7 +586,7 @@ fun GridGameScreen(state: AppViewModel, next: (DefiKind?) -> Unit, close: () -> 
                 val compact = maxHeight < 660.dp
                 var belowPx by remember { mutableIntStateOf(0) }
                 val room = maxHeight - with(LocalDensity.current) { belowPx.toDp() } - 22.dp
-                val side = if (allFound) room.coerceIn(140.dp, 200.dp) else minOf(310.dp, maxWidth, maxOf(200.dp, room))
+                val side = if (allFound) room.coerceIn(140.dp, 200.dp) else minOf(380.dp, maxWidth, maxOf(200.dp, room))
                 Column(Modifier.fillMaxSize().verticalScroll(key(allFound) { rememberScrollState() }), verticalArrangement = Arrangement.spacedBy(if (compact) 8.dp else 10.dp),
                     horizontalAlignment = Alignment.CenterHorizontally) {
                     GridBoard(grid.letters, run.found.map { grid.words[it].cells }, Modifier.padding(top = 4.dp).size(animateDpAsState(side, label = "grid").value),
@@ -604,7 +604,7 @@ fun GridGameScreen(state: AppViewModel, next: (DefiKind?) -> Unit, close: () -> 
                         // check and the whole word with its vowels in gold.
                         Column(Modifier.fillMaxWidth().background(Color.White.copy(alpha = 0.055f), RoundedCornerShape(26.dp))
                             .border(1.dp, Color.White.copy(alpha = 0.10f), RoundedCornerShape(26.dp))
-                            .padding(start = 18.dp, end = 18.dp, top = 14.dp, bottom = 6.dp)) {
+                            .padding(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 4.dp)) {
                             // The hint button sits in the header, next to the count (validated mockup, 5 Dec), to save a line.
                             Row(Modifier.fillMaxWidth().padding(bottom = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 Text("MOTS CACHÉS", fontSize = 13.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.2.sp, color = Palette.secondary)
@@ -622,10 +622,14 @@ fun GridGameScreen(state: AppViewModel, next: (DefiKind?) -> Unit, close: () -> 
                             grid.words.forEachIndexed { index, word ->
                                 val done = index in foundSet
                                 if (index > 0) Box(Modifier.fillMaxWidth().height(1.dp).background(Color.White.copy(alpha = 0.06f)))
-                                val fs = if (compact) 13.sp else 14.sp
-                                Row(Modifier.fillMaxWidth().padding(vertical = if (compact) 4.dp else 5.dp).semantics(mergeDescendants = true) {}, verticalAlignment = Alignment.CenterVertically) {
-                                    Text(word.clue, fontSize = fs, modifier = Modifier.weight(1f).padding(end = 12.dp),
-                                        color = if (done) Palette.secondary else if (hinted == index) Palette.accent else Palette.foreground.copy(alpha = 0.88f))
+                                val fs = if (compact) 12.5.sp else 13.5.sp
+                                Row(Modifier.fillMaxWidth().padding(vertical = if (compact) 3.dp else 4.dp).semantics(mergeDescendants = true) {}, verticalAlignment = Alignment.CenterVertically) {
+                                    // One line per clue, a long one in smaller letters, so the grid gets the room (Yasin chose
+                                    // the compact list, 5 Dec, notes/grille-6x6/grille-plus-grande-A-B.png).
+                                    var clueScale by remember(word.clue) { mutableFloatStateOf(1f) }
+                                    Text(word.clue, fontSize = fs * clueScale, maxLines = 1, softWrap = false, modifier = Modifier.weight(1f).padding(end = 10.dp),
+                                        color = if (done) Palette.secondary else if (hinted == index) Palette.accent else Palette.foreground.copy(alpha = 0.88f),
+                                        onTextLayout = { if (it.didOverflowWidth && clueScale > 0.65f) clueScale = maxOf(0.65f, clueScale * 0.92f) })
                                     if (done) Text(buildAnnotatedString {
                                         withStyle(SpanStyle(color = Palette.mint, letterSpacing = 0.sp)) { append("✓  ") }
                                         append(highlighted(word.word.uppercase()))

@@ -234,7 +234,7 @@ struct GridGameView: View {
             GeometryReader { geo in
                 let compact = geo.size.height < 660
                 let room = geo.size.height - belowHeight - 22
-                let side = allFound ? min(200, max(140, room)) : min(310, geo.size.width, max(200, room))
+                let side = allFound ? min(200, max(140, room)) : min(380, geo.size.width, max(200, room))
                 ScrollView {
                     VStack(spacing: compact ? 8 : 10) {
                         GridBoard(letters: grid.letters, found: run.found.map { grid.words[$0].cells },
@@ -288,9 +288,12 @@ struct GridGameView: View {
                     let done = foundSet.contains(index)
                     if index > 0 { Rectangle().fill(Color.white.opacity(0.06)).frame(height: 1) }
                     HStack(alignment: .center, spacing: 12) {
-                        Text(word.clue).scaledFont(compact ? 13 : 14)
+                        // One line per clue, a long one in smaller letters, so the grid gets the room (Yasin chose the
+                        // compact list, 5 Dec, notes/grille-6x6/grille-plus-grande-A-B.png).
+                        Text(word.clue).scaledFont(compact ? 12.5 : 13.5)
                             .foregroundStyle(done ? Palette.secondary : hinted == index ? Palette.accent : Palette.foreground.opacity(0.88))
-                            .frame(maxWidth: .infinity, alignment: .leading).fixedSize(horizontal: false, vertical: true)
+                            .lineLimit(1).minimumScaleFactor(0.65)
+                            .frame(maxWidth: .infinity, alignment: .leading)
                         if done {
                             HStack(spacing: 6) {
                                 Text("✓").foregroundStyle(Palette.mint)
@@ -301,12 +304,12 @@ struct GridGameView: View {
                                 .lineLimit(1).foregroundStyle(Palette.secondary).accessibilityLabel("\(word.cells.count) consonnes")
                         }
                     }
-                    .padding(.vertical, compact ? 4 : 5)
+                    .padding(.vertical, compact ? 3 : 4)
                     .accessibilityElement(children: .combine)
                     .accessibilityIdentifier(index == grid.words.count - 1 ? "grid.clue.last" : "grid.clue.\(index)")
                 }
             }
-            .padding(.top, 14).padding(.horizontal, 18).padding(.bottom, 6)
+            .padding(.top, 10).padding(.horizontal, 16).padding(.bottom, 4)
             .background(RoundedRectangle(cornerRadius: 26, style: .continuous).fill(Color.white.opacity(0.055)))
             .overlay(RoundedRectangle(cornerRadius: 26, style: .continuous).strokeBorder(Color.white.opacity(0.10), lineWidth: 1))
     }
