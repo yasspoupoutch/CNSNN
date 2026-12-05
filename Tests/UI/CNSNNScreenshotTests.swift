@@ -288,6 +288,50 @@ final class CNSNNScreenshotTests: XCTestCase {
         XCUIDevice.shared.orientation = .portrait
     }
 
+    /// The Défi games on every screen size (Yasin, 5 Dec 2026, iPhone and Galaxy S9): the Grille du jour shows its
+    /// grid, its last clue and the hint button without scrolling; once every word is found, the mystery word's
+    /// answer line and the keyboard; the Phrase du jour its keyboard.
+    @MainActor func testDefiFit() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["--uitesting", "--screenshots", "--mode-seed=7", "--pseudo", "Camille"]
+        app.launch()
+        if UIDevice.current.userInterfaceIdiom == .pad { XCUIDevice.shared.orientation = .portrait }
+        let start = app.buttons["C’est parti"]
+        if start.waitForExistence(timeout: 10) { start.tap() }
+        openDefi(app, step: 1)
+        XCTAssertTrue(app.buttons["grid.hint"].waitForExistence(timeout: 10))
+        assertOnScreen(app, app.buttons["grid.hint"], "Grille : bouton Indice")
+        assertOnScreen(app, app.descendants(matching: .any)["grid.clue.last"], "Grille : dernier indice")
+        capture("20-grille")
+        app.buttons["Fermer"].firstMatch.tap()
+        openDefi(app, step: 2)
+        XCTAssertTrue(app.buttons["Valider"].waitForExistence(timeout: 10))
+        assertOnScreen(app, app.buttons["Valider"], "Phrase : Valider")
+        capture("22-phrase")
+
+        // Every word found: the answer line and Valider on screen.
+        app.terminate()
+        app.launchArguments += ["--grid-solved"]
+        app.launch()
+        if start.waitForExistence(timeout: 5) { start.tap() }
+        openDefi(app, step: 1)
+        let answer = app.descendants(matching: .any)["grid.answer"]
+        XCTAssertTrue(answer.waitForExistence(timeout: 10))
+        assertOnScreen(app, answer, "Mot mystère : ligne de réponse")
+        assertOnScreen(app, app.buttons["Valider"], "Mot mystère : Valider")
+        capture("21-grille-mot-mystere")
+    }
+
+    @MainActor private func openDefi(_ app: XCUIApplication, step: Int) {
+        let tab = app.buttons["Défi"].firstMatch
+        XCTAssertTrue(tab.waitForExistence(timeout: 10))
+        tab.tap()
+        let open = app.descendants(matching: .any)["defi.open.\(step)"]
+        XCTAssertTrue(open.waitForExistence(timeout: 10), "défi \(step) absent")
+        open.tap()
+    }
+
     @MainActor private func playClassic(_ app: XCUIApplication, name: String) {
         let classic = tile(app, "Classique")
         XCTAssertTrue(classic.waitForExistence(timeout: 10))

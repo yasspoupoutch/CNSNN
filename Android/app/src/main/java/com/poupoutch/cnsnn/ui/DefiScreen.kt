@@ -496,6 +496,9 @@ private fun HintButton(text: String, enabled: Boolean = true, tag: String = "", 
 
 // ---- Grille du jour
 
+/** For the small-screen test only: open the Grille with every word found, to check the mystery-word screen. */
+object DefiTestHooks { @Volatile var gridSolved = false }
+
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun GridGameScreen(state: AppViewModel, next: (DefiKind?) -> Unit, close: () -> Unit) {
@@ -503,7 +506,8 @@ fun GridGameScreen(state: AppViewModel, next: (DefiKind?) -> Unit, close: () -> 
     val grid = remember(day) { DefiSchedule.grid(day) }
     var tutorial by remember { mutableStateOf(!state.local.gridTutorialSeen && state.defiResult(DefiKind.GRID, day) == null && !isTesting()) }
     // A run saved by another version of the app (other grid that day): only the words this grid has, once each.
-    var run by remember { mutableStateOf(state.local.loadDefiRun(DefiKind.GRID, day).let { r -> r.copy(found = r.found.filter { it in grid.words.indices }.distinct()) }) }
+    var run by remember { mutableStateOf(state.local.loadDefiRun(DefiKind.GRID, day).let { r -> r.copy(found = r.found.filter { it in grid.words.indices }.distinct()) }
+        .let { r -> if (DefiTestHooks.gridSolved) r.copy(found = grid.words.indices.toList()) else r }) }
     var hinted by remember { mutableStateOf<Int?>(null) }
     var answer by remember { mutableStateOf("") }
     var wrong by remember { mutableStateOf(false) }

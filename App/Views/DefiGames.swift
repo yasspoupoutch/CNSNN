@@ -207,6 +207,8 @@ struct GridGameView: View {
         .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
         .task {
             run = DefiRun.load(.grid, day: day).keeping(grid.words.count)
+            // Screen test only (CNSNNScreenshotTests.testDefiFit): every word found, to check the mystery-word screen.
+            if RuntimeFlags.isTesting, ProcessInfo.processInfo.arguments.contains("--grid-solved") { run.found = Array(grid.words.indices) }
             loaded = true
         }
     }
@@ -293,6 +295,7 @@ struct GridGameView: View {
                     }
                     .padding(.vertical, compact ? 4 : 5)
                     .accessibilityElement(children: .combine)
+                    .accessibilityIdentifier(index == grid.words.count - 1 ? "grid.clue.last" : "grid.clue.\(index)")
                 }
             }
             .padding(.top, 14).padding(.horizontal, 18).padding(.bottom, 6)
@@ -320,6 +323,7 @@ struct GridGameView: View {
             .overlay(alignment: .bottom) { Rectangle().fill(Palette.foreground.opacity(0.55)).frame(height: 1).padding(.horizontal, 30) }
             .modifier(Shake(animatableData: shakes))
             .accessibilityElement(children: .ignore)
+            .accessibilityIdentifier("grid.answer")
             .accessibilityLabel(answer.isEmpty ? "Votre réponse, vide. Tapez le mot mystère sur le clavier." : "Votre réponse : " + answer)
             Button { mysteryHint() } label: {
                 Text("Indice (+20 s)").scaledFont(14, .semibold).padding(.horizontal, 14).frame(minHeight: 36).glassCapsule()

@@ -114,6 +114,7 @@ jobs:
               -clonedSourcePackagesDirPath "$CI_ROOT/SourcePackages" -derivedDataPath "$CI_ROOT/DerivedData" \
               -disableAutomaticPackageResolution -parallel-testing-enabled NO \
               -only-testing:CNSNNUITests/CNSNNScreenshotTests/testScreenFit \
+              -only-testing:CNSNNUITests/CNSNNScreenshotTests/testDefiFit \
               -resultBundlePath "$CI_ROOT/$folder.xcresult" \
               ARCHS=arm64 ONLY_ACTIVE_ARCH=NO CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY='' DEVELOPMENT_TEAM='' \
               > "$CI_ROOT/logs/$folder.log" 2>&1 && status=0 || status=$?
