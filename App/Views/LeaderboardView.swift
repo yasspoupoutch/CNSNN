@@ -199,8 +199,9 @@ struct LeaderboardView: View {
         var sign: String? = nil
     }
     private var rows: [Row] { allRows.filter { !hidden.contains($0.id) } }
-    /// Current pseudos, for the day's ranking only (see AppState.currentNames).
-    private var names: [String: String] { board == .today ? state.currentNames : [:] }
+    /// Current pseudos, for the rankings of the day (Mot, Grille, Phrase), whose lines keep the pseudo of when
+    /// they were played (see AppState.currentNames): a player renamed after playing shows the new one.
+    private var names: [String: String] { board == .today || board == .grid || board == .phrase ? state.currentNames : [:] }
     private var allRows: [Row] {
         switch board {
         // A day's result keeps the pseudo of when it was played: the current one when known.
@@ -209,7 +210,7 @@ struct LeaderboardView: View {
                                      detail: $0.revealed ? "mot révélé" : Mistakes.text($0.wrongAnswers) + HintCost.detail(usedHint: $0.usedHint, usedVowels: $0.usedVowels, letters: $0.usedLetters),
                                      avatar: $0.avatar, sign: $0.sign) }
         case .grid, .phrase:
-            (state.rankings.defiTop[defiKey] ?? []).map { Row(id: $0.uid, name: $0.username, value: Format.clock($0.timeMs),
+            (state.rankings.defiTop[defiKey] ?? []).map { Row(id: $0.uid, name: names[$0.uid] ?? $0.username, value: Format.clock($0.timeMs),
                                                              detail: $0.hints > 0 ? ($0.hints > 1 ? "\($0.hints) indices" : "1 indice") : nil,
                                                              avatar: $0.avatar, sign: $0.sign) }
         case .week: players.map { p in

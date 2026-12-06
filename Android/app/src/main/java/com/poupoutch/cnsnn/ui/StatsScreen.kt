@@ -325,8 +325,8 @@ private fun Leaderboard(state: AppViewModel, refreshToken: Int) {
         Board.TODAY -> state.currentNames.let { names -> today.map { Line(it.uid, names[it.uid] ?: it.username, Format.clock(if (it.revealed) it.timeMs else it.scoreMs),
             if (it.revealed) "mot révélé" else Mistakes.text(it.wrongAnswers) + hintDetail(it.usedHint, it.usedVowels, it.usedLetters), avatar = it.avatar, sign = it.sign) } }
         // The most words found this week first, then the lowest total time.
-        Board.GRID, Board.PHRASE -> (state.defiTop[(if (board == Board.GRID) "grille-" else "phrase-") + DailySchedule.key()] ?: emptyList()).map {
-            Line(it.uid, it.username, Format.clock(it.timeMs), if (it.hints > 1) "${it.hints} indices" else if (it.hints == 1) "1 indice" else null, avatar = it.avatar, sign = it.sign) }
+        Board.GRID, Board.PHRASE -> (state.defiTop[(if (board == Board.GRID) "grille-" else "phrase-") + DailySchedule.key()] ?: emptyList()).let { top -> val names = state.currentNames; top.map {
+            Line(it.uid, names[it.uid] ?: it.username, Format.clock(it.timeMs), if (it.hints > 1) "${it.hints} indices" else if (it.hints == 1) "1 indice" else null, avatar = it.avatar, sign = it.sign) } }
         Board.WEEK -> players.map { p -> val week = p.thisWeek() ?: DailyScore.Week(); Line(p.uid, p.username, Format.clock(week.timeMs), weekDays(week) + " trouvés", avatar = p.avatar, sign = p.sign) }
         Board.SPRINT -> state.rankings.sprint.mapIndexed { index, it -> Line(it.uid, it.username, words(it.best), crown = index == 0, avatar = it.avatar, sign = it.sign) }
     }.filter { it.id !in hidden }
