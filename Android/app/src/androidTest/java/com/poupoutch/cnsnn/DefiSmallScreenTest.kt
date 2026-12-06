@@ -15,6 +15,7 @@ import androidx.compose.ui.test.swipe
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.geometry.Offset
 import androidx.lifecycle.ViewModelProvider
