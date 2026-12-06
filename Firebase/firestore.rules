@@ -16,8 +16,8 @@ service cloud.firestore {
   function cleanName(n) {
    let k = n.lower().replace('0', 'o').replace('1', 'i').replace('3', 'e').replace('4', 'a').replace('5', 's').replace('7', 't')
     .replace('@', 'a').replace('[$]', 's').replace('[^a-zàâäçéèêëîïôöùûüÿ]', '');
-   return !k.matches('.*(putain|salope|salaud|encul|niquer|niquetamere|niktamer|connard|connasse|conasse|b[aâ]tard|merde|couille|p[eé]do|hitler|n[eèé]gre|bougnoul|youpin|bicot|tapette|tafiole|gouine|porno|sexe|fuck|shit|bitch|cunt|nigg|whore|slut|enfoir|filsdepute|fdp|daech).*')
-    && !k.matches('(pute|lapute|con|lecon|nazi|bite|pd|ntm|nique|p[eé]d[eé]|viol|suce|sucemoi)');
+   return !k.matches('.*(putain|salope|salaud|encul|niquer|niquetamere|niktamer|connard|connasse|conasse|b[aâ]tard|merde|couille|p[eé]dophile|p[eé]do|hitler|n[eèé]gre|bougnoul|youpin|bicot|tapette|tafiole|gouine|porno|sexe|fuck|shit|bitch|cunt|nigg|whore|slut|enfoir|filsdepute|fdp|daech|tagueule|tam[eèé]re|niquetoi|niktoi|p[eé]tasse|pouffiasse|poufiasse|trouduc|branleu|branlette|suceuse|suceur|tarlouze|fiotte|teub|nichon|chinetoque|chintok|bamboula|siegheil|asshole|bastard|killyourself|violeur|abruti|d[eé]bile|imb[eé]cile|cr[eé]tin|salopard).*')
+    && !k.matches('(pute|lapute|con|lecon|nazi|bite|pd|ntm|nique|p[eé]d[eé]|viol|suce|sucemoi|gueule|conne|cons|mongol|attard[eé]|retard|cul|chatte|zob|dick|kys|kkk|raton|tg|ftg|nik|idiot)');
   }
   // Pseudos are unique, whatever the case: usernames/{pseudo in lower case} names the player holding it,
   // and a profile can only take a pseudo reserved for it in the same batch.
@@ -323,12 +323,16 @@ service cloud.firestore {
    // A player who renamed takes the new pseudo onto the day's result, and nothing else.
    allow update: if active() && owner(resource.data.userId) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['username'])
     && request.resource.data.username == get(at('users/' + request.auth.uid)).data.username;
+   // A new colour chosen in Profil (1.7), and nothing else.
+   allow update: if active() && owner(resource.data.userId) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['avatar','sign'])
+    && validLook(request.resource.data);
    allow delete: if (owner(resource.data.userId) && leaving()) || admin();
   }
   function createsResult(id, r, s) {
    let catchUp = s.get('catchUp', false) == true;
    let revealed = s.get('revealed', false) == true;
-   return r.keys().hasOnly(['userId','username','day','cardId','correct','usedHint','usedVowels','usedLetters','revealed','wrongAnswers','timeMs','scoreMs','rank','startedAt','finishedAt','catchUp'])
+   return r.keys().hasOnly(['userId','username','day','cardId','correct','usedHint','usedVowels','usedLetters','revealed','wrongAnswers','timeMs','scoreMs','rank','startedAt','finishedAt','catchUp','avatar','sign'])
+    && validLook(r)
     // A game played on the website stays out of every ranking.
     && !('web' in s)
     && r.get('catchUp', false) == catchUp
@@ -358,6 +362,8 @@ service cloud.firestore {
      tallies(uid, resource.data, request.resource.data)
      || (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['username','updatedAt'])
       && request.resource.data.username == getAfter(at('users/' + uid)).data.username && request.resource.data.updatedAt == request.time)
+     // The colour chosen in Profil (1.7), shown in the rankings.
+     || (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['avatar','sign']) && validLook(request.resource.data))
    );
    // Suspension: hidden from the rankings, totals kept.
    allow update: if admin() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['suspended'])
@@ -378,7 +384,8 @@ service cloud.firestore {
    let use = freezeUse(old, day, laterWin);
    let streak = !onTime ? old.streak : laterWin ? (isPreviousDay(old.lastWinDay, day) || (freezes && use > 0) ? old.streak + 1 : 1) : (!r.correct && day > old.lastWinDay ? 0 : old.streak);
    return n.keys().hasOnly(['uid','username','played','wins','streak','bestStreak','bestTimeMs','lastWinDay','lastResult','updatedAt','month','monthSaved','monthPlayed','monthRank',
-     'week','weekFound','weekTimeMs','weekPlayed','weekRank','freezes','frozen'])
+     'week','weekFound','weekTimeMs','weekPlayed','weekRank','freezes','frozen','avatar','sign'])
+    && validLook(n)
     && (!freezes || (n.freezes == smaller(2, old.get('freezes', 0) - use + (laterWin && streak % 7 == 0 ? 1 : 0))
       && frozenOk(old.get('frozen', []), n.get('frozen', []), day, use)))
     && validDayKey(day) && !exists(path) && existsAfter(path)
@@ -413,6 +420,12 @@ service cloud.firestore {
       && n.weekTimeMs == (same ? old.weekTimeMs : 0) + (correct ? score : 0) && n.weekPlayed == (same ? old.weekPlayed : 0) + 1
       && n.weekRank == week * 100000000 + n.weekFound * 10000000 + (9999999 - n.weekTimeMs)));
   }
+  // The colour of the player's avatar (Palette.avatars, room for the ones to unlock later).
+  function validAvatar(v) { return v is int && v >= 0 && v < 64; }
+  // The colour and the sign in the avatar (1.7, AvatarSign: a letter or a pictogram's name), both optional.
+  function validLook(d) {
+   return (!('avatar' in d) || validAvatar(d.avatar)) && (!('sign' in d) || (d.sign is string && d.sign.matches('[A-Za-z]{1,16}')));
+  }
   function validDayKeyOr(day) { return validDayKey(day) ? day : 'invalid'; }
 
   // ---- Sprint ranking: each player's best Sprint (words found in 90 s), timed by the server.
@@ -435,6 +448,8 @@ service cloud.firestore {
      // A rename takes the new pseudo onto the line, and nothing else.
      || (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['username'])
       && request.resource.data.username == get(at('users/' + uid)).data.username)
+     // The colour chosen in Profil (1.7).
+     || (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['avatar','sign']) && validLook(request.resource.data))
    );
    // Suspension: hidden from the ranking, record kept.
    allow update: if admin() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['suspended'])
@@ -443,7 +458,8 @@ service cloud.firestore {
   }
   function setsSprintRecord(uid, oldBest, n) {
    let run = get(at('sprintRuns/' + uid)).data;
-   return n.keys().hasOnly(['uid','username','best','rank','startedAt','at'])
+   return n.keys().hasOnly(['uid','username','best','rank','startedAt','at','avatar','sign'])
+    && validLook(n)
     && n.uid == uid && n.username == get(at('users/' + uid)).data.username
     && n.best is int && n.best > oldBest && n.best <= 60
     && n.startedAt == run.startedAt && n.at == request.time
@@ -487,17 +503,23 @@ service cloud.firestore {
    return dayDate(sunday).dayOfWeek() == 7
     && request.time >= dayDate(sunday) - duration.value(14, 'h') && request.time < dayDate(sunday) + duration.value(36, 'h');
   }
+  // The Sunday's date and the frozen days are read once: written day by day, the 7 checks went past the
+  // 1000 expressions a request may evaluate, so every guess was refused (found on Sunday 6 Dec 2026).
+  // At most 10 documents per request: the secret, banned, leaderboard and the 7 days. Admins come last:
+  // on a Sunday, an admin without the full week is refused (a missing day is an error, not false).
   function fullWeek(uid, sunday, days) {
+   let s = dayDate(sunday);
+   let frozen = get(at('leaderboard/' + uid)).data.get('frozen', []);
    return days is list && days.size() == 7 && days[6] == sunday
-    && playedOnDay(uid, days, 0, sunday) && playedOnDay(uid, days, 1, sunday) && playedOnDay(uid, days, 2, sunday)
-    && playedOnDay(uid, days, 3, sunday) && playedOnDay(uid, days, 4, sunday) && playedOnDay(uid, days, 5, sunday)
-    && playedOnDay(uid, days, 6, sunday);
+    && playedOnDay(uid, days[0], s - duration.value(6, 'd'), frozen) && playedOnDay(uid, days[1], s - duration.value(5, 'd'), frozen)
+    && playedOnDay(uid, days[2], s - duration.value(4, 'd'), frozen) && playedOnDay(uid, days[3], s - duration.value(3, 'd'), frozen)
+    && playedOnDay(uid, days[4], s - duration.value(2, 'd'), frozen) && playedOnDay(uid, days[5], s - duration.value(1, 'd'), frozen)
+    && playedOnDay(uid, days[6], s, frozen);
   }
-  function playedOnDay(uid, days, i, sunday) {
-   return validDayKey(days[i]) && dayDate(days[i]) == dayDate(sunday) - duration.value(6 - i, 'd')
-    // A day covered by a streak freeze counts as played (leaderboard 'frozen', 1.6).
-    && (days[i] in get(at('leaderboard/' + uid)).data.get('frozen', [])
-     || get(at('dailyResults/' + uid + '_' + days[i])).data.get('catchUp', false) != true);
+  // A day covered by a streak freeze counts as played (leaderboard 'frozen', 1.6).
+  function playedOnDay(uid, day, date, frozen) {
+   return validDayKey(day) && dayDate(day) == date
+    && (day in frozen || get(at('dailyResults/' + uid + '_' + day)).data.get('catchUp', false) != true);
   }
   match /meta/cards {
    allow get: if signedIn();
@@ -782,6 +804,38 @@ service cloud.firestore {
     && request.time >= resource.data.startedAt + duration.value((5 - request.resource.data.skips) * 2, 's');
    // With the account, even blindly (the apps delete every round's id without reading it first).
    allow delete: if signedIn() && id.matches('^[1-6]_' + request.auth.uid + '$') && leaving();
+  }
+
+  // ---- Défi du jour (1.7): the Grille du jour and the Phrase du jour, one result per player and per day,
+  // written once at the end of the game (the first finish counts). `rank` sorts the day's results with one
+  // number (the day, then the time with the hints), so a ranking and a place are single-field queries.
+  // The content ships in the app: the time is the phone's, kept between 3 s and an hour.
+  match /gridResults/{id} { allow read: if signedIn(); allow create: if active() && createsDefi(id, request.resource.data);
+   allow update: if active() && updatesDefiLook(); allow update: if adminSuspends(); allow delete: if (owner(resource.data.uid) && leaving()) || admin(); }
+  match /phraseResults/{id} { allow read: if signedIn(); allow create: if active() && createsDefi(id, request.resource.data);
+   allow update: if active() && updatesDefiLook(); allow update: if adminSuspends(); allow delete: if (owner(resource.data.uid) && leaving()) || admin(); }
+  function createsDefi(id, r) {
+   return r.keys().hasOnly(['uid','username','day','timeMs','hints','rank','at','avatar','sign'])
+    && validLook(r)
+    && r.uid == request.auth.uid && id == r.uid + '_' + r.day && validDayKey(r.day)
+    // The player's own day (time zones from UTC-12 to UTC+14), never another one; or a missed day of
+    // the week caught up later, like the Mot du jour, with its 5 minutes more already in the time.
+    && ((request.time >= dayDate(r.day) - duration.value(14, 'h') && request.time < dayDate(r.day) + duration.value(36, 'h'))
+     || (r.timeMs >= 303000 && catchUpOpen(r.day)))
+    && r.username == get(at('users/' + r.uid)).data.username
+    && r.timeMs is int && r.timeMs >= 3000 && r.timeMs <= 3600000
+    && r.hints is int && r.hints >= 0 && r.hints <= 40
+    && r.rank == dayIndex(r.day) * 10000000 + r.timeMs
+    && r.at == request.time;
+  }
+  // A rename or a new colour chosen in Profil, and nothing else.
+  function updatesDefiLook() {
+   return owner(resource.data.uid) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['username','avatar','sign'])
+    && validLook(request.resource.data) && request.resource.data.username == get(at('users/' + request.auth.uid)).data.username;
+  }
+  function adminSuspends() {
+   return admin() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['suspended'])
+    && (!('suspended' in request.resource.data) || request.resource.data.suspended == true);
   }
 
   // ---- Anonymous attendance (Core/Usage.swift): one document per day of counters, no name, no id.

@@ -43,6 +43,9 @@ test('a wrong word, a missing day or a catch-up is refused; admins may test any 
  await assertFails(guess(user(),'alice','IODE'));
  await playWeek('bob',week[2]);
  await assertFails(guess(user('bob'),'bob','IODE'));
+ // On the Sunday itself, the 7 days are read first (10 documents at most per request): an admin without them is refused.
+ const sundayOpen=Date.now()>=Date.parse(sunday+'T00:00:00Z')-14*3600000 && Date.now()<Date.parse(sunday+'T00:00:00Z')+36*3600000;
+ if (sundayOpen) await playWeek('boss');
  await assertSucceeds(guess(user('boss'),'boss','IODE'));
  await assertFails(guess(user('boss'),'boss','IDEE'));
  await assertSucceeds(getDoc(doc(user('boss'),`goldResults/boss_${sunday}`)));
