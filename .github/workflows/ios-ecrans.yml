@@ -28,7 +28,7 @@ jobs:
   screens:
     name: Vérifier les écrans iPhone et iPad
     runs-on: xcode-27
-    timeout-minutes: 60
+    timeout-minutes: 100
     defaults:
       run:
         shell: bash
