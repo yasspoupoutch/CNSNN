@@ -136,6 +136,7 @@ fun ModeScreen(state: AppViewModel, mode: PlayMode, close: () -> Unit) {
         LaunchedEffect(game.mistakeTick) { if (game.mistakeTick > 0 && game.answerWrong) SprintSound.miss(sound) }
     }
     var rainTick by remember { mutableIntStateOf(0) }
+    LaunchedEffect(Unit) { SprintSound.warmRecord() }
     // Sprint, a beaten record: « Nouveau record » first, then the results.
     val reduce = rememberReduceMotion()
     // The very first game sets a record too (« Premier record »).
@@ -411,27 +412,25 @@ private fun PassedBadge(passed: String?, passedTick: Int, modifier: Modifier) {
 @Composable
 private fun ClueText(card: Card) {
     val reduce = rememberReduceMotion()
-    // The whole clue shows without scrolling, even on a small phone (Galaxy S9): the hint keeps its
-    // room and the consonants take what is left, smaller if need be.
+    // The whole clue shows without scrolling, even on a small phone with bigger system text (Galaxy S9, 6 Dec):
+    // the theme and the clue take their natural height first, the consonants get the room left, sized to it.
     BoxWithConstraints(Modifier.fillMaxSize()) {
-        val available = maxHeight
-        val tight = available < 260.dp
-        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), horizontalAlignment = Alignment.CenterHorizontally) {
-            AnimatedContent(card, transitionSpec = {
-                if (reduce) fadeIn() togetherWith fadeOut() else (fadeIn(tween(220)) + slideInVertically { it / 8 }) togetherWith fadeOut(tween(120))
-            }, contentKey = { it.id }, label = "card") { shown ->
-                var content by remember { mutableIntStateOf(0) }
-                var letters by remember { mutableIntStateOf(0) }
-                Column(Modifier.onSizeChanged { content = it.height }, horizontalAlignment = Alignment.CenterHorizontally) {
-                    val consonants = shown.wordNoVowels
-                    val base = if (consonants.length > 9) 52 else if (consonants.length > 5) 64 else 84
-                    BoardLetters(consonants, fitConsonants(base, available, if (content == 0 || letters == 0) 0 else content - letters, WordEngine.lines(consonants).size),
-                        modifier = Modifier.padding(top = if (tight) 8.dp else 18.dp).onSizeChanged { letters = it.height }
-                            .semantics { contentDescription = "Consonnes : " + WordEngine.spoken(consonants) })
-                    Text("${shown.category.label} · ${shown.difficulty.label}", fontSize = 12.sp, color = Palette.tertiary, modifier = Modifier.padding(top = 4.dp))
-                    Text("« ${shown.hint} »", style = Type.serifItalic(if (tight) 20 else 22), textAlign = TextAlign.Center,
-                        modifier = Modifier.padding(top = if (tight) 8.dp else 14.dp, start = 10.dp, end = 10.dp))
+        val tight = maxHeight < 260.dp
+        AnimatedContent(card, Modifier.fillMaxSize(), transitionSpec = {
+            if (reduce) fadeIn() togetherWith fadeOut() else (fadeIn(tween(220)) + slideInVertically { it / 8 }) togetherWith fadeOut(tween(120))
+        }, contentKey = { it.id }, label = "card") { shown ->
+            Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
+                val consonants = shown.wordNoVowels
+                val base = if (consonants.length > 9) 52 else if (consonants.length > 5) 64 else 84
+                val lines = WordEngine.lines(consonants).size
+                BoxWithConstraints(Modifier.weight(1f).fillMaxWidth().padding(top = if (tight) 4.dp else 10.dp), contentAlignment = Alignment.Center) {
+                    // A serif line takes about 1.4 × its size with its font padding, times the system font scale.
+                    val size = (maxHeight.value / 1.4f / lines / LocalDensity.current.fontScale).toInt().coerceIn(18, base)
+                    BoardLetters(consonants, size, modifier = Modifier.semantics { contentDescription = "Consonnes : " + WordEngine.spoken(consonants) })
                 }
+                Text("${shown.category.label} · ${shown.difficulty.label}", fontSize = 12.sp, color = Palette.tertiary, modifier = Modifier.padding(top = 4.dp))
+                Text("« ${shown.hint} »", style = Type.serifItalic(if (tight) 20 else 22), textAlign = TextAlign.Center,
+                    modifier = Modifier.padding(top = if (tight) 6.dp else 12.dp, bottom = 6.dp, start = 10.dp, end = 10.dp))
             }
         }
     }
