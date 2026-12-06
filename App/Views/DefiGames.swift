@@ -205,6 +205,8 @@ struct GridGameView: View {
     }
     @State private var run = DefiRun(day: "", startedAt: Date())
     @State private var hinted: Int?
+    /// Shared by every clue of the list, so they all keep the same size.
+    @State private var clueScale: CGFloat = 1
     @State private var answer = ""
     @State private var wrong = false
     @State private var shakes: CGFloat = 0
@@ -316,14 +318,16 @@ struct GridGameView: View {
                     HStack(alignment: .center, spacing: 12) {
                         // One line per clue, a long one in smaller letters, so the grid gets the room (Yasin chose the
                         // compact list, 5 Dec, notes/grille-6x6/grille-plus-grande-A-B.png).
-                        // A clue a bit too long goes a little smaller; a really long one takes two lines rather than
-                        // tiny letters (S9 capture, 5 Dec).
                         let size: CGFloat = compact ? 12.5 : 13.5
-                        ViewThatFits(in: .horizontal) {
-                            Text(word.clue).scaledFont(size).lineLimit(1)
-                            Text(word.clue).scaledFont(size * 0.87).lineLimit(1)
-                            Text(word.clue).scaledFont(size).lineLimit(2).fixedSize(horizontal: false, vertical: true)
-                        }
+                        // One line and ONE size for every clue (Yasin, 6 Dec: mixed sizes "gâche tout"): the whole list
+                        // shrinks together until its longest clue fits, down to 80 %, and only beyond that a clue ends with "…".
+                        Text(word.clue).scaledFont(size * clueScale).lineLimit(1)
+                            .background {
+                                ViewThatFits(in: .horizontal) {
+                                    Text(word.clue).scaledFont(size * clueScale).lineLimit(1).hidden()
+                                    Color.clear.task(id: clueScale) { if clueScale > 0.8 { clueScale = max(0.8, clueScale - 0.04) } }
+                                }
+                            }
                         .foregroundStyle(done ? Palette.secondary : hinted == index ? Palette.accent : Palette.foreground.opacity(0.88))
                         .frame(maxWidth: .infinity, alignment: .leading)
                         if done {

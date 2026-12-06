@@ -655,6 +655,9 @@ fun GridGameScreen(state: AppViewModel, next: (DefiKind?) -> Unit, catchUpDay: S
                                     else { hinted = grid.words.indices.firstOrNull { it !in foundSet }; save(run.copy(hints = run.hints + 1)) }
                                 }
                             }
+                            // One size for every clue (Yasin, 6 Dec: mixed sizes "gâche tout"): the list shrinks together until
+                            // its longest clue fits, down to 80 %, and only beyond that a clue ends with "…".
+                            var listScale by remember(grid) { mutableFloatStateOf(1f) }
                             grid.words.forEachIndexed { index, word ->
                                 val done = index in foundSet
                                 if (index > 0) Box(Modifier.fillMaxWidth().height(1.dp).background(Color.White.copy(alpha = 0.06f)))
@@ -667,13 +670,11 @@ fun GridGameScreen(state: AppViewModel, next: (DefiKind?) -> Unit, catchUpDay: S
                                     // the compact list, 5 Dec, notes/grille-6x6/grille-plus-grande-A-B.png).
                                     // A clue a bit too long goes a little smaller; a really long one takes two lines rather than
                                     // tiny letters (S9 capture, 5 Dec).
-                                    // Always one line (Yasin, 6 Dec: two-line clues made the grid small again): a long clue goes
-                                    // smaller, down to 75 %, then ends with "…".
-                                    var clueScale by remember(word.clue) { mutableFloatStateOf(1f) }
-                                    Text(word.clue, fontSize = fs * clueScale, lineHeight = fs * 1.25f, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis,
+                                    // Always one line (Yasin, 6 Dec: two-line clues made the grid small again).
+                                    Text(word.clue, fontSize = fs * listScale, lineHeight = fs * 1.25f, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis,
                                         modifier = Modifier.weight(1f).padding(end = 10.dp),
                                         color = if (done) Palette.secondary else if (hinted == index) Palette.accent else Palette.foreground.copy(alpha = 0.88f),
-                                        onTextLayout = { if (it.hasVisualOverflow && clueScale > 0.75f) clueScale = maxOf(0.75f, clueScale * 0.93f) })
+                                        onTextLayout = { if (it.hasVisualOverflow && listScale > 0.8f) listScale = maxOf(0.8f, listScale - 0.04f) })
                                     if (done) Text(buildAnnotatedString {
                                         withStyle(SpanStyle(color = Palette.mint, letterSpacing = 0.sp)) { append("✓  ") }
                                         append(highlighted(word.word.uppercase()))
