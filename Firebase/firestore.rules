@@ -490,7 +490,9 @@ service cloud.firestore {
   match /goldResults/{id} {
    allow get: if owner(resource.data.userId);
    allow create: if active() && findsGold(id, request.resource.data);
-   allow update, delete: if false;
+   allow update: if false;
+   // The player's own results go with the account, deleted blindly (one id per Sunday, never read first).
+   allow delete: if signedIn() && id.matches('^' + request.auth.uid + '_[0-9]{4}-[0-9]{2}-[0-9]{2}$') && leaving();
   }
   function findsGold(id, g) {
    return g.keys().hasOnly(['userId','sunday','days','answer','at']) && g.userId == request.auth.uid
