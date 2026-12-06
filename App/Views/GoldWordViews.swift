@@ -265,7 +265,7 @@ struct GoldWordView: View {
             }
         }
         .task {
-            puzzle = GoldWordView.demo ?? (try? await state.cloud?.goldPuzzle(sunday: sunday))
+            if let demo = GoldWordView.demo { puzzle = demo } else { puzzle = try? await state.cloud?.goldPuzzle(sunday: sunday) }
             loading = false
             await restoreHints()
         }
@@ -303,7 +303,8 @@ struct GoldWordView: View {
             else { withAnimation(CNSNNTheme.ease) { hints = 2 }; return }
         } else if n >= 3 {
             let k = n - 2
-            let step = GoldWordView.demo != nil ? "SOLDT" : try await state.cloud?.goldLetters(sunday: sunday, k: k)
+            let step: String?
+            if GoldWordView.demo != nil { step = "SOLDT" } else { step = try await state.cloud?.goldLetters(sunday: sunday, k: k) }
             guard let step else { return }
             withAnimation(CNSNNTheme.ease) { shown = step }
         }
