@@ -24,6 +24,13 @@ if (email.startsWith('defi:')) {
     console.log(`${col} ${day} : ${all.size} lignes · ${pseudo} : ${mine?.exists ? JSON.stringify({ ...mine.data(), at: mine.get('at')?.toDate?.().toISOString() }) : 'ABSENTE'}`);
     for (const d of all.docs) console.log(`   ${d.get('username')} ${d.get('timeMs')} ms ${d.get('at')?.toDate?.().toISOString()}`);
   }
+  for (const col of ['gridResults', 'phraseResults']) {
+    const his = uid ? await db.collection(col).where('uid', '==', uid).get() : { docs: [] };
+    console.log(`${col} de ${pseudo}, tous les jours : ${his.docs.map((d) => d.get('day') + ' ' + d.get('timeMs') + ' ms').join(' | ') || 'aucune'}`);
+  }
+  const prog = uid ? await db.collection('users').doc(uid).collection('private').doc('progress').get() : null;
+  console.log(`progression : maj=${prog?.get('updatedAt')?.toDate?.().toISOString()}`);
+  try { const pj = JSON.parse(prog?.get('json') ?? '{}'); console.log('progression défi : ' + JSON.stringify(pj.defi ?? null)); } catch { console.log('progression illisible'); }
   process.exit(0);
 }
 if (!email.includes('@')) { console.error('Adresse e-mail manquante ou invalide.'); process.exit(1); }
