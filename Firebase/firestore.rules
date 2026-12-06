@@ -503,17 +503,23 @@ service cloud.firestore {
    return dayDate(sunday).dayOfWeek() == 7
     && request.time >= dayDate(sunday) - duration.value(14, 'h') && request.time < dayDate(sunday) + duration.value(36, 'h');
   }
+  // The Sunday's date and the frozen days are read once: written day by day, the 7 checks went past the
+  // 1000 expressions a request may evaluate, so every guess was refused (found on Sunday 6 Dec 2026).
+  // At most 10 documents per request: the secret, banned, leaderboard and the 7 days. Admins come last:
+  // on a Sunday, an admin without the full week is refused (a missing day is an error, not false).
   function fullWeek(uid, sunday, days) {
+   let s = dayDate(sunday);
+   let frozen = get(at('leaderboard/' + uid)).data.get('frozen', []);
    return days is list && days.size() == 7 && days[6] == sunday
-    && playedOnDay(uid, days, 0, sunday) && playedOnDay(uid, days, 1, sunday) && playedOnDay(uid, days, 2, sunday)
-    && playedOnDay(uid, days, 3, sunday) && playedOnDay(uid, days, 4, sunday) && playedOnDay(uid, days, 5, sunday)
-    && playedOnDay(uid, days, 6, sunday);
+    && playedOnDay(uid, days[0], s - duration.value(6, 'd'), frozen) && playedOnDay(uid, days[1], s - duration.value(5, 'd'), frozen)
+    && playedOnDay(uid, days[2], s - duration.value(4, 'd'), frozen) && playedOnDay(uid, days[3], s - duration.value(3, 'd'), frozen)
+    && playedOnDay(uid, days[4], s - duration.value(2, 'd'), frozen) && playedOnDay(uid, days[5], s - duration.value(1, 'd'), frozen)
+    && playedOnDay(uid, days[6], s, frozen);
   }
-  function playedOnDay(uid, days, i, sunday) {
-   return validDayKey(days[i]) && dayDate(days[i]) == dayDate(sunday) - duration.value(6 - i, 'd')
-    // A day covered by a streak freeze counts as played (leaderboard 'frozen', 1.6).
-    && (days[i] in get(at('leaderboard/' + uid)).data.get('frozen', [])
-     || get(at('dailyResults/' + uid + '_' + days[i])).data.get('catchUp', false) != true);
+  // A day covered by a streak freeze counts as played (leaderboard 'frozen', 1.6).
+  function playedOnDay(uid, day, date, frozen) {
+   return validDayKey(day) && dayDate(day) == date
+    && (day in frozen || get(at('dailyResults/' + uid + '_' + day)).data.get('catchUp', false) != true);
   }
   match /meta/cards {
    allow get: if signedIn();
@@ -812,8 +818,10 @@ service cloud.firestore {
    return r.keys().hasOnly(['uid','username','day','timeMs','hints','rank','at','avatar','sign'])
     && validLook(r)
     && r.uid == request.auth.uid && id == r.uid + '_' + r.day && validDayKey(r.day)
-    // The player's own day (time zones from UTC-12 to UTC+14), never another one.
-    && request.time >= dayDate(r.day) - duration.value(14, 'h') && request.time < dayDate(r.day) + duration.value(36, 'h')
+    // The player's own day (time zones from UTC-12 to UTC+14), never another one; or a missed day of
+    // the week caught up later, like the Mot du jour, with its 5 minutes more already in the time.
+    && ((request.time >= dayDate(r.day) - duration.value(14, 'h') && request.time < dayDate(r.day) + duration.value(36, 'h'))
+     || (r.timeMs >= 303000 && catchUpOpen(r.day)))
     && r.username == get(at('users/' + r.uid)).data.username
     && r.timeMs is int && r.timeMs >= 3000 && r.timeMs <= 3600000
     && r.hints is int && r.hints >= 0 && r.hints <= 40

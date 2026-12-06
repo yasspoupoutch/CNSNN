@@ -54,6 +54,18 @@ for (const name of ['gridResults', 'phraseResults']) {
     await assertFails(setDoc(doc(db, `${name}/alice_${day}`), result('alice', day, 45000)));
   });
 
+  test(`${name}: a missed day of the week caught up with 5 minutes more`, async () => {
+    await players();
+    const db = user('alice');
+    const day = shift(today(), -2);
+    const weekEnd = Date.parse(day) + (7 - (dayIndex(day) + 3) % 7) * 86400000 + 12 * 3600000;
+    await assertFails(setDoc(doc(db, `${name}/alice_${day}`), result('alice', day, 45000)));
+    if (Date.now() < weekEnd) await assertSucceeds(setDoc(doc(db, `${name}/alice_${day}`), result('alice', day, 345000)));
+    else await assertFails(setDoc(doc(db, `${name}/alice_${day}`), result('alice', day, 345000)));
+    // Never a day of another week.
+    await assertFails(setDoc(doc(db, `${name}/alice_${shift(today(), -8)}`), result('alice', shift(today(), -8), 345000)));
+  });
+
   test(`${name}: kept until the player leaves`, async () => {
     await players();
     const day = today();
