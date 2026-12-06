@@ -65,6 +65,7 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
@@ -401,8 +402,15 @@ private fun ClueText(card: Card) {
                 val base = if (consonants.length > 9) 52 else if (consonants.length > 5) 64 else 84
                 val lines = WordEngine.lines(consonants).size
                 BoxWithConstraints(Modifier.weight(1f).fillMaxWidth().padding(top = if (tight) 4.dp else 10.dp), contentAlignment = Alignment.Center) {
-                    // A serif line takes about 1.4 × its size with its font padding, times the system font scale.
-                    val size = (maxHeight.value / 1.4f / lines / LocalDensity.current.fontScale).toInt().coerceIn(18, base)
+                    // The largest size whose lines, really measured (font padding and system font scale included), fit the height.
+                    val shownLines = WordEngine.lines(consonants).joinToString("\n")
+                    val measurer = rememberTextMeasurer()
+                    val room = constraints.maxHeight
+                    val size = remember(shownLines, room, base) {
+                        var s = if (lines > 1) minOf(base, 50) else base
+                        while (s > 18 && measurer.measure(shownLines, Type.serif(s).copy(letterSpacing = 3.sp), softWrap = false).size.height > room) s -= 2
+                        s
+                    }
                     BoardLetters(consonants, size, modifier = Modifier.semantics { contentDescription = "Consonnes : " + WordEngine.spoken(consonants) })
                 }
                 Text("${shown.category.label} · ${shown.difficulty.label}", fontSize = 12.sp, color = Palette.tertiary, modifier = Modifier.padding(top = 4.dp))
