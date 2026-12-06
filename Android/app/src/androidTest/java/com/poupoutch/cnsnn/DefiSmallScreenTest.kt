@@ -102,6 +102,7 @@ class DefiSmallScreenTest {
     /** Taps letters on the game keyboard (a vowel key may read « A, voyelle du mot »); a missing key is skipped. */
     private fun typeLetters(letters: String) = letters.forEach { letter ->
         runCatching {
+            if (letter == ' ') { rule.onNodeWithText("espace").performClick(); return@runCatching }
             val key = if (rule.onAllNodes(hasContentDescription(letter.toString())).fetchSemanticsNodes().isNotEmpty()) letter.toString() else "$letter, voyelle du mot"
             rule.onNodeWithContentDescription(key).performClick()
         }
@@ -158,7 +159,7 @@ class DefiSmallScreenTest {
         DefiTestHooks.gridSolved = false
         openDefi(2)
         rule.waitUntil(10_000) { has("Valider") }
-        typeLetters(DefiSchedule.phrase(DailySchedule.key()).text.uppercase().filter { it in 'A'..'Z' }.take(40))
+        typeLetters(DefiSchedule.phrase(DailySchedule.key()).text.uppercase().filter { it in 'A'..'Z' || it == ' ' })
         Thread.sleep(800)
         runCatching { onScreen("Phrase longue, Valider", rule.onNodeWithText("Valider").fetchSemanticsNode().boundsInWindow) }
         shot("27-phrase-longue-tapee")

@@ -604,6 +604,8 @@ struct VowelWord: View {
 struct HighlightedWord: View {
     var word: String
     var font: Font
+    /// More than one line for a phrase (Phrase du jour card); a word stays on one.
+    var lines: Int = 1
     var body: some View {
         var styled = AttributedString()
         for character in word {
@@ -611,7 +613,7 @@ struct HighlightedWord: View {
             letter.foregroundColor = Vowels.contains(character) ? Palette.vowel : Palette.foreground
             styled += letter
         }
-        return Text(styled).font(font).lineLimit(1).minimumScaleFactor(0.5)
+        return Text(styled).font(font).lineLimit(lines).minimumScaleFactor(0.5)
             .accessibilityLabel(word)
     }
 }

@@ -348,7 +348,7 @@ final class CNSNNScreenshotTests: XCTestCase {
         app.buttons["Fermer"].firstMatch.tap()
         openDefi(app, step: 2)
         XCTAssertTrue(app.buttons["Valider"].waitForExistence(timeout: 10))
-        typeIfPresent(app, "BCDFGHJKLMNPRSTVBCDFGHJKLMNPRSTVBCDFGHJK")
+        typeIfPresent(app, "A LA CHANDELEUR LHIVER SE MEURT OU PREND VIGUEUR")
         capture("27-phrase-longue-tapee")
         app.buttons["Fermer"].firstMatch.tap()
         app.terminate()
@@ -378,7 +378,7 @@ final class CNSNNScreenshotTests: XCTestCase {
     /// Taps letters on the game keyboard; a missing key is skipped.
     @MainActor private func typeIfPresent(_ app: XCUIApplication, _ letters: String) {
         for letter in letters {
-            let key = app.buttons[String(letter)].firstMatch
+            let key = app.buttons[letter == " " ? "espace" : String(letter)].firstMatch
             if key.exists && key.isHittable { key.tap() }
         }
     }

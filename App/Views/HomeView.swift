@@ -244,13 +244,15 @@ struct HomeView: View {
                     // Mot du jour (Yasin, 5 Dec 23h23: the card was too tall, the hints count doesn't matter).
                     HStack(alignment: .center, spacing: 14) {
                         DoneGrid(grid: grid)
+                        // The column takes all the room left by the grid: inside an HStack with a Spacer, texts that
+                        // may shrink were given their smallest size (tiny word on every iPhone, captures 6 Dec).
                         VStack(alignment: .leading, spacing: 3) {
-                            HighlightedWord(word: grid.mystery.uppercased(), font: Typo.serif(30)).lineLimit(1).minimumScaleFactor(0.5)
+                            HighlightedWord(word: grid.mystery.uppercased(), font: Typo.serif(30))
                             Text("\(grid.theme) · \(grid.words.count) mots").scaledFont(13, .semibold).foregroundStyle(Palette.secondary).lineLimit(1)
-                            Text(grid.clue).font(Typo.serifItalic(14)).foregroundStyle(Palette.secondary).lineLimit(1).minimumScaleFactor(0.8)
+                            Text(grid.clue).font(Typo.serifItalic(14)).foregroundStyle(Palette.secondary).lineLimit(1)
                             defiLine(result, place: place).padding(.top, 4)
                         }
-                        Spacer(minLength: 0)
+                        .frame(maxWidth: .infinity, alignment: .leading)
                     }.padding(.top, 10)
                 } else {
                     HStack(alignment: .center, spacing: 14) {
@@ -268,8 +270,8 @@ struct HomeView: View {
                 // Done: the phrase on 2 lines at most, its moral on one, then time · place like the Mot du jour
                 // (Yasin, 5 Dec 23h23: the phrase took the whole card and pushed the modes off screen).
                 let phrase = DefiSchedule.phrase(forKey: todayKey)
-                HighlightedWord(word: phrase.text.uppercased(), font: Typo.serif(24))
-                    .lineLimit(2).minimumScaleFactor(0.6).padding(.top, 8)
+                HighlightedWord(word: phrase.text.uppercased(), font: Typo.serif(24), lines: 2)
+                    .frame(maxWidth: .infinity, alignment: .leading).padding(.top, 8)
                 Text(phrase.moral + ".").font(Typo.serifItalic(15)).foregroundStyle(Palette.secondary)
                     .lineLimit(1).minimumScaleFactor(0.75).padding(.top, 4)
                 defiLine(result, place: place).padding(.top, 8)
@@ -301,6 +303,7 @@ struct HomeView: View {
     private func defiLine(_ result: DefiResult, place: (rank: Int, players: Int)?) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 8) {
             Text(Format.clock(min(result.timeMs, DefiSchedule.maxMs))).scaledFont(20, .bold).monospacedDigit().foregroundStyle(Palette.accent)
+                .fixedSize()
             if let place {
                 Text("· " + Format.ordinal(place.rank) + " / " + Format.number(place.players) + " joueur" + (place.players > 1 ? "s" : ""))
                     .scaledFont(13, .semibold).foregroundStyle(Palette.foreground.opacity(0.85))
