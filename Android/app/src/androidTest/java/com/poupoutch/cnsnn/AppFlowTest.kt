@@ -2,6 +2,7 @@ package com.poupoutch.cnsnn
 
 import com.poupoutch.cnsnn.state.AppViewModel
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
