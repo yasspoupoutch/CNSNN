@@ -12,6 +12,8 @@ struct HomeView: View {
     @State private var showChallenges = false
     /// The missed day the player tapped in the week strip, asked before its clock starts.
     @State private var catchUpChoice: String?
+    /// A missed Grille or Phrase of this week, tapped in its card's week row.
+    @State private var defiCatchUp: DefiCatchUp?
     /// Days of this week played on another phone, found on the server (day to found).
     @State private var playedElsewhere: [String: Bool] = [:]
     @Environment(\.scenePhase) private var scenePhase
@@ -83,6 +85,14 @@ struct HomeView: View {
             Button("Annuler", role: .cancel) {}
         } message: { _ in
             Text("Il compte au classement de la semaine avec 5 minutes en plus. Le chrono démarre dès l’ouverture.")
+        }
+        .confirmationDialog(defiCatchUp.map { "Rattraper la " + ($0.kind == .grid ? "grille" : "phrase") + " du " + Format.weekday($0.day) + " ?" } ?? "",
+                            isPresented: Binding(get: { defiCatchUp != nil }, set: { if !$0 { defiCatchUp = nil } }),
+                            titleVisibility: .visible, presenting: defiCatchUp) { choice in
+            Button("Jouer") { play(GameRoute(mode: .classic, catchUpDay: choice.day, defi: choice.kind)) }
+            Button("Annuler", role: .cancel) {}
+        } message: { _ in
+            Text("Elle compte au classement de ce jour avec 5 minutes en plus. Le chrono démarre dès l’ouverture.")
         }
         .task(id: "\(todayKey)|\(state.uid ?? "")") {
             // A missed day may have been played on another phone.
@@ -314,7 +324,8 @@ struct HomeView: View {
         .accessibilityIdentifier("home.defi.numbers")
     }
 
-    /// This week's days of one challenge, Monday to Sunday: a mint check when it was done that day.
+    /// This week's days of one challenge, Monday to Sunday: a mint check when it was done that day, a play
+    /// symbol on a missed day, which can still be caught up this week with 5 minutes more (like the Mot du jour).
     private func defiWeek(_ kind: DefiKind) -> some View {
         let letters = ["L", "M", "M", "J", "V", "S", "D"]
         return HStack {
@@ -322,17 +333,28 @@ struct HomeView: View {
                 let done = state.defiResult(kind, day: day) != nil
                 let today = day == todayKey
                 let coming = day > todayKey
+                let missed = !done && day < todayKey && day >= DefiSchedule.start
                 let shape = RoundedRectangle(cornerRadius: 10, style: .continuous)
-                VStack(spacing: 4) {
-                    shape.fill(done ? Palette.mint : coming ? Color.clear : Palette.fill1).frame(width: 30, height: 30)
-                        .overlay(shape.strokeBorder(today ? Palette.foreground : Palette.line,
-                                                    style: StrokeStyle(lineWidth: today ? 1.5 : 1, dash: coming ? [3, 3] : [])))
-                        .overlay { if done { Image(systemName: "checkmark").font(.system(size: 13, weight: .bold)).foregroundStyle(Palette.ink) } }
-                    Text(letters[index]).scaledFont(11, today ? .bold : .regular).foregroundStyle(today ? Palette.foreground : Palette.tertiary)
+                Button {
+                    Haptics.selection()
+                    if missed { defiCatchUp = DefiCatchUp(kind: kind, day: day) } else if today && !done { play(GameRoute(mode: .classic, defi: kind)) }
+                } label: {
+                    VStack(spacing: 4) {
+                        shape.fill(done ? Palette.mint : coming ? Color.clear : Palette.fill1).frame(width: 30, height: 30)
+                            .overlay(shape.strokeBorder(today ? Palette.foreground : Palette.line,
+                                                        style: StrokeStyle(lineWidth: today ? 1.5 : 1, dash: coming ? [3, 3] : [])))
+                            .overlay {
+                                if done { Image(systemName: "checkmark").font(.system(size: 13, weight: .bold)).foregroundStyle(Palette.ink) }
+                                else if missed { Image(systemName: "play.fill").font(.system(size: 12, weight: .bold)).foregroundStyle(Palette.foreground) }
+                            }
+                        Text(letters[index]).scaledFont(11, today ? .bold : .regular).foregroundStyle(today ? Palette.foreground : Palette.tertiary)
+                    }
+                    .frame(maxWidth: .infinity).contentShape(Rectangle())
                 }
-                .frame(maxWidth: .infinity)
-                .accessibilityElement(children: .ignore)
-                .accessibilityLabel(Format.day(day) + (done ? " : fait" : today ? " : à jouer" : ""))
+                .buttonStyle(PressStyle(scale: 0.92))
+                .allowsHitTesting(missed || (today && !done))
+                .accessibilityLabel(Format.day(day) + (done ? " : fait" : today ? " : à jouer" : missed ? " : manqué, à rattraper avec 5 minutes en plus" : ""))
+                .accessibilityIdentifier("defiweek.\(kind.rawValue).\(day)")
             }
         }
     }
@@ -843,4 +865,10 @@ private extension View {
             .allowsHitTesting(abs(offset) < 0.5)
             .accessibilityHidden(abs(offset) >= 0.5)
     }
+}
+
+/// A missed Grille or Phrase of this week, to catch up.
+struct DefiCatchUp: Equatable {
+    var kind: DefiKind
+    var day: String
 }

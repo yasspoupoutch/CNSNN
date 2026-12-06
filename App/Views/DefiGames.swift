@@ -10,19 +10,23 @@ struct DefiRun: Codable {
     var found: [Int] = []
     /// Phrase: the words shown in full (nil in a run saved before 5 Dec: one per word hint).
     var words: Int?
-    static func key(_ kind: DefiKind) -> String { "cnsnn.defiRun." + kind.rawValue }
-    static func load(_ kind: DefiKind, day: String) -> DefiRun {
-        if let data = UserDefaults.standard.data(forKey: key(kind)), let run = try? JSONDecoder().decode(DefiRun.self, from: data), run.day == day { return run }
-        let run = DefiRun(day: day, startedAt: Date())
+    /// A missed day of the week played later: 5 minutes more on the clock from the start, like the Mot du jour.
+    var catchUp: Bool?
+    static func key(_ kind: DefiKind, catchUp: Bool = false) -> String { "cnsnn.defiRun." + kind.rawValue + (catchUp ? ".rattrapage" : "") }
+    static func load(_ kind: DefiKind, day: String, catchUp: Bool = false) -> DefiRun {
+        if let data = UserDefaults.standard.data(forKey: key(kind, catchUp: catchUp)), let run = try? JSONDecoder().decode(DefiRun.self, from: data), run.day == day { return run }
+        let run = DefiRun(day: day, startedAt: Date(), catchUp: catchUp ? true : nil)
         run.save(kind)
         return run
     }
     func save(_ kind: DefiKind) {
-        if let data = try? JSONEncoder().encode(self) { UserDefaults.standard.set(data, forKey: Self.key(kind)) }
+        if let data = try? JSONEncoder().encode(self) { UserDefaults.standard.set(data, forKey: Self.key(kind, catchUp: catchUp == true)) }
     }
     func elapsedMs(_ now: Date = Date()) -> Int { max(0, Int(now.timeIntervalSince(startedAt) * 1000)) }
     /// The time counted: the clock plus 20 s per hint.
-    func totalMs(_ now: Date = Date()) -> Int { min(elapsedMs(now) + hints * DefiSchedule.hintMs, DefiSchedule.maxMs) }
+    func totalMs(_ now: Date = Date()) -> Int {
+        min(elapsedMs(now) + hints * DefiSchedule.hintMs + (catchUp == true ? DailyScore.catchUpPenaltyMs : 0), DefiSchedule.maxMs)
+    }
 }
 
 /// The top of a Défi game: close, title, clock (hints already counted in).
@@ -190,8 +194,15 @@ struct GridGameView: View {
     @Environment(\.dismiss) private var dismiss
     /// Called with the next step of the Défi to open once this game has closed (nil: back to the page).
     var next: (GameRoute?) -> Void
+    /// A missed day of this week, caught up (nil: today).
+    var catchUpDay: String?
     @AppStorage("cnsnn.gridTutorialSeen") private var tutorialSeen = false
-    @State private var day = DailySchedule.key()
+    @State private var day: String
+    init(catchUpDay: String? = nil, next: @escaping (GameRoute?) -> Void) {
+        self.catchUpDay = catchUpDay
+        self.next = next
+        _day = State(initialValue: catchUpDay ?? DailySchedule.key())
+    }
     @State private var run = DefiRun(day: "", startedAt: Date())
     @State private var hinted: Int?
     @State private var answer = ""
@@ -214,10 +225,11 @@ struct GridGameView: View {
         ZStack {
             AmbientBackground(dimmed: finished == nil)
             if !tutorialSeen && !RuntimeFlags.isTesting && finished == nil && state.defiResult(.grid, day: day) == nil {
-                GridTutorial { tutorialSeen = true; run = DefiRun.load(.grid, day: day).keeping(grid.words.count).restarted(.grid) }
+                GridTutorial { tutorialSeen = true; run = DefiRun.load(.grid, day: day, catchUp: catchUpDay != nil).keeping(grid.words.count).restarted(.grid) }
                     .transition(.opacity)
             } else if let result = finished ?? state.defiResult(.grid, day: day) {
-                DefiResultView(kind: .grid, answer: grid.mystery.uppercased(), detail: grid.clue, result: result, celebrate: finished != nil, next: finish)
+                DefiResultView(kind: .grid, answer: grid.mystery.uppercased(), detail: grid.clue, result: result, celebrate: finished != nil,
+                               catchUpDay: catchUpDay, next: finish)
             } else if loaded {
                 game
             }
@@ -226,7 +238,7 @@ struct GridGameView: View {
         .animation(CNSNNTheme.ease, value: finished)
         .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
         .task {
-            run = DefiRun.load(.grid, day: day).keeping(grid.words.count)
+            run = DefiRun.load(.grid, day: day, catchUp: catchUpDay != nil).keeping(grid.words.count)
             // Screen test only (CNSNNScreenshotTests.testDefiFit): every word found, to check the mystery-word screen.
             if RuntimeFlags.isTesting, ProcessInfo.processInfo.arguments.contains("--grid-solved") { run.found = Array(grid.words.indices) }
             loaded = true
@@ -234,7 +246,7 @@ struct GridGameView: View {
     }
 
     private func finish(_ continueDefi: Bool) {
-        let phraseLeft = state.defiResult(.phrase, day: day) == nil
+        let phraseLeft = catchUpDay == nil && state.defiResult(.phrase, day: day) == nil
         next(continueDefi && phraseLeft ? GameRoute(mode: .classic, defi: .phrase) : nil)
         dismiss()
     }
@@ -428,7 +440,7 @@ struct GridGameView: View {
         if grid.mysteryMatches(answer) {
             Haptics.success()
             let result = DefiResult(timeMs: run.totalMs(), hints: run.hints)
-            state.recordDefi(.grid, timeMs: result.timeMs, hints: run.hints)
+            state.recordDefi(.grid, day: day, timeMs: result.timeMs, hints: run.hints)
             finished = result
         } else {
             Haptics.failure()
@@ -448,7 +460,7 @@ private extension DefiRun {
     }
     func restarted(_ kind: DefiKind) -> DefiRun {
         guard found.isEmpty && hints == 0 else { return self }
-        let run = DefiRun(day: day, startedAt: Date())
+        let run = DefiRun(day: day, startedAt: Date(), catchUp: catchUp)
         run.save(kind)
         return run
     }
@@ -519,7 +531,14 @@ struct PhraseGameView: View {
     @Environment(AppState.self) private var state
     @Environment(\.dismiss) private var dismiss
     var next: (GameRoute?) -> Void
-    @State private var day = DailySchedule.key()
+    /// A missed day of this week, caught up (nil: today).
+    var catchUpDay: String?
+    @State private var day: String
+    init(catchUpDay: String? = nil, next: @escaping (GameRoute?) -> Void) {
+        self.catchUpDay = catchUpDay
+        self.next = next
+        _day = State(initialValue: catchUpDay ?? DailySchedule.key())
+    }
     @State private var run = DefiRun(day: "", startedAt: Date())
     @State private var cursor: Int?
     @State private var answer = ""
@@ -533,7 +552,8 @@ struct PhraseGameView: View {
         ZStack {
             AmbientBackground(dimmed: finished == nil)
             if let result = finished ?? state.defiResult(.phrase, day: day) {
-                DefiResultView(kind: .phrase, answer: phrase.text, detail: phrase.moral, result: result, celebrate: finished != nil, next: finish)
+                DefiResultView(kind: .phrase, answer: phrase.text, detail: phrase.moral, result: result, celebrate: finished != nil,
+                               catchUpDay: catchUpDay, next: finish)
             } else if loaded {
                 game
             }
@@ -541,13 +561,13 @@ struct PhraseGameView: View {
         .animation(CNSNNTheme.ease, value: finished)
         .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
         .task {
-            run = DefiRun.load(.phrase, day: day)
+            run = DefiRun.load(.phrase, day: day, catchUp: catchUpDay != nil)
             loaded = true
         }
     }
 
     private func finish(_ continueDefi: Bool) {
-        let gridLeft = state.defiResult(.grid, day: day) == nil
+        let gridLeft = catchUpDay == nil && state.defiResult(.grid, day: day) == nil
         next(continueDefi && gridLeft ? GameRoute(mode: .classic, defi: .grid) : nil)
         dismiss()
     }
@@ -658,7 +678,7 @@ struct PhraseGameView: View {
         if phrase.matches(answer) {
             Haptics.success()
             let result = DefiResult(timeMs: run.totalMs(), hints: run.hints)
-            state.recordDefi(.phrase, timeMs: result.timeMs, hints: run.hints)
+            state.recordDefi(.phrase, day: day, timeMs: result.timeMs, hints: run.hints)
             finished = result
         } else {
             Haptics.failure()
@@ -720,11 +740,13 @@ struct DefiResultView: View {
     var result: DefiResult
     /// Just finished (not reopened): the place counted up first, like the end of the Mot du jour (Yasin, 5 Dec).
     var celebrate = false
+    /// A missed day caught up: its own day's place, and no "Continuer le défi".
+    var catchUpDay: String? = nil
     var next: (Bool) -> Void
     @State private var celebrated = false
-    private var day: String { state.defiToday }
+    private var day: String { catchUpDay ?? state.defiToday }
     var body: some View {
-        let stepsLeft = 3 - DefiProgress.done(state.progress, day: day)
+        let stepsLeft = catchUpDay != nil ? 0 : 3 - DefiProgress.done(state.progress, day: day)
         VStack(spacing: 0) {
             Spacer()
             VStack(spacing: 14) {
@@ -740,7 +762,8 @@ struct DefiResultView: View {
                     stat(state.defiPlace(kind, day: day).map { Format.ordinal($0.rank) } ?? "…",
                          state.defiPlace(kind, day: day).map { "sur \(Format.number($0.players)) " + ($0.players > 1 ? "joueurs" : "joueur") } ?? (state.uid == nil ? "hors connexion" : "classement"))
                 }.padding(.top, 6)
-                Text(stepsLeft == 0 ? "Défi du jour terminé, bravo !" : "Encore \(stepsLeft) sur 3 pour finir le défi du jour")
+                Text(catchUpDay.map { "Rattrapé pour le " + Format.weekday($0) + ", 5 min comprises" }
+                     ?? (stepsLeft == 0 ? "Défi du jour terminé, bravo !" : "Encore \(stepsLeft) sur 3 pour finir le défi du jour"))
                     .scaledFont(14, .semibold).foregroundStyle(stepsLeft == 0 ? Palette.mint : Palette.secondary).padding(.top, 4)
                 HStack(spacing: 10) {
                     if stepsLeft > 0 {

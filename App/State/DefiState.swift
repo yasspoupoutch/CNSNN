@@ -12,8 +12,8 @@ extension AppState {
     var defiCompleted: Int { DefiProgress.completedDays(progress) }
 
     /// A finished Grille or Phrase: saved at once (the first finish of the day stays), then sent to the ranking.
-    func recordDefi(_ kind: DefiKind, timeMs: Int, hints: Int) {
-        let day = defiToday
+    func recordDefi(_ kind: DefiKind, day: String? = nil, timeMs: Int, hints: Int) {
+        let day = day ?? defiToday
         guard defiResult(kind, day: day) == nil else { return }
         var entry = progress.defi?[day] ?? DefiDay()
         let result = DefiResult(timeMs: min(timeMs, DefiSchedule.maxMs), hints: hints)

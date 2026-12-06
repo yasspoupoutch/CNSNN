@@ -164,7 +164,7 @@ struct MainShell: View {
             else if route.tournament { TournamentView() }
             else if let play = route.play { ModeGameView(mode: play) }
             else if let defi = route.defi {
-                if defi == .grid { GridGameView { nextRoute = $0 } } else { PhraseGameView { nextRoute = $0 } }
+                if defi == .grid { GridGameView(catchUpDay: route.catchUpDay) { nextRoute = $0 } } else { PhraseGameView(catchUpDay: route.catchUpDay) { nextRoute = $0 } }
             }
             else if route.tutorial {
                 GameView(mode: .daily, tutorial: { play in
