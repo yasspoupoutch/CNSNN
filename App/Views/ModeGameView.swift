@@ -267,7 +267,7 @@ struct ModeGameView: View {
         .modifier(Shake(animatableData: shakes))
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Votre réponse")
-        .accessibilityValue(session.answer.isEmpty ? "vide" : session.answer)
+        .accessibilityValue(!session.answer.isEmpty ? session.answer : showPassed && session.passed != nil ? "C’était : " + (session.passed ?? "") : "vide")
     }
 
     private func actions(skip: String, skipLabel: String) -> some View {

@@ -206,6 +206,11 @@ final class CNSNNUITests: XCTestCase {
         let skipTime = app.buttons["Passer ce mot, 5 secondes de pénalité"]
         XCTAssertTrue(skipTime.waitForExistence(timeout: 5))
         skipTime.tap()
+        // « C’était : … » shows on the answer line, in place of « votre réponse » (it was an empty bubble, 6 Dec 2026).
+        let passed = app.descendants(matching: .any).matching(NSPredicate(format: "label == %@ AND value BEGINSWITH %@", "Votre réponse", "C’était : ")).firstMatch
+        XCTAssertTrue(passed.waitForExistence(timeout: 3))
+        let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        shot.name = "sprint-cetait"; shot.lifetime = .keepAlways; add(shot)
         app.buttons["Quitter"].tap()
         app.buttons["Arrêter le sprint"].tap()
         XCTAssertTrue(app.staticTexts["Sprint arrêté"].waitForExistence(timeout: 5))
