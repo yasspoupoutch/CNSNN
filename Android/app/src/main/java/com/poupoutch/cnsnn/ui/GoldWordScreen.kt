@@ -200,6 +200,13 @@ private fun line(s: GoldWord.Status, found: Boolean): androidx.compose.ui.text.A
     }
 }
 
+/** Interface tests ([GoldTestHooks.demo]): the Mot d'or screen with a sample word, over the home page. */
+@Composable
+fun GoldWordDemo(state: AppViewModel) {
+    var open by remember { mutableStateOf(true) }
+    if (open) GoldWordDialog(state, "2026-12-06", emptyList(), onFound = {}, close = { open = false })
+}
+
 /** The Mot d'or itself, like the game screen (notes/mot-dor/fenetre-mot-dor.png): no clock, as many guesses as needed. */
 @Composable
 private fun GoldWordDialog(state: AppViewModel, sunday: String, days: List<String>, onFound: () -> Unit, close: () -> Unit) {
@@ -233,6 +240,7 @@ private fun GoldWordDialog(state: AppViewModel, sunday: String, days: List<Strin
     var found by remember { mutableStateOf(false) }
     var mistakes by remember { mutableIntStateOf(0) }
     LaunchedEffect(sunday) {
+        if (GoldTestHooks.demo) { puzzle = GoldPuzzle("SLDT", "Métiers", "Il monte la garde."); loading = false; return@LaunchedEffect }
         puzzle = runCatching { state.cloud.goldPuzzle(sunday) }.getOrNull()
         loading = false
         val saved = state.local.goldHints(sunday)
@@ -257,10 +265,10 @@ private fun GoldWordDialog(state: AppViewModel, sunday: String, days: List<Strin
             busy = false
         }
     }
-    Dialog(close, DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
+    FullScreenDialog(close) { bars ->
         Box(Modifier.fillMaxSize().background(Palette.background)) {
             AmbientBackground(dimmed = !found)
-            Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().testTag("gold.screen"), horizontalAlignment = Alignment.CenterHorizontally) {
+            Column(Modifier.fillMaxSize().then(bars).testTag("gold.screen"), horizontalAlignment = Alignment.CenterHorizontally) {
                 Box(Modifier.fillMaxWidth().height(56.dp)) {
                     IconButton(close, Modifier.align(Alignment.CenterStart)) { Icon(Icons.Filled.Close, "Fermer") }
                     Column(Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally) {

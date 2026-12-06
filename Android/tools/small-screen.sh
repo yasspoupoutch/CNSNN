@@ -28,12 +28,17 @@ adb shell am instrument -w -e class com.poupoutch.cnsnn.LongWordsTest -e smallSc
 # Then the Défi games (Grille du jour, mot mystère, Phrase), on the same profile.
 adb shell am instrument -w -e class com.poupoutch.cnsnn.DefiSmallScreenTest -e smallScreen true \
   com.poupoutch.cnsnn.test/androidx.test.runner.AndroidJUnitRunner | tee "$out/instrument-defi.log"
+# Then the Mot d'or screen (Valider above the three-button bar, Ingrid7, 6 Dec 2026).
+adb shell am instrument -w -e class com.poupoutch.cnsnn.GoldSmallScreenTest -e smallScreen true \
+  com.poupoutch.cnsnn.test/androidx.test.runner.AndroidJUnitRunner | tee "$out/instrument-mot-dor.log"
 for name in $(adb shell run-as com.poupoutch.cnsnn ls files/shots 2>/dev/null | tr -d "\r" || true); do
   adb exec-out run-as com.poupoutch.cnsnn cat "files/shots/$name" > "$out/$name"
 done
 ls -l "$out"
 cat "$out/mesures.txt" || true
 cat "$out/mesures-defi.txt" || true
+cat "$out/mesures-mot-dor.txt" || true
 grep -q '^OK (1 test)' "$out/instrument.log" || { echo "::error::Un élément est caché sur petit écran (voir instrument.log et zz-echec.png)."; exit 1; }
 grep -q '^OK (1 test)' "$out/instrument-defi.log" || { echo "::error::Grille ou Phrase du jour : un élément est caché sur petit écran (voir instrument-defi.log et zz-defi-echec.png)."; exit 1; }
+grep -q '^OK (1 test)' "$out/instrument-mot-dor.log" || { echo "::error::Mot d’or : Valider caché sous la barre (voir instrument-mot-dor.log et zz-mot-dor-echec.png)."; exit 1; }
 grep -q '^OK (1 test)' "$out/instrument-mots-longs.log" || { echo "::error::Une expression longue est coupée sur petit écran (voir instrument-mots-longs.log)."; exit 1; }

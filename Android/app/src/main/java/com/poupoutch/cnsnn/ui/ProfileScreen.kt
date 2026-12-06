@@ -213,10 +213,10 @@ private fun RenameDialog(current: String, dismiss: () -> Unit, save: (String) ->
 
 @Composable
 fun FullScreen(title: String, close: () -> Unit, content: @Composable () -> Unit) {
-    Dialog(close, DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
+    FullScreenDialog(close) { bars ->
         Box(Modifier.fillMaxSize()) {
             AmbientBackground(dimmed = true)
-            Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().imePadding()) {
+            Column(Modifier.fillMaxSize().then(bars).imePadding()) {
                 Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                     IconButton(close) { Icon(Icons.Filled.Close, "Fermer") }
                     Text(title, style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(start = 4.dp))

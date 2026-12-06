@@ -283,6 +283,7 @@ private fun MainShell(state: AppViewModel, play: (GameMode, Category?, Difficult
     }
     var seenTutorialRequest by rememberSaveable { mutableStateOf(state.tutorialRequest) }
     LaunchedEffect(state.tutorialRequest) { if (state.tutorialRequest != seenTutorialRequest) { seenTutorialRequest = state.tutorialRequest; tab = Tab.PLAY; tutorial = true } }
+    if (GoldTestHooks.demo) GoldWordDemo(state)
     Box(Modifier.fillMaxSize()) {
         CompositionLocalProvider(LocalTutorialTargets provides targets) {
             Scaffold(containerColor = androidx.compose.ui.graphics.Color.Transparent, bottomBar = {
@@ -578,10 +579,10 @@ private fun SignInDialog(state: AppViewModel, close: () -> Unit) {
 @Composable
 fun RulesAcceptance(cancel: (() -> Unit)? = null, accept: () -> Unit) {
     val haptics = rememberHaptics()
-    Dialog({ cancel?.invoke() }, DialogProperties(dismissOnBackPress = cancel != null, dismissOnClickOutside = false, usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
+    FullScreenDialog({ cancel?.invoke() }, DialogProperties(dismissOnBackPress = cancel != null, dismissOnClickOutside = false, usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) { bars ->
         Box(Modifier.fillMaxSize()) {
             AmbientBackground(dimmed = true)
-            Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(horizontal = 20.dp)) {
+            Column(Modifier.fillMaxSize().then(bars).padding(horizontal = 20.dp)) {
                 if (cancel != null) IconButton(cancel, Modifier.padding(top = 4.dp)) { Icon(Icons.Filled.Close, "Annuler") }
                 Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
                     Text(CommunityRules.TITLE, style = MaterialTheme.typography.headlineLarge, modifier = Modifier.padding(top = if (cancel != null) 8.dp else 28.dp))
