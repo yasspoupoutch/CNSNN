@@ -13,6 +13,11 @@ on:
         required: false
         type: boolean
         default: false
+      lancement:
+        description: Seulement lancer la vraie app (Release, sans réglages de test) et lire un éventuel plantage
+        required: false
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -23,8 +28,68 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # 6 Dec 2026, build 46 closed at launch on Yasin's iPhone while every test passed: the tests skip Firebase and
+  # Meta (RuntimeFlags.isTesting). This job starts the real Release app, fresh then with the ads answer yes.
+  launch:
+    name: Lancer la vraie app (Release)
+    if: ${{ inputs.lancement }}
+    runs-on: xcode-27
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: bash
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_27.app/Contents/Developer
+      CI: 'true'
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - name: Préparer
+        run: |
+          printf 'CI_ROOT=%s/cnsnn-ci\n' "$RUNNER_TEMP" >> "$GITHUB_ENV"
+          CI_ROOT="$RUNNER_TEMP/cnsnn-ci" Scripts/ci_ios.sh setup
+      - run: Scripts/ci_ios.sh simulator
+      - run: Scripts/ci_ios.sh resolve
+        timeout-minutes: 15
+      - name: Compiler en Release pour le simulateur
+        run: |
+          set -o pipefail
+          xcodebuild build -project CNSNN.xcodeproj -scheme CNSNN -clonedSourcePackagesDirPath "$CI_ROOT/SourcePackages" \
+            -configuration Release -sdk iphonesimulator -destination "platform=iOS Simulator,id=$SIMULATOR_ID" \
+            -derivedDataPath "$CI_ROOT/DerivedDataRelease" -disableAutomaticPackageResolution \
+            ARCHS=arm64 ONLY_ACTIVE_ARCH=YES CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO 2>&1 | tail -30
+      - name: Lancer, sans puis avec le oui à la publicité
+        run: |
+          set -uo pipefail
+          app="$CI_ROOT/DerivedDataRelease/Build/Products/Release-iphonesimulator/CNSNN.app"
+          xcrun simctl boot "$SIMULATOR_ID" 2>/dev/null || true
+          xcrun simctl bootstatus "$SIMULATOR_ID" -b
+          xcrun simctl install "$SIMULATOR_ID" "$app"
+          check() {
+            sleep 25
+            if xcrun simctl spawn "$SIMULATOR_ID" launchctl list | grep -q 'UIKitApplication:com.poupoutch.cnsnn'; then echo "== $1 : l'app tourne toujours"; else echo "::error::$1 : l'app s'est fermée"; fi
+            xcrun simctl io "$SIMULATOR_ID" screenshot "$RUNNER_TEMP/$1.png" || true
+          }
+          xcrun simctl launch --terminate-running-process "$SIMULATOR_ID" com.poupoutch.cnsnn; check premier-lancement
+          xcrun simctl terminate "$SIMULATOR_ID" com.poupoutch.cnsnn 2>/dev/null || true
+          xcrun simctl spawn "$SIMULATOR_ID" defaults write com.poupoutch.cnsnn cnsnn.adMeasurement -bool YES
+          xcrun simctl launch "$SIMULATOR_ID" com.poupoutch.cnsnn; check oui-publicite
+          echo '--- Journal (CNSNN, 200 dernières lignes)'
+          xcrun simctl spawn "$SIMULATOR_ID" log show --last 3m --style compact --predicate 'process == "CNSNN"' 2>/dev/null | tail -200
+          for f in $(ls -t ~/Library/Logs/DiagnosticReports/CNSNN*.ips 2>/dev/null | head -2); do
+            echo "== $f"; python3 Scripts/crash_summary.py "$f" || head -c 12000 "$f"
+          done
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: always()
+        with:
+          name: cnsnn-lancement-${{ github.run_id }}
+          path: ${{ runner.temp }}/*.png
+          retention-days: 1
+
   build-and-test:
     name: Compiler et tester CNSNN
+    if: ${{ !inputs.lancement }}
     runs-on: xcode-27
     timeout-minutes: 45
     defaults:
