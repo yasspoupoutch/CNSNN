@@ -336,6 +336,7 @@ struct HomeView: View {
                 let missed = !done && day < todayKey && day >= DefiSchedule.start
                 let shape = RoundedRectangle(cornerRadius: 10, style: .continuous)
                 Button {
+                    guard !swipingTop else { return }
                     Haptics.selection()
                     if missed { defiCatchUp = DefiCatchUp(kind: kind, day: day) } else if today && !done { play(GameRoute(mode: .classic, defi: kind)) }
                 } label: {
@@ -389,7 +390,7 @@ struct HomeView: View {
                         .foregroundStyle(consonants == nil ? Palette.tertiary : Palette.foreground)
                         .accessibilityLabel(consonants.map { "Consonnes : " + $0.map(String.init).joined(separator: ", ") } ?? "Mot masqué")
                     Spacer(minLength: 4)
-                    Button(consonants == nil ? "Jouer" : "Reprendre") { Haptics.selection(); play(GameRoute(mode: .daily)) }
+                    Button(consonants == nil ? "Jouer" : "Reprendre") { guard !swipingTop else { return }; Haptics.selection(); play(GameRoute(mode: .daily)) }
                         .buttonStyle(PrimaryPillStyle(height: 54)).frame(width: 128)
                         .tutorialTarget(.play)
                 }.padding(.top, 4)
@@ -516,6 +517,8 @@ struct HomeView: View {
         switch status { case .open, .today: true; default: false }
     }
     private func tap(_ day: CatchUp.Day) {
+        // A swipe to the next card that started on a day (Yasin, 6 Dec: it opened the Mot du jour).
+        guard !swipingTop else { return }
         Haptics.selection()
         switch day.status {
         case .open: catchUpChoice = day.key
