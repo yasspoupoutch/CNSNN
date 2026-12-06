@@ -693,9 +693,9 @@ private fun androidx.compose.foundation.layout.ColumnScope.Board(state: AppViewM
     current.card?.let {
         Text("Mot ${current.index + 1} sur ${ChallengeRules.WORDS}", fontSize = 12.sp, color = Palette.tertiary,
             modifier = Modifier.align(Alignment.CenterHorizontally).padding(top = 14.dp))
-        Clue(it, game.passed, game.passedTick)
+        Clue(it)
     }
-    AnswerLine(game.answer, game.mistakeTick, true, game.answerWrong, game.cursor) { game.placeCursor(it) }
+    AnswerLine(game.answer, game.mistakeTick, true, game.answerWrong, game.cursor, game.passed, game.passedTick) { game.placeCursor(it) }
     SkipChip("Passer · +20 s", "Passer ce mot, 20 secondes de pénalité") { game.skip(state) }
     LetterKeyboard(press = { game.press(it) }, delete = { game.delete() }, clear = { game.clear() }, moveCursor = { game.moveCursor(it) }, submit = { game.submit(state) }, enabled = true)
 }

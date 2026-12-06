@@ -274,7 +274,7 @@ private fun ColumnScope.SprintBoard(state: AppViewModel, game: ModeViewModel, sp
     ghostTick
     SprintRecordBar(sprint.found, sprint.streak, sprint.accuracy, game.previous.best(ModeStat.WORDS), state.sprintLeader, state.uid, game.successTick,
         game.ghostCount(game.elapsedMs), Modifier.padding(top = 12.dp))
-    sprint.card?.let { Clue(it, game.passed, game.passedTick) }
+    sprint.card?.let { Clue(it) }
     Controls(state, game, "Passer · −5 s", "Passer ce mot, 5 secondes de pénalité")
 }
 
@@ -314,7 +314,7 @@ private fun ColumnScope.SurvivalBoard(state: AppViewModel, game: ModeViewModel, 
     val left = SurvivalGame.BONUS_EVERY - survival.found % SurvivalGame.BONUS_EVERY
     Text(if (left == 1) "Encore 1 mot pour regagner une vie" else "Une vie regagnée tous les ${SurvivalGame.BONUS_EVERY} mots",
         fontSize = 12.sp, color = Palette.tertiary, modifier = Modifier.align(Alignment.CenterHorizontally).padding(top = 8.dp))
-    survival.card?.let { Clue(it, game.passed, game.passedTick) }
+    survival.card?.let { Clue(it) }
     Controls(state, game, "Passer · −1 vie", "Passer ce mot, une vie en moins")
 }
 
@@ -381,32 +381,9 @@ private fun DuoClue(number: Int, word: DuoWord, found: Boolean, revealed: Boolea
     }
 }
 
-/** "C'était : TOURNESOL" for two seconds after a pass, over the bottom of the clue so nothing moves. */
 @Composable
-internal fun ColumnScope.Clue(card: Card, passed: String? = null, passedTick: Int = 0) {
-    Box(Modifier.weight(1f).fillMaxWidth()) {
-        ClueText(card)
-        PassedBadge(passed, passedTick, Modifier.align(Alignment.BottomCenter).padding(bottom = 6.dp))
-    }
-}
-
-@Composable
-private fun PassedBadge(passed: String?, passedTick: Int, modifier: Modifier) {
-    var visible by remember { mutableStateOf(false) }
-    LaunchedEffect(passedTick) { if (passedTick > 0 && passed != null) { visible = true; delay(2000); visible = false } }
-    // The whole answer on one line, smaller if it is a long expression (« C’était : LA BELLE AU BOIS DORMANT »),
-    // on an opaque pill so the hint under it does not show through.
-    BoxWithConstraints(modifier.fillMaxWidth(), contentAlignment = Alignment.BottomCenter) {
-        val text = "C’était : " + (passed ?: "").uppercase()
-        val room = with(LocalDensity.current) { (maxWidth - 28.dp - 16.dp).roundToPx() }
-        val size = fitToWidth(text, androidx.compose.material3.LocalTextStyle.current.merge(TextStyle(fontSize = 14.sp, fontWeight = FontWeight.SemiBold)), room, min = 9)
-        AnimatedVisibility(visible && passed != null, enter = fadeIn(), exit = fadeOut()) {
-            Surface(shape = RoundedCornerShape(50), color = Palette.surfaceHigh, border = androidx.compose.foundation.BorderStroke(1.dp, Palette.line)) {
-                Text(text, fontSize = size.sp, fontWeight = FontWeight.SemiBold, color = Palette.secondary, maxLines = 1, softWrap = false,
-                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp).semantics { liveRegion = LiveRegionMode.Polite })
-            }
-        }
-    }
+internal fun ColumnScope.Clue(card: Card) {
+    Box(Modifier.weight(1f).fillMaxWidth()) { ClueText(card) }
 }
 
 @Composable
@@ -440,7 +417,7 @@ private fun ClueText(card: Card) {
 private fun Controls(state: AppViewModel, game: ModeViewModel, skip: String, skipLabel: String) {
     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
         Box {
-            AnswerLine(game.answer, game.mistakeTick, true, game.answerWrong, game.cursor) { game.placeCursor(it) }
+            AnswerLine(game.answer, game.mistakeTick, true, game.answerWrong, game.cursor, game.passed, game.passedTick) { game.placeCursor(it) }
             if (game.mode == PlayMode.SPRINT) FlyingWord(game.foundWord, game.successTick, Modifier.matchParentSize().padding(horizontal = 24.dp))
         }
         SkipChip(skip, skipLabel) { game.skip(state) }

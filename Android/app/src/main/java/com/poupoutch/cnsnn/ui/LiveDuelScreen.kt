@@ -186,8 +186,8 @@ private fun ColumnScope.Live(state: AppViewModel, duelVm: LiveDuelViewModel, due
             else {
                 Text("Mot ${game.index + 1} sur ${ChallengeRules.WORDS}", fontSize = 12.sp, color = Palette.tertiary,
                     modifier = Modifier.align(Alignment.CenterHorizontally).padding(top = 10.dp))
-                Clue(card, duelVm.passed, duelVm.passedTick)
-                AnswerLine(duelVm.answer, duelVm.mistakeTick, true, duelVm.answerWrong, duelVm.cursor) { duelVm.placeCursor(it) }
+                Clue(card)
+                AnswerLine(duelVm.answer, duelVm.mistakeTick, true, duelVm.answerWrong, duelVm.cursor, duelVm.passed, duelVm.passedTick) { duelVm.placeCursor(it) }
                 SkipChip("Passer · +20 s", "Passer ce mot, 20 secondes de pénalité") { duelVm.skip(state) }
                 LetterKeyboard(press = { duelVm.press(it, state.uid) }, delete = { duelVm.delete() }, clear = { duelVm.clear() },
                     moveCursor = { duelVm.moveCursor(it) }, submit = { duelVm.submit(state) }, enabled = true)

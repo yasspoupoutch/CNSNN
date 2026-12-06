@@ -423,7 +423,11 @@ private fun AnswerLine(game: GameViewModel) =
  * The caret sits at `cursor` (TypedAnswer), and a touch or a slide on the word moves it there with `place`.
  */
 @Composable
-fun AnswerLine(answer: String, mistakeTick: Int, active: Boolean, wrong: Boolean = false, cursor: Int? = null, place: ((Int) -> Unit)? = null) {
+fun AnswerLine(answer: String, mistakeTick: Int, active: Boolean, wrong: Boolean = false, cursor: Int? = null, passed: String? = null, passedTick: Int = 0, place: ((Int) -> Unit)? = null) {
+    // "C'était : TOURNESOL" for two seconds after a pass, in place of "votre réponse": it never covers the
+    // next clue, and the first letter typed replaces it (Yasin, 6 Dec 2026: it got in the way of fast players).
+    var showPassed by remember { mutableStateOf(false) }
+    LaunchedEffect(passedTick) { if (passedTick > 0 && passed != null) { showPassed = true; delay(2000); showPassed = false } }
     val shake = remember { Animatable(0f) }
     LaunchedEffect(mistakeTick) {
         if (mistakeTick > 0) { shake.snapTo(0f); shake.animateTo(1f, tween(420)) }
@@ -434,7 +438,17 @@ fun AnswerLine(answer: String, mistakeTick: Int, active: Boolean, wrong: Boolean
         .drawBehind { drawLine(Palette.tertiary, androidx.compose.ui.geometry.Offset(0f, size.height), androidx.compose.ui.geometry.Offset(size.width, size.height), 2f) }
         .semantics { contentDescription = "Votre réponse : " + answer.ifEmpty { "vide" } },
         horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
-        if (answer.isEmpty()) { Text("votre réponse", style = Type.serifItalic(22), color = Palette.tertiary); if (active) Caret(); return@Row }
+        if (answer.isEmpty()) {
+            if (showPassed && passed != null) {
+                val text = "C’était : " + passed.uppercase()
+                val size = fitToWidth(text, androidx.compose.material3.LocalTextStyle.current.merge(TextStyle(fontSize = 16.sp, fontWeight = FontWeight.SemiBold)), room - with(LocalDensity.current) { 16.dp.roundToPx() }, min = 9)
+                Text(text, fontSize = size.sp, fontWeight = FontWeight.SemiBold, color = Palette.secondary, maxLines = 1, softWrap = false,
+                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+            } else {
+                Text("votre réponse", style = Type.serifItalic(22), color = Palette.tertiary); if (active) Caret()
+            }
+            return@Row
+        }
         val typed = TypedAnswer(answer, if (active) cursor else null)
         // A long answer (an expression) shrinks to stay whole on the line, the caret included.
         val start = if (answer.length > 14) 22 else 30

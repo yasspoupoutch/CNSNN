@@ -470,8 +470,8 @@ fun TournamentPlayScreen(state: AppViewModel, round: Int, close: () -> Unit) {
                     else {
                         Text("Mot ${game.index + 1} sur ${ChallengeRules.WORDS}", fontSize = 12.sp, color = Palette.tertiary,
                             modifier = Modifier.align(Alignment.CenterHorizontally).padding(top = 10.dp))
-                        Clue(card, vm.passed, vm.passedTick)
-                        AnswerLine(vm.answer, vm.mistakeTick, true, vm.answerWrong, vm.cursor) { vm.placeCursor(it) }
+                        Clue(card)
+                        AnswerLine(vm.answer, vm.mistakeTick, true, vm.answerWrong, vm.cursor, vm.passed, vm.passedTick) { vm.placeCursor(it) }
                         SkipChip("Passer · +20 s", "Passer ce mot, 20 secondes de pénalité") { vm.skip(state) }
                         LetterKeyboard(press = { vm.press(it) }, delete = { vm.delete() }, clear = { vm.clear() },
                             moveCursor = { vm.moveCursor(it) }, submit = { vm.submit(state) }, enabled = true)

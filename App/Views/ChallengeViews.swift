@@ -747,18 +747,7 @@ struct ChallengeGameView: View {
         // "C'était : …" over the free space for two seconds after a pass, so the board never moves.
         // Built only while shown: Liquid Glass ignores a zero opacity, so a hidden capsule left an empty bubble;
         // the text keeps its full height even when little room is left, or it vanished.
-        Spacer(minLength: 8).overlay {
-            ZStack {
-                if showPassed, let passed = session.passed {
-                    Text("C’était : " + passed.uppercased())
-                        .scaledFont(14, .semibold).foregroundStyle(Palette.secondary).lineLimit(1).minimumScaleFactor(0.4).fixedSize(horizontal: false, vertical: true)
-                        .padding(.horizontal, 14).frame(minHeight: 32).glassCapsule()
-                        .transition(.opacity)
-                }
-            }
-            .animation(reduceMotion ? nil : .easeOut(duration: 0.25), value: showPassed)
-            .accessibilityHidden(true)
-        }
+        Spacer(minLength: 8)
         answerLine
         Button { Haptics.selection(); session.skip(state: state) } label: {
             Text("Passer · +20 s").scaledFont(13, .medium).foregroundStyle(Palette.secondary)
@@ -787,11 +776,16 @@ struct ChallengeGameView: View {
 
     private var answerLine: some View {
         HStack(spacing: 2) {
-            if session.answer.isEmpty {
+            // "C’était : TOURNESOL" for two seconds after a pass, in place of "votre réponse": it never covers the
+            // next clue, and the first letter typed replaces it (Yasin, 6 Dec 2026: it got in the way of fast players).
+            if session.answer.isEmpty, showPassed, let passed = session.passed {
+                Text("C’était : " + passed.uppercased()).scaledFont(16, .semibold).foregroundStyle(Palette.secondary)
+                    .minimumScaleFactor(0.4).transition(.opacity)
+            } else if session.answer.isEmpty {
                 Text("votre réponse").font(Typo.serifItalic(22)).foregroundStyle(Palette.tertiary)
             }
             if !session.answer.isEmpty { AnswerLetters(answer: session.answer, wrong: session.answerWrong, cursor: session.cursor, place: session.placeCursor) }
-            if TypedAnswer(text: session.answer, cursor: session.cursor).inside == nil { Caret() }
+            if !(session.answer.isEmpty && showPassed), TypedAnswer(text: session.answer, cursor: session.cursor).inside == nil { Caret() }
         }
         .lineLimit(1).minimumScaleFactor(0.3)
         .frame(maxWidth: .infinity, minHeight: 52)
