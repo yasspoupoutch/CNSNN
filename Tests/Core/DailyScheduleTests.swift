@@ -1,6 +1,19 @@
 import XCTest
 @testable import CNSNNCore
 final class DailyScheduleTests: XCTestCase {
+    /// The Wordle-like share of the Mot du jour (same numbers as Android ShareTest.kt).
+    func testShareNumberAndHints() {
+        XCTAssertEqual(DailySchedule.shareNumber(forKey: "2026-10-14"), 1)
+        XCTAssertEqual(DailySchedule.shareNumber(forKey: "2026-12-06"), 54)
+        func attempt(_ time: Int, _ score: Int?, catchUp: Bool? = nil) -> Attempt {
+            Attempt(cardID: "c", mode: .daily, correct: true, timeMs: time, points: 0, date: Date(), dailyKey: "2026-12-06", catchUp: catchUp, scoreMs: score)
+        }
+        XCTAssertEqual(DailySchedule.hintsTaken(attempt(50_000, nil)), 0)
+        XCTAssertEqual(DailySchedule.hintsTaken(attempt(50_000, 80_000)), 1)
+        XCTAssertEqual(DailySchedule.hintsTaken(attempt(50_000, 170_000)), 4)
+        XCTAssertEqual(DailySchedule.hintsTaken(attempt(50_000, 410_000, catchUp: true)), 2)
+    }
+
     func testDifficultyFollowsTheWeekday() {
         // 2026-10-12 is a Monday.
         let expected: [(String, Difficulty)] = [("2026-10-12", .easy), ("2026-10-13", .easy), ("2026-10-14", .medium), ("2026-10-15", .medium),

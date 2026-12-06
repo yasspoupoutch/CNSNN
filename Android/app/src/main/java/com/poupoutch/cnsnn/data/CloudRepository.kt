@@ -81,7 +81,9 @@ data class DailySession(val day: String, val cardId: String, val startedAt: Inst
                         /** First hint: the word's vowels lit on the keyboard. */
                         val vowelsUsed: Boolean = false,
                         /** Vowels placed in the word (hints after the sentence). */
-                        val lettersUsed: Int = 0)
+                        val lettersUsed: Int = 0,
+                        /** The last hint showed the word. */
+                        val revealed: Boolean = false)
 
 /**
  * Everything the app reads and writes on Firebase. The documents and fields are exactly those of
@@ -259,6 +261,12 @@ class CloudRepository(
         // Reports naming this player can only be read once the profile is gone.
         val aboutMe = db.collection("playerReports").whereEqualTo("playerId", uid).get(Source.SERVER).await().documents
         commitInBatches(aboutMe.map { deleting(it.reference) })
+        // Mot d'or results, one per Sunday since the first one (6 Dec 2026), deleted without reading. Apart and
+        // best effort: rules older than 1.7 refuse it, and that must not stop the rest of the deletion.
+        val gold = mutableListOf<DocumentReference>()
+        var sunday = "2026-12-06"
+        while (sunday <= DailySchedule.key()) { gold += db.collection("goldResults").document(uid + "_" + sunday); sunday = DailySchedule.shift(sunday, 7) }
+        runCatching { commitInBatches(gold.map { deleting(it) }) }
         try {
             user.delete().await()
         } catch (error: Exception) {
@@ -320,7 +328,8 @@ class CloudRepository(
         val cardId = d.getString("cardId") ?: return null
         val started = d.getTimestamp("startedAt") ?: return null
         return DailySession(day, cardId, started.toInstant(), d.getBoolean("hintUsed") ?: false, d.contains("finishedAt"),
-            (d.getLong("guesses") ?: 0).toInt(), d.getString("guess"), d.getBoolean("vowelsUsed") ?: false, (d.getLong("lettersUsed") ?: 0).toInt())
+            (d.getLong("guesses") ?: 0).toInt(), d.getString("guess"), d.getBoolean("vowelsUsed") ?: false, (d.getLong("lettersUsed") ?: 0).toInt(),
+            d.getBoolean("revealed") == true)
     }
     /**
      * Starts today's clock on the server. Returns only once the server has recorded the start.

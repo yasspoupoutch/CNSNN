@@ -10,6 +10,8 @@ struct GameView: View {
     @State private var confirmSkip = false
     /// The last hint of the Mot du jour shows the word and ends the game: asked once.
     @State private var confirmReveal = false
+    /// The Mot du jour's clock is the server's and keeps running: leaving a game in progress is asked first (audit 6 Dec).
+    @State private var confirmLeave = false
     @State private var reporting = false
     @State private var reportReason = ""
     @State private var shakes: CGFloat = 0
@@ -128,13 +130,21 @@ struct GameView: View {
         .confirmationDialog(mode == .daily ? "Afficher le mot ? La partie se termine et vous serez classé après ceux qui l’ont trouvé." : "Afficher le mot ? Il comptera comme non trouvé.", isPresented: $confirmReveal, titleVisibility: .visible) {
             Button("Afficher le mot") { finishedHere = true; session.revealHint(state: state) }
         }
+        .confirmationDialog("Quitter la partie ?", isPresented: $confirmLeave, titleVisibility: .visible) {
+            Button("Quitter") { dismiss() }
+            Button("Continuer", role: .cancel) {}
+        } message: {
+            Text("Le chrono continue de tourner jusqu’à ce que vous trouviez le mot.")
+        }
     }
 
     // MARK: Top bar
 
     private var topBar: some View {
         HStack {
-            CircleIconButton(symbol: "xmark", label: "Fermer") { dismiss() }
+            CircleIconButton(symbol: "xmark", label: "Fermer") {
+                if mode == .daily && session.ranked && session.result == nil && session.card != nil { confirmLeave = true } else { dismiss() }
+            }
             Spacer()
             HStack(spacing: 8) {
                 if state.cloud != nil, let card = session.card, !card.id.hasPrefix("seed-"), !card.id.hasPrefix("daily-"), !card.id.hasPrefix("secret-"), session.result == nil {

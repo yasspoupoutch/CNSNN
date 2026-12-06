@@ -168,6 +168,8 @@ struct DailySessionState {
     var lettersUsed = 0
     /// Guesses registered on the server (firestore.rules allows `DailyGuesses.max` a day).
     var guesses = 0
+    /// The last hint showed the word.
+    var revealed = false
 }
 
 enum DailyGuesses {
@@ -363,6 +365,14 @@ enum DailyGuesses {
         // Reports naming this player can only be read once the profile is gone.
         let about = try await db.collection("playerReports").whereField("playerId", isEqualTo: uid).getDocuments(source: .server).documents
         try await commit(about.map { BatchWrite.delete($0.reference) })
+        // Mot d'or results, one per Sunday since the first one (6 Dec 2026), deleted without reading. Apart and
+        // best effort: rules older than 1.7 refuse it, and that must not stop the rest of the deletion.
+        var gold: [BatchWrite] = [], sunday = "2026-12-06"
+        while sunday <= DailySchedule.key() {
+            gold.append(.delete(db.collection("goldResults").document(uid + "_" + sunday)))
+            sunday = DailySchedule.shift(sunday, by: 7)
+        }
+        try? await commit(gold)
         do { try await user.delete() }
         catch where CloudError.code(error) == .requiresRecentLogin && user.isAnonymous {
             // A guest cannot sign in again: its data is already gone, so simply leave the account.
@@ -1406,7 +1416,8 @@ enum DailyGuesses {
     private static func session(day: String, _ d: [String: Any]) -> DailySessionState? {
         guard let cardID = d["cardId"] as? String, let started = d["startedAt"] as? Timestamp else { return nil }
         return DailySessionState(day: day, cardID: cardID, startedAt: started.dateValue(), hintUsed: d["hintUsed"] as? Bool ?? false, finished: d["finishedAt"] != nil,
-                                 vowelsUsed: d["vowelsUsed"] as? Bool ?? false, lettersUsed: d["lettersUsed"] as? Int ?? 0, guesses: d["guesses"] as? Int ?? 0)
+                                 vowelsUsed: d["vowelsUsed"] as? Bool ?? false, lettersUsed: d["lettersUsed"] as? Int ?? 0, guesses: d["guesses"] as? Int ?? 0,
+                                 revealed: d["revealed"] as? Bool == true)
     }
     private static func attempt(day: String, _ d: [String: Any]) -> Attempt? {
         guard let cardID = d["cardId"] as? String, let timeMs = d["timeMs"] as? Int else { return nil }

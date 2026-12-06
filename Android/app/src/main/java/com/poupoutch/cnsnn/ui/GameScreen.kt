@@ -166,7 +166,11 @@ private fun GameContent(state: AppViewModel, game: GameViewModel, mode: GameMode
         }
         lifecycle.addObserver(observer); onDispose { lifecycle.removeObserver(observer) }
     }
-    BackHandler(onBack = close)
+    // The Mot du jour's clock is the server's and keeps running: leaving a game in progress is asked first
+    // (a back gesture is easily made by accident; audit 6 Dec).
+    var confirmLeave by remember { mutableStateOf(false) }
+    val leave = { if (mode == GameMode.DAILY && game.ranked && game.result == null && game.card != null) confirmLeave = true else close() }
+    BackHandler(onBack = leave)
     var confirmSkip by remember { mutableStateOf(false) }
     /** The last hint of the Mot du jour shows the word and ends the game: asked once. */
     var confirmReveal by remember { mutableStateOf(false) }
@@ -202,7 +206,7 @@ private fun GameContent(state: AppViewModel, game: GameViewModel, mode: GameMode
     Box(Modifier.fillMaxSize()) {
         AmbientBackground(dimmed = result == null)
         Column(Modifier.blur(blurRadius).readableWidth().fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(horizontal = 12.dp)) {
-            TopBar(state, game, mode, close) { reporting = true }
+            TopBar(state, game, mode, leave) { reporting = true }
             when (val phase = game.phase) {
                 GameViewModel.Phase.Loading -> Centered {
                     CircularProgressIndicator(color = Palette.secondary)
@@ -262,6 +266,11 @@ private fun GameContent(state: AppViewModel, game: GameViewModel, mode: GameMode
         title = { Text("Afficher le mot ?") },
         text = { Text(if (mode == GameMode.DAILY) "La partie se termine et vous serez classé après ceux qui l’ont trouvé." else "Il comptera comme non trouvé.") })
     if (reporting) ReportDialog(state, game.card) { reporting = false }
+    if (confirmLeave) AlertDialog({ confirmLeave = false },
+        confirmButton = { TextButton({ confirmLeave = false; close() }, Modifier.testTag("confirmLeave")) { Text("Quitter") } },
+        dismissButton = { TextButton({ confirmLeave = false }) { Text("Continuer") } },
+        title = { Text("Quitter la partie ?") },
+        text = { Text("Le chrono continue de tourner jusqu’à ce que vous trouviez le mot.") })
 }
 
 @Composable

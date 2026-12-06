@@ -132,6 +132,10 @@ import CNSNNCore
                     card = masked; state.storeDailyWord(masked, day: key)
                 }
                 if session.finished {
+                    // The hints taken come back before the result shows: its time with their penalties, its rank,
+                    // and "Voici le mot du jour" for a word shown by the last hint (audit 6 Dec).
+                    usedHint = session.hintUsed; usedVowels = session.vowelsUsed; lettersUsed = session.lettersUsed
+                    revealedWord = session.revealed
                     if let official = try await cloud.publishDailyResult(uid: uid, day: key) {
                         state.recordOfficial(official); result = official
                         await loadStanding(cloud: cloud, attempt: official)

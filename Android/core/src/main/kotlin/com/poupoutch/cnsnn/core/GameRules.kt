@@ -119,6 +119,11 @@ object DailySchedule {
     fun shift(key: String, days: Long): String = LocalDate.parse(key).plusDays(days).toString()
     /** Days since Monday 2024-01-01. */
     fun dayNumber(key: String): Int? = runCatching { ChronoUnit.DAYS.between(reference, LocalDate.parse(key)).toInt() }.getOrNull()
+    /** The Mot du jour's number in shares, like Wordle's: #1 on the first one (14 Oct 2026, Firebase/tools/daily.mjs). */
+    fun shareNumber(key: String): Int? = dayNumber(key)?.let { day -> dayNumber("2026-10-14")?.let { day - it + 1 } }
+    /** Hints taken in a Mot du jour, read back from its ranked time (each one costs 30 s; a catch-up's 5 min left out). */
+    fun hintsTaken(attempt: Attempt): Int =
+        maxOf(0, ((attempt.scoreMs ?: attempt.timeMs) - attempt.timeMs - (if (attempt.catchUp == true) DailyScore.CATCH_UP_PENALTY_MS else 0)) / DailyScore.LETTER_PENALTY_MS)
     /** Monday-Tuesday easy, Wednesday-Friday medium, weekend hard (same table as firestore.rules). */
     fun difficulty(key: String): Difficulty? = dayNumber(key)?.let {
         when (((it % 7) + 7) % 7) { 0, 1 -> Difficulty.EASY; 2, 3, 4 -> Difficulty.MEDIUM; else -> Difficulty.HARD }

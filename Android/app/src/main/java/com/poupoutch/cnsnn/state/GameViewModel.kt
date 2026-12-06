@@ -160,6 +160,9 @@ class GameViewModel : ViewModel() {
                     card = masked.copy(hint = cloud.dailyHint(key) ?: ""); state.storeDailyWord(card!!, key)
                 }
                 if (session.finished) {
+                    // The hints taken come back before the result shows: its time with their penalties, its rank,
+                    // and "Voici le mot du jour" for a word shown by the last hint (audit 6 Dec, same as the iPhone).
+                    usedVowels = session.vowelsUsed; lettersUsed = session.lettersUsed; revealedWord = session.revealed
                     val official = cloud.publishDailyResult(uid, key)
                     if (official != null) {
                         state.recordOfficial(official); result = official; loadStanding(cloud, official)

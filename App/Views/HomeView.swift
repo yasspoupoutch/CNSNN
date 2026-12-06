@@ -784,10 +784,16 @@ struct ProgressBar: View {
 }
 
 enum ShareText {
+    /// Wordle-like (Yasin, 6 Dec): "CNSNN #54 · Mot du jour", the time with one bulb per hint, the consonants.
     static func daily(_ attempt: Attempt, card: Card?) -> String {
         let day = attempt.dailyKey ?? DailySchedule.key(attempt.date)
-        let outcome = attempt.correct ? "trouvé en \(Format.clock(attempt.shownMs))" : "raté"
-        return "CNSNN · Mot du jour \(day) : \(outcome)" + (card.map { "\n" + $0.wordNoVowels } ?? "") + invitation
+        let title = "CNSNN " + (DailySchedule.shareNumber(forKey: day).map { "#\($0)" } ?? day) + " · Mot du jour"
+            + (attempt.catchUp == true ? " (rattrapé)" : "")
+        let hints = DailySchedule.hintsTaken(attempt)
+        let outcome = attempt.correct
+            ? "⏱ " + Format.clock(attempt.shownMs) + (hints > 0 ? " " + String(repeating: "💡", count: min(hints, 8)) : " sans indice")
+            : "❌ pas trouvé"
+        return title + "\n" + outcome + (card.map { "\n" + $0.wordNoVowels } ?? "") + invitation
     }
     static func classic(_ attempt: Attempt, card: Card?) -> String {
         let outcome = attempt.correct ? "trouvé en \(Format.clock(attempt.shownMs))" : "raté"

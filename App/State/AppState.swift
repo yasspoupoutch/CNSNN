@@ -101,9 +101,9 @@ import CNSNNCore
     /// Takes in what another device saved. Saved on this device only: the cloud already has it.
     private func adopt(_ cloudCopy: CNSNNCore.Progress) {
         let merged = progress.merged(with: cloudCopy)
-        guard merged.attempts.count != progress.attempts.count || merged.submissions.count != progress.submissions.count
-            || (merged.dailyWords?.count ?? 0) != (progress.dailyWords?.count ?? 0) || merged.rulesVersion != progress.rulesVersion
-            || merged.modes != progress.modes || merged.defi != progress.defi else { return }
+        // Any change, not only new items: a proposal approved on another phone, a word revealed (audit 6 Dec).
+        let encoder = JSONEncoder(); encoder.outputFormatting = .sortedKeys
+        guard (try? encoder.encode(merged)) != (try? encoder.encode(progress)) else { return }
         progress = merged
         AvatarSign.defisDone = DefiProgress.completedDays(progress)
         guard savingAllowed else { return }
