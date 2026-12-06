@@ -408,7 +408,7 @@ private fun ClueText(card: Card) {
                     val room = constraints.maxHeight
                     val size = remember(shownLines, room, base) {
                         var s = if (lines > 1) minOf(base, 50) else base
-                        while (s > 18 && measurer.measure(shownLines, Type.serif(s).copy(letterSpacing = 3.sp), softWrap = false).size.height > room) s -= 2
+                        while (s > 12 && measurer.measure(shownLines, Type.serif(s).copy(letterSpacing = 3.sp), softWrap = false).size.height > room) s -= 1
                         s
                     }
                     BoardLetters(consonants, size, modifier = Modifier.semantics { contentDescription = "Consonnes : " + WordEngine.spoken(consonants) })
