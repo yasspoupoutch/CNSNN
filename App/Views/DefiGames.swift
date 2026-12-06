@@ -244,6 +244,10 @@ struct GridGameView: View {
             // Screen test only (CNSNNScreenshotTests.testDefiFit): every word found, to check the mystery-word screen.
             if RuntimeFlags.isTesting, ProcessInfo.processInfo.arguments.contains("--grid-solved") { run.found = Array(grid.words.indices) }
             loaded = true
+            // Screen test only (testDefiCelebration): the mystery word given at once, to see the place counted up.
+            if RuntimeFlags.isTesting, ProcessInfo.processInfo.arguments.contains("--defi-celebrate") {
+                run.found = Array(grid.words.indices); answer = grid.mystery; submitMystery()
+            }
         }
     }
 
@@ -713,13 +717,20 @@ struct DefiRankCelebration: View {
     @State private var shown: (value: Int, players: Int)?
     @State private var pop = false
     var body: some View {
-        ZStack {
-            Palette.ink.opacity(0.62).ignoresSafeArea()
-            if let shown {
-                RankReveal(kind: .place, shown: shown.value, players: shown.players, pop: pop)
-                    .transition(.opacity.combined(with: .scale(scale: 0.85)))
+        // Over the whole screen, the result card blurred behind, the place in the very middle (Yasin, 6 Dec: it sat low
+        // and the card showed through).
+        GeometryReader { geo in
+            ZStack {
+                Rectangle().fill(.ultraThinMaterial)
+                Palette.ink.opacity(0.45)
+                if let shown {
+                    RankReveal(kind: .place, shown: shown.value, players: shown.players, pop: pop)
+                        .position(x: geo.size.width / 2, y: geo.size.height / 2)
+                        .transition(.opacity.combined(with: .scale(scale: 0.85)))
+                }
             }
         }
+        .ignoresSafeArea()
         .contentShape(Rectangle())
         .onTapGesture { done() }
         .task {
@@ -795,6 +806,8 @@ struct DefiResultView: View {
             .padding(.horizontal, 8).padding(.bottom, 8)
         }
         .readableWidth()
+        .blur(radius: celebrate && !celebrated ? 12 : 0)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
         .overlay {
             if celebrate && !celebrated {
                 DefiRankCelebration(place: { state.defiPlace(kind, day: day) }) { withAnimation(.easeOut(duration: 0.35)) { celebrated = true } }

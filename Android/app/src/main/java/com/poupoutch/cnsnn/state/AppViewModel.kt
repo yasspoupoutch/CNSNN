@@ -341,7 +341,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     /** Switches to an existing account. Practice games on this phone join it; official results stay with their profile. */
     suspend fun signIn(email: String, password: String) {
         val guestPractice = progress.copy(attempts = progress.attempts.filter { it.mode == GameMode.CLASSIC },
-            dailyStarted = emptyMap(), dailyStartedAt = emptyMap(), submissions = emptyList())
+            dailyStarted = emptyMap(), dailyStartedAt = emptyMap(), submissions = emptyList(),
+            // The guest's Grille and Phrase du jour stay with the guest, on the ranking under its name (Yasin, 6 Dec).
+            defi = null)
         persist()
         val profile = try { cloud.signIn(email, password) } catch (e: CloudError) {
             if (e.kind == CloudError.Kind.DELETION_PENDING) { resumeDeletion(); return } else throw e
@@ -678,7 +680,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     var defiPlaces by mutableStateOf<Map<String, Pair<Int, Int>>>(emptyMap()); private set
     fun defiResult(kind: DefiKind, day: String = DailySchedule.key()): DefiResult? =
         progress.defi?.get(day)?.let { if (kind == DefiKind.GRID) it.grid else it.phrase }
-    fun defiPlace(kind: DefiKind, day: String = DailySchedule.key()): Pair<Int, Int>? = defiPlaces[kind.key + "-" + day]
+    fun defiPlace(kind: DefiKind, day: String = DailySchedule.key()): Pair<Int, Int>? =
+        com.poupoutch.cnsnn.ui.DefiTestHooks.place ?: defiPlaces[kind.key + "-" + day]
 
     /** A finished Grille or Phrase: saved at once (the first finish of the day stays), then sent to the ranking. */
     fun recordDefi(kind: DefiKind, timeMs: Int, hints: Int, day: String = DailySchedule.key()) {

@@ -77,6 +77,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.geometry.CornerRadius
@@ -560,7 +561,7 @@ private fun HintButton(text: String, enabled: Boolean = true, tag: String = "", 
 // ---- Grille du jour
 
 /** For the small-screen test only: open the Grille with every word found, to check the mystery-word screen. */
-object DefiTestHooks { @Volatile var gridSolved = false }
+object DefiTestHooks { @Volatile var gridSolved = false; @Volatile var place: Pair<Int, Int>? = null }
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -875,7 +876,9 @@ private fun DefiResultCard(state: AppViewModel, kind: DefiKind, answer: String, 
     val place = state.defiPlace(kind, day)
     var celebrating by remember { mutableStateOf(celebrate) }
     Box(Modifier.fillMaxSize()) {
-    Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().readableWidth().padding(8.dp), verticalArrangement = Arrangement.Bottom) {
+    // The card blurred behind the place while it counts (Yasin, 6 Dec); Android 12+ only, older phones get the darker veil.
+    Column(Modifier.fillMaxSize().then(if (celebrating) Modifier.blur(14.dp) else Modifier)
+        .statusBarsPadding().navigationBarsPadding().readableWidth().padding(8.dp), verticalArrangement = Arrangement.Bottom) {
         SectionCard(radius = 34.dp, padding = 22.dp) {
             Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Kicker(kind.title, Palette.accent)
@@ -899,7 +902,7 @@ private fun DefiResultCard(state: AppViewModel, kind: DefiKind, answer: String, 
         }
     }
     // Just finished (not reopened): the place counted up first, like the end of the Mot du jour (Yasin, 5 Dec).
-    AnimatedVisibility(celebrating, enter = fadeIn(), exit = fadeOut(tween(350))) {
+    AnimatedVisibility(celebrating, Modifier.fillMaxSize(), enter = fadeIn(), exit = fadeOut(tween(350))) {
         DefiRankCelebration({ state.defiPlace(kind, day) }) { celebrating = false }
     }
     }
@@ -932,7 +935,7 @@ private fun DefiRankCelebration(place: () -> Pair<Int, Int>?, done: () -> Unit) 
         delay(RANK_HOLD_MS)
         done()
     }
-    Box(Modifier.fillMaxSize().background(Palette.ink.copy(alpha = 0.62f))
+    Box(Modifier.fillMaxSize().background(Palette.ink.copy(alpha = if (android.os.Build.VERSION.SDK_INT >= 31) 0.5f else 0.75f))
         .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { done() },
         contentAlignment = Alignment.Center) {
         AnimatedVisibility(shown != null, enter = fadeIn() + scaleIn(initialScale = 0.85f)) {

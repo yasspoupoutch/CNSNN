@@ -172,6 +172,22 @@ class DefiSmallScreenTest {
         runCatching { onScreen("Phrase longue, Valider", rule.onNodeWithText("Valider").fetchSemanticsNode().boundsInWindow) }
         shot("27-phrase-longue-tapee")
         rule.onNodeWithContentDescription("Fermer").performClick()
+        // The end of the Grille: the place counted up in the middle of the screen, the card blurred behind (Yasin, 6 Dec).
+        DefiTestHooks.gridSolved = true
+        DefiTestHooks.place = 12 to 55
+        openDefi(1)
+        rule.waitUntil(10_000) { has("votre réponse") }
+        typeLetters(com.poupoutch.cnsnn.core.WordEngine.normalize(DefiSchedule.grid(DailySchedule.key()).mystery).uppercase().filter { it in 'A'..'Z' })
+        rule.onNodeWithText("Valider").performClick()
+        rule.waitUntil(10_000) { has("Vous êtes") }
+        Thread.sleep(1_500)
+        val reveal = rule.onNodeWithText("Vous êtes").fetchSemanticsNode().boundsInWindow
+        notes.appendLine("Classement : « Vous êtes » à ${(reveal.center.y / (bottom())*100).toInt()} % de la hauteur")
+        shot("28-grille-classement")
+        rule.waitUntil(10_000) { !has("Vous êtes") }
+        rule.onNodeWithText("Plus tard").performClick()
+        DefiTestHooks.gridSolved = false
+        DefiTestHooks.place = null
         // 4. Grille and Phrase done (the Mot du jour was played by SmallScreenTest): the home's 3 top cards keep
         // about the Mot du jour's height and the modes start on screen, then the Défi tab (Yasin, 5 Dec 23h23).
         rule.activityRule.scenario.onActivity { activity ->

@@ -248,6 +248,9 @@ import CNSNNCore
         var guestPractice = progress
         guestPractice.attempts = guestPractice.attempts.filter { $0.mode == .classic }
         guestPractice.dailyStarted = [:]; guestPractice.dailyStartedAt = [:]; guestPractice.submissions = []
+        // The guest's Grille and Phrase du jour are on the ranking under the guest's name: they stay with it, like its Mots du jour
+        // (Yasin, 6 Dec: Poupoutch showed them done but was on no ranking, and could not play them again).
+        guestPractice.defi = nil
         persist()
         let profile: CloudProfile
         do { profile = try await cloud.signIn(email: email, password: password) }

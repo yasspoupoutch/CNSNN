@@ -368,6 +368,21 @@ final class CNSNNScreenshotTests: XCTestCase {
         capture("33-defi-fini")
     }
 
+    /// The end of a Grille: the place counted up in the middle of the screen, the result card blurred behind
+    /// (Yasin, 6 Dec: it sat low and the card showed through). Picture 28.
+    @MainActor func testDefiCelebration() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["--uitesting", "--screenshots", "--mode-seed=7", "--pseudo", "Camille", "--defi-celebrate"]
+        app.launch()
+        let start = app.buttons["C’est parti"]
+        if start.waitForExistence(timeout: 10) { start.tap() }
+        openDefi(app, step: 1)
+        XCTAssertTrue(app.staticTexts["Vous êtes"].waitForExistence(timeout: 10), "classement non affiché")
+        sleep(2)
+        capture("28-grille-classement")
+    }
+
     /// The home's top cards: a swipe left to the next one, above the dots.
     @MainActor private func swipeTopCard(_ dots: XCUIElement) {
         let card = dots.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0)).withOffset(CGVector(dx: 120, dy: -120))

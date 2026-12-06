@@ -49,6 +49,8 @@ extension AppState {
         } catch { note(error) }
     }
     func defiPlace(_ kind: DefiKind, day: String? = nil) -> (rank: Int, players: Int)? {
+        // Screen test only (testDefiCelebration): a place to count up without a server.
+        if RuntimeFlags.isTesting, ProcessInfo.processInfo.arguments.contains("--defi-celebrate") { return (12, 55) }
         rankings.defiPlace[kind.rawValue + "-" + (day ?? defiToday)]
     }
     /// "12e / 55 joueurs".
