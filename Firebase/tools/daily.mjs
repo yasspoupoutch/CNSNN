@@ -286,14 +286,20 @@ async function seedGold(db, privateKey, today, dry) {
   if (dry) return;
   // Today's and past Sundays (never rewritten) get their hints from their secret too (1.7).
   const old = past.filter((d) => typeof d.get('word') === 'string');
-  const batch = db.batch();
+  // A Firestore batch holds 500 writes at most: the hints add up to ~4 per Sunday, so write in chunks.
+  const writes = [];
+  const batch = { set: (ref, data) => writes.push([ref, data]) };
   for (const d of days) {
     batch.set(db.doc(`goldWords/${d.day}`), { consonants: consonants(d.word), category: d.category, hint: d.hint });
     batch.set(db.doc(`goldSecrets/${d.day}`), { answer: normalize(d.word), word: d.word });
     publishGoldHints(batch, db, d.day, d.word);
   }
   for (const d of old) publishGoldHints(batch, db, d.id, d.get('word'));
-  await batch.commit();
+  for (let i = 0; i < writes.length; i += 400) {
+    const chunk = db.batch();
+    for (const [ref, data] of writes.slice(i, i + 400)) chunk.set(ref, data);
+    await chunk.commit();
+  }
   console.log(`Mots d’or publiés (indices compris, et ceux de ${old.length} dimanche(s) déjà commencé(s)).`);
 }
 
