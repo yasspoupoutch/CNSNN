@@ -487,6 +487,17 @@ service cloud.firestore {
    allow write: if false;
   }
   match /goldSecrets/{sunday} { allow read, write: if false; }
+  // The hints (1.7, written by tools/daily.mjs): the vowels, then the word with its first k vowels placed,
+  // never the whole word. Free to read on its Sunday and after (no clock, unlimited guesses), never before.
+  match /goldVowels/{sunday} {
+   allow get: if signedIn() && validDayKey(sunday) && request.time >= dayDate(sunday) - duration.value(14, 'h');
+   allow list, write: if false;
+  }
+  match /goldLetters/{id} {
+   allow get: if signedIn() && id.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}_[0-9]{1,2}$')
+    && request.time >= dayDate(id.split('_')[0]) - duration.value(14, 'h');
+   allow list, write: if false;
+  }
   match /goldResults/{id} {
    allow get: if owner(resource.data.userId);
    allow create: if active() && findsGold(id, request.resource.data);
