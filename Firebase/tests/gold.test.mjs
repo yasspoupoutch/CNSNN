@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { before, after, beforeEach, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { initializeTestEnvironment, assertFails, assertSucceeds } from '@firebase/rules-unit-testing';
-import { doc, setDoc, getDoc, serverTimestamp } from 'firebase/firestore';
+import { doc, setDoc, getDoc, deleteDoc, serverTimestamp } from 'firebase/firestore';
 import { nextSundays, scheduleGold, shiftDay } from '../tools/daily.mjs';
 
 let env;
@@ -59,4 +59,14 @@ test('the whole week played on its days opens the word, on Sunday only',async()=
  if (open) { await assertFails(guess(user('carl'),'carl','IDEE')); await assertSucceeds(guess(user('carl'),'carl','IODE')); }
  else await assertFails(guess(user('carl'),'carl','IODE'));
  await assertFails(guess(user('carl'),'carl','IODE',[...week.slice(1),week[6]]));
+});
+
+test('the results go with the account only: own ids, once the profile is gone, even unread',async()=>{
+ await seed(`goldResults/alice_${sunday}`,{userId:'alice',sunday,days:week,answer:'IODE'});
+ await seed('users/carl',{uid:'carl',username:'Carl'});
+ await seed(`goldResults/carl_${sunday}`,{userId:'carl',sunday,days:week,answer:'IODE'});
+ await assertFails(deleteDoc(doc(user('bob'),`goldResults/alice_${sunday}`)));
+ await assertFails(deleteDoc(doc(user('carl'),`goldResults/carl_${sunday}`)));
+ await assertSucceeds(deleteDoc(doc(user('alice'),`goldResults/alice_${sunday}`)));
+ await assertSucceeds(deleteDoc(doc(user('alice'),`goldResults/alice_2026-12-13`)));
 });
