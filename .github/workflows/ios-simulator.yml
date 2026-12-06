@@ -65,10 +65,11 @@ jobs:
           app="$CI_ROOT/DerivedDataRelease/Build/Products/Release-iphonesimulator/CNSNN.app"
           xcrun simctl boot "$SIMULATOR_ID" 2>/dev/null || true
           xcrun simctl bootstatus "$SIMULATOR_ID" -b
+          Scripts/check_embedded_frameworks.sh "$app"
           xcrun simctl install "$SIMULATOR_ID" "$app"
           check() {
             sleep 25
-            if xcrun simctl spawn "$SIMULATOR_ID" launchctl list | grep -q 'UIKitApplication:com.poupoutch.cnsnn'; then echo "== $1 : l'app tourne toujours"; else echo "::error::$1 : l'app s'est fermée"; fi
+            if xcrun simctl spawn "$SIMULATOR_ID" launchctl list | grep -q 'UIKitApplication:com.poupoutch.cnsnn'; then echo "== $1 : l'app tourne toujours"; else echo "::error::$1 : l'app s'est fermée"; failed=1; fi
             xcrun simctl io "$SIMULATOR_ID" screenshot "$RUNNER_TEMP/$1.png" || true
           }
           xcrun simctl launch --terminate-running-process "$SIMULATOR_ID" com.poupoutch.cnsnn; check premier-lancement
@@ -81,6 +82,7 @@ jobs:
           for f in $(ls -t ~/Library/Logs/DiagnosticReports/CNSNN*.ips 2>/dev/null | head -2); do
             echo "== $f"; python3 Scripts/crash_summary.py "$f" || head -c 12000 "$f"
           done
+          exit ${failed:-0}
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: always()
         with:

@@ -99,6 +99,7 @@ jobs:
             2>&1 | tee "$TF_ROOT/logs/archive.log"
           app="$TF_ROOT/CNSNN.xcarchive/Products/Applications/CNSNN.app"
           test -d "$app/PlugIns/CNSNNWidget.appex" || { echo '::error::Widget absent de l archive.'; exit 1; }
+          Scripts/check_embedded_frameworks.sh "$app"
           if [ -d "$app/Frameworks" ]; then
             find "$app/Frameworks" -maxdepth 1 \( -name '*.framework' -o -name '*.dylib' \) -exec codesign --force --sign - --timestamp=none {} \;
           fi
