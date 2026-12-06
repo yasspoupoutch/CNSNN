@@ -13,6 +13,12 @@ class CnsnnApp : Application() {
         super.onCreate()
         val host = BuildConfig.EMULATOR_HOST
         if (host.isNotEmpty()) Cloud.useEmulators(this, host)
+        // App Check (1.7, Yasin 6 Dec): Play Integrity proves the request comes from our app, before any Firestore use.
+        // Monitoring only while it is not enforced in the console: a missing or failed token blocks nothing.
+        else runCatching {
+            com.google.firebase.appcheck.FirebaseAppCheck.getInstance()
+                .installAppCheckProviderFactory(com.google.firebase.appcheck.playintegrity.PlayIntegrityAppCheckProviderFactory.getInstance())
+        }
         // A phone left stuck after the 1.6 crash loop: Firebase's local copy is wiped before first use.
         com.poupoutch.cnsnn.data.CloudHealth.repairAtLaunch(this)
         Reminders.createChannel(this)

@@ -1,5 +1,6 @@
 import Foundation
 import FirebaseCore
+import FirebaseAppCheck
 import FirebaseAuth
 import FirebaseFirestore
 import CNSNNCore
@@ -182,6 +183,9 @@ enum DailyGuesses {
     static var hasSignedInUser: Bool { isConfigured && Auth.auth().currentUser != nil }
     static func configureIfPresent() {
         guard Bundle.main.url(forResource: "GoogleService-Info", withExtension: "plist") != nil else { return }
+        // App Check (1.7, Yasin 6 Dec): DeviceCheck proves the request comes from our app; set before configure().
+        // Monitoring only while it is not enforced in the console: a missing or failed token blocks nothing.
+        AppCheck.setAppCheckProviderFactory(DeviceCheckProviderFactory())
         FirebaseApp.configure()
     }
     #if DEBUG
