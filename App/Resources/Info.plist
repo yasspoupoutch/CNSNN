@@ -20,6 +20,12 @@
 <key>CFBundleURLTypes</key><array><dict><key>CFBundleURLName</key><string>cnsnn.invite</string><key>CFBundleURLSchemes</key><array><string>cnsnn</string></array></dict></array>
 <key>BGTaskSchedulerPermittedIdentifiers</key><array><string>cnsnn.challenges</string></array>
 <key>FIREBASE_ANALYTICS_COLLECTION_ENABLED</key><false/>
+<key>FacebookAppID</key><string>1527091305908814</string>
+<key>FacebookClientToken</key><string>a51d17bf738997a4bc17090e80b1c816</string>
+<key>FacebookDisplayName</key><string>CNSNN</string>
+<key>FacebookAutoLogAppEventsEnabled</key><false/>
+<key>FacebookAdvertiserIDCollectionEnabled</key><false/>
+<key>NSUserTrackingUsageDescription</key><string>Pour savoir si nos publicités sur Facebook et Instagram amènent de nouveaux joueurs. Ni pseudo, ni email.</string>
 <key>GOOGLE_ANALYTICS_IDFV_COLLECTION_ENABLED</key><false/>
 <key>GOOGLE_ANALYTICS_DEFAULT_ALLOW_AD_PERSONALIZATION_SIGNALS</key><false/>
 <key>GOOGLE_ANALYTICS_DEFAULT_ALLOW_ANALYTICS_STORAGE</key><false/>

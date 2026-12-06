@@ -171,7 +171,7 @@ struct AdMeasurementSettings: View {
             }
             .tint(Palette.mint).padding(.horizontal, 18).frame(minHeight: 58)
             .accessibilityIdentifier("profile.adMeasurement")
-            Text("Statistiques anonymes envoyées à Google pour savoir si nos pubs amènent de nouveaux joueurs. Ni pseudo, ni email, ni identifiant publicitaire.")
+            Text("Statistiques d’utilisation envoyées à Google, et Meta prévenu de l’installation, pour savoir si nos pubs amènent de nouveaux joueurs. Ni pseudo, ni email.")
                 .font(.footnote).foregroundStyle(Palette.tertiary).padding(.horizontal, 18).padding(.bottom, 14)
         }
         .glassPanel(radius: 24, padding: 0)
@@ -353,7 +353,7 @@ struct PrivacyView: View {
         ("Ce que nous enregistrons", "Votre pseudo, vos parties (mots du jour, temps, indices, séries), vos propositions de cartes, vos signalements et vos amis ajoutés par code. Si vous créez un compte, votre adresse email sert uniquement à vous connecter."),
         ("Ce qui est public", "Votre pseudo et vos résultats officiels apparaissent dans les classements. Les cartes que vous proposez ne montrent pas votre nom aux autres joueurs. Votre email n’est jamais affiché."),
         ("Statistiques anonymes", "L’app compte, chaque jour, combien de téléphones l’ont ouverte et combien de parties ont été jouées dans chaque mode. Ces totaux ne contiennent ni pseudo, ni identifiant, ni appareil : personne ne peut savoir qui a joué."),
-        ("Mesure des publicités (si vous l’acceptez)", "CNSNN fait un peu de publicité sur Google. Si vous dites oui (au premier lancement ou dans Profil), Google Analytics for Firebase envoie des statistiques anonymes d’utilisation (ouverture de l’app, durée des sessions, modèle d’iPhone, pays) pour savoir si ces pubs amènent de nouveaux joueurs. Ni pseudo, ni email, ni identifiant publicitaire, aucune pub personnalisée. Vous pouvez dire non ou changer d’avis à tout moment."),
+        ("Mesure des publicités (si vous l’acceptez)", "CNSNN fait un peu de publicité sur Google, Facebook et Instagram. Si vous dites oui (au premier lancement ou dans Profil), Google Analytics for Firebase envoie des statistiques anonymes d’utilisation (ouverture de l’app, durée des sessions, modèle d’iPhone, pays), et le SDK de Meta prévient Meta que l’app est installée et ouverte, pour savoir si ces pubs amènent de nouveaux joueurs. L’identifiant publicitaire n’est envoyé à Meta que si vous l’autorisez aussi dans la question d’iOS « Autoriser le suivi ». Ni pseudo, ni email. Vous pouvez dire non ou changer d’avis à tout moment (Profil, ou Réglages > Confidentialité > Suivi)."),
         ("Où sont les données", "Sur les serveurs Firebase de Google (Authentication, Cloud Firestore et, si vous l’acceptez, Analytics), et sur votre iPhone. Aucune publicité dans l’app, aucun suivi entre apps, aucune revente de données."),
         ("Notifications et widget", "Le rappel du mot du jour et le widget sont calculés sur votre iPhone : rien n’est envoyé par un serveur."),
         ("Supprimer vos données", "Profil > Mon compte > Supprimer mon compte efface votre profil, vos résultats, votre place au classement, vos amis, vos signalements et vos propositions non publiées. Les cartes déjà publiées restent dans le jeu, sans votre nom."),
