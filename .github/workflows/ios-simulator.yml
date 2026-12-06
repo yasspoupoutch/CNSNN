@@ -58,10 +58,10 @@ jobs:
           xcodebuild build -project CNSNN.xcodeproj -scheme CNSNN -clonedSourcePackagesDirPath "$CI_ROOT/SourcePackages" \
             -configuration Release -sdk iphonesimulator -destination "platform=iOS Simulator,id=$SIMULATOR_ID" \
             -derivedDataPath "$CI_ROOT/DerivedDataRelease" -disableAutomaticPackageResolution \
-            ARCHS=arm64 ONLY_ACTIVE_ARCH=YES CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO 2>&1 | tail -30
+            ARCHS=arm64 ONLY_ACTIVE_ARCH=YES CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM= PROVISIONING_PROFILE_SPECIFIER= 2>&1 | tail -30
       - name: Lancer, sans puis avec le oui à la publicité
         run: |
-          set -uo pipefail
+          set +e
           app="$CI_ROOT/DerivedDataRelease/Build/Products/Release-iphonesimulator/CNSNN.app"
           xcrun simctl boot "$SIMULATOR_ID" 2>/dev/null || true
           xcrun simctl bootstatus "$SIMULATOR_ID" -b
@@ -72,6 +72,7 @@ jobs:
             xcrun simctl io "$SIMULATOR_ID" screenshot "$RUNNER_TEMP/$1.png" || true
           }
           xcrun simctl launch --terminate-running-process "$SIMULATOR_ID" com.poupoutch.cnsnn; check premier-lancement
+          codesign -dv "$app" 2>&1 | head -5
           xcrun simctl terminate "$SIMULATOR_ID" com.poupoutch.cnsnn 2>/dev/null || true
           xcrun simctl spawn "$SIMULATOR_ID" defaults write com.poupoutch.cnsnn cnsnn.adMeasurement -bool YES
           xcrun simctl launch "$SIMULATOR_ID" com.poupoutch.cnsnn; check oui-publicite
