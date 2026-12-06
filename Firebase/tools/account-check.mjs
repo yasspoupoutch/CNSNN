@@ -10,6 +10,22 @@ import { getFirestore } from 'firebase-admin/firestore';
 initializeApp({ credential: applicationDefault(), projectId: 'cnsnn-9ctosy' });
 const auth = getAuth();
 const email = (process.env.ACCOUNT_EMAIL ?? '').trim().toLowerCase();
+// "defi:PSEUDO:AAAA-MM-JJ": read-only, that player's Grille and Phrase du jour lines of the day, and the day's counts.
+if (email.startsWith('defi:')) {
+  const [, pseudo, day] = email.split(':');
+  const db = getFirestore();
+  const name = await db.collection('usernames').doc(pseudo).get();
+  const uid = name.get('uid');
+  const user = uid ? await db.doc(`users/${uid}`).get() : null;
+  console.log(`Pseudo réservé : ${name.exists} · profil : ${user?.exists} · pseudo du profil = ${user?.get('username')}`);
+  for (const col of ['gridResults', 'phraseResults']) {
+    const all = await db.collection(col).where('day', '==', day).get();
+    const mine = uid ? await db.collection(col).doc(`${uid}_${day}`).get() : null;
+    console.log(`${col} ${day} : ${all.size} lignes · ${pseudo} : ${mine?.exists ? JSON.stringify({ ...mine.data(), at: mine.get('at')?.toDate?.().toISOString() }) : 'ABSENTE'}`);
+    for (const d of all.docs) console.log(`   ${d.get('username')} ${d.get('timeMs')} ms ${d.get('at')?.toDate?.().toISOString()}`);
+  }
+  process.exit(0);
+}
 if (!email.includes('@')) { console.error('Adresse e-mail manquante ou invalide.'); process.exit(1); }
 
 try {
