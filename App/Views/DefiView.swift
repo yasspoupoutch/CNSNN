@@ -279,12 +279,12 @@ struct DefiView: View {
                                 .fixedSize(horizontal: false, vertical: true)
                         }
                         Spacer(minLength: 0)
-                        MiniGrid(letters: grid.letters)
+                        // Never the real grid or phrase before playing: the clock only starts on opening, so studying
+                        // them here first gave a better rank (Yasin, 6 Dec). Same decoy and dots as the home cards.
+                        MiniGrid(letters: HomeView.decoyGrid)
                     }
                 default:
-                    let phrase = DefiSchedule.phrase(forKey: today)
-                    Text(phrase.shown).font(Typo.serif(38)).lineLimit(3).minimumScaleFactor(0.5)
-                        .foregroundStyle(Palette.foreground)
+                    Text("· · ·").font(Typo.serif(38)).tracking(6).foregroundStyle(Palette.tertiary).accessibilityLabel("Phrase masquée")
                     Text("Une expression à retrouver").scaledFont(15).foregroundStyle(Palette.secondary)
                 }
             }

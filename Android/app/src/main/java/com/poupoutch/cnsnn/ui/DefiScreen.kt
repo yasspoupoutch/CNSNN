@@ -350,12 +350,14 @@ private fun OpenCard(step: Int, today: String, holiday: Holiday?, first: Boolean
                             Text("${grid.words.size} mots cachés", fontSize = 24.sp, fontWeight = FontWeight.Bold)
                             Text("puis un mot mystère avec les lettres restantes", color = Palette.secondary, fontSize = 15.sp, modifier = Modifier.padding(top = 6.dp))
                         }
-                        MiniGrid(grid.letters, Modifier.padding(start = 12.dp))
+                        // Never the real grid or phrase before playing: the clock only starts on opening, so studying
+                        // them here first gave a better rank (Yasin, 6 Dec). Same decoy and dots as the home cards.
+                        MiniGrid(DECOY_GRID, Modifier.padding(start = 12.dp))
                     }
                 }
                 else -> {
-                    val phrase = DefiSchedule.phrase(today)
-                    BoardLetters(phrase.shown, 38, Modifier.fillMaxWidth().padding(top = 12.dp))
+                    Text("· · ·", style = Type.serif(38), letterSpacing = 6.sp, maxLines = 1, color = Palette.tertiary,
+                        modifier = Modifier.padding(top = 12.dp).semantics { contentDescription = "Phrase masquée" })
                     Text("Une expression à retrouver", color = Palette.secondary, fontSize = 15.sp, modifier = Modifier.padding(top = 6.dp))
                 }
             }

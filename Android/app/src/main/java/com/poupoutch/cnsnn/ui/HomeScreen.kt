@@ -765,7 +765,7 @@ private fun DefiLine(result: DefiResult, place: Pair<Int, Int>?, modifier: Modif
 private val LocalTopCardHeight = compositionLocalOf { 0.dp }
 
 /** Always the same made-up consonants: the Grille card shows what the game looks like, never today's grid (it could be searched before the clock starts). */
-private const val DECOY_GRID = "BRTMSLCPNDVTGRLSMCHNTBPRFLDSKMTNRCVL"
+internal const val DECOY_GRID = "BRTMSLCPNDVTGRLSMCHNTBPRFLDSKMTNRCVL"
 
 /**
  * This week's days of one challenge, Monday to Sunday: a mint check when it was done that day, a play symbol on a
