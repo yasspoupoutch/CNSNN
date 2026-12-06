@@ -177,7 +177,7 @@ private fun AppNavigation(state: AppViewModel) {
         composable("main") {
             MainShell(state, { mode, category, difficulty ->
                 nav.navigate("game/${mode.name}?category=${category?.name ?: ""}&difficulty=${difficulty?.name ?: ""}")
-            }, { mode -> nav.navigate("mode/${mode.key}") }, { id -> nav.navigate("challenge/$id") }, { day -> nav.navigate("catchup/$day") },
+            }, { mode -> nav.navigate("mode/${mode.key}") }, { id -> nav.navigate("challenge/$id") }, { day -> nav.navigate(if ('/' in day) "defi/$day" else "catchup/$day") },
                 { nav.navigate("tutorial") }, { kind -> nav.navigate("defi/${kind.key}") })
         }
         // The Grille and the Phrase of the Défi du jour (1.7); "Continuer le défi" opens the other one in its place.
@@ -189,6 +189,13 @@ private fun AppNavigation(state: AppViewModel) {
             }
             if (kind == com.poupoutch.cnsnn.core.DefiKind.PHRASE.key) PhraseGameScreen(state, next) { nav.popBackStack() }
             else GridGameScreen(state, next) { nav.popBackStack() }
+        }
+        // A missed Grille or Phrase of this week ("grille/2026-12-08" from the home card's week), 5 minutes more.
+        composable("defi/{kind}/{day}", arguments = listOf(navArgument("kind") { type = NavType.StringType }, navArgument("day") { type = NavType.StringType })) { entry ->
+            val day = entry.arguments?.getString("day")
+            val next: (com.poupoutch.cnsnn.core.DefiKind?) -> Unit = { nav.popBackStack() }
+            if (entry.arguments?.getString("kind") == com.poupoutch.cnsnn.core.DefiKind.PHRASE.key) PhraseGameScreen(state, next, catchUpDay = day) { nav.popBackStack() }
+            else GridGameScreen(state, next, catchUpDay = day) { nav.popBackStack() }
         }
         composable("tutorial") {
             // "À vous de jouer": the real daily game opens in its place.

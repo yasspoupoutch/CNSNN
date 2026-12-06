@@ -678,8 +678,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun defiPlace(kind: DefiKind, day: String = DailySchedule.key()): Pair<Int, Int>? = defiPlaces[kind.key + "-" + day]
 
     /** A finished Grille or Phrase: saved at once (the first finish of the day stays), then sent to the ranking. */
-    fun recordDefi(kind: DefiKind, timeMs: Int, hints: Int) {
-        val day = DailySchedule.key()
+    fun recordDefi(kind: DefiKind, timeMs: Int, hints: Int, day: String = DailySchedule.key()) {
         if (defiResult(kind, day) != null) return
         val result = DefiResult(timeMs.coerceAtMost(DefiSchedule.MAX_MS), hints)
         update { p ->

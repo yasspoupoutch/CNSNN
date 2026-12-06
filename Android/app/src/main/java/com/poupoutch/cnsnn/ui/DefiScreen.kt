@@ -562,12 +562,13 @@ object DefiTestHooks { @Volatile var gridSolved = false }
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun GridGameScreen(state: AppViewModel, next: (DefiKind?) -> Unit, close: () -> Unit) {
-    val day = remember { DailySchedule.key() }
+fun GridGameScreen(state: AppViewModel, next: (DefiKind?) -> Unit, catchUpDay: String? = null, close: () -> Unit) {
+    // A missed day of this week, caught up, or today.
+    val day = remember { catchUpDay ?: DailySchedule.key() }
     val grid = remember(day) { DefiSchedule.grid(day) }
     var tutorial by remember { mutableStateOf(!state.local.gridTutorialSeen && state.defiResult(DefiKind.GRID, day) == null && !isTesting()) }
     // A run saved by another version of the app (other grid that day): only the words this grid has, once each.
-    var run by remember { mutableStateOf(state.local.loadDefiRun(DefiKind.GRID, day).let { r -> r.copy(found = r.found.filter { it in grid.words.indices }.distinct()) }
+    var run by remember { mutableStateOf(state.local.loadDefiRun(DefiKind.GRID, day, catchUpDay != null).let { r -> r.copy(found = r.found.filter { it in grid.words.indices }.distinct()) }
         .let { r -> if (DefiTestHooks.gridSolved) r.copy(found = grid.words.indices.toList()) else r }) }
     var hinted by remember { mutableStateOf<Int?>(null) }
     var answer by remember { mutableStateOf("") }
@@ -590,7 +591,7 @@ fun GridGameScreen(state: AppViewModel, next: (DefiKind?) -> Unit, close: () -> 
         if (grid.mysteryMatches(answer)) {
             haptics.success()
             val result = DefiResult(run.totalMs(), run.hints)
-            state.recordDefi(DefiKind.GRID, result.timeMs, result.hints)
+            state.recordDefi(DefiKind.GRID, result.timeMs, result.hints, day)
             finished = result
         } else {
             haptics.retry(); wrong = true
@@ -605,10 +606,10 @@ fun GridGameScreen(state: AppViewModel, next: (DefiKind?) -> Unit, close: () -> 
             tutorial -> GridTutorial(close) {
                 state.local.gridTutorialSeen = true; tutorial = false
                 // The clock starts now: the tutorial does not count.
-                if (run.found.isEmpty() && run.hints == 0) save(DefiRun(day, System.currentTimeMillis()))
+                if (run.found.isEmpty() && run.hints == 0) save(DefiRun(day, System.currentTimeMillis(), catchUp = catchUpDay != null))
             }
-            result != null -> DefiResultCard(state, DefiKind.GRID, grid.mystery.uppercase(), grid.clue, result, celebrate = !doneBefore) { continueDefi ->
-                next(if (continueDefi && state.defiResult(DefiKind.PHRASE, day) == null) DefiKind.PHRASE else null)
+            result != null -> DefiResultCard(state, DefiKind.GRID, grid.mystery.uppercase(), grid.clue, result, celebrate = !doneBefore, catchUpDay = catchUpDay) { continueDefi ->
+                next(if (continueDefi && catchUpDay == null && state.defiResult(DefiKind.PHRASE, day) == null) DefiKind.PHRASE else null)
             }
             else -> Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().readableWidth().padding(horizontal = 16.dp)) {
                 DefiTopBar("Grille du jour", grid.theme, { run.totalMs() }, close)
@@ -760,10 +761,11 @@ private fun GridTutorial(close: () -> Unit, done: () -> Unit) {
 // ---- Phrase du jour
 
 @Composable
-fun PhraseGameScreen(state: AppViewModel, next: (DefiKind?) -> Unit, close: () -> Unit) {
-    val day = remember { DailySchedule.key() }
+fun PhraseGameScreen(state: AppViewModel, next: (DefiKind?) -> Unit, catchUpDay: String? = null, close: () -> Unit) {
+    // A missed day of this week, caught up, or today.
+    val day = remember { catchUpDay ?: DailySchedule.key() }
     val phrase = remember(day) { DefiSchedule.phrase(day) }
-    var run by remember { mutableStateOf(state.local.loadDefiRun(DefiKind.PHRASE, day)) }
+    var run by remember { mutableStateOf(state.local.loadDefiRun(DefiKind.PHRASE, day, catchUpDay != null)) }
     var answer by remember { mutableStateOf("") }
     var wrong by remember { mutableStateOf(false) }
     // Where the caret is (null: at the end), moved with the space bar or the arrows (Yasin, 5 Dec).
@@ -778,7 +780,7 @@ fun PhraseGameScreen(state: AppViewModel, next: (DefiKind?) -> Unit, close: () -
         if (phrase.matches(answer)) {
             haptics.success()
             val result = DefiResult(run.totalMs(), run.hints)
-            state.recordDefi(DefiKind.PHRASE, result.timeMs, result.hints)
+            state.recordDefi(DefiKind.PHRASE, result.timeMs, result.hints, day)
             finished = result
         } else {
             haptics.retry(); wrong = true
@@ -789,8 +791,8 @@ fun PhraseGameScreen(state: AppViewModel, next: (DefiKind?) -> Unit, close: () -
     Box(Modifier.fillMaxSize()) {
         AmbientBackground(dimmed = finished == null)
         val result = finished
-        if (result != null) DefiResultCard(state, DefiKind.PHRASE, phrase.text, phrase.moral, result, celebrate = !doneBefore) { continueDefi ->
-            next(if (continueDefi && state.defiResult(DefiKind.GRID, day) == null) DefiKind.GRID else null)
+        if (result != null) DefiResultCard(state, DefiKind.PHRASE, phrase.text, phrase.moral, result, celebrate = !doneBefore, catchUpDay = catchUpDay) { continueDefi ->
+            next(if (continueDefi && catchUpDay == null && state.defiResult(DefiKind.GRID, day) == null) DefiKind.GRID else null)
         }
         else Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().readableWidth().padding(horizontal = 16.dp)) {
             DefiTopBar("Phrase du jour", "${phrase.wordCount} mots", { run.totalMs() }, close)
@@ -857,10 +859,12 @@ fun PhraseGameScreen(state: AppViewModel, next: (DefiKind?) -> Unit, close: () -
 
 /** The end of a Grille or a Phrase: the answer, the time and the place among today's players. */
 @Composable
-private fun DefiResultCard(state: AppViewModel, kind: DefiKind, answer: String, detail: String, result: DefiResult, celebrate: Boolean = false, next: (Boolean) -> Unit) {
-    val day = DailySchedule.key()
+private fun DefiResultCard(state: AppViewModel, kind: DefiKind, answer: String, detail: String, result: DefiResult, celebrate: Boolean = false,
+                           catchUpDay: String? = null, next: (Boolean) -> Unit) {
+    // A missed day caught up: its own day's place, and no "Continuer le défi".
+    val day = catchUpDay ?: DailySchedule.key()
     LaunchedEffect(Unit) { state.refreshDefiPlace(kind, day) }
-    val left = 3 - DefiProgress.done(state.progress, day)
+    val left = if (catchUpDay != null) 0 else 3 - DefiProgress.done(state.progress, day)
     val place = state.defiPlace(kind, day)
     var celebrating by remember { mutableStateOf(celebrate) }
     Box(Modifier.fillMaxSize()) {
@@ -877,7 +881,8 @@ private fun DefiResultCard(state: AppViewModel, kind: DefiKind, answer: String, 
                         place?.let { "sur ${Format.number(it.second)} " + if (it.second > 1) "joueurs" else "joueur" } ?: if (state.uid == null) "hors connexion" else "classement",
                         Modifier.weight(1f))
                 }
-                Text(if (left == 0) "Défi du jour terminé, bravo !" else "Encore $left sur 3 pour finir le défi du jour", fontSize = 14.sp,
+                Text(if (catchUpDay != null) "Rattrapé pour le ${Format.weekday(catchUpDay)}, 5 min comprises"
+                     else if (left == 0) "Défi du jour terminé, bravo !" else "Encore $left sur 3 pour finir le défi du jour", fontSize = 14.sp,
                     fontWeight = FontWeight.SemiBold, color = if (left == 0) Palette.mint else Palette.secondary)
                 if (left > 0) Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     TonalButton("Plus tard", Modifier.weight(1f)) { next(false) }

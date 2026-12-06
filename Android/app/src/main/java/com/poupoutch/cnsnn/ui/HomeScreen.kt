@@ -125,6 +125,8 @@ fun HomeScreen(state: AppViewModel, play: (GameMode, Category?, Difficulty?) -> 
     var classic by rememberSaveable { mutableStateOf(false) }
     /** The missed day the player tapped in the week strip, asked before its clock starts. */
     var catchUp by rememberSaveable { mutableStateOf<String?>(null) }
+    // A missed Grille or Phrase of this week: "grille/2026-12-08".
+    var defiCatchUp by rememberSaveable { mutableStateOf<String?>(null) }
     var challenges by rememberSaveable { mutableStateOf(false) }
     // "Défier un ami" on the daily result opens the sheet once back here.
     var seenRequest by rememberSaveable { mutableStateOf(state.challengeRequest) }
@@ -167,7 +169,7 @@ fun HomeScreen(state: AppViewModel, play: (GameMode, Category?, Difficulty?) -> 
         if (state.isServerFull) SectionCard(Modifier.testTag("home.serverFull"), radius = 24.dp, padding = 16.dp) {
             Text(CloudError.serverFull(), fontSize = 14.sp, color = Palette.secondary)
         }
-        TopCards(state, today, playDefi) { DailyCard(state, today, play = { play(GameMode.DAILY, null, null) }, catchUp = { catchUp = it }) }
+        TopCards(state, today, playDefi, { kind, day -> defiCatchUp = kind.key + "/" + day }) { DailyCard(state, today, play = { play(GameMode.DAILY, null, null) }, catchUp = { catchUp = it }) }
         Modes(state, openClassic = { classic = true }, playMode = playMode, openChallenges = { challenges = true }, playChallenge = { playChallenge(it.id) })
         Row(Modifier.fillMaxWidth().padding(bottom = 16.dp), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
             Icon(if (state.uid == null) Icons.Filled.CloudOff else Icons.Filled.CloudDone, null, Modifier.size(16.dp), tint = Palette.tertiary)
@@ -189,6 +191,15 @@ fun HomeScreen(state: AppViewModel, play: (GameMode, Category?, Difficulty?) -> 
             dismissButton = { TextButton({ catchUp = null }) { Text("Annuler") } },
             title = { Text("Rattraper le mot du ${Format.weekday(day)} ?") },
             text = { Text("Il compte au classement avec 5 minutes en plus. Le chrono démarre dès l’ouverture.") },
+            containerColor = Palette.surfaceHigh)
+    }
+    defiCatchUp?.let { choice ->
+        val (kind, day) = choice.split("/").let { it[0] to it.getOrElse(1) { "" } }
+        AlertDialog({ defiCatchUp = null },
+            confirmButton = { TextButton({ defiCatchUp = null; playCatchUp(choice) }, Modifier.testTag("defiCatchUp.play")) { Text("Jouer") } },
+            dismissButton = { TextButton({ defiCatchUp = null }) { Text("Annuler") } },
+            title = { Text("Rattraper la ${if (kind == DefiKind.GRID.key) "grille" else "phrase"} du ${Format.weekday(day)} ?") },
+            text = { Text("Elle compte au classement de ce jour avec 5 minutes en plus. Le chrono démarre dès l’ouverture.") },
             containerColor = Palette.surfaceHigh)
     }
     if (challenges) {
@@ -587,7 +598,7 @@ private fun ClassicCard(state: AppViewModel, play: (Category?, Difficulty?) -> U
  * page does not move. Only drawn and layered (graphicsLayer, zIndex): no subcomposition, safe anywhere.
  */
 @Composable
-private fun TopCards(state: AppViewModel, today: String, playDefi: (DefiKind) -> Unit, daily: @Composable () -> Unit) {
+private fun TopCards(state: AppViewModel, today: String, playDefi: (DefiKind) -> Unit, catchUpDefi: (DefiKind, String) -> Unit, daily: @Composable () -> Unit) {
     var page by rememberSaveable { mutableStateOf(0) }
     // Where the cards stand, in pages (1.5 = halfway from the Phrase to the Grille): follows the finger, then
     // springs to the page, so the cards slide like pages instead of jumping (Yasin, 4 Dec: not fluid on Android).
@@ -640,8 +651,8 @@ private fun TopCards(state: AppViewModel, today: String, playDefi: (DefiKind) ->
                     CompositionLocalProvider(LocalTopCardHeight provides with(density) { tallest.toDp() }) {
                         when (index) {
                             0 -> daily()
-                            1 -> HomeDefiCard(state, today, DefiKind.PHRASE) { playDefi(DefiKind.PHRASE) }
-                            else -> HomeDefiCard(state, today, DefiKind.GRID) { playDefi(DefiKind.GRID) }
+                            1 -> HomeDefiCard(state, today, DefiKind.PHRASE, { catchUpDefi(DefiKind.PHRASE, it) }) { playDefi(DefiKind.PHRASE) }
+                            else -> HomeDefiCard(state, today, DefiKind.GRID, { catchUpDefi(DefiKind.GRID, it) }) { playDefi(DefiKind.GRID) }
                         }
                     }
                 }
@@ -664,7 +675,7 @@ private fun TopCards(state: AppViewModel, today: String, playDefi: (DefiKind) ->
  * days of that challenge. Done: the answer, the time with its hints and the place.
  */
 @Composable
-private fun HomeDefiCard(state: AppViewModel, today: String, kind: DefiKind, open: () -> Unit) {
+private fun HomeDefiCard(state: AppViewModel, today: String, kind: DefiKind, catchUp: (String) -> Unit, open: () -> Unit) {
     val result = state.defiResult(kind, today)
     val place = state.defiPlace(kind, today)
     SectionCard(Modifier.fillMaxWidth().heightIn(min = LocalTopCardHeight.current)
@@ -731,7 +742,7 @@ private fun HomeDefiCard(state: AppViewModel, today: String, kind: DefiKind, ope
         }
         Spacer(Modifier.weight(1f))
         Box(Modifier.padding(top = 16.dp, bottom = 12.dp).fillMaxWidth().height(1.dp).background(Palette.border))
-        DefiWeekRow(state, today, kind)
+        DefiWeekRow(state, today, kind, open, catchUp)
     }
 }
 
@@ -756,16 +767,23 @@ private val LocalTopCardHeight = compositionLocalOf { 0.dp }
 /** Always the same made-up consonants: the Grille card shows what the game looks like, never today's grid (it could be searched before the clock starts). */
 private const val DECOY_GRID = "BRTMSLCPNDVTGRLSMCHNTBPRFLDSKMTNRCVL"
 
-/** This week's days of one challenge, Monday to Sunday: a mint check when it was done that day. */
+/**
+ * This week's days of one challenge, Monday to Sunday: a mint check when it was done that day, a play symbol on a
+ * missed day, which can still be caught up this week with 5 minutes more (like the Mot du jour).
+ */
 @Composable
-private fun DefiWeekRow(state: AppViewModel, today: String, kind: DefiKind) {
+private fun DefiWeekRow(state: AppViewModel, today: String, kind: DefiKind, playToday: () -> Unit, catchUp: (String) -> Unit) {
     val letters = listOf("L", "M", "M", "J", "V", "S", "D")
     Row {
         DefiProgress.week(today).forEachIndexed { index, day ->
             val done = state.defiResult(kind, day) != null
             val isToday = day == today
             val coming = day > today
-            Column(Modifier.weight(1f).semantics(mergeDescendants = true) { contentDescription = Format.day(day) + if (done) " : fait" else if (isToday) " : à jouer" else "" },
+            val missed = !done && day < today && day >= DefiSchedule.START
+            val action: (() -> Unit)? = if (missed) { { catchUp(day) } } else if (isToday && !done) playToday else null
+            Column(Modifier.weight(1f).then(if (action != null) Modifier.clickable(onClickLabel = "Jouer", onClick = action) else Modifier)
+                .testTag("defiweek.${kind.key}.$day")
+                .semantics(mergeDescendants = true) { contentDescription = Format.day(day) + if (done) " : fait" else if (isToday) " : à jouer" else if (missed) " : manqué, à rattraper avec 5 minutes en plus" else "" },
                 horizontalAlignment = Alignment.CenterHorizontally) {
                 Box(Modifier.size(30.dp)
                     .background(if (done) Palette.mint else if (coming) Color.Transparent else Palette.fill1, RoundedCornerShape(10.dp))
@@ -775,6 +793,7 @@ private fun DefiWeekRow(state: AppViewModel, today: String, kind: DefiKind) {
                     } else Modifier.border(if (isToday) 1.5.dp else 1.dp, if (isToday) Palette.foreground else Palette.border, RoundedCornerShape(10.dp))),
                     contentAlignment = Alignment.Center) {
                     if (done) Icon(Icons.Filled.Check, null, Modifier.size(18.dp), tint = Palette.ink)
+                    else if (missed) Icon(Icons.Filled.PlayArrow, null, Modifier.size(18.dp), tint = Palette.foreground)
                 }
                 Text(letters[index], fontSize = 11.sp, fontWeight = if (isToday) FontWeight.Bold else FontWeight.Normal,
                     color = if (isToday) Palette.foreground else Palette.tertiary, modifier = Modifier.padding(top = 4.dp))

@@ -62,16 +62,18 @@ class LocalStore(context: Context) {
         get() = prefs.getBoolean("gridTutorialSeen", false)
         set(value) { prefs.edit().putBoolean("gridTutorialSeen", value).apply() }
     /** A Grille or Phrase in progress: "day|startedAtMs|hints|found,found…", so leaving does not restart the clock. */
-    fun loadDefiRun(kind: com.poupoutch.cnsnn.core.DefiKind, day: String): DefiRun {
-        val parts = prefs.getString("defiRun.${kind.key}", null)?.split("|")
+    fun loadDefiRun(kind: com.poupoutch.cnsnn.core.DefiKind, day: String, catchUp: Boolean = false): DefiRun {
+        val parts = prefs.getString(defiRunKey(kind, catchUp), null)?.split("|")
         if (parts != null && parts.size >= 4 && parts[0] == day) {
             return DefiRun(day, parts[1].toLongOrNull() ?: System.currentTimeMillis(), parts[2].toIntOrNull() ?: 0,
-                parts[3].split(",").mapNotNull { it.toIntOrNull() }, parts.getOrNull(4)?.toIntOrNull())
+                parts[3].split(",").mapNotNull { it.toIntOrNull() }, parts.getOrNull(4)?.toIntOrNull()?.takeIf { it >= 0 }, catchUp)
         }
-        return DefiRun(day, System.currentTimeMillis()).also { saveDefiRun(kind, it) }
+        return DefiRun(day, System.currentTimeMillis(), catchUp = catchUp).also { saveDefiRun(kind, it) }
     }
+    /** A catch-up run has its own key: it never replaces today's run in progress. */
+    private fun defiRunKey(kind: com.poupoutch.cnsnn.core.DefiKind, catchUp: Boolean) = "defiRun.${kind.key}" + if (catchUp) ".rattrapage" else ""
     fun saveDefiRun(kind: com.poupoutch.cnsnn.core.DefiKind, run: DefiRun) {
-        prefs.edit().putString("defiRun.${kind.key}", "${run.day}|${run.startedAt}|${run.hints}|${run.found.joinToString(",")}" + (run.words?.let { "|$it" } ?: "")).apply()
+        prefs.edit().putString(defiRunKey(kind, run.catchUp), "${run.day}|${run.startedAt}|${run.hints}|${run.found.joinToString(",")}" + (run.words?.let { "|$it" } ?: "")).apply()
     }
     /** Players this phone chose to hide from the leaderboards. */
     /** Challenges by link whose joiner was added to the friends (so it is done once). */
@@ -152,7 +154,7 @@ class LocalStore(context: Context) {
     fun clearRuns() {
         PlayMode.entries.forEach(::clearRun)
         // A Grille or Phrase started by the account that leaves never goes on to the next one (Yasin, 5 Dec).
-        com.poupoutch.cnsnn.core.DefiKind.entries.forEach { prefs.edit().remove("defiRun.${it.key}").apply() }
+        com.poupoutch.cnsnn.core.DefiKind.entries.forEach { prefs.edit().remove("defiRun.${it.key}").remove("defiRun.${it.key}.rattrapage").apply() }
     }
 
     /** An unfinished friend challenge: "index,found,skips,errors", the play time and when it was saved. */
@@ -228,9 +230,12 @@ data class ModeRun(
 
 /** A Grille or Phrase in progress (see LocalStore.loadDefiRun). */
 /** [words]: Phrase only, the words shown in full (null in a run saved before 5 Dec: one per word hint). */
-data class DefiRun(val day: String, val startedAt: Long, val hints: Int = 0, val found: List<Int> = emptyList(), val words: Int? = null) {
+/** [catchUp]: a missed day of the week played later, 5 minutes more on the clock from the start (like the Mot du jour). */
+data class DefiRun(val day: String, val startedAt: Long, val hints: Int = 0, val found: List<Int> = emptyList(), val words: Int? = null,
+                   val catchUp: Boolean = false) {
     fun elapsedMs(now: Long = System.currentTimeMillis()): Int = (now - startedAt).coerceIn(0L, Int.MAX_VALUE.toLong() / 2).toInt()
     /** The time counted: the clock plus 20 s per hint. */
     fun totalMs(now: Long = System.currentTimeMillis()): Int =
-        minOf(elapsedMs(now) + hints * com.poupoutch.cnsnn.core.DefiSchedule.HINT_MS, com.poupoutch.cnsnn.core.DefiSchedule.MAX_MS)
+        minOf(elapsedMs(now) + hints * com.poupoutch.cnsnn.core.DefiSchedule.HINT_MS + (if (catchUp) com.poupoutch.cnsnn.core.DailyScore.CATCH_UP_PENALTY_MS else 0),
+            com.poupoutch.cnsnn.core.DefiSchedule.MAX_MS)
 }
