@@ -802,8 +802,8 @@ internal fun fitConsonants(base: Int, available: androidx.compose.ui.unit.Dp, re
     if (rest <= 0) return base
     val density = LocalDensity.current
     val room = available - with(density) { rest.toDp() } - 12.dp
-    // The serif line takes about 1.2 × its size (line height and font padding), times the font scale.
-    return (room.value / 1.2f / lines / density.fontScale).toInt().coerceIn(if (lines > 1) 26 else 40, base)
+    // 1.4, not 1.2: Instrument Serif with its font padding is taller, the Sprint hint was cut on a S9 with bigger text (6 Dec).
+    return (room.value / 1.4f / lines / density.fontScale).toInt().coerceIn(if (lines > 1) 26 else 40, base)
 }
 
 /** Under the board once the first hint is taken (Mot du jour). */

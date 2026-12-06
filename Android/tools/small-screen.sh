@@ -20,6 +20,8 @@ sleep 20
 ./gradlew --no-daemon :app:installDebug :app:installDebugAndroidTest
 # The notifications request after a challenge would open the system dialog over the app.
 adb shell pm grant com.poupoutch.cnsnn android.permission.POST_NOTIFICATIONS || true
+# Bigger system text, like Yasin's S9 (the Sprint hint was cut there, 6 Dec).
+adb shell settings put system font_scale 1.15
 adb shell am instrument -w -e class com.poupoutch.cnsnn.SmallScreenTest -e smallScreen true \
   com.poupoutch.cnsnn.test/androidx.test.runner.AndroidJUnitRunner | tee "$out/instrument.log"
 # Then the longest expressions, on the profile SmallScreenTest just made.
