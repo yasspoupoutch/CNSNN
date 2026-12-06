@@ -121,6 +121,13 @@ class DefiSmallScreenTest {
         Thread.sleep(800)
         onScreen("Grille, bouton Indice", rule.onNodeWithTag("grid.hint").fetchSemanticsNode().boundsInWindow)
         onScreen("Grille, dernier indice", rule.onNodeWithText(grid.words.last().clue).fetchSemanticsNode().boundsInWindow)
+        // The grid keeps a good size even with every clue on screen and bigger system text (Yasin's S9, 6 Dec: 200 dp).
+        val board = rule.onNode(SemanticsMatcher("grille") { node ->
+            node.config.getOrNull(SemanticsProperties.ContentDescription)?.any { it.startsWith("Grille de consonnes") } == true
+        }).fetchSemanticsNode().boundsInWindow
+        val side = (board.width / context.resources.displayMetrics.density).toInt()
+        notes.appendLine("Grille : ${side} dp de côté (police système ${context.resources.configuration.fontScale})")
+        if (context.resources.configuration.screenWidthDp <= 400) assertTrue("Grille trop petite : $side dp", side >= 240)
         shot("20-grille")
         rule.onNodeWithContentDescription("Fermer").performClick()
         // 2. Every word found: the mystery word's clue, the answer line and Valider, no scrolling.

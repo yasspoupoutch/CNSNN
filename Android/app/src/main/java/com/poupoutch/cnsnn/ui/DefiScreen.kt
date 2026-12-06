@@ -658,23 +658,26 @@ fun GridGameScreen(state: AppViewModel, next: (DefiKind?) -> Unit, catchUpDay: S
                             grid.words.forEachIndexed { index, word ->
                                 val done = index in foundSet
                                 if (index > 0) Box(Modifier.fillMaxWidth().height(1.dp).background(Color.White.copy(alpha = 0.06f)))
-                                val fs = if (compact) 12.5.sp else 13.5.sp
+                                // Sizes in dp, like the grid's letters: a phone set to bigger text (Yasin's S9, 6 Dec) wrapped every
+                                // clue on two lines and the grid fell to its 200 dp floor.
+                                val fs = with(LocalDensity.current) { (if (compact) 12.5.dp else 13.5.dp).toSp() }
                                 Row(Modifier.fillMaxWidth().padding(vertical = if (compact) 3.dp else 4.dp).semantics(mergeDescendants = true) {}, verticalAlignment = Alignment.CenterVertically) {
                                     // One line per clue, a long one in smaller letters, so the grid gets the room (Yasin chose
                                     // the compact list, 5 Dec, notes/grille-6x6/grille-plus-grande-A-B.png).
                                     // A clue a bit too long goes a little smaller; a really long one takes two lines rather than
                                     // tiny letters (S9 capture, 5 Dec).
+                                    // Always one line (Yasin, 6 Dec: two-line clues made the grid small again): a long clue goes
+                                    // smaller, down to 75 %, then ends with "…".
                                     var clueScale by remember(word.clue) { mutableFloatStateOf(1f) }
-                                    val wrap = clueScale <= 0.86f
-                                    Text(word.clue, fontSize = if (wrap) fs else fs * clueScale, maxLines = if (wrap) 2 else 1, softWrap = wrap,
+                                    Text(word.clue, fontSize = fs * clueScale, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis,
                                         modifier = Modifier.weight(1f).padding(end = 10.dp),
                                         color = if (done) Palette.secondary else if (hinted == index) Palette.accent else Palette.foreground.copy(alpha = 0.88f),
-                                        onTextLayout = { if (!wrap && it.didOverflowWidth) clueScale = maxOf(0.86f, clueScale * 0.93f) })
+                                        onTextLayout = { if (it.hasVisualOverflow && clueScale > 0.75f) clueScale = maxOf(0.75f, clueScale * 0.93f) })
                                     if (done) Text(buildAnnotatedString {
                                         withStyle(SpanStyle(color = Palette.mint, letterSpacing = 0.sp)) { append("✓  ") }
                                         append(highlighted(word.word.uppercase()))
-                                    }, fontSize = fs, fontWeight = FontWeight.Bold, letterSpacing = 2.sp, maxLines = 1)
-                                    else Text(List(word.cells.size) { "_" }.joinToString(" "), fontSize = fs, fontWeight = FontWeight.Bold, letterSpacing = 2.sp,
+                                    }, fontSize = fs, fontWeight = FontWeight.Bold, letterSpacing = 2.sp, maxLines = 1, softWrap = false)
+                                    else Text(List(word.cells.size) { "_" }.joinToString(" "), fontSize = fs, softWrap = false, fontWeight = FontWeight.Bold, letterSpacing = 2.sp,
                                         maxLines = 1, color = Palette.secondary, modifier = Modifier.semantics { contentDescription = "${word.cells.size} consonnes" })
                                 }
                             }

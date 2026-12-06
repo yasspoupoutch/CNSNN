@@ -25,9 +25,12 @@ adb shell am instrument -w -e class com.poupoutch.cnsnn.SmallScreenTest -e small
 # Then the longest expressions, on the profile SmallScreenTest just made.
 adb shell am instrument -w -e class com.poupoutch.cnsnn.LongWordsTest -e smallScreen true \
   com.poupoutch.cnsnn.test/androidx.test.runner.AndroidJUnitRunner | tee "$out/instrument-mots-longs.log"
-# Then the Défi games (Grille du jour, mot mystère, Phrase), on the same profile.
+# Then the Défi games (Grille du jour, mot mystère, Phrase), on the same profile, with bigger system text
+# (Yasin's S9, 6 Dec: the clues wrapped and the grid shrank).
+adb shell settings put system font_scale 1.15
 adb shell am instrument -w -e class com.poupoutch.cnsnn.DefiSmallScreenTest -e smallScreen true \
   com.poupoutch.cnsnn.test/androidx.test.runner.AndroidJUnitRunner | tee "$out/instrument-defi.log"
+adb shell settings put system font_scale 1.0
 # Then the Mot d'or screen (Valider above the three-button bar, Ingrid7, 6 Dec 2026).
 adb shell am instrument -w -e class com.poupoutch.cnsnn.GoldSmallScreenTest -e smallScreen true \
   com.poupoutch.cnsnn.test/androidx.test.runner.AndroidJUnitRunner | tee "$out/instrument-mot-dor.log"
