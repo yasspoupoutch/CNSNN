@@ -32,6 +32,9 @@ class LocalStore(context: Context) {
     }
     fun save(progress: Progress, scope: String? = null) { prefs.edit().putString(key(scope), progress.toJson()).apply() }
     fun erase(scope: String? = null) { prefs.edit().remove(key(scope)).apply() }
+    /** Mot d'or hints taken on this phone, per Sunday (they come back when the screen reopens). */
+    fun goldHints(sunday: String): Int = prefs.getInt("gold.hints.$sunday", 0)
+    fun setGoldHints(sunday: String, n: Int) { prefs.edit().putInt("gold.hints.$sunday", n).apply() }
 
     /** The account whose archive is in use, so a relaunch opens the right copy before the network answers. */
     var activeScope: String?
@@ -115,6 +118,13 @@ class LocalStore(context: Context) {
     var reminderOffered: Boolean
         get() = prefs.getBoolean("reminders.offered", false)
         set(value) { prefs.edit().putBoolean("reminders.offered", value).apply() }
+    /**
+     * The automatic pseudo ("Joueur4821") the choice of a pseudo was last offered to, on a first result
+     * (see PseudoOfferOnResult): a new account, with a new automatic pseudo, is offered again.
+     */
+    var pseudoOfferedTo: String?
+        get() = prefs.getString("pseudo.offeredTo", null)
+        set(value) { prefs.edit().putString("pseudo.offeredTo", value).apply() }
     /** Offered once to every player without the reminder, new ones and those from before 1.2. */
     val reminderOfferDue: Boolean get() = !remindersEnabled && !reminderOffered
 

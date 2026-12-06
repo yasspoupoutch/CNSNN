@@ -102,6 +102,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         progress.attempts.mapNotNull { a -> a.dailyKey?.let { it to a.correct } }.reversed().toMap()
     /** Set by a found daily word while the 12h reminder was never offered; offered once back on the home page. */
     var reminderPending by mutableStateOf(false)
+    /** The pseudo window showed on a game's result: nothing else is asked back on the home page. */
+    var pseudoJustOffered = false
     /** A found daily word asks for Google Play's rating prompt once back on the home page (see ReviewPrompt). */
     var reviewPending by mutableStateOf(false)
 
@@ -243,19 +245,17 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
      * First launch: no question, the player plays at once under an automatic pseudo ("Joueur4821"),
      * which they can change in Profil (the community rules are accepted then).
      */
-    /** First launch: the pseudo chosen on the onboarding page (community rules accepted there); tests pass theirs in testPseudo. */
-    fun start(username: String? = null) = viewModelScope.launch {
+    fun start() = viewModelScope.launch {
         if (isBusy) return@launch
-        val name = (username ?: testPseudo ?: NameFilter.automatic()).trim()
-        if (name.length !in 2..20) { error = "Choisissez un pseudo de 2 à 20 caractères."; return@launch }
-        if (!NameFilter.isAllowed(name)) { error = REFUSED_NAME; return@launch }
         isBusy = true
-        try {
+        var name = NameFilter.automatic()
+        testPseudo?.let { chosen ->
+            name = chosen
             progress = progress.copy(rulesVersion = maxOf(progress.rulesVersion ?: 0, CommunityRules.VERSION))
-            activate(cloud.bootstrap(name, CommunityRules.VERSION), preservingGuest = true)
+        }
+        try {
+            activate(cloud.bootstrap(name, progress.rulesVersion), preservingGuest = true)
         } catch (e: Exception) {
-            val pseudo = e is CloudError && e.kind in listOf(CloudError.Kind.USERNAME_TAKEN, CloudError.Kind.USERNAME_INVALID)
-            if (pseudo) { error = CloudError.message(e); return@launch }
             // Offline, or the free quota used up for today: play as a guest, the account is made at the next launch.
             note(e); update { it.copy(username = name) }; return@launch
         } finally { isBusy = false }
@@ -388,18 +388,21 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     // ---- Profile and catalogue
 
-    fun rename(name: String) = viewModelScope.launch {
+    fun rename(name: String) = viewModelScope.launch { renaming(name)?.let { error = it } }
+    /** Renames the player; returns the problem (refused, taken, offline…) or null once saved. */
+    suspend fun renaming(name: String): String? {
         val clean = name.trim()
-        if (clean.length !in 2..20) { error = "Le pseudo doit contenir 2 à 20 caractères."; return@launch }
-        if (!NameFilter.isAllowed(clean)) { error = REFUSED_NAME; return@launch }
-        try {
+        if (clean.length !in 2..20) return "Le pseudo doit contenir 2 à 20 caractères."
+        if (!NameFilter.isAllowed(clean)) return REFUSED_NAME
+        return try {
             uid?.let { cloud.rename(it, clean) }
             update { it.copy(username = clean) }
             // The kept rankings still show the old pseudo: read them again.
             forgetRankings()
             uid?.let { me -> challenges = challenges.map { it.renaming(mapOf(me to clean)) } }
             refreshOfficial()
-        } catch (e: Exception) { error = CloudError.message(e) }
+            null
+        } catch (e: Exception) { CloudError.message(e) }
     }
     /**
      * Classique plays the built-in cards plus every approved community card. The catalogue is

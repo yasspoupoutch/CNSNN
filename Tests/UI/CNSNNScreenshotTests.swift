@@ -445,6 +445,27 @@ final class CNSNNScreenshotTests: XCTestCase {
     }
 
     /// Waits for the animations to settle, then keeps the whole screen in the test results.
+    /// The Mot d'or screen (its keyboard ran off both sides on Yasin's iPhone, 6 Dec): keyboard and hint on
+    /// screen, then the three hints like the Mot du jour (vowels, sentence, one vowel placed).
+    @MainActor func testGoldWordFit() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["--uitesting", "--screenshots", "--pseudo", "Camille", "--gold-screen"]
+        app.launch()
+        if UIDevice.current.userInterfaceIdiom == .pad { XCUIDevice.shared.orientation = .portrait }
+        let start = app.buttons["C’est parti"]
+        if start.waitForExistence(timeout: 5) { start.tap() }
+        let hint = app.buttons["gold.hint"]
+        XCTAssertTrue(hint.waitForExistence(timeout: 10))
+        for key in ["A", "P", "Valider"] { assertOnScreen(app, app.buttons[key].firstMatch, "Mot d’or : touche \(key)") }
+        assertOnScreen(app, hint, "Mot d’or : bouton Indice")
+        capture("34-mot-dor")
+        hint.tap(); sleep(1); hint.tap(); sleep(1); hint.tap()
+        XCTAssertTrue(app.staticTexts["« Il monte la garde. »"].waitForExistence(timeout: 5))
+        assertOnScreen(app, app.buttons["Valider"].firstMatch, "Mot d’or : Valider après les indices")
+        capture("35-mot-dor-indices")
+    }
+
     @MainActor private func capture(_ name: String, settle: TimeInterval = 1.5) {
         Thread.sleep(forTimeInterval: settle)
         let attachment = XCTAttachment(screenshot: XCUIScreen.main.screenshot())

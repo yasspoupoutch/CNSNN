@@ -32,7 +32,8 @@ enum Tutorial {
 }
 
 enum TutorialStep: Int, CaseIterable {
-    case play, consonants, first, second, top, help
+    // No more "Le thème et le chrono" step: one tap less before the game (audit 6 Dec, Yasin).
+    case play, consonants, first, second, help
 
     var title: String {
         switch self {
@@ -40,7 +41,6 @@ enum TutorialStep: Int, CaseIterable {
         case .consonants: "J’ai enlevé les voyelles"
         case .first: "Ça peut être TROU…"
         case .second: "… ou AUTEUR…"
-        case .top: "Le thème et le chrono"
         case .help: "Si vous ne trouvez pas…"
         }
     }
@@ -50,7 +50,6 @@ enum TutorialStep: Int, CaseIterable {
         case .consonants: "Il ne reste que les consonnes, dans l’ordre. Ça peut être un mot, une ville, un pays, un film, un joueur… À vous de le retrouver !"
         case .first: "Les voyelles O et U reviennent se glisser entre T et R."
         case .second: "On repart de TR : cette fois, des voyelles se glissent aussi avant le T. Plusieurs mots sont possibles !"
-        case .top: "Sous les consonnes, le thème du mot pour vous mettre sur la piste. Le chrono, en haut à droite, part dès que vous appuyez sur Jouer."
         case .help: "… prenez un indice ! Appuyez sur Indice : les voyelles du mot s’allument sur le clavier (+30 s sur le mot du jour)."
         }
     }
@@ -66,7 +65,6 @@ enum TutorialStep: Int, CaseIterable {
         switch self {
         case .play: .daily
         case .consonants, .first, .second: .board
-        case .top: .title
         case .help: .hint
         }
     }
@@ -143,10 +141,6 @@ struct TutorialGameOverlay: View {
     private func spotlight(_ proxy: GeometryProxy) -> (rect: CGRect, radius: CGFloat) {
         func frame(_ target: TutorialTarget) -> CGRect? { anchors[target].map { proxy[$0] } }
         switch demo.step {
-        case .top:
-            // The theme line under the board; the bubble names the clock.
-            let theme = frame(.title) ?? .zero
-            return (theme.insetBy(dx: -8, dy: -8), theme.height / 2 + 8)
         case .help where !demo.hintShown:
             let hint = frame(.hint) ?? .zero
             return (hint.insetBy(dx: -8, dy: -8), hint.height / 2 + 8)

@@ -4,7 +4,7 @@ import { before, after, beforeEach, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { initializeTestEnvironment, assertFails, assertSucceeds } from '@firebase/rules-unit-testing';
 import { doc, setDoc, getDoc, deleteDoc, serverTimestamp } from 'firebase/firestore';
-import { nextSundays, scheduleGold, shiftDay } from '../tools/daily.mjs';
+import { nextSundays, scheduleGold, shiftDay, goldHints } from '../tools/daily.mjs';
 
 let env;
 before(async()=>{ env=await initializeTestEnvironment({projectId:'demo-cnsnn-gold',firestore:{rules:readFileSync('firestore.rules','utf8')}}); });
@@ -69,4 +69,17 @@ test('the results go with the account only: own ids, once the profile is gone, e
  await assertFails(deleteDoc(doc(user('carl'),`goldResults/carl_${sunday}`)));
  await assertSucceeds(deleteDoc(doc(user('alice'),`goldResults/alice_${sunday}`)));
  await assertSucceeds(deleteDoc(doc(user('alice'),`goldResults/alice_2026-12-13`)));
+});
+
+test('hints: vowels then placed vowels, never the whole word; readable from the Sunday on, never before',async()=>{
+ assert.deepEqual(goldHints('Iode'),{vowels:'EIO',letters:2,steps:['ID','IOD']});
+ assert.deepEqual(goldHints('Ksar'),{vowels:'A',letters:0,steps:[]});
+ const next=shiftDay(sunday,7);
+ for (const day of [sunday,next]) { await seed(`goldVowels/${day}`,{vowels:'EIO',letters:2}); await seed(`goldLetters/${day}_1`,{shown:'ID'}); }
+ await assertSucceeds(getDoc(doc(user(),`goldVowels/${sunday}`)));
+ await assertSucceeds(getDoc(doc(user(),`goldLetters/${sunday}_1`)));
+ const early=Date.now()<Date.parse(next+'T00:00:00Z')-14*3600000;
+ if (early) { await assertFails(getDoc(doc(user(),`goldVowels/${next}`))); await assertFails(getDoc(doc(user(),`goldLetters/${next}_1`))); }
+ await assertFails(setDoc(doc(user(),`goldVowels/${sunday}`),{vowels:'A'}));
+ await assertFails(getDoc(doc(env.unauthenticatedContext().firestore(),`goldVowels/${sunday}`)));
 });

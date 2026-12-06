@@ -927,6 +927,15 @@ class CloudRepository(
         val consonants = d.getString("consonants") ?: return null
         return GoldPuzzle(consonants, d.getString("category") ?: "", d.getString("hint") ?: "")
     }
+    /** The hints after the start (firestore.rules goldVowels / goldLetters, from its Sunday on): the word's vowels and
+     *  how many placed steps follow. Null when this Sunday has none published. */
+    suspend fun goldVowels(sunday: String): Pair<String, Int>? {
+        val d = db.collection("goldVowels").document(sunday).get().await()
+        val vowels = d.getString("vowels") ?: return null
+        return vowels to (d.getLong("letters")?.toInt() ?: 0)
+    }
+    /** The word with its first k vowels placed (never the whole word). */
+    suspend fun goldLetters(sunday: String, k: Int): String? = db.collection("goldLetters").document("${sunday}_$k").get().await().getString("shown")
     /** The player already found this Sunday's word (a missing result cannot be read: false). */
     suspend fun goldFound(uid: String, sunday: String): Boolean =
         runCatching { db.collection("goldResults").document(uid + "_" + sunday).get(Source.SERVER).await().exists() }.getOrDefault(false)

@@ -245,6 +245,19 @@ async function seed(dry) {
   await seedGold(db, privateKey, today, dry);
 }
 
+// The Mot d'or's hints, like the Mot du jour's (1.7, Yasin 6 Dec): the vowels lit on the keyboard, then the
+// sentence (goldWords), then the word with its first k vowels placed, but never the whole word: placedVowels
+// stops one vowel short, so the hints cannot give the answer away. `letters`: how many placed steps there are.
+export function goldHints(word) {
+  const placed = placedVowels(word);
+  return { vowels: vowels(word), letters: placed.steps.length, steps: placed.steps };
+}
+function publishGoldHints(batch, db, sunday, word) {
+  const hints = goldHints(word);
+  batch.set(db.doc(`goldVowels/${sunday}`), { vowels: hints.vowels, letters: hints.letters });
+  hints.steps.forEach((shown, i) => batch.set(db.doc(`goldLetters/${sunday}_${i + 1}`), { shown }));
+}
+
 // ---- Mot d'or: one very hard word per Sunday (daily/gold.enc.json, never a Mot du jour nor a card),
 // for the players who played the Mot du jour on each day of that week. goldWords is read by the app,
 // goldSecrets (the answer) by nobody: firestore.rules compares the guess to it.
@@ -271,13 +284,17 @@ async function seedGold(db, privateKey, today, dry) {
   const days = scheduleGold(words, nextSundays(today, 53), new Map(past.map((d) => [d.get('answer'), d.id])));
   console.log(`Mot d'or : ${words.length} mots, ${days.length} dimanches à publier, du ${days[0].day} au ${days.at(-1).day}.`);
   if (dry) return;
+  // Today's and past Sundays (never rewritten) get their hints from their secret too (1.7).
+  const old = past.filter((d) => typeof d.get('word') === 'string');
   const batch = db.batch();
   for (const d of days) {
     batch.set(db.doc(`goldWords/${d.day}`), { consonants: consonants(d.word), category: d.category, hint: d.hint });
     batch.set(db.doc(`goldSecrets/${d.day}`), { answer: normalize(d.word), word: d.word });
+    publishGoldHints(batch, db, d.day, d.word);
   }
+  for (const d of old) publishGoldHints(batch, db, d.id, d.get('word'));
   await batch.commit();
-  console.log('Mots d’or publiés.');
+  console.log(`Mots d’or publiés (indices compris, et ceux de ${old.length} dimanche(s) déjà commencé(s)).`);
 }
 
 // The days still being played somewhere (the earliest time zone's today) and the next 14, with how many

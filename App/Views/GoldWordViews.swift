@@ -188,7 +188,13 @@ struct GoldWordView: View {
     @State private var answer = ""
     @State private var cursor: Int?
     @State private var message: String?
-    @State private var showHint = false
+    /// Hints taken, like the Mot du jour (Yasin, 6 Dec): 1 = the vowels lit on the keyboard, 2 = the sentence,
+    /// then one vowel placed in the word per tap, never the whole word. No cost: the badge stays (his choice).
+    @State private var hints = 0
+    @State private var vowels = ""
+    @State private var letterSteps = 0
+    @State private var shown: String?
+    @State private var hintBusy = false
     @State private var busy = false
     @State private var found = false
     @State private var shakes: CGFloat = 0
@@ -211,15 +217,18 @@ struct GoldWordView: View {
                 }
                 .frame(minHeight: 48).padding(.horizontal, 16)
                 if let puzzle {
-                    GoldShimmerLetters(text: puzzle.consonants, size: puzzle.consonants.count > 5 ? 64 : 88)
+                    GoldShimmerLetters(text: shown ?? puzzle.consonants, size: (shown ?? puzzle.consonants).count > 5 ? 64 : 88)
                         .padding(.top, 40)
-                        .accessibilityLabel("Consonnes : " + WordEngine.spoken(puzzle.consonants))
+                        .accessibilityLabel((shown == nil ? "Consonnes : " : "Lettres : ") + WordEngine.spoken(shown ?? puzzle.consonants))
                     Rectangle().fill(Palette.tertiary).frame(width: 36, height: 1.5).padding(.top, 22)
-                    if showHint || found {
+                    if hints >= 2 || found {
                         Text("« \(puzzle.hint) »").font(Typo.serifItalic(20)).multilineTextAlignment(.center)
                             .padding(.horizontal, 24).padding(.top, 22)
                     }
                     Text("Thème : " + puzzle.category).scaledFont(12).foregroundStyle(Palette.tertiary).padding(.top, 10)
+                    if message == nil && hints == 1 && !found {
+                        Text("Les voyelles du mot s’allument sur le clavier").scaledFont(12).foregroundStyle(Palette.accent).padding(.top, 6)
+                    }
                     if let message { Text(message).scaledFont(12).foregroundStyle(found ? Palette.accent : Palette.secondary).multilineTextAlignment(.center).padding(.top, 6).padding(.horizontal, 24) }
                     Spacer(minLength: 12)
                     if found {
@@ -231,13 +240,20 @@ struct GoldWordView: View {
                     } else {
                         answerLine
                         Button {
-                            Haptics.selection(); withAnimation(CNSNNTheme.ease) { showHint = true }
+                            Haptics.selection(); Task { await revealHint() }
                         } label: {
-                            Text(showHint ? "Indice révélé" : "Indice").fontWeight(.bold).scaledFont(13, .medium).foregroundStyle(Palette.foreground)
+                            HStack(spacing: 8) {
+                                Text(hintTitle).fontWeight(.bold)
+                                if !hintAvailable { Text("révélés") }
+                            }.scaledFont(13, .medium).foregroundStyle(Palette.foreground)
                                 .padding(.horizontal, 16).frame(minHeight: 36).glassCapsule().hitTarget()
-                        }.buttonStyle(PressStyle()).disabled(showHint).opacity(showHint ? 0.5 : 1).padding(.vertical, 12)
-                        LetterKeyboard(press: { letter in edit { $0.insert(letter) } }, delete: { edit { $0.deleteBackward() } },
+                        }.buttonStyle(PressStyle()).disabled(!hintAvailable || hintBusy).opacity(hintAvailable ? 1 : 0.5).padding(.vertical, 12)
+                        .accessibilityIdentifier("gold.hint")
+                        .accessibilityHint(hints == 0 ? "Allume les voyelles du mot sur le clavier." : hints == 1 ? "Affiche une phrase sur le mot." : hintAvailable ? "Place la voyelle suivante dans le mot." : "")
+                        LetterKeyboard(lit: hints >= 1 ? vowels : "", press: { letter in edit { $0.insert(letter) } }, delete: { edit { $0.deleteBackward() } },
                                        moveCursor: { steps in edit { $0.move(by: steps) } }, submit: { Task { await submit() } })
+                            // The same margins as in every other game: it ran off both sides (Yasin's iPhone, 6 Dec).
+                            .padding(.horizontal, 16).padding(.bottom, 6).readableWidth()
                     }
                 } else if loading {
                     Spacer(); ProgressView().tint(Palette.secondary).controlSize(.large); Spacer()
@@ -249,9 +265,58 @@ struct GoldWordView: View {
             }
         }
         .task {
-            puzzle = try? await state.cloud?.goldPuzzle(sunday: sunday)
+            puzzle = GoldWordView.demo ?? (try? await state.cloud?.goldPuzzle(sunday: sunday))
             loading = false
+            await restoreHints()
         }
+    }
+
+    /// A test hook (--gold-screen): the screen with a made-up puzzle, no server, to capture it on every size.
+    static var demo: GoldPuzzle? {
+        ProcessInfo.processInfo.arguments.contains("--gold-screen") ? GoldPuzzle(consonants: "SLDT", category: "Métiers", hint: "Il monte la garde.") : nil
+    }
+
+    private var hintsKey: String { "cnsnn.goldHints.\(sunday)" }
+    private var hintAvailable: Bool { hints < 2 || hints - 2 < letterSteps }
+    /// "Indice", "Indice 2", then "Lettre" for each vowel placed; "Indices" once all are out.
+    private var hintTitle: String { !hintAvailable ? "Indices" : hints == 0 ? "Indice" : hints == 1 ? "Indice 2" : "Lettre" }
+
+    private func revealHint() async {
+        guard hintAvailable, !hintBusy else { return }
+        hintBusy = true
+        defer { hintBusy = false }
+        do {
+            try await take(hints + 1)
+            UserDefaults.standard.set(hints, forKey: hintsKey)
+        } catch {
+            Diagnostics.report(error)
+            message = "Pas de connexion. Réessayez dans un instant."
+        }
+    }
+
+    /// Takes hint number `n` (1 vowels, 2 sentence, 3… a placed step). A Sunday without published vowels
+    /// goes straight to the sentence.
+    private func take(_ n: Int) async throws {
+        if n == 1 {
+            if GoldWordView.demo != nil { vowels = "AO"; letterSteps = 1 }
+            else if let v = try await state.cloud?.goldVowels(sunday: sunday) { vowels = v.vowels; letterSteps = v.letters }
+            else { withAnimation(CNSNNTheme.ease) { hints = 2 }; return }
+        } else if n >= 3 {
+            let k = n - 2
+            let step = GoldWordView.demo != nil ? "SOLDT" : try await state.cloud?.goldLetters(sunday: sunday, k: k)
+            guard let step else { return }
+            withAnimation(CNSNNTheme.ease) { shown = step }
+        }
+        withAnimation(CNSNNTheme.ease) { hints = n }
+    }
+
+    /// The hints taken before leaving the screen come back (kept per Sunday on this phone).
+    private func restoreHints() async {
+        let saved = UserDefaults.standard.integer(forKey: hintsKey)
+        guard saved > 0, puzzle != nil, GoldWordView.demo == nil else { return }
+        try? await take(1)
+        if saved >= 2 && hints < 2 { hints = 2 }
+        if saved >= 3 { try? await take(saved) }
     }
 
     private var answerLine: some View {
