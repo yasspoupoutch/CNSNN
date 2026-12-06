@@ -629,6 +629,13 @@ struct PhraseGameView: View {
             if character == " " { words.append((start, current)); current = []; start = index + 1 } else { current.append(character) }
         }
         words.append((start, current))
+        // A word typed without spaces may be longer than the screen: shown in pieces of 14 letters, one under the
+        // other, instead of running off both sides (iPhone SE capture, 6 Dec).
+        words = words.flatMap { word -> [(start: Int, letters: [Character])] in
+            word.letters.count <= 14 ? [word] : stride(from: 0, to: word.letters.count, by: 14).map { offset in
+                (start: word.start + offset, letters: Array(word.letters[offset..<min(offset + 14, word.letters.count)]))
+            }
+        }
         return Group {
             if answer.isEmpty {
                 HStack(spacing: 0) { Caret(); Text("Tapez la phrase").scaledFont(20, .medium).foregroundStyle(Palette.tertiary) }
@@ -649,7 +656,10 @@ struct PhraseGameView: View {
                                         }
                                     }
                             }
-                            if caretAt == word.start + word.letters.count { Caret().scaleEffect(0.8) }
+                            // At the end of a piece, the caret only when the next piece is not the rest of the same word.
+                            if caretAt == word.start + word.letters.count && (number + 1 == words.count || words[number + 1].start != caretAt) {
+                                Caret().scaleEffect(0.8)
+                            }
                         }
                         .frame(minWidth: 8, minHeight: 32)
                     }

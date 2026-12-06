@@ -378,7 +378,7 @@ final class CNSNNScreenshotTests: XCTestCase {
     /// Taps letters on the game keyboard; a missing key is skipped.
     @MainActor private func typeIfPresent(_ app: XCUIApplication, _ letters: String) {
         for letter in letters {
-            let key = app.buttons[letter == " " ? "espace" : String(letter)].firstMatch
+            let key = app.buttons[letter == " " ? "Espace" : String(letter)].firstMatch
             if key.exists && key.isHittable { key.tap() }
         }
     }
