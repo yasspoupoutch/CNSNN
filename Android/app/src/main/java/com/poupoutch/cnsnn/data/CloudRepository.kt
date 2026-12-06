@@ -165,6 +165,8 @@ class CloudRepository(
         resultRef(uid, DailySchedule.key()).update("username", username)
         // The Sprint ranking too, if the player has a line there (refused otherwise).
         db.collection("sprintRecords").document(uid).update("username", username)
+        // Today's Grille and Phrase too, so every player sees the new pseudo there (refused if not played).
+        for (kind in listOf(DefiKind.GRID, DefiKind.PHRASE)) defiCollection(kind).document(uid + "_" + DailySchedule.key()).update("username", username)
     }
     /**
      * The colour chosen in Profil, onto the player's public lines (totals, today's result, Sprint record), so

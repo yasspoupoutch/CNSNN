@@ -259,6 +259,8 @@ enum DailyGuesses {
         resultRef(uid, DailySchedule.key()).updateData(["username": username], completion: nil)
         // The Sprint ranking too, if the player has a line there (refused otherwise).
         db.collection("sprintRecords").document(uid).updateData(["username": username], completion: nil)
+        // Today's Grille and Phrase too, so every player sees the new pseudo there (refused if not played).
+        for kind in [DefiKind.grid, .phrase] { defiCollection(kind).document(uid + "_" + DailySchedule.key()).updateData(["username": username], completion: nil) }
     }
     /// The colour and sign chosen in Profil, onto the player's public lines (totals, today's result, Sprint record),
     /// so every ranking shows them. Best effort and no read: a line that does not exist simply refuses the write.
