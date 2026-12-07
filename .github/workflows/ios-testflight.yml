@@ -119,6 +119,12 @@ jobs:
               echo "Clé vide retirée : ${manifest#$app/}" | tee -a "$GITHUB_STEP_SUMMARY"
             fi
           done
+          # Apple TN3181: NSPrivacyTracking true with an empty domain list is invalid (builds 53 and 55 refused).
+          root_domains=$(plutil -extract NSPrivacyTrackingDomains json -o - "$app/PrivacyInfo.xcprivacy" 2>/dev/null || echo '[]')
+          if [ "$(plutil -extract NSPrivacyTracking raw -o - "$app/PrivacyInfo.xcprivacy")" = true ] && [ "$root_domains" = '[]' ]; then
+            echo "::error::PrivacyInfo.xcprivacy de l'app : suivi=true sans domaine de suivi (refusé par Apple, ITMS-91064)."; exit 1
+          fi
+          echo "Manifeste de l'app : domaines de suivi $root_domains"
           if [ -d "$app/Frameworks" ]; then
             find "$app/Frameworks" -maxdepth 1 \( -name '*.framework' -o -name '*.dylib' \) -exec codesign --force --sign - --timestamp=none {} \;
           fi
