@@ -108,6 +108,20 @@ jobs:
           codesign -d --entitlements - "$app" 2>/dev/null | grep -q 'group.com.poupoutch.cnsnn'
           codesign -d --entitlements - "$app" 2>/dev/null | grep -q 'applinks:cnsnn-9ctosy.web.app'
 
+      # Crashlytics needs the dSYMs to name the function where the app crashed.
+      - name: Envoyer les dSYM a Crashlytics
+        if: ${{ !inputs.diagnostic_only }}
+        run: |
+          set -euo pipefail
+          tool="$TF_ROOT/DerivedData/SourcePackages/checkouts/firebase-ios-sdk/Crashlytics/upload-symbols"
+          dsyms="$TF_ROOT/CNSNN.xcarchive/dSYMs"
+          ls "$dsyms" | tee "$TF_ROOT/logs/dsyms.log"
+          if "$tool" -gsp App/Resources/GoogleService-Info.plist -p ios "$dsyms" 2>&1 | tee -a "$TF_ROOT/logs/dsyms.log"; then
+            echo "dSYM envoyés à Crashlytics : $(ls "$dsyms" | wc -l | tr -d ' ')" | tee -a "$GITHUB_STEP_SUMMARY"
+          else
+            echo "::warning::Envoi des dSYM à Crashlytics échoué (le build continue)."
+          fi
+
       - name: Preparer le certificat et les profils
         if: ${{ !inputs.diagnostic_only }}
         env:
