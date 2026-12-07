@@ -1,6 +1,6 @@
 {
   "locale": "fr-FR",
-  "version": "1.6",
+  "version": "1.7",
   "name": "CNSNN : Consonne, jeu de mots",
   "subtitle": "Défi quotidien sans voyelles",
   "privacyPolicyUrl": "https://cnsnn-9ctosy.web.app/confidentialite",
@@ -48,5 +48,5 @@
       "subtitle": "Avec un code, sans réseau social"
     }
   },
-  "whatsNew": "Nouveau : le Mot d'or. Jouez les 7 mots du jour de la semaine pour débloquer un mot très difficile le dimanche et gagner des badges. Et des gels pour protéger votre série.\nCorrections et améliorations."
+  "whatsNew": "Nouveau : l'onglet Défi. En plus du Mot du jour, jouez la Grille du jour et la Phrase du jour, chacune avec son classement. Des thèmes pour Noël, le Nouvel An et l'Épiphanie. Choisissez votre couleur et votre avatar, et partagez votre résultat du jour. Corrections et améliorations."
 }
