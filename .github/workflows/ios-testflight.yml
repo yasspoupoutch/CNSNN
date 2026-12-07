@@ -111,6 +111,13 @@ jobs:
               plutil -replace NSPrivacyTracking -bool YES "$manifest"
               echo "Corrigé : ${manifest#$app/} (NSPrivacyTracking true)" | tee -a "$GITHUB_STEP_SUMMARY"
             fi
+            # Build 54 still had every manifest consistent: Apple's validator also throws ITMS-91064 when an
+            # EMPTY NSPrivacyTrackingDomains key is present (Apple DTS, developer forums thread 842856). The key is
+            # optional, so an empty one is removed.
+            if [ "$domains" = '[]' ] && plutil -extract NSPrivacyTrackingDomains raw -o - "$manifest" >/dev/null 2>&1; then
+              plutil -remove NSPrivacyTrackingDomains "$manifest"
+              echo "Clé vide retirée : ${manifest#$app/}" | tee -a "$GITHUB_STEP_SUMMARY"
+            fi
           done
           if [ -d "$app/Frameworks" ]; then
             find "$app/Frameworks" -maxdepth 1 \( -name '*.framework' -o -name '*.dylib' \) -exec codesign --force --sign - --timestamp=none {} \;
