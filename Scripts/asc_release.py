@@ -94,6 +94,13 @@ print(f"Publication : {version['attributes'].get('releaseType')}")
 if APPLY and version['attributes'].get('releaseType') != 'AFTER_APPROVAL' and call('PATCH', f"/v1/appStoreVersions/{version['id']}", {'data': {
         'type': 'appStoreVersions', 'id': version['id'], 'attributes': {'releaseType': 'AFTER_APPROVAL'}}}) is not None:
     print('Publication automatique dès la validation d’Apple.')
+# Phased release (Yasin, 7 Dec): 1 %, 2 %, 5 %, 10 %, 20 %, 50 %, 100 % over 7 days, pausable if Crashlytics shows a problem.
+phased = (call('GET', f"/v1/appStoreVersions/{version['id']}/appStoreVersionPhasedRelease") or {}).get('data')
+print(f"Sortie progressive : {phased['attributes'].get('phasedReleaseState') if phased else 'non'}")
+if APPLY and phased is None and call('POST', '/v1/appStoreVersionPhasedReleases', {'data': {
+        'type': 'appStoreVersionPhasedReleases', 'attributes': {'phasedReleaseState': 'INACTIVE'},
+        'relationships': {'appStoreVersion': {'data': {'type': 'appStoreVersions', 'id': version['id']}}}}}) is not None:
+    print('Sortie progressive sur 7 jours activée (démarre à la publication).')
 
 # Build.
 current = (call('GET', f"/v1/appStoreVersions/{version['id']}/build") or {}).get('data')
