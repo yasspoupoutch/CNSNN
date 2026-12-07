@@ -176,7 +176,9 @@ print(f"Envoi de la version {version['attributes']['versionString']} (build {att
 every = call('GET', f"/v1/reviewSubmissions?filter[app]={app['id']}&filter[platform]=IOS&limit=5") or {'data': []}
 print('Soumissions : ' + ', '.join(f"{x['id'][:8]} {x['attributes'].get('state')}" for x in every['data']))
 open_subs = call('GET', f"/v1/reviewSubmissions?filter[app]={app['id']}&filter[platform]=IOS"
-                        f"&filter[state]=READY_FOR_REVIEW&include=items") or {'data': []}
+                        f"&filter[state]=READY_FOR_REVIEW,UNRESOLVED_ISSUES&include=items") or {'data': []}
+# A version sent back by Apple (invalid binary, rejection) stays in its submission, now UNRESOLVED_ISSUES: send that one again.
+open_subs['data'].sort(key=lambda x: x['attributes'].get('state') != 'UNRESOLVED_ISSUES')
 sub = open_subs['data'][0] if open_subs['data'] else None
 if sub is None:
     sub = (call('POST', '/v1/reviewSubmissions', {'data': {
