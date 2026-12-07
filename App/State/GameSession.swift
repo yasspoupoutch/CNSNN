@@ -132,6 +132,10 @@ import CNSNNCore
                     card = masked; state.storeDailyWord(masked, day: key)
                 }
                 if session.finished {
+                    // The hints taken come back before the result shows: its time with their penalties, its rank,
+                    // and "Voici le mot du jour" for a word shown by the last hint (audit 6 Dec).
+                    usedHint = session.hintUsed; usedVowels = session.vowelsUsed; lettersUsed = session.lettersUsed
+                    revealedWord = session.revealed
                     if let official = try await cloud.publishDailyResult(uid: uid, day: key) {
                         state.recordOfficial(official); result = official
                         await loadStanding(cloud: cloud, attempt: official)
@@ -402,8 +406,11 @@ import CNSNNCore
         }
         guard let card else { return }
         let ms = elapsedMs
+        let score = dailyKey == nil ? nil : catchUpDay != nil
+            ? DailyScore.catchUpScoreMs(timeMs: ms, usedHint: usedHint, usedVowels: usedVowels, letters: lettersUsed, correct: correct)
+            : DailyScore.scoreMs(timeMs: ms, usedHint: usedHint, usedVowels: usedVowels, letters: lettersUsed, correct: correct)
         let attempt = Attempt(cardID: card.id, mode: mode, correct: correct, timeMs: ms, points: 0, date: Date(), dailyKey: dailyKey,
-                              catchUp: catchUpDay != nil ? true : nil)
+                              catchUp: catchUpDay != nil ? true : nil, scoreMs: score)
         result = attempt
         celebrate = correct && !revealedWord
         state.record(attempt)
@@ -424,6 +431,7 @@ import CNSNNCore
             await state.refreshOfficial()
             await loadStanding(cloud: cloud, attempt: official)
         } catch {
+            Diagnostics.report(error)
             // Stays pending: AppState.finishPendingDaily publishes it on a later launch.
         }
     }

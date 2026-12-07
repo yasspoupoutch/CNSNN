@@ -10,6 +10,8 @@ struct GameView: View {
     @State private var confirmSkip = false
     /// The last hint of the Mot du jour shows the word and ends the game: asked once.
     @State private var confirmReveal = false
+    /// The Mot du jour's clock is the server's and keeps running: leaving a game in progress is asked first (audit 6 Dec).
+    @State private var confirmLeave = false
     @State private var reporting = false
     @State private var reportReason = ""
     @State private var shakes: CGFloat = 0
@@ -78,6 +80,7 @@ struct GameView: View {
                 session.celebrate = false; sheetShown = false; boardHidden = false; celebration = UUID()
             } else { sheetShown = true; if session.result == nil { celebration = nil } }
         }
+        .pseudoOfferOnResult(ready: tutorial == nil && session.result != nil && sheetShown)
         // The board and keyboard share one screen, so the game caps text growth lower than the rest of the app.
         .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
         .alert("Signaler la carte", isPresented: $reporting) {
@@ -128,13 +131,21 @@ struct GameView: View {
         .confirmationDialog(mode == .daily ? "Afficher le mot ? La partie se termine et vous serez classé après ceux qui l’ont trouvé." : "Afficher le mot ? Il comptera comme non trouvé.", isPresented: $confirmReveal, titleVisibility: .visible) {
             Button("Afficher le mot") { finishedHere = true; session.revealHint(state: state) }
         }
+        .confirmationDialog("Quitter la partie ?", isPresented: $confirmLeave, titleVisibility: .visible) {
+            Button("Quitter") { dismiss() }
+            Button("Continuer", role: .cancel) {}
+        } message: {
+            Text("Le chrono continue de tourner jusqu’à ce que vous trouviez le mot.")
+        }
     }
 
     // MARK: Top bar
 
     private var topBar: some View {
         HStack {
-            CircleIconButton(symbol: "xmark", label: "Fermer") { dismiss() }
+            CircleIconButton(symbol: "xmark", label: "Fermer") {
+                if mode == .daily && session.ranked && session.result == nil && session.card != nil { confirmLeave = true } else { dismiss() }
+            }
             Spacer()
             HStack(spacing: 8) {
                 if state.cloud != nil, let card = session.card, !card.id.hasPrefix("seed-"), !card.id.hasPrefix("daily-"), !card.id.hasPrefix("secret-"), session.result == nil {
@@ -281,7 +292,7 @@ struct GameView: View {
         var out = AttributedString()
         for character in text {
             var letter = AttributedString(String(character))
-            letter.foregroundColor = Vowels.contains(character) ? Palette.accent : Palette.foreground
+            letter.foregroundColor = Vowels.contains(character) ? Palette.vowel : Palette.foreground
             out += letter
         }
         return out
@@ -464,12 +475,16 @@ private struct ResultSheet: View {
                         Text("Partager")
                     }.buttonStyle(GlassPillStyle(height: 54))
                 }
-                Button(mode == .daily ? "Terminer" : "Mot suivant") {
+                // 1.7: today's word leads on to the rest of the Défi du jour (Grille, Phrase) while it is not done.
+                let defiNext = mode == .daily && !catchUp && DefiProgress.done(state.progress, day: result.dailyKey ?? state.defiToday) < 3
+                Button(defiNext ? "Continuer le défi" : mode == .daily ? "Terminer" : "Mot suivant") {
                     Haptics.selection()
+                    if defiNext { state.defiRequest += 1 }
                     // Today's word: straight to the day's ranking.
-                    if mode == .daily && ranked && !catchUp { state.leaderboardRequest += 1 }
+                    else if mode == .daily && ranked && !catchUp { state.leaderboardRequest += 1 }
                     if mode == .daily { close() } else { next() }
                 }
+                    .accessibilityIdentifier("result.next")
                     .buttonStyle(PrimaryPillStyle(height: 54)).layoutPriority(1)
             }.padding(.top, 20)
             if catchUp {
@@ -763,7 +778,7 @@ struct AnswerLetters: View {
                 line += bar
             }
             var letter = AttributedString(String(character))
-            letter.foregroundColor = wrong ? Palette.red : Vowels.contains(character) ? Palette.accent : Palette.foreground
+            letter.foregroundColor = wrong ? Palette.red : Vowels.contains(character) ? Palette.vowel : Palette.foreground
             line += letter
         }
         // The letter spacing does not shrink with the letters: a long expression gets a tighter one, so it
@@ -883,8 +898,8 @@ struct VowelReveal: View {
                     let order = firstVowel + letters[..<index].filter { Vowels.contains($0.element) }.count
                     CollapseLayout(progress: revealed ? 1 : 0) {
                         Text(String(character))
-                            .foregroundStyle(correct ? Palette.accent : Palette.secondary)
-                            .shadow(color: correct ? Palette.accent.opacity(0.6) : .clear, radius: 12)
+                            .foregroundStyle(correct ? Palette.vowel : Palette.secondary)
+                            .shadow(color: correct ? Palette.vowel.opacity(0.6) : .clear, radius: 12)
                     }
                     .opacity(revealed ? 1 : 0)
                     .animation(animation(order), value: revealed)
@@ -1099,7 +1114,7 @@ private struct BoardSpot: ViewModifier {
 
 /// "Vous êtes" / "12e" in big gold / "sur 87 joueurs aujourd'hui"; or "Vous avez battu" / "29 %" / "des joueurs
 /// aujourd'hui"; or "Bien joué !" / "2:07" / "3 jours de suite" (DailyStanding.reveal).
-private struct RankReveal: View {
+struct RankReveal: View {
     enum Kind: Equatable { case place, beaten, bravo(time: String, streak: Int) }
     var kind: Kind
     var shown: Int
@@ -1270,7 +1285,7 @@ enum LetterBurst {
     static func symbolTags(letters: [Character]) -> [Symbol] {
         var tags: [Symbol] = []
         for (index, letter) in letters.enumerated() where drawable(letter) {
-            tags.append(Symbol(id: "w\(index)", text: String(letter), size: nil, color: Vowels.contains(letter) ? Palette.accent : Palette.foreground))
+            tags.append(Symbol(id: "w\(index)", text: String(letter), size: nil, color: Vowels.contains(letter) ? Palette.vowel : Palette.foreground))
         }
         for letter in Array(Set(letters.filter(drawable).map { String($0) })).sorted() {
             for color in colors.indices { tags.append(Symbol(id: "s\(letter)\(color)", text: letter, size: 24, color: colors[color])) }

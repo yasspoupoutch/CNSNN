@@ -19,6 +19,10 @@ import com.poupoutch.cnsnn.core.ModeRandom
 import com.poupoutch.cnsnn.core.CommunityRules
 import com.poupoutch.cnsnn.core.DailyPool
 import com.poupoutch.cnsnn.core.DailySchedule
+import com.poupoutch.cnsnn.core.DefiDay
+import com.poupoutch.cnsnn.core.DefiKind
+import com.poupoutch.cnsnn.core.DefiResult
+import com.poupoutch.cnsnn.core.DefiSchedule
 import com.poupoutch.cnsnn.core.ExtraCards
 import com.poupoutch.cnsnn.core.GameMode
 import com.poupoutch.cnsnn.core.Glance
@@ -35,6 +39,7 @@ import com.poupoutch.cnsnn.core.WordEngine
 import com.poupoutch.cnsnn.core.CatchUp
 import com.poupoutch.cnsnn.data.CloudError
 import com.poupoutch.cnsnn.data.CloudHealth
+import com.poupoutch.cnsnn.data.Diagnostics
 import com.poupoutch.cnsnn.data.CloudProfile
 import com.poupoutch.cnsnn.data.CloudRepository
 import com.poupoutch.cnsnn.data.LocalStore
@@ -66,7 +71,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     var official by mutableStateOf<LeaderboardEntry?>(null); private set
     /** True while a returning player's profile is fetched at launch: onboarding stays hidden meanwhile. */
     var isRestoring by mutableStateOf(false); private set
-    var avatar by mutableStateOf(local.avatar); private set
+    var avatar by mutableStateOf(local.avatar.also { cloud.avatar = it }); private set
+    /** The sign chosen in Profil (AvatarSign), null for the pseudo's initial. */
+    var sign by mutableStateOf(local.sign.also { cloud.sign = it }); private set
     var hiddenPlayers by mutableStateOf(local.hiddenPlayers); private set
     /** Friend challenges sent and received (see core Challenge.kt). */
     var challenges by mutableStateOf<List<Challenge>>(emptyList()); private set
@@ -95,6 +102,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         progress.attempts.mapNotNull { a -> a.dailyKey?.let { it to a.correct } }.reversed().toMap()
     /** Set by a found daily word while the 12h reminder was never offered; offered once back on the home page. */
     var reminderPending by mutableStateOf(false)
+    /** The pseudo window showed on a game's result: nothing else is asked back on the home page. */
+    var pseudoJustOffered = false
     /** A found daily word asks for Google Play's rating prompt once back on the home page (see ReviewPrompt). */
     var reviewPending by mutableStateOf(false)
 
@@ -109,6 +118,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         else progress = saved
         local.cachedCards?.let { cards = withCommunity(it) }
         isRestoring = progress.username.isEmpty() && cloud.hasCurrentUser
+        com.poupoutch.cnsnn.ui.VowelTheme.chosen = com.poupoutch.cnsnn.core.VowelColor.of(local.vowelColor)
         if (saved != null) finishInterruptedSprint()
         viewModelScope.launch { connect() }
     }
@@ -185,25 +195,67 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     // ---- Session
 
-    fun chooseAvatar(index: Int) { avatar = index; local.avatar = index }
+    fun chooseAvatar(index: Int) { avatar = index; local.avatar = index; cloud.avatar = index }
+    fun chooseSign(id: String?) { sign = id; local.sign = id; cloud.sign = id }
+    /** The vowels' colour (1.7), once unlocked by the Défi du jour. */
+    fun chooseVowelColor(color: com.poupoutch.cnsnn.core.VowelColor) {
+        if (!com.poupoutch.cnsnn.core.VowelColor.unlocked(color, com.poupoutch.cnsnn.core.DefiProgress.completedDays(progress))) return
+        local.vowelColor = color.key
+        com.poupoutch.cnsnn.ui.VowelTheme.chosen = color
+    }
+    /** A new sign in Profil: published like the colour. */
+    fun pickSign(id: String?) { chooseSign(id); pickAvatar(avatar) }
+    private var avatarSync: Job? = null
+    /** A new colour in Profil: onto the public lines once the player stops tapping (a few small writes, no read). */
+    fun pickAvatar(index: Int) {
+        chooseAvatar(index)
+        avatarSync?.cancel()
+        val user = uid ?: return
+        if (isServerFull) return
+        avatarSync = viewModelScope.launch { delay(2000); cloud.setAvatar(user, avatar, sign) }
+    }
+    /**
+     * The colour of a player's avatar: the one chosen in Profil (mine at once, the others' as published with
+     * their lines), or one drawn from the id for a player whose app does not publish it yet.
+     */
+    fun avatarOf(player: String, published: Int? = null): Int {
+        if (player == uid) return avatar
+        published?.let { return it }
+        knownAvatars[player]?.let { return it }
+        return player.sumOf { it.code }
+    }
+    /** The sign in a player's avatar (null: the initial), like [avatarOf]. A line with a colour and no sign means the initial. */
+    fun signOf(player: String, color: Int? = null, published: String? = null): String? {
+        if (player == uid) return sign
+        if (color != null) return published
+        return knownLooks[player]?.second
+    }
+    private val knownAvatars: Map<String, Int> get() = knownLooks.mapValues { it.value.first }
+    /** The colours and signs read with the rankings already on this phone (no extra read), for challenges and duels. */
+    private val knownLooks: Map<String, Pair<Int, String?>> get() {
+        val looks = mutableMapOf<String, Pair<Int, String?>>()
+        (rankings.fastest + rankings.players).forEach { e -> e.avatar?.let { looks[e.uid] = it to e.sign } }
+        rankings.today.forEach { r -> r.avatar?.let { looks[r.uid] = it to r.sign } }
+        rankings.sprint.forEach { r -> r.avatar?.let { looks[r.uid] = it to r.sign } }
+        rankings.friends.forEach { f -> f.avatar?.let { looks[f.uid] = it to f.sign } }
+        return looks
+    }
 
     /**
      * First launch: no question, the player plays at once under an automatic pseudo ("Joueur4821"),
      * which they can change in Profil (the community rules are accepted then).
      */
-    /** First launch: the pseudo chosen on the onboarding page (community rules accepted there); tests pass theirs in testPseudo. */
-    fun start(username: String? = null) = viewModelScope.launch {
+    fun start() = viewModelScope.launch {
         if (isBusy) return@launch
-        val name = (username ?: testPseudo ?: NameFilter.automatic()).trim()
-        if (name.length !in 2..20) { error = "Choisissez un pseudo de 2 à 20 caractères."; return@launch }
-        if (!NameFilter.isAllowed(name)) { error = REFUSED_NAME; return@launch }
         isBusy = true
-        try {
+        var name = NameFilter.automatic()
+        testPseudo?.let { chosen ->
+            name = chosen
             progress = progress.copy(rulesVersion = maxOf(progress.rulesVersion ?: 0, CommunityRules.VERSION))
-            activate(cloud.bootstrap(name, CommunityRules.VERSION), preservingGuest = true)
+        }
+        try {
+            activate(cloud.bootstrap(name, progress.rulesVersion), preservingGuest = true)
         } catch (e: Exception) {
-            val pseudo = e is CloudError && e.kind in listOf(CloudError.Kind.USERNAME_TAKEN, CloudError.Kind.USERNAME_INVALID)
-            if (pseudo) { error = CloudError.message(e); return@launch }
             // Offline, or the free quota used up for today: play as a guest, the account is made at the next launch.
             note(e); update { it.copy(username = name) }; return@launch
         } finally { isBusy = false }
@@ -289,7 +341,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     /** Switches to an existing account. Practice games on this phone join it; official results stay with their profile. */
     suspend fun signIn(email: String, password: String) {
         val guestPractice = progress.copy(attempts = progress.attempts.filter { it.mode == GameMode.CLASSIC },
-            dailyStarted = emptyMap(), dailyStartedAt = emptyMap(), submissions = emptyList())
+            dailyStarted = emptyMap(), dailyStartedAt = emptyMap(), submissions = emptyList(),
+            // The guest's Grille and Phrase du jour stay with the guest, on the ranking under its name (Yasin, 6 Dec).
+            defi = null)
         persist()
         val profile = try { cloud.signIn(email, password) } catch (e: CloudError) {
             if (e.kind == CloudError.Kind.DELETION_PENDING) { resumeDeletion(); return } else throw e
@@ -298,6 +352,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         progress = progress.merged(guestPractice).copy(username = profile.username)
         persist()
         refreshAll()
+        // The colour chosen on the account's other phone, published with its totals.
+        official?.let { entry -> entry.avatar?.let { chooseAvatar(it); chooseSign(entry.sign) } }
     }
     /** Deletes the account and everything stored for it, online and on this phone. */
     suspend fun deleteAccount(password: String?) {
@@ -305,7 +361,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         cloudSave?.cancel()
         cloud.deleteAccount(user, password)
         local.erase(user); local.erase(null); local.clearChallenges(user)
-        chooseAvatar(0)
+        chooseAvatar(0); chooseSign(null)
         resetToGuest()
     }
 
@@ -318,7 +374,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         try {
             cloud.deleteAccount(user, null)
             error = "La suppression de votre compte est terminée."
-        } catch (e: Exception) {
+        } catch (e: Exception) { Diagnostics.report(e);
             if (CloudError.code(e) != CloudError.Code.RECENT_LOGIN) {
                 // Offline: still signed in, so the next launch tries again.
                 error = "La suppression de votre compte n’est pas terminée. Elle reprendra au prochain lancement avec du réseau."
@@ -334,18 +390,21 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     // ---- Profile and catalogue
 
-    fun rename(name: String) = viewModelScope.launch {
+    fun rename(name: String) = viewModelScope.launch { renaming(name)?.let { error = it } }
+    /** Renames the player; returns the problem (refused, taken, offline…) or null once saved. */
+    suspend fun renaming(name: String): String? {
         val clean = name.trim()
-        if (clean.length !in 2..20) { error = "Le pseudo doit contenir 2 à 20 caractères."; return@launch }
-        if (!NameFilter.isAllowed(clean)) { error = REFUSED_NAME; return@launch }
-        try {
+        if (clean.length !in 2..20) return "Le pseudo doit contenir 2 à 20 caractères."
+        if (!NameFilter.isAllowed(clean)) return REFUSED_NAME
+        return try {
             uid?.let { cloud.rename(it, clean) }
             update { it.copy(username = clean) }
             // The kept rankings still show the old pseudo: read them again.
             forgetRankings()
             uid?.let { me -> challenges = challenges.map { it.renaming(mapOf(me to clean)) } }
             refreshOfficial()
-        } catch (e: Exception) { error = CloudError.message(e) }
+            null
+        } catch (e: Exception) { CloudError.message(e) }
     }
     /**
      * Classique plays the built-in cards plus every approved community card. The catalogue is
@@ -417,6 +476,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     var serverFullUntil by mutableStateOf(0L); private set
     val isServerFull: Boolean get() = System.currentTimeMillis() < serverFullUntil
     fun note(error: Throwable) {
+        Diagnostics.report(error)
         val code = CloudError.code(error)
         if (code == CloudError.Code.SERVER_FULL) serverFullUntil = CloudError.quotaReset().toEpochMilli()
         // Failures the app expects (full quota, a pseudo taken, offline seen by the app) are not a stuck phone.
@@ -609,6 +669,59 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
     /** Today's rank, only when it was read today. */
     fun homeDayRank(day: String): Pair<Int?, Int>? = if (rankings.dayRankDay == day) rankings.dayRank else null
+
+    // ---- Défi du jour (1.7): the day's three steps (Mot du jour, Grille, Phrase), kept in the progress and,
+    // once finished, on the day's Grille and Phrase rankings.
+
+    /** "Continuer le défi" at the end of the Mot du jour: the shell opens the Défi tab. */
+    var defiRequest by mutableStateOf(0)
+    /** The Grille and Phrase top 25, by "grille-2026-12-07", and the player's place by the same key. */
+    var defiTop by mutableStateOf<Map<String, List<com.poupoutch.cnsnn.data.DefiRank>>>(emptyMap()); private set
+    var defiPlaces by mutableStateOf<Map<String, Pair<Int, Int>>>(emptyMap()); private set
+    fun defiResult(kind: DefiKind, day: String = DailySchedule.key()): DefiResult? =
+        progress.defi?.get(day)?.let { if (kind == DefiKind.GRID) it.grid else it.phrase }
+    fun defiPlace(kind: DefiKind, day: String = DailySchedule.key()): Pair<Int, Int>? =
+        com.poupoutch.cnsnn.ui.DefiTestHooks.place ?: defiPlaces[kind.key + "-" + day]
+
+    /** A finished Grille or Phrase: saved at once (the first finish of the day stays), then sent to the ranking. */
+    fun recordDefi(kind: DefiKind, timeMs: Int, hints: Int, day: String = DailySchedule.key()) {
+        if (defiResult(kind, day) != null) return
+        val result = DefiResult(timeMs.coerceAtMost(DefiSchedule.MAX_MS), hints)
+        update { p ->
+            val entry = p.defi?.get(day) ?: DefiDay()
+            val next = if (kind == DefiKind.GRID) entry.copy(grid = result) else entry.copy(phrase = result)
+            p.copy(defi = (p.defi ?: emptyMap()) + (day to next))
+        }
+        val me = uid ?: return
+        if (isSuspended) return
+        viewModelScope.launch {
+            runCatching { cloud.publishDefi(kind, me, progress.username.ifEmpty { "Joueur" }, day, result.timeMs, hints) }
+                .onFailure { note(it); return@launch }
+            rankings = rankings.copy(readAt = rankings.readAt - (kind.key + "-" + day))
+            refreshDefiPlace(kind, day, force = true)
+        }
+    }
+
+    /** "12e / 55 joueurs" for a finished Grille or Phrase: two counts, kept like the other rankings. */
+    suspend fun refreshDefiPlace(kind: DefiKind, day: String = DailySchedule.key(), force: Boolean = false) {
+        if (uid == null) return
+        val result = defiResult(kind, day) ?: return
+        val key = "place-" + kind.key + "-" + day
+        if (!rankingIsStale(key, force)) return
+        val place = runCatching { cloud.defiPlace(kind, day, result.timeMs) }.getOrElse { note(it); return } ?: return
+        defiPlaces = defiPlaces + ((kind.key + "-" + day) to place)
+        rankingRead(key)
+    }
+    /** The day's Grille or Phrase top 25 for the Classement chips (kept 3 minutes, like the other rankings). */
+    suspend fun refreshDefiRanking(kind: DefiKind, force: Boolean) {
+        if (uid == null) return
+        val day = DailySchedule.key()
+        val key = kind.key + "-" + day
+        if (!rankingIsStale(key, force)) return
+        val top = cloud.defiRanking(kind, day)
+        defiTop = defiTop + (key to top)
+        rankingRead(key)
+    }
 
     /** The crowns of the home page: read again every 6 hours (pictures: set by the test). */
     var champions by mutableStateOf(local.champions)

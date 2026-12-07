@@ -24,6 +24,7 @@ jobs:
       matrix:
         include:
           - { label: 'Petit écran', folder: petit-ecran, size: 1080x2220, density: 480 }
+          - { label: 'Grand téléphone', folder: grand-telephone, size: 1080x2400, density: 420 }
           - { label: 'Tablette 7 pouces', folder: tablette-7, size: 1200x1920, density: 320 }
           - { label: 'Tablette 10 pouces en paysage', folder: tablette-10-paysage, size: 2560x1600, density: 320 }
     runs-on: ubuntu-latest
@@ -82,7 +83,7 @@ jobs:
         with:
           name: cnsnn-${{ matrix.folder }}
           path: ${{ runner.temp }}/shots/*
-          retention-days: 7
+          retention-days: 1
 
   publier:
     name: Publier les captures sur la branche apercus-android

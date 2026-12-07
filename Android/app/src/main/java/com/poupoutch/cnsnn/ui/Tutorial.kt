@@ -119,8 +119,7 @@ enum class TutorialStep(val target: TutorialTarget, val title: String, val messa
     FIRST(TutorialTarget.BOARD, "Ça peut être TROU…", "Les voyelles O et U reviennent se glisser entre T et R.", "TROU"),
     SECOND(TutorialTarget.BOARD, "… ou AUTEUR…",
         "On repart de TR : cette fois, des voyelles se glissent aussi avant le T. Plusieurs mots sont possibles !", "AUTEUR"),
-    TOP(TutorialTarget.TITLE, "Le thème et le chrono",
-        "Sous les consonnes, le thème du mot pour vous mettre sur la piste. Le chrono, en haut à droite, part dès que vous appuyez sur Jouer."),
+    // No more "Le thème et le chrono" step: one tap less before the game (audit 6 Dec, Yasin).
     HELP(TutorialTarget.HINT, "Si vous ne trouvez pas…", "… prenez un indice ! Appuyez sur Indice : les voyelles du mot s’allument sur le clavier (+30 s sur le mot du jour)."),
 }
 
@@ -169,8 +168,6 @@ fun TutorialGameOverlay(targets: TutorialTargets, demo: TutorialDemo, revealHint
     BackHandler { if (demo.step == TutorialStep.CONSONANTS) finish(false) else back() }
     val rects = targets.rects
     val hole = when {
-        // The theme line under the board; the bubble names the clock.
-        demo.step == TutorialStep.TOP -> rects[TutorialTarget.TITLE]
         demo.step == TutorialStep.HELP && !demo.hintShown -> rects[TutorialTarget.HINT]
         else -> rects[TutorialTarget.BOARD]
     }

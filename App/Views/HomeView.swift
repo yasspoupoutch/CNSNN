@@ -4,6 +4,7 @@ import CNSNNCore
 struct HomeView: View {
     @Environment(AppState.self) private var state
     @AppStorage(CNSNNTheme.avatarKey) private var avatar = 0
+    @AppStorage(CNSNNTheme.signKey) private var sign: String?
     @State private var category: CNSNNCore.Category?
     @State private var difficulty: Difficulty?
     @State private var showClassic = false
@@ -11,6 +12,8 @@ struct HomeView: View {
     @State private var showChallenges = false
     /// The missed day the player tapped in the week strip, asked before its clock starts.
     @State private var catchUpChoice: String?
+    /// A missed Grille or Phrase of this week, tapped in its card's week row.
+    @State private var defiCatchUp: DefiCatchUp?
     /// Days of this week played on another phone, found on the server (day to found).
     @State private var playedElsewhere: [String: Bool] = [:]
     @Environment(\.scenePhase) private var scenePhase
@@ -22,6 +25,18 @@ struct HomeView: View {
     /// The day on screen, moved on at midnight and whenever the app comes back (a notification tap
     /// the next morning), so yesterday's found word never stays up.
     @State private var todayKey = DailySchedule.key()
+    /// The top card (1.7, Yasin): the Mot du jour; swiped left, the Phrase du jour; again, the Grille du jour.
+    @State private var topPage = 0
+    /// The finger's sideways move on the top card; let go, it springs back while the page springs on, so the cards
+    /// slide like pages instead of appearing at once (Yasin, 4 Dec).
+    @GestureState(resetTransaction: Transaction(animation: .spring(response: 0.38, dampingFraction: 0.86))) private var topDrag: CGFloat = 0
+    @State private var topWidth: CGFloat = 360
+    /// True while a finger slides the top card sideways and just after: the Phrase and Grille cards are
+    /// buttons, and a swipe that ends on them must not open the game (Yasin's TestFlight 1.7, 4 Dec).
+    @State private var swipingTop = false
+    @AppStorage(Holiday.previewKey) private var preview = ""
+    /// A holiday (Noël, Nouvel An, Épiphanie): its pictures on the cards, as in notes/grille-6x6/fetes.
+    private var holiday: Holiday? { _ = preview; return Holiday.of(todayKey) }
     private var todayAttempt: Attempt? { state.progress.attempts.first { $0.dailyKey == todayKey } }
     /// Only reveal the consonants once the daily card is locked, so the clock is already running.
     private var startedDailyCard: Card? {
@@ -39,11 +54,12 @@ struct HomeView: View {
                         .scaledFont(14).foregroundStyle(Palette.secondary).frame(maxWidth: .infinity, alignment: .leading)
                         .glassPanel(radius: 24, padding: 16).accessibilityIdentifier("home.serverFull")
                 }
-                dailyCard
+                topCards
                 modes
                 Label(syncLabel, systemImage: state.uid == nil ? "iphone" : "checkmark.icloud")
                     .font(.footnote).foregroundStyle(Palette.tertiary).padding(.top, 4)
             }.padding(.horizontal, 20).padding(.top, 8)
+            .background(alignment: .top) { if let holiday { holidayTop(holiday) } }
         }.tabBarInset().scrollIndicators(.hidden)
         .onReceive(NotificationCenter.default.publisher(for: UserDefaults.didChangeNotification).receive(on: RunLoop.main)) { _ in
             let runs = ModeRunStore.inProgress()
@@ -69,6 +85,14 @@ struct HomeView: View {
             Button("Annuler", role: .cancel) {}
         } message: { _ in
             Text("Il compte au classement de la semaine avec 5 minutes en plus. Le chrono démarre dès l’ouverture.")
+        }
+        .confirmationDialog(defiCatchUp.map { "Rattraper la " + ($0.kind == .grid ? "grille" : "phrase") + " du " + Format.weekday($0.day) + " ?" } ?? "",
+                            isPresented: Binding(get: { defiCatchUp != nil }, set: { if !$0 { defiCatchUp = nil } }),
+                            titleVisibility: .visible, presenting: defiCatchUp) { choice in
+            Button("Jouer") { play(GameRoute(mode: .classic, catchUpDay: choice.day, defi: choice.kind)) }
+            Button("Annuler", role: .cancel) {}
+        } message: { _ in
+            Text("Elle compte au classement de ce jour avec 5 minutes en plus. Le chrono démarre dès l’ouverture.")
         }
         .task(id: "\(todayKey)|\(state.uid ?? "")") {
             // A missed day may have been played on another phone.
@@ -131,12 +155,211 @@ struct HomeView: View {
             }
             .padding(.horizontal, 14).frame(minHeight: 36).glassCapsule()
             .accessibilityElement(children: .combine).accessibilityLabel("Série quotidienne : \(streak) jours")
-            AvatarView(name: state.progress.username, colorIndex: avatar, size: 40)
+            AvatarView(name: state.progress.username, colorIndex: avatar, size: 40, sign: sign)
         }.padding(.horizontal, 2).padding(.top, 6).padding(.bottom, 4)
     }
 
     /// One card for the day: the kicker with Classement and Partager at the top right, the consonants
     /// (or the found word) with Jouer, then this week's 7 days at the bottom.
+    /// The three daily challenges in the top card's place, one at a time: a swipe sideways moves to the next,
+    /// three dots under it say where we are. All three are laid on top of each other so the card keeps the
+    /// height of the tallest and the page under it never jumps. The rest of the home page does not move.
+    /// Where the top cards stand, in pages: the page shown, moved by the finger (with some resistance past the
+    /// first and the last card).
+    private var topPosition: CGFloat {
+        let raw = CGFloat(topPage) - topDrag / topWidth
+        if raw < 0 { return raw * 0.3 }
+        if raw > 2 { return 2 + (raw - 2) * 0.3 }
+        return raw
+    }
+
+    private var topCards: some View {
+        let pages = 3
+        return VStack(spacing: 10) {
+            ZStack(alignment: .top) {
+                dailyCard.topPage(0, position: topPosition, width: topWidth)
+                defiCard(.phrase).topPage(1, position: topPosition, width: topWidth)
+                defiCard(.grid).topPage(2, position: topPosition, width: topWidth)
+            }
+            .background(GeometryReader { proxy in Color.clear.onAppear { topWidth = max(1, proxy.size.width) }
+                .onChange(of: proxy.size.width) { _, width in topWidth = max(1, width) } })
+            .contentShape(Rectangle())
+            .simultaneousGesture(
+                DragGesture(minimumDistance: 24)
+                    .updating($topDrag) { value, drag, _ in
+                        if abs(value.translation.width) > abs(value.translation.height) { drag = value.translation.width }
+                    }
+                    .onChanged { value in
+                        if abs(value.translation.width) > abs(value.translation.height), !swipingTop { swipingTop = true }
+                    }
+                    .onEnded { value in
+                        DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { swipingTop = false }
+                        // A short flick is enough: 15 % of the card's width, or a quick throw.
+                        let moved = abs(value.translation.width) > 0.15 * topWidth || abs(value.predictedEndTranslation.width) > 0.5 * topWidth
+                        guard abs(value.translation.width) > abs(value.translation.height) * 1.5, moved else { return }
+                        let next = min(pages - 1, max(0, topPage + (value.translation.width < 0 ? 1 : -1)))
+                        guard next != topPage else { return }
+                        Haptics.selection()
+                        withAnimation(.spring(response: 0.38, dampingFraction: 0.86)) { topPage = next }
+                    }
+            )
+            HStack(spacing: 7) {
+                ForEach(0..<pages, id: \.self) { index in
+                    Capsule().fill(index == topPage ? Palette.accent : Color.white.opacity(0.25))
+                        .frame(width: index == topPage ? 18 : 7, height: 7)
+                }
+            }
+            .animation(CNSNNTheme.ease, value: topPage)
+            .accessibilityElement()
+            .accessibilityLabel(["Mot du jour", "Phrase du jour", "Grille du jour"][topPage] + ", carte \(topPage + 1) sur \(pages)")
+            .accessibilityAdjustableAction { direction in
+                switch direction {
+                case .increment: withAnimation(CNSNNTheme.ease) { topPage = min(pages - 1, topPage + 1) }
+                case .decrement: withAnimation(CNSNNTheme.ease) { topPage = max(0, topPage - 1) }
+                @unknown default: break
+                }
+            }
+            .accessibilityIdentifier("home.topDots")
+        }
+    }
+
+    /// The Phrase or the Grille du jour on the home page, built like the Mot du jour card (Yasin, 4 Dec, mockup
+    /// notes/accueil-1-7/maquette-accueil-v2.png): the kicker with Classement, then nothing to read before the clock
+    /// starts ("· · ·" for the Phrase, a decoy grid always the same for the Grille) with Jouer, an italic line,
+    /// and this week's 7 days of that challenge. Done: the answer, the time with its hints and the place.
+    private func defiCard(_ kind: DefiKind) -> some View {
+        let result = state.defiResult(kind, day: todayKey)
+        let place = state.defiPlace(kind, day: todayKey)
+        let open: () -> Void = {
+            guard !swipingTop else { return }
+            Haptics.selection(); play(GameRoute(mode: .classic, defi: kind))
+        }
+        return VStack(alignment: .leading, spacing: 0) {
+            HStack(alignment: .center, spacing: 8) {
+                SectionKicker(text: kind.title, color: Palette.foreground)
+                if result != nil { Label("trouvé", systemImage: "checkmark").scaledFont(13, .semibold).foregroundStyle(Palette.mint) }
+                Spacer(minLength: 4)
+                if state.cloud != nil || result != nil {
+                    Button { Haptics.selection(); state.leaderboardRequest += 1 } label: { cornerIcon(.ranking) }
+                        .buttonStyle(PressStyle()).accessibilityLabel("Classement")
+                }
+            }
+            // The three cards keep the tallest one's height: what's left is shared above and below the middle,
+            // never one hole under it (Yasin, 5 Dec 23h29).
+            Spacer(minLength: 0)
+            if kind == .grid {
+                let grid = DefiSchedule.grid(forKey: todayKey)
+                if let result {
+                    // Done: today's real grid, the mystery word's letters in gold, the word, then one line time · place like the
+                    // Mot du jour (Yasin, 5 Dec 23h23: the card was too tall, the hints count doesn't matter).
+                    HStack(alignment: .center, spacing: 14) {
+                        DoneGrid(grid: grid)
+                        // The column takes all the room left by the grid: inside an HStack with a Spacer, texts that
+                        // may shrink were given their smallest size (tiny word on every iPhone, captures 6 Dec).
+                        VStack(alignment: .leading, spacing: 3) {
+                            HighlightedWord(word: grid.mystery.uppercased(), font: Typo.serif(30))
+                            Text("\(grid.theme) · \(grid.words.count) mots").scaledFont(13, .semibold).foregroundStyle(Palette.secondary).lineLimit(1)
+                            Text(grid.clue).font(Typo.serifItalic(14)).foregroundStyle(Palette.secondary).lineLimit(1)
+                            defiLine(result, place: place).padding(.top, 4)
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    }.padding(.top, 10)
+                } else {
+                    HStack(alignment: .center, spacing: 14) {
+                        MiniGrid(letters: Self.decoyGrid)
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(grid.theme).font(Typo.serif(30)).lineLimit(1).minimumScaleFactor(0.6)
+                            Text("\(grid.words.count) mots + 1 mot mystère").scaledFont(13).foregroundStyle(Palette.secondary)
+                            Button("Jouer", action: open).buttonStyle(PrimaryPillStyle(height: 46)).frame(width: 116).padding(.top, 6)
+                                .accessibilityIdentifier("home.defi.grille.play")
+                        }
+                        Spacer(minLength: 0)
+                    }.padding(.top, 10)
+                }
+            } else if let result {
+                // Done: the phrase on 2 lines at most, its moral on one, then time · place like the Mot du jour
+                // (Yasin, 5 Dec 23h23: the phrase took the whole card and pushed the modes off screen).
+                let phrase = DefiSchedule.phrase(forKey: todayKey)
+                HighlightedWord(word: phrase.text.uppercased(), font: Typo.serif(24), lines: 2)
+                    .frame(maxWidth: .infinity, alignment: .leading).padding(.top, 8)
+                Text(phrase.moral + ".").font(Typo.serifItalic(15)).foregroundStyle(Palette.secondary)
+                    .lineLimit(1).minimumScaleFactor(0.75).padding(.top, 4)
+                defiLine(result, place: place).padding(.top, 8)
+            } else {
+                HStack(alignment: .center, spacing: 14) {
+                    Text("· · ·").font(Typo.serif(34)).tracking(6).foregroundStyle(Palette.tertiary).accessibilityLabel("Phrase masquée")
+                    Spacer(minLength: 4)
+                    Button("Jouer", action: open).buttonStyle(PrimaryPillStyle(height: 54)).frame(width: 128)
+                        .accessibilityIdentifier("home.defi.phrase.play")
+                }.padding(.top, 4)
+                Text("Un proverbe, une morale, un chrono.").font(Typo.serifItalic(18)).foregroundStyle(Palette.secondary).padding(.top, 8)
+            }
+            Spacer(minLength: 0)
+            Rectangle().fill(Palette.line).frame(height: 1).padding(.top, 14).padding(.bottom, 12)
+            defiWeek(kind)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .glassCard(radius: 32, padding: 20)
+        .contentShape(Rectangle())
+        .onTapGesture { if result != nil { open() } }
+        .accessibilityIdentifier("home.defi.\(kind.rawValue)")
+    }
+
+    /// Always the same made-up consonants: the Grille card shows what the game looks like, never today's grid
+    /// (it could be searched before the clock starts).
+    static let decoyGrid = "BRTMSLCPNDVTGRLSMCHNTBPRFLDSKMTNRCVL"
+
+    /// Time (30 min at most) in gold, then the place, on one line like the Mot du jour.
+    private func defiLine(_ result: DefiResult, place: (rank: Int, players: Int)?) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 8) {
+            Text(Format.clock(min(result.timeMs, DefiSchedule.maxMs))).scaledFont(20, .bold).monospacedDigit().foregroundStyle(Palette.accent)
+                .fixedSize()
+            if let place {
+                Text("· " + Format.ordinal(place.rank) + " / " + Format.number(place.players) + " joueur" + (place.players > 1 ? "s" : ""))
+                    .scaledFont(13, .semibold).foregroundStyle(Palette.foreground.opacity(0.85))
+            }
+        }
+        .lineLimit(1).minimumScaleFactor(0.7)
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("home.defi.numbers")
+    }
+
+    /// This week's days of one challenge, Monday to Sunday: a mint check when it was done that day, a play
+    /// symbol on a missed day, which can still be caught up this week with 5 minutes more (like the Mot du jour).
+    private func defiWeek(_ kind: DefiKind) -> some View {
+        let letters = ["L", "M", "M", "J", "V", "S", "D"]
+        return HStack {
+            ForEach(Array(DefiProgress.week(todayKey).enumerated()), id: \.offset) { index, day in
+                let done = state.defiResult(kind, day: day) != nil
+                let today = day == todayKey
+                let coming = day > todayKey
+                let missed = !done && day < todayKey && day >= DefiSchedule.start
+                let shape = RoundedRectangle(cornerRadius: 10, style: .continuous)
+                Button {
+                    guard !swipingTop else { return }
+                    Haptics.selection()
+                    if missed { defiCatchUp = DefiCatchUp(kind: kind, day: day) } else if today && !done { play(GameRoute(mode: .classic, defi: kind)) }
+                } label: {
+                    VStack(spacing: 4) {
+                        shape.fill(done ? Palette.mint : coming ? Color.clear : Palette.fill1).frame(width: 30, height: 30)
+                            .overlay(shape.strokeBorder(today ? Palette.foreground : Palette.line,
+                                                        style: StrokeStyle(lineWidth: today ? 1.5 : 1, dash: coming ? [3, 3] : [])))
+                            .overlay {
+                                if done { Image(systemName: "checkmark").font(.system(size: 13, weight: .bold)).foregroundStyle(Palette.ink) }
+                                else if missed { Image(systemName: "play.fill").font(.system(size: 12, weight: .bold)).foregroundStyle(Palette.foreground) }
+                            }
+                        Text(letters[index]).scaledFont(11, today ? .bold : .regular).foregroundStyle(today ? Palette.foreground : Palette.tertiary)
+                    }
+                    .frame(maxWidth: .infinity).contentShape(Rectangle())
+                }
+                .buttonStyle(PressStyle(scale: 0.92))
+                .allowsHitTesting(missed || (today && !done))
+                .accessibilityLabel(Format.day(day) + (done ? " : fait" : today ? " : à jouer" : missed ? " : manqué, à rattraper avec 5 minutes en plus" : ""))
+                .accessibilityIdentifier("defiweek.\(kind.rawValue).\(day)")
+            }
+        }
+    }
+
     private var dailyCard: some View {
         let crown = state.champions?.weekCrown(today: todayKey)
         let crowned = crown != nil && crown?.uid == state.uid
@@ -167,7 +390,7 @@ struct HomeView: View {
                         .foregroundStyle(consonants == nil ? Palette.tertiary : Palette.foreground)
                         .accessibilityLabel(consonants.map { "Consonnes : " + $0.map(String.init).joined(separator: ", ") } ?? "Mot masqué")
                     Spacer(minLength: 4)
-                    Button(consonants == nil ? "Jouer" : "Reprendre") { Haptics.selection(); play(GameRoute(mode: .daily)) }
+                    Button(consonants == nil ? "Jouer" : "Reprendre") { guard !swipingTop else { return }; Haptics.selection(); play(GameRoute(mode: .daily)) }
                         .buttonStyle(PrimaryPillStyle(height: 54)).frame(width: 128)
                         .tutorialTarget(.play)
                 }.padding(.top, 4)
@@ -189,7 +412,34 @@ struct HomeView: View {
                     .allowsHitTesting(false)
             }
         }
+        .overlay(alignment: .bottomTrailing) {
+            if let holiday { HolidayPicture(holiday: holiday, spot: .scene, width: 120).padding(.trailing, 6).offset(y: 16) }
+        }
+        .overlay(alignment: .top) {
+            if let holiday { HolidayPicture(holiday: holiday, spot: .edge, width: nil).padding(.horizontal, 16).offset(y: -9) }
+        }
+        .overlay(alignment: .topTrailing) {
+            if let holiday { HolidayPicture(holiday: holiday, spot: .corner2, width: 62).offset(x: 14, y: -24) }
+        }
+        .overlay(alignment: .topLeading) {
+            if let holiday { HolidayPicture(holiday: holiday, spot: .corner, width: 74).rotationEffect(.degrees(-16)).offset(x: -18, y: -30) }
+        }
         .tutorialTarget(.daily).padding(.top, 2)
+    }
+
+    /// A holiday's top of page: a branch at the top left, a bauble hanging at the top right, a few flakes.
+    private func holidayTop(_ holiday: Holiday) -> some View {
+        ZStack(alignment: .top) {
+            HStack(alignment: .top) {
+                HolidayPicture(holiday: holiday, spot: .branch, width: 150).offset(x: -18, y: -40)
+                Spacer()
+                HolidayPicture(holiday: holiday, spot: .hanging, width: 40).offset(x: -4, y: -46)
+            }
+            HolidayPicture(holiday: holiday, spot: .year, width: 250).offset(x: 50, y: -64)
+            HolidayPicture(holiday: holiday, spot: .particle, width: 26).opacity(0.7).offset(x: 10, y: -24)
+            HolidayPicture(holiday: holiday, spot: .particle, width: 18).opacity(0.55).offset(x: 70, y: 6)
+            HolidayPicture(holiday: holiday, spot: .particle, width: 22).opacity(0.5).offset(x: -40, y: 10)
+        }
     }
 
     /// Last week's number 1 of the Mot du jour, at the top of the card on one centred line, the same size
@@ -202,7 +452,7 @@ struct HomeView: View {
         line += dot
         for character in name.uppercased() {
             var letter = AttributedString(String(character))
-            letter.foregroundColor = Vowels.contains(character) ? Palette.accent : Palette.foreground
+            letter.foregroundColor = Vowels.contains(character) ? Palette.vowel : Palette.foreground
             line += letter
         }
         return Text(line).scaledFont(12, .bold).tracking(1.4).lineLimit(1).minimumScaleFactor(0.7)
@@ -267,6 +517,8 @@ struct HomeView: View {
         switch status { case .open, .today: true; default: false }
     }
     private func tap(_ day: CatchUp.Day) {
+        // A swipe to the next card that started on a day (Yasin, 6 Dec: it opened the Mot du jour).
+        guard !swipingTop else { return }
         Haptics.selection()
         switch day.status {
         case .open: catchUpChoice = day.key
@@ -314,7 +566,7 @@ struct HomeView: View {
         let word = (state.card(id: attempt.cardID)?.wordFull ?? "").uppercased()
         let counted = attempt.correct && attempt.timeMs >= DailyScore.missedMs
         let rank = state.homeDayRank(day: todayKey)
-        let time = Text(attempt.correct ? Format.clock(attempt.timeMs) : "Raté").monospacedDigit()
+        let time = Text(attempt.correct ? Format.clock(counted ? attempt.timeMs : attempt.shownMs) : "Raté").monospacedDigit()
             .foregroundColor(attempt.correct ? Palette.accent : Palette.secondary)
         let place = rank.flatMap { r in r.rank.map { Format.ordinal($0) + " / " + Format.number(r.players) + " joueur" + (r.players > 1 ? "s" : "") } }
         VStack(alignment: .leading, spacing: 10) {
@@ -366,7 +618,8 @@ struct HomeView: View {
                 ForEach(PlayMode.allCases) { mode in
                     ModeTile(picto: mode.picto, tint: mode.tint, title: mode.title, tagline: mode.tagline,
                              detail: recordLine(mode), inProgress: savedRuns.contains(mode),
-                             crowned: mode == .sprint && state.uid != nil && state.sprintLeader?.uid == state.uid) {
+                             crowned: mode == .sprint && state.uid != nil && state.sprintLeader?.uid == state.uid,
+                             wash: mode == .sprint ? holiday?.cool : nil, gift: mode == .sprint ? holiday : nil) {
                         play(GameRoute(mode: .classic, play: mode))
                     }
                 }
@@ -446,6 +699,9 @@ struct ModeTile: View {
     var inProgress: Bool
     /// The player holds the Sprint record: a gold crown on the card.
     var crowned = false
+    /// A holiday: the card's wash, and its gift in the bottom right corner (Sprint at Noël).
+    var wash: Color? = nil
+    var gift: Holiday? = nil
     var action: () -> Void
     var body: some View {
         Button { Haptics.selection(); action() } label: {
@@ -473,6 +729,8 @@ struct ModeTile: View {
             }
             .frame(maxWidth: .infinity, minHeight: 112, alignment: .topLeading)
             .glassPanel(radius: 26, padding: 16)
+            .background { if let wash { RoundedRectangle(cornerRadius: 26, style: .continuous).fill(wash.opacity(0.5)) } }
+            .overlay(alignment: .bottomTrailing) { if let gift { HolidayPicture(holiday: gift, spot: .gift, width: 54).offset(x: 10, y: 12) } }
             .contentShape(RoundedRectangle(cornerRadius: 26, style: .continuous))
         }
         .buttonStyle(PressStyle())
@@ -529,13 +787,19 @@ struct ProgressBar: View {
 }
 
 enum ShareText {
+    /// Wordle-like (Yasin, 6 Dec): "CNSNN #54 · Mot du jour", the time with one bulb per hint, the consonants.
     static func daily(_ attempt: Attempt, card: Card?) -> String {
         let day = attempt.dailyKey ?? DailySchedule.key(attempt.date)
-        let outcome = attempt.correct ? "trouvé en \(Format.clock(attempt.timeMs))" : "raté"
-        return "CNSNN · Mot du jour \(day) : \(outcome)" + (card.map { "\n" + $0.wordNoVowels } ?? "") + invitation
+        let title = "CNSNN " + (DailySchedule.shareNumber(forKey: day).map { "#\($0)" } ?? day) + " · Mot du jour"
+            + (attempt.catchUp == true ? " (rattrapé)" : "")
+        let hints = DailySchedule.hintsTaken(attempt)
+        let outcome = attempt.correct
+            ? "⏱ " + Format.clock(attempt.shownMs) + (hints > 0 ? " " + String(repeating: "💡", count: min(hints, 8)) : " sans indice")
+            : "❌ pas trouvé"
+        return title + "\n" + outcome + (card.map { "\n" + $0.wordNoVowels } ?? "") + invitation
     }
     static func classic(_ attempt: Attempt, card: Card?) -> String {
-        let outcome = attempt.correct ? "trouvé en \(Format.clock(attempt.timeMs))" : "raté"
+        let outcome = attempt.correct ? "trouvé en \(Format.clock(attempt.shownMs))" : "raté"
         return "CNSNN · Classique : \(outcome)" + (card.map { "\n" + $0.wordNoVowels } ?? "") + invitation
     }
     /// Every share says where to get the game.
@@ -568,7 +832,7 @@ struct ShareCard: View {
     @MainActor static func image(_ attempt: Attempt, card: Card?, mode: GameMode) -> Image? {
         guard let card else { return nil }
         let title = mode == .daily ? "Mot du jour · " + (attempt.dailyKey ?? DailySchedule.key(attempt.date)) : "Classique"
-        let outcome = attempt.correct ? "Trouvé en \(Format.clock(attempt.timeMs))" : "Raté cette fois"
+        let outcome = attempt.correct ? "Trouvé en \(Format.clock(attempt.shownMs))" : "Raté cette fois"
         let renderer = ImageRenderer(content: ShareCard(title: title, consonants: card.wordNoVowels, outcome: outcome, correct: attempt.correct))
         renderer.scale = 3
         return renderer.uiImage.map { Image(uiImage: $0) }
@@ -593,4 +857,27 @@ struct ShareResultLink<Label: View>: View {
         }
         .task(id: attempt.id + (card?.wordNoVowels ?? "")) { image = ShareCard.image(attempt, card: card, mode: mode) }
     }
+}
+
+private extension View {
+    /// One page of the home's top card: in place when it is the current one (following the finger while
+    /// swiped), otherwise hidden beside it. Hidden pages still give their height, so nothing under them moves.
+    /// One of the top cards, slid to where it stands: `position` is in pages (1.5 = halfway from the Phrase to
+    /// the Grille), so the card shown follows the finger and the next one comes in from the side.
+    func topPage(_ index: Int, position: CGFloat, width: CGFloat) -> some View {
+        let offset = CGFloat(index) - position
+        let distance = min(1, abs(offset))
+        return self
+            .offset(x: offset * width)
+            .opacity(1 - distance)
+            .scaleEffect(1 - 0.04 * distance)
+            .allowsHitTesting(abs(offset) < 0.5)
+            .accessibilityHidden(abs(offset) >= 0.5)
+    }
+}
+
+/// A missed Grille or Phrase of this week, to catch up.
+struct DefiCatchUp: Equatable {
+    var kind: DefiKind
+    var day: String
 }

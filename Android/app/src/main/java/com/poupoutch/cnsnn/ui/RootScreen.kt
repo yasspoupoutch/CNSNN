@@ -26,6 +26,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -83,7 +84,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
@@ -106,6 +106,9 @@ import com.poupoutch.cnsnn.core.Difficulty
 import com.poupoutch.cnsnn.core.GameMode
 import com.poupoutch.cnsnn.core.PlayMode
 import com.poupoutch.cnsnn.core.Site
+import com.poupoutch.cnsnn.core.hasPlayedAFirstGame
+import com.poupoutch.cnsnn.core.pseudoOfferDue
+import androidx.compose.ui.platform.testTag
 import com.poupoutch.cnsnn.reminders.Reminders
 import com.poupoutch.cnsnn.state.AppViewModel
 import kotlinx.coroutines.delay
@@ -176,8 +179,25 @@ private fun AppNavigation(state: AppViewModel) {
         composable("main") {
             MainShell(state, { mode, category, difficulty ->
                 nav.navigate("game/${mode.name}?category=${category?.name ?: ""}&difficulty=${difficulty?.name ?: ""}")
-            }, { mode -> nav.navigate("mode/${mode.key}") }, { id -> nav.navigate("challenge/$id") }, { day -> nav.navigate("catchup/$day") },
-                { nav.navigate("tutorial") })
+            }, { mode -> nav.navigate("mode/${mode.key}") }, { id -> nav.navigate("challenge/$id") }, { day -> nav.navigate(if ('/' in day) "defi/$day" else "catchup/$day") },
+                { nav.navigate("tutorial") }, { kind -> nav.navigate("defi/${kind.key}") })
+        }
+        // The Grille and the Phrase of the Défi du jour (1.7); "Continuer le défi" opens the other one in its place.
+        composable("defi/{kind}", arguments = listOf(navArgument("kind") { type = NavType.StringType })) { entry ->
+            val kind = entry.arguments?.getString("kind")
+            val next: (com.poupoutch.cnsnn.core.DefiKind?) -> Unit = { following ->
+                nav.popBackStack()
+                if (following != null) nav.navigate("defi/${following.key}")
+            }
+            if (kind == com.poupoutch.cnsnn.core.DefiKind.PHRASE.key) PhraseGameScreen(state, next) { nav.popBackStack() }
+            else GridGameScreen(state, next) { nav.popBackStack() }
+        }
+        // A missed Grille or Phrase of this week ("grille/2026-12-08" from the home card's week), 5 minutes more.
+        composable("defi/{kind}/{day}", arguments = listOf(navArgument("kind") { type = NavType.StringType }, navArgument("day") { type = NavType.StringType })) { entry ->
+            val day = entry.arguments?.getString("day")
+            val next: (com.poupoutch.cnsnn.core.DefiKind?) -> Unit = { nav.popBackStack() }
+            if (entry.arguments?.getString("kind") == com.poupoutch.cnsnn.core.DefiKind.PHRASE.key) PhraseGameScreen(state, next, catchUpDay = day) { nav.popBackStack() }
+            else GridGameScreen(state, next, catchUpDay = day) { nav.popBackStack() }
         }
         composable("tutorial") {
             // "À vous de jouer": the real daily game opens in its place.
@@ -219,15 +239,30 @@ private fun AppNavigation(state: AppViewModel) {
 
 private enum class Tab(val label: String, val picto: Picto) {
     PLAY("Jouer", Picto.PLAY),
+    DEFI("Défi", Picto.DEFI),
     STATS("Stats", Picto.STATS),
-    FRIENDS("Amis", Picto.FRIENDS),
     PROFILE("Profil", Picto.PROFILE),
 }
 
 @Composable
 private fun MainShell(state: AppViewModel, play: (GameMode, Category?, Difficulty?) -> Unit, playMode: (PlayMode) -> Unit, playChallenge: (String) -> Unit,
-                      playCatchUp: (String) -> Unit, playTutorial: () -> Unit) {
+                      playCatchUp: (String) -> Unit, playTutorial: () -> Unit, playDefi: (com.poupoutch.cnsnn.core.DefiKind) -> Unit) {
     var tab by rememberSaveable { mutableStateOf(Tab.PLAY) }
+    // The colours and signs unlocked by the Défi du jour follow the progress.
+    LaunchedEffect(state.progress) { AvatarSign.defisDone = com.poupoutch.cnsnn.core.DefiProgress.completedDays(state.progress) }
+    // "Continuer le défi" at the end of the Mot du jour.
+    var seenDefi by rememberSaveable { mutableStateOf(state.defiRequest) }
+    LaunchedEffect(state.defiRequest) { if (state.defiRequest != seenDefi) { seenDefi = state.defiRequest; tab = Tab.DEFI } }
+    // 1.7: the Défi tab shown once, with a halo, to players who already knew the app.
+    var defiTab by remember { mutableStateOf<androidx.compose.ui.geometry.Rect?>(null) }
+    var defiIntro by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        // Once per launch at most (not each time the home page comes back from a game), never in interface tests.
+        if (DefiIntroOverlayState.asked || isTesting()) return@LaunchedEffect
+        DefiIntroOverlayState.asked = true
+        if (!state.local.defiIntroSeen && (state.local.tutorialSeen || state.progress.attempts.isNotEmpty())) { delay(800); if (tab != Tab.DEFI) defiIntro = true }
+    }
+    LaunchedEffect(tab) { if (tab == Tab.DEFI) { state.local.defiIntroSeen = true; defiIntro = false } }
     // "Classement" on the home page.
     var seenRequest by rememberSaveable { mutableStateOf(state.leaderboardRequest) }
     LaunchedEffect(state.leaderboardRequest) { if (state.leaderboardRequest != seenRequest) { seenRequest = state.leaderboardRequest; tab = Tab.STATS } }
@@ -248,15 +283,26 @@ private fun MainShell(state: AppViewModel, play: (GameMode, Category?, Difficult
     }
     var seenTutorialRequest by rememberSaveable { mutableStateOf(state.tutorialRequest) }
     LaunchedEffect(state.tutorialRequest) { if (state.tutorialRequest != seenTutorialRequest) { seenTutorialRequest = state.tutorialRequest; tab = Tab.PLAY; tutorial = true } }
+    if (GoldTestHooks.demo) GoldWordDemo(state)
     Box(Modifier.fillMaxSize()) {
         CompositionLocalProvider(LocalTutorialTargets provides targets) {
             Scaffold(containerColor = androidx.compose.ui.graphics.Color.Transparent, bottomBar = {
-                NavigationBar(containerColor = Palette.surface.copy(alpha = 0.94f), tonalElevation = 0.dp) {
+                // A holiday: its edge (snow) along the top of the bar.
+                NavigationBar(Modifier.holidayPicture(Holiday.of(com.poupoutch.cnsnn.core.DailySchedule.key()), Holiday.Spot.EDGE, null,
+                    Alignment.TopCenter, y = (-8).dp, inset = 18.dp), containerColor = Palette.surface.copy(alpha = 0.94f), tonalElevation = 0.dp) {
                     Tab.entries.forEach { item ->
                         val selected = tab == item
                         NavigationBarItem(selected, onClick = { if (!selected) haptics.selection(); tab = item },
+                            modifier = if (item == Tab.DEFI) Modifier.boundsTo { defiTab = it } else Modifier,
                             // On the gold pill of the selected tab, the gold detail turns dark so it stays visible.
-                            icon = { PictoIcon(item.picto, LocalContentColor.current, 24.dp, gold = if (selected) Palette.onAccent else Palette.accent) },
+                            icon = {
+                                Box {
+                                    PictoIcon(item.picto, LocalContentColor.current, 24.dp, gold = if (selected) Palette.onAccent else Palette.accent)
+                                    // A holiday: its small picture on the Défi tab (drawn only, nothing to measure).
+                                    if (item == Tab.DEFI) Box(Modifier.matchParentSize().holidayPicture(Holiday.of(com.poupoutch.cnsnn.core.DailySchedule.key()),
+                                        Holiday.Spot.TAB, 16.dp, Alignment.TopEnd, x = 10.dp, y = (-6).dp))
+                                }
+                            },
                             label = { Text(item.label, fontWeight = FontWeight.SemiBold) },
                             colors = NavigationBarItemDefaults.colors(selectedIconColor = Palette.onAccent, indicatorColor = Palette.accent,
                                 selectedTextColor = Palette.foreground, unselectedIconColor = Palette.tertiary, unselectedTextColor = Palette.tertiary))
@@ -266,21 +312,130 @@ private fun MainShell(state: AppViewModel, play: (GameMode, Category?, Difficult
                 AnimatedContent(tab, Modifier.padding(padding).readableWidth(), transitionSpec = { fadeIn() togetherWith fadeOut() }, label = "tabs") { page ->
                     holder.SaveableStateProvider(page.name) {
                         when (page) {
-                            Tab.PLAY -> HomeScreen(state, play, playMode, playChallenge, playCatchUp)
+                            Tab.PLAY -> HomeScreen(state, play, playMode, playChallenge, playCatchUp, playDefi)
                             Tab.STATS -> StatsScreen(state)
-                            Tab.FRIENDS -> FriendsScreen(state, playChallenge)
+                            Tab.DEFI -> DefiScreen(state, { play(GameMode.DAILY, null, null) }, playDefi)
                             Tab.PROFILE -> ProfileScreen(state)
                         }
                     }
                 }
             }
         }
+        androidx.compose.animation.AnimatedVisibility(defiIntro && !tutorial, enter = fadeIn(), exit = fadeOut()) {
+            DefiIntroOverlay(defiTab) { tab = Tab.DEFI }
+        }
         androidx.compose.animation.AnimatedVisibility(tutorial, enter = fadeIn(), exit = fadeOut()) {
             TutorialOverlay(targets, play = { tutorial = false; playTutorial() }, skip = { state.local.tutorialSeen = true; tutorial = false })
         }
     }
-    ReminderOffer(state)
+    // The pseudo was just offered on the game's result: the reminder waits for a later return (one question at a time).
+    val pseudoThisVisit = rememberSaveable { state.pseudoJustOffered.also { state.pseudoJustOffered = false } }
+    // New players only, once, back on the home page after a game (never at launch, never with another question):
+    // may the app tell Meta that its ads brought a player? (ads/AdMeasurement.kt; audit 6 Dec, Yasin)
+    val context = LocalContext.current
+    var askAds by remember { mutableStateOf(false) }
+    LaunchedEffect(state.progress.hasPlayedAFirstGame, pseudoThisVisit) {
+        if (!pseudoThisVisit && state.progress.hasPlayedAFirstGame && com.poupoutch.cnsnn.ads.AdMeasurement.shouldAsk(context)) {
+            delay(600); askAds = true
+        }
+    }
+    if (askAds) {
+        fun answer(on: Boolean) { com.poupoutch.cnsnn.ads.AdMeasurement.set(context, on); askAds = false }
+        AlertDialog(onDismissRequest = { answer(false) }, title = { Text(com.poupoutch.cnsnn.ads.AdMeasurement.TITLE) },
+            text = { Text(com.poupoutch.cnsnn.ads.AdMeasurement.QUESTION) },
+            confirmButton = { TextButton({ answer(true) }) { Text("Oui, d’accord") } },
+            dismissButton = { TextButton({ answer(false) }, Modifier.testTag("ads.no")) { Text("Non merci") } })
+    }
+    ReminderOffer(state, paused = pseudoThisVisit || askAds || com.poupoutch.cnsnn.ads.AdMeasurement.shouldAsk(context))
     ReviewOffer(state)
+}
+
+/**
+ * On the result of a first word (Mot du jour, Classique: found, missed or shown) or of a first game
+ * (Sprint, Survie, Double sens), right over it: the automatic pseudo ("Joueur4821"), offered once.
+ * `ready`: the result is on screen (after the found word's celebration or the Sprint record).
+ */
+@Composable
+fun PseudoOfferOnResult(state: AppViewModel, ready: Boolean) {
+    var showing by rememberSaveable { mutableStateOf(false) }
+    val due = ready && state.progress.pseudoOfferDue(state.local.pseudoOfferedTo == state.progress.username)
+    LaunchedEffect(due) {
+        if (!due) return@LaunchedEffect
+        delay(900)
+        state.local.pseudoOfferedTo = state.progress.username
+        state.pseudoJustOffered = true
+        showing = true
+    }
+    if (showing) PseudoOffer(state) { showing = false }
+}
+
+/**
+ * The automatic pseudo, ready to change. Changing it asks to accept the community rules (the pseudo is
+ * seen by other players); "Plus tard" keeps "Joueur4821", still changeable in Profil.
+ */
+@Composable
+private fun PseudoOffer(state: AppViewModel, close: () -> Unit) {
+    var name by rememberSaveable { mutableStateOf(state.progress.username) }
+    var accepted by rememberSaveable { mutableStateOf(false) }
+    var saving by remember { mutableStateOf(false) }
+    var problem by remember { mutableStateOf<String?>(null) }
+    val scope = rememberCoroutineScope()
+    val haptics = rememberHaptics()
+    val links = LocalUriHandler.current
+    val trimmed = name.trim()
+    val changed = trimmed != state.progress.username
+    val rulesOk = accepted || CommunityRules.accepted(state.progress)
+    val canSave = !saving && (!changed || (trimmed.length in 2..20 && rulesOk))
+    fun save() {
+        if (!changed) { close(); return }
+        if (!canSave) return
+        saving = true; problem = null
+        scope.launch {
+            if (!CommunityRules.accepted(state.progress)) state.acceptRules()
+            val failure = state.renaming(trimmed)
+            saving = false
+            // A refused or taken pseudo: said here, the window stays to try another one.
+            if (failure == null) { haptics.success(); close() } else problem = failure
+        }
+    }
+    AlertDialog(onDismissRequest = close,
+        title = { Text("Votre pseudo") },
+        text = {
+            Column {
+                Text("Les autres joueurs vous voient sous ce nom dans les classements et les duels. Vous pouvez le garder ou le changer.",
+                    fontSize = 14.sp, color = Palette.secondary)
+                OutlinedTextField(name, { name = it.take(20); problem = null }, Modifier.fillMaxWidth().padding(top = 14.dp).testTag("pseudo-offer.field"),
+                    label = { Text("Pseudo") }, singleLine = true,
+                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.None, autoCorrectEnabled = false, imeAction = ImeAction.Done),
+                    keyboardActions = KeyboardActions(onDone = { save() }))
+                problem?.let { Text(it, fontSize = 13.sp, color = Palette.red, modifier = Modifier.padding(top = 6.dp)) }
+                if (changed && !CommunityRules.accepted(state.progress)) {
+                    val linkStyle = TextLinkStyles(SpanStyle(color = Palette.foreground, textDecoration = TextDecoration.Underline))
+                    fun link(url: String) = LinkAnnotation.Url(url, linkStyle) { runCatching { links.openUri(url) } }
+                    Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Box(Modifier.size(48.dp).clip(CircleShape).toggleable(accepted, role = Role.Checkbox) { haptics.selection(); accepted = it }
+                            .semantics { contentDescription = "J’accepte les règles de la communauté et la politique de confidentialité" },
+                            contentAlignment = Alignment.Center) {
+                            Checkbox(accepted, onCheckedChange = null,
+                                colors = CheckboxDefaults.colors(checkedColor = Palette.accent, checkmarkColor = Palette.onAccent, uncheckedColor = Palette.tertiary))
+                        }
+                        Text(buildAnnotatedString {
+                            append("J’accepte les ")
+                            withLink(link(Site.RULES)) { append("règles de la communauté") }
+                            append(" et la ")
+                            withLink(link(Site.PRIVACY)) { append("politique de confidentialité") }
+                            append(".")
+                        }, fontSize = 13.sp, color = Palette.secondary, modifier = Modifier.padding(start = 4.dp))
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton({ save() }, enabled = canSave, modifier = Modifier.testTag("pseudo-offer.save")) {
+                Text(if (saving) "Un instant…" else if (changed) "Enregistrer" else "Garder ce pseudo")
+            }
+        },
+        dismissButton = { TextButton(close) { Text("Plus tard") } })
 }
 
 /**
@@ -289,14 +444,14 @@ private fun MainShell(state: AppViewModel, play: (GameMode, Category?, Difficult
  * Accepted or not, it is never asked again; it stays in Profil.
  */
 @Composable
-private fun ReminderOffer(state: AppViewModel) {
+private fun ReminderOffer(state: AppViewModel, paused: Boolean = false) {
     val context = LocalContext.current
     // Kept across rotation and process death: the question is asked only once.
     var asking by rememberSaveable { mutableStateOf(false) }
     fun turnOn() { state.local.reminderMinutes = Reminders.DEFAULT_MINUTES; state.local.remindersEnabled = true; state.refreshGlance(force = true) }
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted -> if (granted) turnOn() }
-    LaunchedEffect(state.reminderPending) {
-        if (!state.reminderPending) return@LaunchedEffect
+    LaunchedEffect(state.reminderPending, paused) {
+        if (!state.reminderPending || paused) return@LaunchedEffect
         delay(800)
         // Cleared only now: clearing the key before the pause cancelled this effect at once, so the
         // offer never showed (and was marked as made). Leaving the home page during the pause keeps it pending.
@@ -323,32 +478,12 @@ private fun ReminderOffer(state: AppViewModel) {
 
 @Composable
 private fun OnboardingScreen(state: AppViewModel) {
-    // Two pages, as in 1.4: the rules of the game, then the pseudo with the community rules to accept.
-    // Interface tests that set a pseudo (AppViewModel.testPseudo) go straight in.
+    // One screen, no question: the rules of the game, then straight in under an automatic pseudo
+    // ("Joueur4821"), changed in Profil whenever the player likes.
     val haptics = rememberHaptics()
     var signingIn by rememberSaveable { mutableStateOf(false) }
-    var step by rememberSaveable { mutableStateOf(0) }
-    AnimatedContent(step, transitionSpec = {
-        if (targetState > initialState) (slideInHorizontally { it } + fadeIn()) togetherWith (slideOutHorizontally { -it } + fadeOut())
-        else (slideInHorizontally { -it } + fadeIn()) togetherWith (slideOutHorizontally { it } + fadeOut())
-    }, label = "onboarding") { page ->
-        if (page == 0) Welcome(state.isBusy, start = {
-            if (state.isBusy) return@Welcome
-            if (AppViewModel.testPseudo != null) { haptics.success(); state.start() } else { haptics.selection(); step = 1 }
-        }, existing = { signingIn = true })
-        else Pseudo(state) { step = 0 }
-    }
+    Welcome(state.isBusy, start = { if (!state.isBusy) { haptics.success(); state.start() } }, existing = { signingIn = true })
     if (signingIn) SignInDialog(state) { signingIn = false }
-    // New players only, once: may the app tell Meta that its ads brought a player? (ads/AdMeasurement.kt)
-    val context = LocalContext.current
-    var askAds by rememberSaveable { mutableStateOf(com.poupoutch.cnsnn.ads.AdMeasurement.shouldAsk(context)) }
-    if (askAds) {
-        fun answer(on: Boolean) { com.poupoutch.cnsnn.ads.AdMeasurement.set(context, on); askAds = false }
-        AlertDialog(onDismissRequest = {}, title = { Text(com.poupoutch.cnsnn.ads.AdMeasurement.TITLE) },
-            text = { Text(com.poupoutch.cnsnn.ads.AdMeasurement.QUESTION) },
-            confirmButton = { TextButton({ answer(true) }) { Text("Oui, d’accord") } },
-            dismissButton = { TextButton({ answer(false) }) { Text("Non merci") } })
-    }
 }
 
 @Composable
@@ -384,82 +519,6 @@ private fun Welcome(busy: Boolean, start: () -> Unit, existing: () -> Unit) {
                 Text("J’ai déjà un compte", fontWeight = FontWeight.SemiBold)
             }
         }
-    }
-}
-
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun Pseudo(state: AppViewModel, back: () -> Unit) {
-    var name by rememberSaveable { mutableStateOf("") }
-    var accepted by rememberSaveable { mutableStateOf(false) }
-    var signingIn by rememberSaveable { mutableStateOf(false) }
-    val trimmed = name.trim()
-    val valid = trimmed.length in 2..20
-    val haptics = rememberHaptics()
-    val links = LocalUriHandler.current
-    val start = { if (valid && accepted && !state.isBusy) { haptics.success(); state.start(trimmed) } }
-    // On a small phone with the keyboard up (Galaxy S9), everything that matters stays on screen without
-    // scrolling: the box to tick and the button are pinned at the bottom, and the avatar steps aside while typing.
-    val typing = WindowInsets.isImeVisible
-    val short = LocalConfiguration.current.screenHeightDp < 760
-    Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().imePadding().padding(horizontal = 26.dp)) {
-        Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
-            IconButton(back, Modifier.padding(top = 6.dp)) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Retour") }
-            Text("Choisissez un pseudo", style = MaterialTheme.typography.headlineLarge, modifier = Modifier.padding(top = if (short) 10.dp else 16.dp))
-            AnimatedVisibility(!typing) {
-                Column {
-                    Text("Pas d’inscription, pas d’email. Juste un nom pour jouer.", color = Palette.secondary, modifier = Modifier.padding(top = 8.dp))
-                    Avatar(trimmed.ifEmpty { "?" }, state.avatar, if (short) 92.dp else 104.dp,
-                        Modifier.align(Alignment.CenterHorizontally).padding(top = if (short) 22.dp else 34.dp))
-                    AvatarPicker(state.avatar, state::chooseAvatar, Modifier.align(Alignment.CenterHorizontally).padding(top = if (short) 14.dp else 20.dp))
-                }
-            }
-            OutlinedTextField(name, { name = it.take(20) }, Modifier.fillMaxWidth().padding(top = if (typing || short) 18.dp else 30.dp),
-                placeholder = { Text("ex. voyelle_hunter") }, singleLine = true, shape = RoundedCornerShape(20.dp),
-                label = { Text("Pseudo") }, supportingText = {
-                    when {
-                        trimmed.isEmpty() -> Text("Entre 2 et 20 caractères")
-                        valid -> Text("✓ Parfait", color = Palette.mint)
-                        else -> Text("Entre 2 et 20 caractères")
-                    }
-                },
-                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.None, autoCorrectEnabled = false, imeAction = ImeAction.Go),
-                keyboardActions = KeyboardActions(onGo = { start() }),
-                colors = TextFieldDefaults.colors(focusedContainerColor = Palette.fill1, unfocusedContainerColor = Palette.fill1))
-        }
-        Column(Modifier.padding(top = 8.dp, bottom = 12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            Acceptance(accepted, links) { haptics.selection(); accepted = it }
-            PrimaryButton(if (state.isBusy) "Un instant…" else "Jouer", Modifier.padding(top = 10.dp).testTag("onboarding.start"), enabled = valid && accepted && !state.isBusy, onClick = start)
-            AnimatedVisibility(!typing) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text("Modifiable à tout moment depuis votre profil.", style = MaterialTheme.typography.bodySmall, color = Palette.tertiary,
-                        modifier = Modifier.padding(top = 12.dp))
-                    TextButton({ signingIn = true }, Modifier.padding(top = 4.dp)) { Text("J’ai déjà un compte", fontWeight = FontWeight.SemiBold) }
-                }
-            }
-        }
-    }
-    if (signingIn) SignInDialog(state) { signingIn = false }
-}
-
-@Composable
-private fun Acceptance(accepted: Boolean, links: androidx.compose.ui.platform.UriHandler, toggle: (Boolean) -> Unit) {
-    val linkStyle = TextLinkStyles(SpanStyle(color = Palette.foreground, textDecoration = TextDecoration.Underline))
-    fun link(url: String) = LinkAnnotation.Url(url, linkStyle) { runCatching { links.openUri(url) } }
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.size(48.dp).clip(CircleShape).toggleable(accepted, role = Role.Checkbox, onValueChange = toggle)
-            .semantics { contentDescription = "J’accepte les règles de la communauté et la politique de confidentialité" },
-            contentAlignment = Alignment.Center) {
-            Checkbox(accepted, onCheckedChange = null,
-                colors = CheckboxDefaults.colors(checkedColor = Palette.accent, checkmarkColor = Palette.onAccent, uncheckedColor = Palette.tertiary))
-        }
-        Text(buildAnnotatedString {
-            append("J’accepte les ")
-            withLink(link(Site.RULES)) { append("règles de la communauté") }
-            append(" et la ")
-            withLink(link(Site.PRIVACY)) { append("politique de confidentialité") }
-            append(".")
-        }, fontSize = 14.sp, color = Palette.secondary, modifier = Modifier.padding(start = 4.dp))
     }
 }
 
@@ -520,10 +579,10 @@ private fun SignInDialog(state: AppViewModel, close: () -> Unit) {
 @Composable
 fun RulesAcceptance(cancel: (() -> Unit)? = null, accept: () -> Unit) {
     val haptics = rememberHaptics()
-    Dialog({ cancel?.invoke() }, DialogProperties(dismissOnBackPress = cancel != null, dismissOnClickOutside = false, usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
+    FullScreenDialog({ cancel?.invoke() }, DialogProperties(dismissOnBackPress = cancel != null, dismissOnClickOutside = false, usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) { bars ->
         Box(Modifier.fillMaxSize()) {
             AmbientBackground(dimmed = true)
-            Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(horizontal = 20.dp)) {
+            Column(Modifier.fillMaxSize().then(bars).padding(horizontal = 20.dp)) {
                 if (cancel != null) IconButton(cancel, Modifier.padding(top = 4.dp)) { Icon(Icons.Filled.Close, "Annuler") }
                 Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
                     Text(CommunityRules.TITLE, style = MaterialTheme.typography.headlineLarge, modifier = Modifier.padding(top = if (cancel != null) 8.dp else 28.dp))
@@ -534,6 +593,30 @@ fun RulesAcceptance(cancel: (() -> Unit)? = null, accept: () -> Unit) {
                     Spacer(Modifier.height(16.dp))
                 }
                 PrimaryButton("J’accepte", Modifier.padding(vertical = 12.dp)) { haptics.success(); accept() }
+            }
+        }
+    }
+}
+
+/**
+ * The sign in the avatar (1.7): the initial, a CONSONNE letter or pictogram. The ones still locked show
+ * how many Défis du jour open them, and cannot be picked yet.
+ */
+@Composable
+fun SignPicker(name: String, color: Int, selection: String?, select: (String?) -> Unit, modifier: Modifier = Modifier) {
+    val haptics = rememberHaptics()
+    val chosen = AvatarSign.valid(selection)
+    Row(modifier.fillMaxWidth()) {
+        (listOf(AvatarSign.Choice("", "Initiale", 0)) + AvatarSign.all).forEach { choice ->
+            val id = choice.id.ifEmpty { null }
+            val open = choice.defis <= AvatarSign.defisDone
+            Column(Modifier.weight(1f).clickable(onClickLabel = if (open) choice.label else "${choice.label}, se débloque après ${choice.defis} défis du jour") {
+                haptics.selection(); if (open) select(id)
+            }.padding(vertical = 4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                Avatar(name, color, 34.dp, Modifier.alpha(if (open) 1f else 0.35f)
+                    .then(if (chosen == id) Modifier.border(3.dp, Palette.foreground, CircleShape) else Modifier), sign = id)
+                Text(if (open) " " else "${choice.defis} défis", color = Palette.accent, fontSize = 9.sp, fontWeight = FontWeight.SemiBold, maxLines = 1,
+                    modifier = Modifier.padding(top = 4.dp))
             }
         }
     }

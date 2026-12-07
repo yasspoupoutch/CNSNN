@@ -14,6 +14,9 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.spring
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
@@ -27,6 +30,16 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
+import com.poupoutch.cnsnn.core.DefiSchedule
+import com.poupoutch.cnsnn.core.DefiResult
+import com.poupoutch.cnsnn.core.DefiKind
+import com.poupoutch.cnsnn.core.DefiProgress
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.ui.zIndex
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -60,14 +73,18 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -104,10 +121,12 @@ import java.util.Locale
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun HomeScreen(state: AppViewModel, play: (GameMode, Category?, Difficulty?) -> Unit, playMode: (PlayMode) -> Unit, playChallenge: (String) -> Unit,
-               playCatchUp: (String) -> Unit) {
+               playCatchUp: (String) -> Unit, playDefi: (DefiKind) -> Unit = {}) {
     var classic by rememberSaveable { mutableStateOf(false) }
     /** The missed day the player tapped in the week strip, asked before its clock starts. */
     var catchUp by rememberSaveable { mutableStateOf<String?>(null) }
+    // A missed Grille or Phrase of this week: "grille/2026-12-08".
+    var defiCatchUp by rememberSaveable { mutableStateOf<String?>(null) }
     var challenges by rememberSaveable { mutableStateOf(false) }
     // "Défier un ami" on the daily result opens the sheet once back here.
     var seenRequest by rememberSaveable { mutableStateOf(state.challengeRequest) }
@@ -136,14 +155,21 @@ fun HomeScreen(state: AppViewModel, play: (GameMode, Category?, Difficulty?) -> 
         }
         lifecycle.addObserver(observer); onDispose { lifecycle.removeObserver(observer) }
     }
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).statusBarsPadding().padding(horizontal = 20.dp),
+    // A holiday (Noël, Nouvel An, Épiphanie): its pictures on the cards, as in notes/grille-6x6/fetes. Drawn only.
+    val holiday = Holiday.of(today)
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).statusBarsPadding().padding(horizontal = 20.dp)
+        .holidayPicture(holiday, Holiday.Spot.BRANCH, 150.dp, Alignment.TopStart, x = (-38).dp, y = (-34).dp)
+        .holidayPicture(holiday, Holiday.Spot.HANGING, 40.dp, Alignment.TopEnd, x = (-4).dp, y = (-40).dp)
+        .holidayPicture(holiday, Holiday.Spot.YEAR, 250.dp, Alignment.TopCenter, x = 50.dp, y = (-58).dp)
+        .holidayPicture(holiday, Holiday.Spot.PARTICLE, 24.dp, Alignment.TopCenter, x = 10.dp, y = (-18).dp, alpha = 0.7f)
+        .holidayPicture(holiday, Holiday.Spot.PARTICLE, 18.dp, Alignment.TopCenter, x = 70.dp, y = 10.dp, alpha = 0.55f),
         verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Header(state)
         // The free Firestore quota is used up for today: one calm line instead of errors everywhere.
         if (state.isServerFull) SectionCard(Modifier.testTag("home.serverFull"), radius = 24.dp, padding = 16.dp) {
             Text(CloudError.serverFull(), fontSize = 14.sp, color = Palette.secondary)
         }
-        DailyCard(state, today, play = { play(GameMode.DAILY, null, null) }, catchUp = { catchUp = it })
+        TopCards(state, today, playDefi, { kind, day -> defiCatchUp = kind.key + "/" + day }) { DailyCard(state, today, play = { play(GameMode.DAILY, null, null) }, catchUp = { catchUp = it }) }
         Modes(state, openClassic = { classic = true }, playMode = playMode, openChallenges = { challenges = true }, playChallenge = { playChallenge(it.id) })
         Row(Modifier.fillMaxWidth().padding(bottom = 16.dp), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
             Icon(if (state.uid == null) Icons.Filled.CloudOff else Icons.Filled.CloudDone, null, Modifier.size(16.dp), tint = Palette.tertiary)
@@ -167,6 +193,15 @@ fun HomeScreen(state: AppViewModel, play: (GameMode, Category?, Difficulty?) -> 
             text = { Text("Il compte au classement avec 5 minutes en plus. Le chrono démarre dès l’ouverture.") },
             containerColor = Palette.surfaceHigh)
     }
+    defiCatchUp?.let { choice ->
+        val (kind, day) = choice.split("/").let { it[0] to it.getOrElse(1) { "" } }
+        AlertDialog({ defiCatchUp = null },
+            confirmButton = { TextButton({ defiCatchUp = null; playCatchUp(choice) }, Modifier.testTag("defiCatchUp.play")) { Text("Jouer") } },
+            dismissButton = { TextButton({ defiCatchUp = null }) { Text("Annuler") } },
+            title = { Text("Rattraper la ${if (kind == DefiKind.GRID.key) "grille" else "phrase"} du ${Format.weekday(day)} ?") },
+            text = { Text("Elle compte au classement de ce jour avec 5 minutes en plus. Le chrono démarre dès l’ouverture.") },
+            containerColor = Palette.surfaceHigh)
+    }
     if (challenges) {
         val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
         val scope = rememberCoroutineScope()
@@ -188,7 +223,8 @@ private fun Modes(state: AppViewModel, openClassic: () -> Unit, playMode: (PlayM
         PlayMode.entries.map { mode ->
             // The player holds the Sprint record: a gold crown on the card.
             val crowned = mode == PlayMode.SPRINT && state.uid != null && state.sprintLeader?.uid == state.uid
-            Tile(mode.picto, mode.tint, mode.title, mode.tagline, recordLine(state, mode), mode in runs, crowned) { playMode(mode) }
+            Tile(mode.picto, mode.tint, mode.title, mode.tagline, recordLine(state, mode), mode in runs, crowned,
+                holiday = if (mode == PlayMode.SPRINT) Holiday.of(com.poupoutch.cnsnn.core.DailySchedule.key()) else null) { playMode(mode) }
         }
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Kicker("Jouer aussi", Palette.tertiary, Modifier.padding(start = 4.dp, top = 4.dp))
@@ -199,14 +235,14 @@ private fun Modes(state: AppViewModel, openClassic: () -> Unit, playMode: (PlayM
         val columns = if (LocalDensity.current.fontScale > 1.5f) 1 else 2
         tiles.chunked(columns).forEach { row ->
             Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                row.forEach { t -> ModeTile(t.picto, t.tint, t.title, t.tagline, t.detail, t.inProgress, Modifier.weight(1f).fillMaxHeight(), t.crowned, t.open) }
+                row.forEach { t -> ModeTile(t.picto, t.tint, t.title, t.tagline, t.detail, t.inProgress, Modifier.weight(1f).fillMaxHeight(), t.crowned, t.open, t.holiday) }
             }
         }
     }
 }
 
 private class Tile(val picto: Picto, val tint: Color, val title: String, val tagline: String, val detail: String, val inProgress: Boolean,
-                   val crowned: Boolean = false, val open: () -> Unit)
+                   val crowned: Boolean = false, val holiday: Holiday? = null, val open: () -> Unit)
 
 private fun recordLine(state: AppViewModel, mode: PlayMode): String {
     val records = state.progress.records(mode)
@@ -238,9 +274,12 @@ val PlayMode.tagline: String get() = when (this) {
 
 @Composable
 private fun ModeTile(picto: Picto, tint: Color, title: String, tagline: String, detail: String, inProgress: Boolean, modifier: Modifier,
-                     crowned: Boolean, open: () -> Unit) {
+                     crowned: Boolean, open: () -> Unit, holiday: Holiday? = null) {
     val haptics = rememberHaptics()
-    Surface({ haptics.selection(); open() }, modifier.heightIn(min = 112.dp), shape = RoundedCornerShape(22.dp), color = Palette.surface.copy(alpha = 0.82f),
+    // A holiday (Sprint at Noël): the card's cool wash and its gift in the bottom right corner, drawn only.
+    Surface({ haptics.selection(); open() }, modifier.heightIn(min = 112.dp)
+        .holidayPicture(holiday, Holiday.Spot.GIFT, 52.dp, Alignment.BottomEnd, x = 10.dp, y = 12.dp),
+        shape = RoundedCornerShape(22.dp), color = holiday?.let { lerp(Palette.surface, it.cool, 0.45f).copy(alpha = 0.86f) } ?: Palette.surface.copy(alpha = 0.82f),
         border = androidx.compose.foundation.BorderStroke(1.dp, Brush.verticalGradient(listOf(Palette.border, Palette.line)))) {
         Column(Modifier.padding(horizontal = 14.dp, vertical = 12.dp).semantics(mergeDescendants = true) {
             contentDescription = "$title. $tagline $detail" + (if (crowned) ". Vous détenez le record" else "") + if (inProgress) ". Partie en cours" else ""
@@ -268,7 +307,7 @@ private fun syncLabel(state: AppViewModel): String = when {
 
 @Composable
 private fun Header(state: AppViewModel) {
-    Row(Modifier.fillMaxWidth().padding(top = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
             Text("Bonjour,", color = Palette.secondary)
             Text(state.progress.username, style = MaterialTheme.typography.headlineMedium, maxLines = 1)
@@ -289,7 +328,7 @@ private fun Header(state: AppViewModel) {
             }
         }
         Spacer(Modifier.width(10.dp))
-        Avatar(state.progress.username, state.avatar, 40.dp)
+        Avatar(state.progress.username, state.avatar, 40.dp, sign = state.sign)
     }
 }
 
@@ -308,12 +347,19 @@ private fun DailyCard(state: AppViewModel, today: String, play: () -> Unit, catc
     val crowned = crown != null && crown.first == state.uid
     // Last week's number 1: a gold edge on their own card.
     val edge = if (crowned) Modifier.border(1.5.dp, Brush.verticalGradient(listOf(Palette.accentTop, Palette.accent.copy(alpha = 0.25f))), RoundedCornerShape(28.dp)) else Modifier
-    SectionCard(Modifier.tutorialTarget(TutorialTarget.DAILY).then(edge), radius = 28.dp, padding = 18.dp) {
+    val holiday = Holiday.of(today)
+    SectionCard(Modifier.tutorialTarget(TutorialTarget.DAILY)
+        .holidayPicture(holiday, Holiday.Spot.CORNER, 72.dp, Alignment.TopStart, x = (-18).dp, y = (-30).dp, rotation = -16f)
+        .holidayPicture(holiday, Holiday.Spot.CORNER2, 60.dp, Alignment.TopEnd, x = 14.dp, y = (-24).dp)
+        .holidayPicture(holiday, Holiday.Spot.EDGE, null, Alignment.TopCenter, y = (-9).dp, inset = 16.dp)
+        .holidayPicture(holiday, Holiday.Spot.SCENE, 120.dp, Alignment.BottomEnd, x = (-6).dp, y = 16.dp)
+        .heightIn(min = LocalTopCardHeight.current)
+        .then(edge), radius = 28.dp, padding = 18.dp) {
         if (crown != null) WeekCrown(crown.second, crowned)
         if (attempt != null) {
             val card = state.card(attempt.cardID)
             DailyFoundTitle((card?.wordFull ?: "").uppercase(), attempt.correct, actions,
-                result = { DailyResult(attempt.correct, attempt.timeMs, state.homeDayRank(today), it) })
+                result = { DailyResult(attempt.correct, if (attempt.timeMs >= DailyScore.MISSED_MS) attempt.timeMs else attempt.shownMs, state.homeDayRank(today), it) })
             NextWordLine(counted = attempt.correct && attempt.timeMs >= DailyScore.MISSED_MS)
         } else {
             val consonants = started?.wordNoVowels
@@ -331,6 +377,8 @@ private fun DailyCard(state: AppViewModel, today: String, play: () -> Unit, catc
                     .semantics { contentDescription = (if (consonants == null) "Un mot, un indice, un chrono." else "Votre chrono tourne.") +
                         if (state.uid == null) " Connectez-vous à Internet pour jouer le mot du jour." else " Le même mot pour tous, une seule partie classée par jour." })
         }
+        // The room left by a taller Phrase or Grille card goes here, above the week, never under the card.
+        Spacer(Modifier.weight(1f))
         if (state.uid != null) {
             Box(Modifier.padding(top = 16.dp, bottom = 12.dp).fillMaxWidth().height(1.dp).background(Palette.border))
             WeekRow(state, today, playToday = play, catchUp = catchUp)
@@ -349,7 +397,7 @@ private fun WeekCrown(name: String, mine: Boolean) {
         withStyle(SpanStyle(color = Palette.accent)) { append("  ·  ") }
         append(highlighted(name.uppercase()))
     }
-    BoxWithConstraints(Modifier.fillMaxWidth().padding(bottom = 12.dp).testTag("weekCrown")
+    BoxWithConstraints(Modifier.fillMaxWidth().padding(bottom = 4.dp).testTag("weekCrown")
         .semantics(mergeDescendants = true) { contentDescription = if (mine) "Vous êtes champion de la semaine" else "Champion de la semaine : $name" }) {
         // About 0.8 em per bold capital with the spacing: shrink so the whole line fits, never under 9 sp.
         val size = with(LocalDensity.current) { (maxWidth.toPx() / (maxOf(line.length, 1) * 0.8f)).toSp().value }.coerceIn(9f, 12f)
@@ -542,3 +590,214 @@ private fun ClassicCard(state: AppViewModel, play: (Category?, Difficulty?) -> U
     }
 }
 
+
+/**
+ * The top card (1.7, Yasin): the Mot du jour; swiped left, the Phrase du jour; again, the Grille du jour. Three
+ * dots under it say where we are. The three are laid on top of each other so the card keeps the height of the
+ * tallest and the page under it never jumps; only the one shown can be touched or read. The rest of the home
+ * page does not move. Only drawn and layered (graphicsLayer, zIndex): no subcomposition, safe anywhere.
+ */
+@Composable
+private fun TopCards(state: AppViewModel, today: String, playDefi: (DefiKind) -> Unit, catchUpDefi: (DefiKind, String) -> Unit, daily: @Composable () -> Unit) {
+    var page by rememberSaveable { mutableStateOf(0) }
+    // Where the cards stand, in pages (1.5 = halfway from the Phrase to the Grille): follows the finger, then
+    // springs to the page, so the cards slide like pages instead of jumping (Yasin, 4 Dec: not fluid on Android).
+    val position = remember { Animatable(page.toFloat()) }
+    var width by remember { mutableStateOf(1f) }
+    val scope = rememberCoroutineScope()
+    val haptics = rememberHaptics()
+    val titles = listOf("Mot du jour", "Phrase du jour", "Grille du jour")
+    // The tallest card's own height, measured once per state of the day: the other two take it inside their glass
+    // (a weighted spacer above their week), so there is never an empty band under a short card (Yasin's S9, 5 Dec).
+    val dayState = listOf(today, state.progress.attempts.any { it.dailyKey == today }, state.defiResult(DefiKind.GRID, today) != null,
+        state.defiResult(DefiKind.PHRASE, today) != null, state.champions?.weekCrown(today), state.uid != null)
+    var tallest by remember(dayState) { mutableIntStateOf(0) }
+    val density = LocalDensity.current
+    Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Box(Modifier.fillMaxWidth().onSizeChanged { width = maxOf(1f, it.width.toFloat()) }.pointerInput(Unit) {
+            var dragPos = 0f
+            detectHorizontalDragGestures(onDragStart = { scope.launch { position.stop() }; dragPos = position.value }, onDragEnd = {
+                // A short flick is enough: 15 % of the card's width.
+                val moved = dragPos - page
+                val next = when {
+                    moved > 0.15f -> page + 1
+                    moved < -0.15f -> page - 1
+                    else -> page
+                }.coerceIn(0, 2)
+                if (next != page) { page = next; haptics.selection() }
+                scope.launch { position.animateTo(page.toFloat(), spring(dampingRatio = 0.86f, stiffness = 420f)) }
+            }, onDragCancel = { scope.launch { position.animateTo(page.toFloat(), spring(dampingRatio = 0.86f, stiffness = 420f)) } }) { change, amount ->
+                change.consume()
+                // A little resistance past the first and the last card. Kept here, not read back from the
+                // animation, so no move is lost between two frames.
+                val step = amount / width
+                dragPos -= if (dragPos - step < 0f || dragPos - step > 2f) step * 0.3f else step
+                val to = dragPos
+                scope.launch { position.snapTo(to) }
+            }
+        }) {
+            for (index in 0..2) {
+                val shown = index == page
+                Box(Modifier.zIndex(if (shown) 1f else 0f)
+                    .graphicsLayer {
+                        val offset = index - position.value
+                        translationX = offset * width
+                        alpha = (1f - kotlin.math.abs(offset)).coerceIn(0f, 1f)
+                        val scale = 1f - 0.04f * kotlin.math.abs(offset).coerceAtMost(1f)
+                        scaleX = scale; scaleY = scale
+                    }
+                    .onSizeChanged { if (it.height > tallest) tallest = it.height }
+                    .then(if (shown) Modifier else Modifier.clearAndSetSemantics {})) {
+                    CompositionLocalProvider(LocalTopCardHeight provides with(density) { tallest.toDp() }) {
+                        when (index) {
+                            0 -> daily()
+                            1 -> HomeDefiCard(state, today, DefiKind.PHRASE, { catchUpDefi(DefiKind.PHRASE, it) }) { playDefi(DefiKind.PHRASE) }
+                            else -> HomeDefiCard(state, today, DefiKind.GRID, { catchUpDefi(DefiKind.GRID, it) }) { playDefi(DefiKind.GRID) }
+                        }
+                    }
+                }
+            }
+            // Under the card shown, over the hidden ones: taps on a hidden card never reach it.
+            Box(Modifier.matchParentSize().zIndex(0.5f).pointerInput(page) { detectTapGestures { } })
+        }
+        Row(Modifier.testTag("home.topDots").semantics { contentDescription = titles[page] + ", carte ${page + 1} sur 3" },
+            horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+            for (index in 0..2) Box(Modifier.size(if (index == page) 18.dp else 7.dp, 7.dp)
+                .background(if (index == page) Palette.accent else Color.White.copy(alpha = 0.25f), RoundedCornerShape(50)))
+        }
+    }
+}
+
+/**
+ * The Phrase or the Grille du jour on the home page, built like the Mot du jour card (Yasin, 4 Dec, mockup
+ * notes/accueil-1-7/maquette-accueil-v2.png): the kicker with Classement, then nothing to read before the clock starts
+ * ("· · ·" for the Phrase, a decoy grid always the same for the Grille) with Jouer, an italic line, and this week's 7
+ * days of that challenge. Done: the answer, the time with its hints and the place.
+ */
+@Composable
+private fun HomeDefiCard(state: AppViewModel, today: String, kind: DefiKind, catchUp: (String) -> Unit, open: () -> Unit) {
+    val result = state.defiResult(kind, today)
+    val place = state.defiPlace(kind, today)
+    SectionCard(Modifier.fillMaxWidth().heightIn(min = LocalTopCardHeight.current)
+        .then(if (result != null) Modifier.clickable(onClick = open) else Modifier).testTag("home.defi.${kind.key}"),
+        radius = 28.dp, padding = 18.dp) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Kicker(kind.title, Palette.foreground)
+            if (result != null) Text("✓ trouvé", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = Palette.mint, modifier = Modifier.padding(start = 8.dp))
+            Spacer(Modifier.weight(1f))
+            if (state.uid != null || result != null) CornerIcon(Picto.RANKING, "Classement") { state.leaderboardRequest++ }
+        }
+        // The room left by a taller card is shared above and below the middle, never one hole in it.
+        Spacer(Modifier.weight(1f))
+        if (kind == DefiKind.GRID) {
+            val grid = DefiSchedule.grid(today)
+            if (result != null) {
+                // Done: today's real grid, the mystery word's letters in gold, the word, then one line time · place like the
+                // Mot du jour (Yasin, 5 Dec 23h23: the card was too tall, the hints count doesn't matter).
+                Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    DoneGrid(grid)
+                    Column(Modifier.weight(1f).padding(start = 14.dp)) {
+                        // The word always whole: smaller when it would go past the card (ORCHESTR, Yasin's S9, 5 Dec).
+                        // No BoxWithConstraints here (the 1.6 crash rule): the text shrinks itself after its first layout.
+                        var wordSize by remember(grid.mystery) { mutableIntStateOf(30) }
+                        Text(highlighted(grid.mystery.uppercase()), style = Type.serif(wordSize), maxLines = 1, softWrap = false,
+                            modifier = Modifier.fillMaxWidth(),
+                            onTextLayout = { if ((it.didOverflowWidth || it.getLineRight(0) > it.size.width) && wordSize > 16) wordSize -= 2 })
+                        Text("${grid.theme} · ${grid.words.size} mots", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = Palette.secondary, maxLines = 1)
+                        Text(grid.clue, style = Type.serifItalic(14), color = Palette.secondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        DefiLine(result, place, Modifier.padding(top = 4.dp))
+                    }
+                }
+            } else {
+                Row(Modifier.padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    MiniGrid(DECOY_GRID)
+                    Column(Modifier.weight(1f).padding(start = 14.dp)) {
+                        Text(grid.theme, style = Type.serif(30), maxLines = 1)
+                        Text("${grid.words.size} mots + 1 mot mystère", fontSize = 13.sp, color = Palette.secondary)
+                        Button(open, Modifier.padding(top = 8.dp).height(46.dp).width(116.dp).testTag("home.defi.grille.play"), shape = RoundedCornerShape(23.dp)) {
+                            Text("Jouer", fontWeight = FontWeight.Bold, fontSize = 17.sp, maxLines = 1)
+                        }
+                    }
+                }
+            }
+        } else if (result != null) {
+            // Done: the phrase on 2 lines at most, its moral on one, then time · place like the Mot du jour
+            // (Yasin, 5 Dec 23h23: the phrase took the whole card and pushed the modes off screen).
+            val phrase = DefiSchedule.phrase(today)
+            var phraseSize by remember(phrase.text) { mutableIntStateOf(24) }
+            Text(highlighted(phrase.text.uppercase()), style = Type.serif(phraseSize), maxLines = 2, modifier = Modifier.padding(top = 8.dp),
+                onTextLayout = { if (it.hasVisualOverflow && phraseSize > 15) phraseSize -= 1 })
+            Text(phrase.moral + ".", style = Type.serifItalic(15), color = Palette.secondary, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(top = 4.dp))
+            DefiLine(result, place, Modifier.padding(top = 8.dp))
+        } else {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp), modifier = Modifier.padding(top = 4.dp)) {
+                Text("· · ·", style = Type.serif(34), letterSpacing = 6.sp, maxLines = 1, color = Palette.tertiary,
+                    modifier = Modifier.weight(1f).semantics { contentDescription = "Phrase masquée" })
+                Button(open, Modifier.height(54.dp).width(128.dp).testTag("home.defi.phrase.play"), shape = RoundedCornerShape(27.dp)) {
+                    Text("Jouer", fontWeight = FontWeight.Bold, fontSize = 17.sp, maxLines = 1)
+                }
+            }
+            Text("Un proverbe, une morale, un chrono.", style = Type.serifItalic(18), color = Palette.secondary, modifier = Modifier.padding(top = 8.dp))
+        }
+        Spacer(Modifier.weight(1f))
+        Box(Modifier.padding(top = 16.dp, bottom = 12.dp).fillMaxWidth().height(1.dp).background(Palette.border))
+        DefiWeekRow(state, today, kind, open, catchUp)
+    }
+}
+
+/** Time (30 min at most) in gold, then the place, on one line like the Mot du jour. */
+@Composable
+private fun DefiLine(result: DefiResult, place: Pair<Int, Int>?, modifier: Modifier = Modifier) {
+    Row(modifier.testTag("home.defi.numbers").semantics(mergeDescendants = true) { }, verticalAlignment = Alignment.Bottom) {
+        Text(Format.clock(result.timeMs.coerceAtMost(DefiSchedule.MAX_MS)), fontSize = 20.sp, fontWeight = FontWeight.Bold,
+            color = Palette.accent, maxLines = 1, softWrap = false)
+        if (place != null) {
+            val (rank, players) = place
+            Text("· " + Format.ordinal(rank) + " / " + Format.number(players) + " joueur" + if (players > 1) "s" else "",
+                fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = Palette.foreground.copy(alpha = 0.85f), maxLines = 1,
+                overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 8.dp, bottom = 2.dp))
+        }
+    }
+}
+
+/** The height the top cards share (the tallest one's), given by TopCards. */
+private val LocalTopCardHeight = compositionLocalOf { 0.dp }
+
+/** Always the same made-up consonants: the Grille card shows what the game looks like, never today's grid (it could be searched before the clock starts). */
+internal const val DECOY_GRID = "BRTMSLCPNDVTGRLSMCHNTBPRFLDSKMTNRCVL"
+
+/**
+ * This week's days of one challenge, Monday to Sunday: a mint check when it was done that day, a play symbol on a
+ * missed day, which can still be caught up this week with 5 minutes more (like the Mot du jour).
+ */
+@Composable
+private fun DefiWeekRow(state: AppViewModel, today: String, kind: DefiKind, playToday: () -> Unit, catchUp: (String) -> Unit) {
+    val letters = listOf("L", "M", "M", "J", "V", "S", "D")
+    Row {
+        DefiProgress.week(today).forEachIndexed { index, day ->
+            val done = state.defiResult(kind, day) != null
+            val isToday = day == today
+            val coming = day > today
+            val missed = !done && day < today && day >= DefiSchedule.START
+            val action: (() -> Unit)? = if (missed) { { catchUp(day) } } else if (isToday && !done) playToday else null
+            Column(Modifier.weight(1f).then(if (action != null) Modifier.clickable(onClickLabel = "Jouer", onClick = action) else Modifier)
+                .testTag("defiweek.${kind.key}.$day")
+                .semantics(mergeDescendants = true) { contentDescription = Format.day(day) + if (done) " : fait" else if (isToday) " : à jouer" else if (missed) " : manqué, à rattraper avec 5 minutes en plus" else "" },
+                horizontalAlignment = Alignment.CenterHorizontally) {
+                Box(Modifier.size(30.dp)
+                    .background(if (done) Palette.mint else if (coming) Color.Transparent else Palette.fill1, RoundedCornerShape(10.dp))
+                    .then(if (coming) Modifier.drawBehind {
+                        drawRoundRect(Palette.border, cornerRadius = CornerRadius(10.dp.toPx()),
+                            style = Stroke(1.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(3.dp.toPx(), 3.dp.toPx()))))
+                    } else Modifier.border(if (isToday) 1.5.dp else 1.dp, if (isToday) Palette.foreground else Palette.border, RoundedCornerShape(10.dp))),
+                    contentAlignment = Alignment.Center) {
+                    if (done) Icon(Icons.Filled.Check, null, Modifier.size(18.dp), tint = Palette.ink)
+                    else if (missed) Icon(Icons.Filled.PlayArrow, null, Modifier.size(18.dp), tint = Palette.foreground)
+                }
+                Text(letters[index], fontSize = 11.sp, fontWeight = if (isToday) FontWeight.Bold else FontWeight.Normal,
+                    color = if (isToday) Palette.foreground else Palette.tertiary, modifier = Modifier.padding(top = 4.dp))
+            }
+        }
+    }
+}

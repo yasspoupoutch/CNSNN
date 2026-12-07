@@ -57,8 +57,6 @@ class TutorialFlowTest {
         rule.onNodeWithText("Suivant").performClick()
         waitFor("… ou AUTEUR…")
         rule.onNodeWithText("Suivant").performClick()
-        waitFor("Le thème et le chrono")
-        rule.onNodeWithText("Suivant").performClick()
         waitFor("Si vous ne trouvez pas…")
         // Indice blinks; tapping it really lights the word's vowels (A, E, U) on the keyboard.
         rule.onNodeWithTag("tutorial.hint").performClick()

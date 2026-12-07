@@ -284,7 +284,7 @@ fun WordCelebration(word: String, from: String, origin: androidx.compose.ui.geom
 private fun burstSymbols(measurer: androidx.compose.ui.text.TextMeasurer, letters: List<Char>, sizeSp: androidx.compose.ui.unit.TextUnit): Map<String, TextLayoutResult> {
     val map = HashMap<String, TextLayoutResult>()
     letters.forEachIndexed { i, c ->
-        if (!c.isWhitespace()) map["w$i"] = measurer.measure(c.toString(), TextStyle(fontFamily = Fonts.serif, fontSize = sizeSp, color = if (isVowel(c)) Palette.accent else Palette.foreground), softWrap = false)
+        if (!c.isWhitespace()) map["w$i"] = measurer.measure(c.toString(), TextStyle(fontFamily = Fonts.serif, fontSize = sizeSp, color = if (isVowel(c)) Palette.vowel else Palette.foreground), softWrap = false)
     }
     letters.filter { !it.isWhitespace() }.map { it.toString() }.toSet().forEach { c ->
         burstColors.forEachIndexed { ci, color -> map["s$c$ci"] = measurer.measure(c, TextStyle(fontFamily = Fonts.serif, fontSize = 24.sp, color = color), softWrap = false) }
@@ -433,13 +433,13 @@ private fun burstParticles(letters: List<Char>, points: List<Offset>, middle: Fl
 }
 
 /** How long the place stays once counted (same as the iPhone's RankReveal.hold). */
-private const val RANK_HOLD_MS = 2200L
+internal const val RANK_HOLD_MS = 2200L
 
 /** What RankReveal shows: the place, the share of players beaten, or « Bien joué ! » with the time and the streak. */
-private sealed interface RevealKind { data object Place : RevealKind; data object Beaten : RevealKind; data class Bravo(val time: String, val streak: Int) : RevealKind }
+internal sealed interface RevealKind { data object Place : RevealKind; data object Beaten : RevealKind; data class Bravo(val time: String, val streak: Int) : RevealKind }
 
 @Composable
-private fun RankReveal(kind: RevealKind, shown: Int, players: Int, pop: Boolean) {
+internal fun RankReveal(kind: RevealKind, shown: Int, players: Int, pop: Boolean) {
     val scale by animateFloatAsState(if (pop) 1.12f else 1f, spring(dampingRatio = 0.45f), label = "pop")
     val gold = Brush.verticalGradient(listOf(Color(0xFFFFF0C4), Palette.accent))
     Column(horizontalAlignment = Alignment.CenterHorizontally) {

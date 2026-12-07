@@ -8,6 +8,14 @@ name: CNSNN - Écrans iPhone et iPad
 # environ 10 minutes Linux du quota gratuit.
 on:
   workflow_dispatch:
+    inputs:
+      tests:
+        description: "Tests à lancer (séparés par des espaces), par ex. testHomeDefiDone seul pour les cartes Défi de l'accueil"
+        default: 'testScreenFit testDefiFit testHomeDefiDone'
+      iphones_seulement:
+        description: 'iPhone seulement (petit, moyen, grand), sans les iPad : plus rapide'
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -20,7 +28,7 @@ jobs:
   screens:
     name: Vérifier les écrans iPhone et iPad
     runs-on: xcode-27
-    timeout-minutes: 60
+    timeout-minutes: 100
     defaults:
       run:
         shell: bash
@@ -54,6 +62,8 @@ jobs:
       # Un appareil par taille, sur le runtime iOS du SDK. Nom exact de préférence, sinon le premier
       # appareil dont le nom commence pareil. Un appareil absent est signalé et sauté.
       - name: Choisir les simulateurs
+        env:
+          IPHONES_ONLY: ${{ inputs.iphones_seulement }}
         run: |
           set -euo pipefail
           python3 <<'PY'
@@ -67,10 +77,13 @@ jobs:
                   devices += [d for d in listing['devices'].get(runtime['identifier'], []) if d.get('isAvailable')]
           wanted = [
               ('petit-iphone', ['iPhone SE (3rd generation)', 'iPhone 17e', 'iPhone 16e', 'iPhone 13 mini']),
+              ('moyen-iphone', ['iPhone 17', 'iPhone 16', 'iPhone 17 Pro', 'iPhone 16 Pro']),
               ('grand-iphone', ['iPhone 17 Pro Max', 'iPhone 16 Pro Max', 'iPhone Air']),
               ('ipad-mini', ['iPad mini (A17 Pro)', 'iPad mini']),
               ('ipad-13', ['iPad Pro 13-inch (M5)', 'iPad Pro 13-inch (M4)', 'iPad Pro 13', 'iPad Air 13', 'iPad Pro (12.9']),
           ]
+          if os.environ.get('IPHONES_ONLY') == 'true':
+              wanted = [w for w in wanted if not w[0].startswith('ipad')]
           chosen = []
           for folder, names in wanted:
               found = next((d for n in names for d in devices if d['name'] == n), None) \
@@ -95,13 +108,17 @@ jobs:
             -clonedSourcePackagesDirPath "$CI_ROOT/SourcePackages" -derivedDataPath "$CI_ROOT/DerivedData" \
             -disableAutomaticPackageResolution \
             ARCHS=arm64 ONLY_ACTIVE_ARCH=NO CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY='' DEVELOPMENT_TEAM='' \
-            > "$CI_ROOT/logs/build.log" 2>&1 || { tail -80 "$CI_ROOT/logs/build.log"; exit 1; }
+            > "$CI_ROOT/logs/build.log" 2>&1 || { grep -E "error:" -A3 "$CI_ROOT/logs/build.log" | head -60; tail -30 "$CI_ROOT/logs/build.log"; exit 1; }
           tail -5 "$CI_ROOT/logs/build.log"
 
-      - name: Lancer testScreenFit sur chaque appareil
+      - name: Lancer les tests d'écran sur chaque appareil
+        env:
+          TESTS: ${{ inputs.tests }}
         run: |
           set +e -uo pipefail
           failed=''
+          only=()
+          for t in ${TESTS:-testScreenFit testDefiFit testHomeDefiDone}; do only+=("-only-testing:CNSNNUITests/CNSNNScreenshotTests/$t"); done
           IFS=';' read -ra list <<< "$DEVICES"
           for entry in "${list[@]}"; do
             folder="${entry%%=*}"; rest="${entry#*=}"; udid="${rest%%=*}"; name="${rest#*=}"
@@ -113,7 +130,7 @@ jobs:
               -sdk iphonesimulator -destination "platform=iOS Simulator,id=$udid" -destination-timeout 60 \
               -clonedSourcePackagesDirPath "$CI_ROOT/SourcePackages" -derivedDataPath "$CI_ROOT/DerivedData" \
               -disableAutomaticPackageResolution -parallel-testing-enabled NO \
-              -only-testing:CNSNNUITests/CNSNNScreenshotTests/testScreenFit \
+              "${only[@]}" \
               -resultBundlePath "$CI_ROOT/$folder.xcresult" \
               ARCHS=arm64 ONLY_ACTIVE_ARCH=NO CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY='' DEVELOPMENT_TEAM='' \
               > "$CI_ROOT/logs/$folder.log" 2>&1 && status=0 || status=$?
@@ -156,7 +173,7 @@ jobs:
           name: cnsnn-ecrans-ios
           path: ${{ runner.temp }}/cnsnn-ci/screens/
           if-no-files-found: warn
-          retention-days: 14
+          retention-days: 1
 
       - name: Conserver les journaux en cas d'échec
         if: failure()
@@ -165,7 +182,7 @@ jobs:
           name: cnsnn-ecrans-ios-journaux-${{ github.run_id }}
           path: ${{ runner.temp }}/cnsnn-ci/logs/
           if-no-files-found: warn
-          retention-days: 3
+          retention-days: 1
 
   # Seul ce job écrit dans le dépôt, sans rien compiler : les captures vont sur `apercus-ecrans`.
   publish:

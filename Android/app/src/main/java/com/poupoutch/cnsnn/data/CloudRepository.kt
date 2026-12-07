@@ -25,6 +25,8 @@ import com.poupoutch.cnsnn.core.ChallengeInvite
 import com.poupoutch.cnsnn.core.ChallengeRules
 import com.poupoutch.cnsnn.core.DailySchedule
 import com.poupoutch.cnsnn.core.DailyStanding
+import com.poupoutch.cnsnn.core.DefiKind
+import com.poupoutch.cnsnn.core.DefiSchedule
 import com.poupoutch.cnsnn.core.Difficulty
 import com.poupoutch.cnsnn.core.NameFilter
 import com.poupoutch.cnsnn.core.FriendCode
@@ -57,7 +59,9 @@ data class PlayerReport(val id: String, val playerId: String, val username: Stri
 /** A player a moderator suspended. */
 data class SuspendedPlayer(val id: String, val username: String, val reason: String)
 /** A player's best Sprint (`sprintRecords/{uid}`): words found in 90 s, checked by the server since 1.3.1. */
-data class SprintRecord(val uid: String, val username: String, val best: Int)
+data class SprintRecord(val uid: String, val username: String, val best: Int, val avatar: Int? = null, val sign: String? = null)
+/** One line of a Défi ranking (Grille or Phrase du jour): the time with the hints' penalty. */
+data class DefiRank(val uid: String, val username: String, val timeMs: Int, val hints: Int, val avatar: Int? = null, val sign: String? = null)
 /** One day of anonymous attendance (`stats/{day}`): counter name to value. */
 data class DayUsage(val day: String, val counts: Map<String, Int>)
 /** One line of the day's ranking. `scoreMs` is the official time: the hint minute included, 10 min for a lost day. */
@@ -66,7 +70,10 @@ data class DailyRank(val uid: String, val username: String, val timeMs: Int, val
                      /** Vowels placed in the word after the sentence (30 s each). */
                      val usedLetters: Int = 0,
                      /** The last hint revealed the word: ranked after every found word, on its time. */
-                     val revealed: Boolean = false)
+                     val revealed: Boolean = false,
+                     /** The colour chosen in Profil, null when unknown (older app). */
+                     val avatar: Int? = null,
+                     val sign: String? = null)
 /** Server state of today's Mot du jour for the signed-in player. */
 data class DailySession(val day: String, val cardId: String, val startedAt: Instant, val hintUsed: Boolean, val finished: Boolean,
                         /** Guesses the server has counted, and the last one (normalized). */
@@ -74,7 +81,9 @@ data class DailySession(val day: String, val cardId: String, val startedAt: Inst
                         /** First hint: the word's vowels lit on the keyboard. */
                         val vowelsUsed: Boolean = false,
                         /** Vowels placed in the word (hints after the sentence). */
-                        val lettersUsed: Int = 0)
+                        val lettersUsed: Int = 0,
+                        /** The last hint showed the word. */
+                        val revealed: Boolean = false)
 
 /**
  * Everything the app reads and writes on Firebase. The documents and fields are exactly those of
@@ -97,6 +106,10 @@ class CloudRepository(
     val hasCurrentUser: Boolean get() = auth.currentUser != null
     val currentUid: String? get() = auth.currentUser?.uid
     val currentEmail: String? get() = auth.currentUser?.email
+    /** The colour chosen in Profil, published with the player's lines so the rankings show it (kept by AppViewModel). */
+    var avatar: Int = 0
+    /** The sign chosen in Profil, null for the initial (kept by AppViewModel). */
+    var sign: String? = null
 
     // ---- Profile
 
@@ -152,6 +165,18 @@ class CloudRepository(
         resultRef(uid, DailySchedule.key()).update("username", username)
         // The Sprint ranking too, if the player has a line there (refused otherwise).
         db.collection("sprintRecords").document(uid).update("username", username)
+        // Today's Grille and Phrase too, so every player sees the new pseudo there (refused if not played).
+        for (kind in listOf(DefiKind.GRID, DefiKind.PHRASE)) defiCollection(kind).document(uid + "_" + DailySchedule.key()).update("username", username)
+    }
+    /**
+     * The colour chosen in Profil, onto the player's public lines (totals, today's result, Sprint record), so
+     * every ranking shows it. Best effort and no read: a line that does not exist simply refuses the write.
+     */
+    fun setAvatar(uid: String, index: Int, sign: String?) {
+        val look = mapOf<String, Any>("avatar" to index, "sign" to (sign ?: FieldValue.delete()))
+        db.collection("leaderboard").document(uid).update(look)
+        resultRef(uid, DailySchedule.key()).update(look)
+        db.collection("sprintRecords").document(uid).update(look)
     }
 
     // ---- Unique pseudos: usernames/{pseudo in lower case} names the player holding it, whatever the case.
@@ -212,6 +237,10 @@ class CloudRepository(
         for (collection in listOf("dailyResults", "dailySessions", "reports", "playerReports")) {
             refs += db.collection(collection).whereEqualTo("userId", uid).get(Source.SERVER).await().documents.map { it.reference }
         }
+        // Défi du jour (1.7): the Grille and Phrase results.
+        for (collection in listOf("gridResults", "phraseResults")) {
+            refs += db.collection(collection).whereEqualTo("uid", uid).get(Source.SERVER).await().documents.map { it.reference }
+        }
         // Friend challenges, sent or received: they carry the player's name.
         for (field in listOf("from", "to")) {
             refs += db.collection("challenges").whereEqualTo(field, uid).get(Source.SERVER).await().documents.map { it.reference }
@@ -234,6 +263,12 @@ class CloudRepository(
         // Reports naming this player can only be read once the profile is gone.
         val aboutMe = db.collection("playerReports").whereEqualTo("playerId", uid).get(Source.SERVER).await().documents
         commitInBatches(aboutMe.map { deleting(it.reference) })
+        // Mot d'or results, one per Sunday since the first one (6 Dec 2026), deleted without reading. Apart and
+        // best effort: rules older than 1.7 refuse it, and that must not stop the rest of the deletion.
+        val gold = mutableListOf<DocumentReference>()
+        var sunday = "2026-12-06"
+        while (sunday <= DailySchedule.key()) { gold += db.collection("goldResults").document(uid + "_" + sunday); sunday = DailySchedule.shift(sunday, 7) }
+        runCatching { commitInBatches(gold.map { deleting(it) }) }
         try {
             user.delete().await()
         } catch (error: Exception) {
@@ -295,7 +330,8 @@ class CloudRepository(
         val cardId = d.getString("cardId") ?: return null
         val started = d.getTimestamp("startedAt") ?: return null
         return DailySession(day, cardId, started.toInstant(), d.getBoolean("hintUsed") ?: false, d.contains("finishedAt"),
-            (d.getLong("guesses") ?: 0).toInt(), d.getString("guess"), d.getBoolean("vowelsUsed") ?: false, (d.getLong("lettersUsed") ?: 0).toInt())
+            (d.getLong("guesses") ?: 0).toInt(), d.getString("guess"), d.getBoolean("vowelsUsed") ?: false, (d.getLong("lettersUsed") ?: 0).toInt(),
+            d.getBoolean("revealed") == true)
     }
     /**
      * Starts today's clock on the server. Returns only once the server has recorded the start.
@@ -403,20 +439,22 @@ class CloudRepository(
         val username = db.collection("users").document(uid).get(Source.SERVER).await().getString("username") ?: "Joueur"
         val old = leaderboardEntry(uid, Source.SERVER)
         // The whole line is replaced: an old `points` field goes, as the rules require.
-        val tally = LeaderboardEntry.tally(old, uid, username, day, correct, timeMs, scoreMs, catchUp) + ("updatedAt" to FieldValue.serverTimestamp())
+        val tally = LeaderboardEntry.tally(old, uid, username, day, correct, timeMs, scoreMs, catchUp, avatar, sign) + ("updatedAt" to FieldValue.serverTimestamp())
         val result = mapOf("userId" to uid, "username" to username, "day" to day, "cardId" to cardId, "correct" to correct, "usedHint" to usedHint,
             "wrongAnswers" to wrong, "timeMs" to timeMs, "scoreMs" to scoreMs, "rank" to rank, "startedAt" to started, "finishedAt" to finished) +
             (if (catchUp) mapOf("catchUp" to true) else emptyMap()) +
             // Older versions write no usedVowels: the rules read absent as not used.
             (if (usedVowels) mapOf("usedVowels" to true) else emptyMap()) +
             (if (letters > 0) mapOf("usedLetters" to letters) else emptyMap()) +
-            (if (revealed) mapOf("revealed" to true) else emptyMap())
+            (if (revealed) mapOf("revealed" to true) else emptyMap()) +
+            // The colour chosen in Profil, so the day's ranking shows it (no extra read).
+            mapOf("avatar" to avatar) + (sign?.let { mapOf("sign" to it) } ?: emptyMap())
         val batch = db.batch()
         batch.set(resultRef(uid, day), result)
         batch.set(db.collection("leaderboard").document(uid), tally)
         awaitWrite(batch.commit())
         return Attempt(cardID = cardId, mode = GameMode.DAILY, correct = correct, timeMs = timeMs, date = finished.toInstant(), dailyKey = day,
-            catchUp = if (catchUp) true else null)
+            catchUp = if (catchUp) true else null, scoreMs = scoreMs)
     }
 
     // ---- Leaderboard
@@ -460,7 +498,7 @@ class CloudRepository(
         // The same game may raise its line: its score is saved when the app leaves the screen, then at the end.
         if (found <= (old.getLong("best") ?: 0L)) return false
         ref.set(mapOf("uid" to uid, "username" to username, "best" to found, "rank" to SprintRecords.rank(found, millis(startedAt)),
-            "startedAt" to startedAt, "at" to FieldValue.serverTimestamp())).await()
+            "startedAt" to startedAt, "at" to FieldValue.serverTimestamp(), "avatar" to avatar) + (sign?.let { mapOf("sign" to it) } ?: emptyMap())).await()
         return true
     }
     /** The best Sprints, a few more than shown so suspended players can be left out (2 reads for the leader alone). */
@@ -476,7 +514,7 @@ class CloudRepository(
     }
     private fun sprintRecord(d: DocumentSnapshot): SprintRecord? {
         val best = d.getLong("best")?.toInt() ?: return null
-        return SprintRecord(d.id, d.getString("username") ?: "Joueur", best)
+        return SprintRecord(d.id, d.getString("username") ?: "Joueur", best, d.getLong("avatar")?.toInt(), d.getString("sign"))
     }
 
     /** A few more than needed, so the list stays full once suspended players are left out. */
@@ -511,7 +549,7 @@ class CloudRepository(
         val letters = (d.getLong("usedLetters") ?: 0).toInt()
         val scoreMs = d.getLong("scoreMs")?.toInt() ?: DailyScore.scoreMs(timeMs, usedHint, correct, usedVowels, letters)
         return DailyRank(uid, d.getString("username") ?: "Joueur", timeMs, scoreMs, usedHint, (d.getLong("wrongAnswers") ?: 0).toInt(), correct, usedVowels,
-            letters, d.getBoolean("revealed") ?: false)
+            letters, d.getBoolean("revealed") ?: false, d.getLong("avatar")?.toInt(), d.getString("sign"))
     }
     /**
      * "3e sur 4 aujourd'hui": my rank in the day's ranking, out of everyone who played (found, revealed or
@@ -539,6 +577,42 @@ class CloudRepository(
             resultRef(player.id, day).get(Source.SERVER).await().takeIf { it.getBoolean("suspended") == true }?.getLong("rank")
         }
     private suspend fun count(query: Query): Int = query.count().get(AggregateSource.SERVER).await().count.toInt()
+
+    // ---- Défi du jour (1.7): Grille and Phrase rankings
+
+    private fun defiCollection(kind: DefiKind) = db.collection(if (kind == DefiKind.GRID) "gridResults" else "phraseResults")
+    /** The day's results, sorted by one number (the day, then the time): single-field queries, no index to build. */
+    private fun defiDay(kind: DefiKind, day: String): Query? {
+        val base = DefiSchedule.dayBase(day) ?: return null
+        return defiCollection(kind).whereGreaterThanOrEqualTo("rank", base).whereLessThan("rank", base + DefiSchedule.DAY_SPAN)
+    }
+    /** The first finish of the day goes on the ranking (one write, refused by the rules for a second try). */
+    suspend fun publishDefi(kind: DefiKind, uid: String, username: String, day: String, timeMs: Int, hints: Int) {
+        val time = timeMs.coerceIn(DefiSchedule.MIN_MS, DefiSchedule.MAX_MS)
+        val rank = DefiSchedule.rank(day, time) ?: return
+        val ref = defiCollection(kind).document("${uid}_$day")
+        if (ref.get(Source.SERVER).await().exists()) return
+        ref.set(mapOf("uid" to uid, "username" to username, "day" to day, "timeMs" to time, "hints" to hints.coerceIn(0, 40), "rank" to rank,
+            "at" to FieldValue.serverTimestamp(), "avatar" to avatar) + (sign?.let { mapOf("sign" to it) } ?: emptyMap())).await()
+    }
+    /** The day's fastest, a few more than shown so suspended players can be left out. */
+    suspend fun defiRanking(kind: DefiKind, day: String, limit: Int = 25): List<DefiRank> {
+        val query = defiDay(kind, day) ?: return emptyList()
+        return query.orderBy("rank").limit(limit + 10L).get().await().documents.filter { it.getBoolean("suspended") != true }.take(limit).mapNotNull { d ->
+            val time = d.getLong("timeMs")?.toInt() ?: return@mapNotNull null
+            DefiRank(d.getString("uid") ?: return@mapNotNull null, d.getString("username") ?: "Joueur", time, d.getLong("hints")?.toInt() ?: 0,
+                d.getLong("avatar")?.toInt(), d.getString("sign"))
+        }
+    }
+    /** "12e / 55 joueurs": the place of a time among the day's results (two counts, no document read). */
+    suspend fun defiPlace(kind: DefiKind, day: String, timeMs: Int): Pair<Int, Int>? {
+        val all = defiDay(kind, day) ?: return null
+        val mine = DefiSchedule.rank(day, timeMs.coerceIn(DefiSchedule.MIN_MS, DefiSchedule.MAX_MS)) ?: return null
+        val base = DefiSchedule.dayBase(day) ?: return null
+        val players = count(all)
+        val faster = count(defiCollection(kind).whereGreaterThanOrEqualTo("rank", base).whereLessThan("rank", mine))
+        return (faster + 1) to maxOf(players, faster + 1)
+    }
 
     // ---- Friends
 
@@ -614,7 +688,7 @@ class CloudRepository(
             val hint = (result.getBoolean("usedHint") ?: false) || vowels
             val score = today?.let { result.getLong("scoreMs")?.toInt() ?: DailyScore.scoreMs(it.timeMs, result.getBoolean("usedHint") ?: false, it.correct, vowels) }
             rows += FriendStanding(player, entry?.username ?: name, entry?.thisWeek(day), entry?.currentStreak() ?: 0, today,
-                result.getLong("wrongAnswers")?.toInt(), score, hint)
+                result.getLong("wrongAnswers")?.toInt(), score, hint, entry?.avatar, entry?.sign)
         }
         return FriendStanding.ordered(rows)
     }
@@ -855,6 +929,15 @@ class CloudRepository(
         val consonants = d.getString("consonants") ?: return null
         return GoldPuzzle(consonants, d.getString("category") ?: "", d.getString("hint") ?: "")
     }
+    /** The hints after the start (firestore.rules goldVowels / goldLetters, from its Sunday on): the word's vowels and
+     *  how many placed steps follow. Null when this Sunday has none published. */
+    suspend fun goldVowels(sunday: String): Pair<String, Int>? {
+        val d = db.collection("goldVowels").document(sunday).get().await()
+        val vowels = d.getString("vowels") ?: return null
+        return vowels to (d.getLong("letters")?.toInt() ?: 0)
+    }
+    /** The word with its first k vowels placed (never the whole word). */
+    suspend fun goldLetters(sunday: String, k: Int): String? = db.collection("goldLetters").document("${sunday}_$k").get().await().getString("shown")
     /** The player already found this Sunday's word (a missing result cannot be read: false). */
     suspend fun goldFound(uid: String, sunday: String): Boolean =
         runCatching { db.collection("goldResults").document(uid + "_" + sunday).get(Source.SERVER).await().exists() }.getOrDefault(false)
@@ -1140,7 +1223,7 @@ class CloudRepository(
         val timeMs = (d["timeMs"] as? Number)?.toInt() ?: return null
         val date = (d["finishedAt"] as? Timestamp)?.toInstant() ?: Instant.now()
         return Attempt(cardID = cardId, mode = GameMode.DAILY, correct = d["correct"] as? Boolean ?: false, timeMs = timeMs, date = date, dailyKey = day,
-            catchUp = if (d["catchUp"] == true) true else null)
+            catchUp = if (d["catchUp"] == true) true else null, scoreMs = (d["scoreMs"] as? Number)?.toInt())
     }
     /** A leaderboard line; an old one may still carry `points` (ignored) or lack the month or week fields (zeros). */
     private fun entry(uid: String, d: Map<String, Any>): LeaderboardEntry? {
@@ -1149,7 +1232,8 @@ class CloudRepository(
         return LeaderboardEntry(uid, d["username"] as? String ?: "Joueur", int("played"), int("wins"), int("streak"), int("bestStreak"),
             (d["bestTimeMs"] as? Number)?.toInt(), d["lastWinDay"] as? String ?: "", int("month"), int("monthSaved"), int("monthPlayed"),
             int("week"), int("weekFound"), int("weekTimeMs"), int("weekPlayed"),
-            (d["freezes"] as? Number)?.toInt(), (d["frozen"] as? List<*>)?.filterIsInstance<String>().orEmpty())
+            (d["freezes"] as? Number)?.toInt(), (d["frozen"] as? List<*>)?.filterIsInstance<String>().orEmpty(),
+            (d["avatar"] as? Number)?.toInt(), d["sign"] as? String)
     }
 
     companion object {

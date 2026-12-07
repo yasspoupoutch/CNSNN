@@ -26,6 +26,18 @@ enum Palette {
     static let accentSoft = accent.opacity(0.14)
     static let onAccent = Color(red: 0.102, green: 0.078, blue: 0.024)
     static let mint = Color(red: 0.352, green: 0.902, blue: 0.775)
+    /// The vowels' colour: gold, or one the player unlocked with the Défi du jour (1.7, chosen in Profil).
+    static var vowel: Color { vowelColor(VowelColor.of(UserDefaults.standard.string(forKey: CNSNNTheme.vowelColorKey))) }
+    static func vowelColor(_ color: VowelColor) -> Color {
+        switch color {
+        case .gold: accent
+        case .mint: mint
+        case .coral: Color(red: 1.0, green: 0.478, blue: 0.408)
+        case .lavender: Color(red: 0.698, green: 0.588, blue: 1.0)
+        case .sky: Color(red: 0.431, green: 0.745, blue: 1.0)
+        case .platinum: Color(red: 0.882, green: 0.894, blue: 0.925)
+        }
+    }
     static let red = Color(red: 1.0, green: 0.529, blue: 0.523)
     static let redSoft = Color(red: 0.992, green: 0.448, blue: 0.451).opacity(0.16)
     static let tabOn = Color.white.opacity(0.17)
@@ -49,6 +61,13 @@ enum CNSNNTheme {
     static let spring = Animation.spring(response: 0.32, dampingFraction: 0.84)
     static let ease = Animation.timingCurve(0.2, 0.9, 0.25, 1, duration: 0.45)
     static let avatarKey = "cnsnn.avatarIndex"
+    /// The colour chosen in Profil (the first one until the player picks another), published with the rankings.
+    static var savedAvatar: Int { UserDefaults.standard.integer(forKey: avatarKey) }
+    /// The sign chosen in Profil (`AvatarSign`), nil for the pseudo's initial.
+    static let signKey = "cnsnn.avatarSign"
+    /// The vowels' colour chosen in Profil (VowelColor raw value), gold when absent.
+    static let vowelColorKey = "cnsnn.vowelColor"
+    static var savedSign: String? { AvatarSign.valid(UserDefaults.standard.string(forKey: signKey)) }
     /// Widest the content gets: on a wide screen (the unfolded iPhone Duo) it stays phone-shaped, centered.
     static let readableWidth: CGFloat = 560
     /// On an iPad (or any wide window), the column grows: the game fills more of the screen
@@ -159,7 +178,7 @@ extension View {
 @MainActor enum DuelSound {
     private static var player: AVAudioPlayer?
     static func found() {
-        guard let url = Bundle.main.url(forResource: "duel-found", withExtension: "m4a") else { return }
+        guard !RuntimeFlags.isTesting, let url = Bundle.main.url(forResource: "duel-found", withExtension: "m4a") else { return }
         try? AVAudioSession.sharedInstance().setCategory(.ambient)
         guard let player = try? AVAudioPlayer(contentsOf: url) else { return }
         player.play()
@@ -184,7 +203,10 @@ extension View {
     /// Loads the 8 sounds once, when a game opens: playing one then starts at once (loading it at the
     /// moment the word is found made the animation skip its first images).
     static func warm() {
-        guard players.isEmpty else { return }
+        // Tests: no sound. On a build machine's simulator without an audio output (Codemagic), loading or playing
+        // one blocked the main thread about 90 s (HALC_ProxyIOContext::_StartIO failed), so the Sprint clock ran
+        // out mid-test and the game screens never went idle (4 Dec 2026).
+        guard !RuntimeFlags.isTesting, players.isEmpty else { return }
         for n in 1...landings.count {
             guard let url = Bundle.main.url(forResource: "word-found\(n)", withExtension: "m4a"),
                   let player = try? AVAudioPlayer(contentsOf: url) else { continue }
@@ -237,6 +259,7 @@ extension View {
     }
 
     private static func play(_ key: String, make: () -> [(Int, Double)]) {
+        guard !RuntimeFlags.isTesting else { return }
         let data: Data
         if let cached = cache[key] {
             data = cached
@@ -462,18 +485,44 @@ struct SectionKicker: View {
     }
 }
 
+/// What a player can put in their avatar instead of the pseudo's initial (1.7): a CONSONNE letter or
+/// pictogram. Some unlock with the Défi du jour. Same ids on Android (`AvatarSign.kt`) and in firestore.rules.
+enum AvatarSign {
+    struct Choice: Identifiable { let id: String; let label: String; let defis: Int }
+    static let all: [Choice] = [
+        Choice(id: "C", label: "Lettre C", defis: 0), Choice(id: "N", label: "Lettre N", defis: 0),
+        Choice(id: "streak", label: "Flamme", defis: 0), Choice(id: "tournament", label: "Trophée", defis: 7),
+        Choice(id: "gift", label: "Cadeau", defis: 15), Choice(id: "sprint", label: "Éclair", defis: 30),
+    ]
+    static let pictos: [String: Picto] = ["streak": .streak, "tournament": .tournament, "gift": .gift, "sprint": .sprint]
+    /// A sign this app knows how to draw (an unknown one, from a newer app, shows the initial).
+    static func valid(_ id: String?) -> String? { id.flatMap { id in all.contains { $0.id == id } ? id : nil } }
+    /// Défis du jour completed (the three steps of a day), kept up to date by AppState.
+    @MainActor static var defisDone = 0
+}
+
 struct AvatarView: View {
     var name: String
     var colorIndex: Int
     var size: CGFloat
+    var sign: String? = nil
     var body: some View {
-        Text(String(name.trimmingCharacters(in: .whitespaces).first ?? "?").uppercased())
-            .font(.system(size: size * 0.43, weight: .bold))
-            .foregroundStyle(Palette.ink)
+        content
             .frame(width: size, height: size)
             .background(Circle().fill(Palette.avatar(colorIndex)))
             .overlay(Circle().strokeBorder(LinearGradient(colors: [.white.opacity(0.55), .clear], startPoint: .top, endPoint: .center), lineWidth: 1.5))
             .accessibilityHidden(true)
+    }
+    @ViewBuilder private var content: some View {
+        if let id = AvatarSign.valid(sign), let picto = AvatarSign.pictos[id] {
+            PictoView(picto: picto, tint: Palette.ink, size: size * 0.58, gold: Palette.ink)
+        } else if let letter = AvatarSign.valid(sign) {
+            Text(letter).font(.system(size: size * 0.5, weight: .semibold, design: .serif)).foregroundStyle(Palette.ink)
+        } else {
+            Text(String(name.trimmingCharacters(in: .whitespaces).first ?? "?").uppercased())
+                .font(.system(size: size * 0.43, weight: .bold))
+                .foregroundStyle(Palette.ink)
+        }
     }
 }
 
@@ -555,14 +604,16 @@ struct VowelWord: View {
 struct HighlightedWord: View {
     var word: String
     var font: Font
+    /// More than one line for a phrase (Phrase du jour card); a word stays on one.
+    var lines: Int = 1
     var body: some View {
         var styled = AttributedString()
         for character in word {
             var letter = AttributedString(String(character))
-            letter.foregroundColor = Vowels.contains(character) ? Palette.accent : Palette.foreground
+            letter.foregroundColor = Vowels.contains(character) ? Palette.vowel : Palette.foreground
             styled += letter
         }
-        return Text(styled).font(font).lineLimit(1).minimumScaleFactor(0.5)
+        return Text(styled).font(font).lineLimit(lines).minimumScaleFactor(0.5)
             .accessibilityLabel(word)
     }
 }

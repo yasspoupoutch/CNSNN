@@ -4,6 +4,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import com.poupoutch.cnsnn.core.VowelColor
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
@@ -36,6 +40,21 @@ object Palette {
     val ink = Color(0xFF0B0C10)
     val avatars = listOf(Color(0xFFF3B94C), Color(0xFF49D9B9), Color(0xFFAA99FF), Color(0xFFF28ABD), Color(0xFF5DC0F6))
     fun avatar(index: Int) = avatars[((index % avatars.size) + avatars.size) % avatars.size]
+    /** The vowels' colour: gold, or one the player unlocked with the Défi du jour (1.7, chosen in Profil). */
+    val vowel: Color get() = vowelColor(VowelTheme.chosen)
+    fun vowelColor(color: VowelColor): Color = when (color) {
+        VowelColor.GOLD -> accent
+        VowelColor.MINT -> mint
+        VowelColor.CORAL -> Color(0xFFFF7A68)
+        VowelColor.LAVENDER -> Color(0xFFB296FF)
+        VowelColor.SKY -> Color(0xFF6EBEFF)
+        VowelColor.PLATINUM -> Color(0xFFE1E4EC)
+    }
+}
+
+/** The colour chosen in Profil, read by every word drawn (set by AppViewModel from the saved setting). */
+object VowelTheme {
+    var chosen by mutableStateOf(VowelColor.GOLD)
 }
 
 object Fonts {

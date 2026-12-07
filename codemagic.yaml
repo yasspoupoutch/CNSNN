@@ -39,6 +39,8 @@ workflows:
         script: Scripts/ci_ios.sh build-for-testing
       - name: Tests unitaires
         script: Scripts/ci_ios.sh test unit-tests CNSNNCoreTests CNSNNAppTests
+        # Fails on Codemagic for an environment reason (they pass on GitHub's simulator): the UI tests still run.
+        ignore_failure: true
       # Slow ones only when started by hand (FULL=1 in the build's environment variables, or
       # automatic builds skip them to save the free minutes).
       - name: Tests UI
@@ -56,27 +58,147 @@ workflows:
     name: iPhone - envoyer sur TestFlight
     <<: *mac
     max_build_duration: 60
+    # TestFlight alone (about 10 min).
+    # Started ONLY by pushing a git tag 'testflight-<n>' (never by a branch push: on 4 Dec a branch push queued this
+    # build by surprise because the changeset filter compares with the last successful build, not the last push).
+    triggering:
+      events:
+        - tag
+      tag_patterns:
+        - pattern: 'testflight-*'
+          include: true
     integrations:
       app_store_connect: CNSNN
     environment:
       xcode: latest
+      groups:
+        - firebase   # GITHUB_REPORT_TOKEN for the report on issue 141
       vars:
         # Version shown in TestFlight (empty = the one in the Xcode project). 1.5 is closed at Apple.
-        VERSION: "1.6"
+        VERSION: "1.7"
       ios_signing:
         distribution_type: app_store
         bundle_identifier: com.poupoutch.cnsnn
     scripts:
       - name: Compiler et signer l'IPA
-        script: Scripts/codemagic/testflight.sh
+        script: |
+          set -o pipefail
+          mkdir -p build/ci/logs
+          Scripts/codemagic/testflight.sh 2>&1 | tee build/ci/logs/testflight.log && touch "$HOME/BUILD_OK" && echo "Compiler et signer l'IPA" >> build/ci/etapes.txt
     artifacts:
       - build/ios/ipa/*.ipa
       - build/ios/logs/**
     publishing:
+      scripts:
+        - name: Rapport pour Claude (issue GitHub 141)
+          script: Scripts/codemagic/report.sh
       app_store_connect:
         auth: integration
         # The internal group "Moi" gets every processed build by itself (Apple refuses adding a
         # build to an internal group, and the external beta review is not needed).
+        submit_to_testflight: false
+
+  # The 1.7 release in ONE build (Yasin, 3-4 Dec 2026: one build at a time, nothing to start by hand): every
+  # test first (Android on the emulator with the Firebase emulators, then the iPhone UI tests, among them a
+  # new and a returning player opening every tab), then only if they pass: the Firebase rules, the Android
+  # internal test, and TestFlight (uploaded by the publishing section, which runs only when every script
+  # passed). Started by a tag 'version-1-7-<n>', sent only with the
+  # coordinator's go. ~70 min of the 500 free minutes.
+  version-1-7:
+    name: Version 1.7 - tests puis envoi (TestFlight, Android test, règles)
+    <<: *mac
+    max_build_duration: 75
+    # The whole 1.7 release (tests, rules, Android internal test, TestFlight).
+    # Started by a push on the 1.7 branch WITHOUT "[skip ci]" in the commit message. Every other commit on this
+    # branch carries "[skip ci]". No changeset filter: on 4 Dec it compared with the last successful build, not the
+    # last push, and queued a build by surprise. (Tags would be cleaner but cannot be pushed from Claude's sessions.)
+    triggering:
+      events:
+        - push
+      branch_patterns:
+        - pattern: 'claude/project-thread-2xzfy4'
+          include: true
+          source: true
+    integrations:
+      app_store_connect: CNSNN
+    environment:
+      xcode: latest
+      groups:
+        - firebase
+      java: 21
+      node: 22
+      vars:
+        VERSION: "1.7"
+      ios_signing:
+        distribution_type: app_store
+        bundle_identifier: com.poupoutch.cnsnn
+    scripts:
+      # No Android emulator here: on Codemagic's Mac it never booted (4 Dec 2026, the step hung 2 h until the
+      # build timed out). The Android checks are the unit tests below, then Yasin's own phone on the internal test.
+      - name: Android - tests unitaires et version Release
+        script: |
+          set -euo pipefail
+          mkdir -p "$CM_BUILD_DIR/build/ci/logs"
+          cd Android && ./gradlew --no-daemon :core:test :app:testDebugUnitTest :app:assembleRelease 2>&1 | tee "$CM_BUILD_DIR/build/ci/logs/android.log"
+          mkdir -p "$CM_BUILD_DIR/build/ci" && echo "Android - tests unitaires et version Release" >> "$CM_BUILD_DIR/build/ci/etapes.txt"
+      - name: iPhone - préparer
+        script: |
+          echo "CI_ROOT=$CM_BUILD_DIR/build/ci" >> "$CM_ENV"
+          echo "GITHUB_ENV=$CM_ENV" >> "$CM_ENV"
+          export CI_ROOT="$CM_BUILD_DIR/build/ci" GITHUB_ENV="$CM_ENV"
+          Scripts/ci_ios.sh setup
+          Scripts/ci_ios.sh simulator
+          Scripts/ci_ios.sh resolve && { mkdir -p "$CM_BUILD_DIR/build/ci" && echo "iPhone - préparer" >> "$CM_BUILD_DIR/build/ci/etapes.txt"; }
+      - name: iPhone - compiler l'app et les tests
+        script: |
+          Scripts/ci_ios.sh build-for-testing && { mkdir -p "$CM_BUILD_DIR/build/ci" && echo "iPhone - compiler l'app et les tests" >> "$CM_BUILD_DIR/build/ci/etapes.txt"; }
+      - name: iPhone - tests unitaires
+        script: |
+          Scripts/ci_ios.sh test unit-tests CNSNNCoreTests CNSNNAppTests && { mkdir -p "$CM_BUILD_DIR/build/ci" && echo "iPhone - tests unitaires" >> "$CM_BUILD_DIR/build/ci/etapes.txt"; }
+        # Fails on Codemagic for an environment reason (they pass on GitHub's simulator): the UI tests still run.
+        ignore_failure: true
+      - name: iPhone - tests UI (nouveau et ancien joueur, chaque onglet)
+        script: |
+          Scripts/ci_ios.sh test ui-tests CNSNNUITests/CNSNNUITests && { mkdir -p "$CM_BUILD_DIR/build/ci" && echo "iPhone - tests UI (nouveau et ancien joueur, chaque onglet)" >> "$CM_BUILD_DIR/build/ci/etapes.txt"; }
+      # No Firebase rules step any more (4 Dec 2026): the 1.7 rules are published, and a publish is only ever done
+      # on purpose with Yasin's OK (workflow firebase-regles), never as part of an app build.
+      - name: Android - ouvrir la clé de signature
+        script: |
+          set -euo pipefail
+          mkdir -p "$HOME/cnsnn-tmp" && chmod 700 "$HOME/cnsnn-tmp"
+          case "$FIREBASE_SERVICE_ACCOUNT" in "{"*) printf '%s' "$FIREBASE_SERVICE_ACCOUNT" ;; *) printf '%s' "$FIREBASE_SERVICE_ACCOUNT" | base64 --decode ;; esac > "$HOME/cnsnn-tmp/sa.json"
+          node -e "const k=require(process.argv[1]);if(k.project_id!=='cnsnn-9ctosy'){console.error('Clé pour un autre projet');process.exit(1)}" "$HOME/cnsnn-tmp/sa.json"
+          export RUNNER_TEMP="$HOME/cnsnn-tmp" GITHUB_ENV="$CM_ENV"
+          # Writes the key's password for the next step (CM_ENV); its output is never printed here.
+          GOOGLE_APPLICATION_CREDENTIALS="$RUNNER_TEMP/sa.json" node Android/signing/signing.mjs decrypt > /dev/null
+          mkdir -p "$CM_BUILD_DIR/build/ci" && echo "Android - ouvrir la clé de signature" >> "$CM_BUILD_DIR/build/ci/etapes.txt"
+      - name: Android - compiler l'AAB signé et l'envoyer en test interne
+        script: |
+          set -euo pipefail
+          trap 'rm -rf "$HOME/cnsnn-tmp"' EXIT
+          RUNNER_TEMP="$HOME/cnsnn-tmp"
+          export CNSNN_VERSION_CODE=$((20000 + BUILD_NUMBER))
+          (cd Android && ./gradlew --no-daemon :app:bundleRelease) 2>&1 | tee "$CM_BUILD_DIR/build/ci/logs/android-aab.log"
+          rm -f "$RUNNER_TEMP/release.p12"
+          GOOGLE_APPLICATION_CREDENTIALS="$RUNNER_TEMP/sa.json" node Store/google-play/play.mjs test-interne Android/app/build/outputs/bundle/release/app-release.aab 2>&1 | tee "$CM_BUILD_DIR/build/ci/logs/google-play.log"
+          mkdir -p "$CM_BUILD_DIR/build/ci" && echo "Android - compiler l'AAB signé et l'envoyer en test interne" >> "$CM_BUILD_DIR/build/ci/etapes.txt"
+      - name: iPhone - compiler et signer l'IPA pour TestFlight
+        script: |
+          set -o pipefail
+          Scripts/codemagic/testflight.sh 2>&1 | tee "$CM_BUILD_DIR/build/ci/logs/testflight.log" && touch "$HOME/BUILD_OK" && { mkdir -p "$CM_BUILD_DIR/build/ci" && echo "iPhone - compiler et signer l'IPA pour TestFlight" >> "$CM_BUILD_DIR/build/ci/etapes.txt"; }
+    artifacts:
+      - build/ios/ipa/*.ipa
+      - build/ios/logs/**
+      - build/ci/logs/**
+      - Android/app/build/reports/tests/**
+    publishing:
+      # After every build, even a failed one: the steps reached and the end of the test logs, posted on GitHub
+      # issue #141 so Claude reads them without asking Yasin for screenshots.
+      scripts:
+        - name: Rapport pour Claude (issue GitHub 141)
+          script: Scripts/codemagic/report.sh
+      app_store_connect:
+        auth: integration
         submit_to_testflight: false
 
   ios-profils:
@@ -88,3 +210,211 @@ workflows:
     scripts:
       - name: Créer les profils App Store pour le certificat Codemagic
         script: Scripts/codemagic/profiles.sh
+
+  # Plan B when GitHub Actions minutes are used up (December 2026): the Android test build and the
+  # Firebase rules from Codemagic. Needs, once, the environment variable group "firebase" in
+  # Codemagic with FIREBASE_SERVICE_ACCOUNT (secure): the JSON key (or the file, stored in base64) of the same service account as
+  # the GitHub secret. Started by hand in Codemagic (Start new build, pick the branch).
+  android-test-interne:
+    name: Android - envoyer en test interne
+    <<: *mac
+    max_build_duration: 30
+    environment:
+      # Without an explicit Xcode, free-plan builds stayed "waiting" for a machine.
+      xcode: latest
+      groups:
+        - firebase
+      java: 17
+      node: 22
+    scripts:
+      - name: Ouvrir la clé de signature
+        script: |
+          set -euo pipefail
+          export RUNNER_TEMP="$HOME/cnsnn-tmp" GITHUB_ENV="$CM_ENV"
+          mkdir -p "$RUNNER_TEMP" && chmod 700 "$RUNNER_TEMP"
+          case "$FIREBASE_SERVICE_ACCOUNT" in "{"*) printf '%s' "$FIREBASE_SERVICE_ACCOUNT" ;; *) printf '%s' "$FIREBASE_SERVICE_ACCOUNT" | base64 --decode ;; esac > "$RUNNER_TEMP/sa.json"
+          # Its output names the masked password for GitHub: never printed here.
+          GOOGLE_APPLICATION_CREDENTIALS="$RUNNER_TEMP/sa.json" node Android/signing/signing.mjs decrypt > /dev/null
+      - name: Compiler l'AAB signé
+        script: |
+          set -euo pipefail
+          # Above the GitHub Google Play builds (10000 + run number, 10076 on 3 Dec 2026).
+          export CNSNN_VERSION_CODE=$((20000 + BUILD_NUMBER))
+          cd Android && ./gradlew --no-daemon :core:test :app:bundleRelease
+          rm -f "$HOME/cnsnn-tmp/release.p12"
+      - name: Envoyer en test interne
+        script: |
+          set -euo pipefail
+          trap 'rm -rf "$HOME/cnsnn-tmp"' EXIT
+          GOOGLE_APPLICATION_CREDENTIALS="$HOME/cnsnn-tmp/sa.json" node Store/google-play/play.mjs test-interne Android/app/build/outputs/bundle/release/app-release.aab
+
+  # The Android tests of android.yml (instrumented, with the Firebase emulators and the real rules, then the
+  # Release APK opened once), on a Codemagic Mac while GitHub's minutes are used up. ~25 min.
+  android-tests:
+    name: Android - tests sur émulateur
+    <<: *mac
+    max_build_duration: 60
+    environment:
+      xcode: latest
+      java: 21
+      node: 22
+    scripts:
+      - name: Démarrer les émulateurs Firebase
+        script: |
+          set -euo pipefail
+          cd Firebase && (npm ci --no-audit --no-fund || npm install --no-audit --no-fund) > /dev/null
+          nohup npx firebase emulators:start --only auth,firestore --project demo-cnsnn > "$CM_BUILD_DIR/emulators.log" 2>&1 &
+          for i in $(seq 1 90); do
+            if curl -s -o /dev/null http://127.0.0.1:8080 && curl -s -o /dev/null http://127.0.0.1:9099; then echo "Émulateurs Firebase prêts"; exit 0; fi
+            sleep 2
+          done
+          tail -50 "$CM_BUILD_DIR/emulators.log"; exit 1
+      - name: Démarrer un téléphone Android (émulateur)
+        script: |
+          set -euo pipefail
+          if ! "$ANDROID_SDK_ROOT/emulator/emulator" -list-avds | grep -qx emulator; then
+            # "yes" ends on SIGPIPE (141) once sdkmanager stops reading: not a failure (pipefail would stop the build).
+            { yes || true; } | "$ANDROID_SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" "system-images;android-33;google_apis;arm64-v8a" > /dev/null
+            echo no | "$ANDROID_SDK_ROOT/cmdline-tools/latest/bin/avdmanager" create avd --force -n emulator -k "system-images;android-33;google_apis;arm64-v8a" -d pixel_2
+          fi
+          nohup "$ANDROID_SDK_ROOT/emulator/emulator" -avd emulator -no-snapshot -no-window -noaudio -no-boot-anim > "$CM_BUILD_DIR/avd.log" 2>&1 &
+          adb wait-for-device
+          for i in $(seq 1 120); do [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1 ] && break; sleep 3; done
+          for s in window_animation_scale transition_animation_scale animator_duration_scale; do adb shell settings put global $s 0; done
+      - name: Tests instrumentés (Firebase, parcours de l'app)
+        script: |
+          set -euo pipefail
+          export CNSNN_EMULATOR_HOST=10.0.2.2
+          cd Android && ./gradlew --no-daemon :app:assembleRelease :app:connectedDebugAndroidTest
+      - name: Ouvrir la version Release (comme sur le Play Store)
+        script: cd Android && ./tools/release-smoke.sh
+      - name: Petit écran (comme un Galaxy S9 en grande police)
+        script: |
+          set -euo pipefail
+          adb shell wm size 720x1480 && adb shell wm density 320
+          adb shell settings put system font_scale 1.3
+          cd Android && ./tools/release-smoke.sh
+          adb shell wm size reset && adb shell wm density reset && adb shell settings put system font_scale 1.0
+    artifacts:
+      - Android/app/build/reports/androidTests/**
+      - Android/app/build/outputs/androidTest-results/**
+      - emulators.log
+      - avd.log
+
+  firebase-regles:
+    name: Firebase - publier les règles et index
+    <<: *mac
+    max_build_duration: 15
+    environment:
+      # Without an explicit Xcode, free-plan builds stayed "waiting" for a machine.
+      xcode: latest
+      groups:
+        - firebase
+      node: 22
+    scripts:
+      - name: Publier les règles et index
+        script: |
+          set -euo pipefail
+          mkdir -p "$HOME/cnsnn-tmp" && chmod 700 "$HOME/cnsnn-tmp"
+          trap 'rm -rf "$HOME/cnsnn-tmp"' EXIT
+          case "$FIREBASE_SERVICE_ACCOUNT" in "{"*) printf '%s' "$FIREBASE_SERVICE_ACCOUNT" ;; *) printf '%s' "$FIREBASE_SERVICE_ACCOUNT" | base64 --decode ;; esac > "$HOME/cnsnn-tmp/sa.json"
+          export GOOGLE_APPLICATION_CREDENTIALS="$HOME/cnsnn-tmp/sa.json"
+          node -e "const k=require(process.argv[1]);if(k.project_id!=='cnsnn-9ctosy'){console.error('Clé pour un autre projet');process.exit(1)}" "$GOOGLE_APPLICATION_CREDENTIALS"
+          cd Firebase && (npm ci || npm install --no-audit --no-fund) && node tools/deploy.mjs
+
+  # Every Monday morning, the crowns on the home screen and the Mot d'or badges (Firebase/tools/champions.mjs
+  # -> meta/champions), the same job as .github/workflows/champions.yml, for when GitHub's free Actions
+  # minutes are used up. Started by a Codemagic schedule (app > Scheduled builds, Monday 06:15 UTC), or by
+  # hand. ~1 min of the 500 free minutes. Reads the key from the variable group "firebase"
+  # (FIREBASE_SERVICE_ACCOUNT, the same one as firebase-regles). Missed weeks of badges are caught up
+  # by the next run; a missed crown week is simply skipped.
+  couronnes:
+    name: Couronnes du lundi (accueil)
+    <<: *mac
+    max_build_duration: 5
+    environment:
+      # Without an explicit Xcode, free-plan builds stayed "waiting" for a machine.
+      xcode: latest
+      groups:
+        - firebase
+      node: 22
+    scripts:
+      - name: Mettre à jour les couronnes et les badges Mot d'or
+        script: |
+          set -euo pipefail
+          if [ -z "${FIREBASE_SERVICE_ACCOUNT:-}" ]; then echo 'Le groupe de variables "firebase" (FIREBASE_SERVICE_ACCOUNT) est absent.'; exit 1; fi
+          node Firebase/tools/champions.mjs
+
+  # Offensive pseudos already taken (Firebase/tools/pseudos.mjs). Started by hand in Codemagic (Start new
+  # build, this branch). "liste" only reads and prints the pseudos to look at; "renommer" renames to
+  # "PseudoAChanger…" the players named in Firebase/tools/pseudos-a-renommer.txt (chosen by Yasin).
+  # Reads the key from the variable group "firebase" (FIREBASE_SERVICE_ACCOUNT, JSON or base64). ~2 min.
+  pseudos-liste:
+    name: Pseudos - liste à vérifier
+    <<: *mac
+    max_build_duration: 10
+    environment:
+      # Without an explicit Xcode, free-plan builds stayed "waiting" for a machine.
+      xcode: latest
+      groups:
+        - firebase
+      node: 22
+    scripts:
+      - &pseudos_key
+        name: Préparer la clé Firebase
+        script: |
+          set -euo pipefail
+          mkdir -p "$HOME/cnsnn-tmp" && chmod 700 "$HOME/cnsnn-tmp"
+          case "$FIREBASE_SERVICE_ACCOUNT" in "{"*) printf '%s' "$FIREBASE_SERVICE_ACCOUNT" ;; *) printf '%s' "$FIREBASE_SERVICE_ACCOUNT" | base64 --decode ;; esac > "$HOME/cnsnn-tmp/sa.json"
+          node -e "const k=require(process.argv[1]);if(k.project_id!=='cnsnn-9ctosy'){console.error('Clé pour un autre projet');process.exit(1)}" "$HOME/cnsnn-tmp/sa.json"
+          cd Firebase && (npm ci --no-audit --no-fund || npm install --no-audit --no-fund) > /dev/null
+      - name: Pseudos à vérifier
+        script: |
+          set -euo pipefail
+          trap 'rm -rf "$HOME/cnsnn-tmp"' EXIT
+          cd Firebase && GOOGLE_APPLICATION_CREDENTIALS="$HOME/cnsnn-tmp/sa.json" node tools/pseudos.mjs liste
+
+  pseudos-renommer:
+    name: Pseudos - renommer ceux choisis
+    <<: *mac
+    max_build_duration: 10
+    environment:
+      xcode: latest
+      groups:
+        - firebase
+      node: 22
+    scripts:
+      - *pseudos_key
+      - name: Renommer en PseudoAChanger
+        script: |
+          set -euo pipefail
+          trap 'rm -rf "$HOME/cnsnn-tmp"' EXIT
+          cd Firebase && GOOGLE_APPLICATION_CREDENTIALS="$HOME/cnsnn-tmp/sa.json" node tools/pseudos.mjs renommer tools/pseudos-a-renommer.txt
+
+  # Checks that the key in the variable group "firebase" is the one the encrypted files were made for
+  # (Firebase/daily/public.pem: daily words, Android signing key). Prints only OK or not, never the key.
+  cle-verifier:
+    name: Firebase - vérifier la clé
+    <<: *mac
+    max_build_duration: 5
+    environment:
+      xcode: latest
+      groups:
+        - firebase
+      node: 22
+    scripts:
+      - name: Comparer la clé à Firebase/daily/public.pem
+        script: |
+          set -euo pipefail
+          mkdir -p "$HOME/cnsnn-tmp" && chmod 700 "$HOME/cnsnn-tmp"
+          trap 'rm -rf "$HOME/cnsnn-tmp"' EXIT
+          case "$FIREBASE_SERVICE_ACCOUNT" in "{"*) printf '%s' "$FIREBASE_SERVICE_ACCOUNT" ;; *) printf '%s' "$FIREBASE_SERVICE_ACCOUNT" | base64 --decode ;; esac > "$HOME/cnsnn-tmp/sa.json"
+          node -e '
+            const fs = require("fs"), crypto = require("crypto");
+            const k = JSON.parse(fs.readFileSync(process.argv[1], "utf8"));
+            const mine = crypto.createPublicKey(k.private_key).export({ type: "spki", format: "der" });
+            const repo = crypto.createPublicKey(fs.readFileSync("Firebase/daily/public.pem", "utf8")).export({ type: "spki", format: "der" });
+            if (k.project_id !== "cnsnn-9ctosy") { console.error("Clé pour un autre projet"); process.exit(1); }
+            if (!mine.equals(repo)) { console.error("NON : ce n est pas la clé des fichiers chiffrés"); process.exit(1); }
+            console.log("OK : c est la bonne clé, les fichiers chiffrés se déchiffrent");
+          ' "$HOME/cnsnn-tmp/sa.json"

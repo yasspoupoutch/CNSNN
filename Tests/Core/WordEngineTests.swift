@@ -113,4 +113,14 @@ final class WordEngineTests: XCTestCase {
         let lost = DailyScore.rank(day: "2026-11-15", scoreMs: 600_000, correct: false)!
         XCTAssertTrue(found < revealed && revealed < lost)
     }
+
+    func testTypedAnswerTakesALongerLimitForThePhrase() {
+        let long = String(repeating: "A", count: 40)
+        var expression = TypedAnswer(text: long); expression.insert("B")
+        XCTAssertEqual(expression.text, long)
+        var phrase = TypedAnswer(text: long, limit: 80); phrase.insert("B")
+        XCTAssertEqual(phrase.text, long + "B")
+        var moved = TypedAnswer(text: "L VERITE", cursor: 1, limit: 80); moved.insert("A")
+        XCTAssertEqual(moved.text, "LA VERITE")
+    }
 }

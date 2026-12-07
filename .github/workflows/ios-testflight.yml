@@ -68,6 +68,18 @@ jobs:
           python3 Scripts/asc_check.py "$ASC_KEY_ID" "$ASC_ISSUER_ID" "$TF_ROOT/key/AuthKey_$ASC_KEY_ID.p8" com.poupoutch.cnsnn \
             | tee "$TF_ROOT/logs/asc-check.log" | tee -a "$GITHUB_STEP_SUMMARY"
 
+      # One above the highest build number Apple already has (Codemagic builds included), like Codemagic.
+      - name: Choisir le numéro de build
+        if: ${{ !inputs.diagnostic_only }}
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+        run: |
+          set -euo pipefail
+          number=$(python3 Scripts/asc_build_number.py "$ASC_KEY_ID" "$ASC_ISSUER_ID" "$TF_ROOT/key/AuthKey_$ASC_KEY_ID.p8" 6823569042 "${{ github.run_number }}")
+          echo "Numéro de build : $number"
+          printf 'CNSNN_BUILD=%s\n' "$number" >> "$GITHUB_ENV"
+
       - name: Archiver l'app
         if: ${{ !inputs.diagnostic_only }}
         # Archiving with automatic signing needs a development profile, which the API key cannot
@@ -82,10 +94,12 @@ jobs:
             -archivePath "$TF_ROOT/CNSNN.xcarchive" \
             -derivedDataPath "$TF_ROOT/DerivedData" \
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY='' \
-            CURRENT_PROJECT_VERSION="${{ github.run_number }}" \
+            CURRENT_PROJECT_VERSION="$CNSNN_BUILD" \
+            MARKETING_VERSION="$(sed -n 's/^ *VERSION: "\(.*\)"$/\1/p' codemagic.yaml | head -1)" \
             2>&1 | tee "$TF_ROOT/logs/archive.log"
           app="$TF_ROOT/CNSNN.xcarchive/Products/Applications/CNSNN.app"
           test -d "$app/PlugIns/CNSNNWidget.appex" || { echo '::error::Widget absent de l archive.'; exit 1; }
+          Scripts/check_embedded_frameworks.sh "$app"
           if [ -d "$app/Frameworks" ]; then
             find "$app/Frameworks" -maxdepth 1 \( -name '*.framework' -o -name '*.dylib' \) -exec codesign --force --sign - --timestamp=none {} \;
           fi
@@ -173,7 +187,7 @@ jobs:
             -authenticationKeyID "$ASC_KEY_ID" \
             -authenticationKeyIssuerID "$ASC_ISSUER_ID" \
             2>&1 | tee "$TF_ROOT/logs/export.log"
-          echo "Build ${{ github.run_number }} envoyé sur App Store Connect. Il apparaît dans TestFlight après le traitement d'Apple." >> "$GITHUB_STEP_SUMMARY"
+          echo "Build $CNSNN_BUILD envoyé sur App Store Connect. Il apparaît dans TestFlight après le traitement d'Apple." >> "$GITHUB_STEP_SUMMARY"
 
       - name: Effacer la cle API et le certificat
         if: ${{ always() }}
@@ -188,4 +202,4 @@ jobs:
           name: CNSNN-TestFlight-diagnostics-${{ github.run_id }}
           path: ${{ runner.temp }}/cnsnn-tf/logs/
           if-no-files-found: warn
-          retention-days: 3
+          retention-days: 1

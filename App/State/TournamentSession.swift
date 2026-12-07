@@ -64,6 +64,7 @@ import CNSNNCore
             if currentMine || currentLoaded { await loadBracket(state: state, force: force) }
             ready = true
         } catch {
+            Diagnostics.report(error)
             // A read in the background: try again a little later instead of showing an error.
             failures += 1
             if failures <= 3 {
@@ -98,6 +99,7 @@ import CNSNNCore
             settled = max(settled, (1...total).last { (TournamentRules.roundEndMs(week: currentWeek, round: $0) ?? .max) <= now } ?? 0)
             TournamentAlarms.update(self)
         } catch {
+            Diagnostics.report(error)
             // Read again quietly next time (runsReadAt unchanged): no message for a background read.
         }
     }
@@ -283,6 +285,7 @@ import CNSNNCore
             UserDefaults.standard.removeObject(forKey: saveKey)
             phase = .done
         } catch {
+            Diagnostics.report(error)
             // Already stamped (sent twice): read it back.
             if let fresh = try? await cloud.tournamentRun(week: week, round: round, uid: uid), fresh.finishedMs != nil {
                 run = fresh; state.tournament.note(fresh); UserDefaults.standard.removeObject(forKey: saveKey); phase = .done

@@ -10,6 +10,8 @@ import CNSNNCore
     var reviewPending = false
     /// Set by a found daily word while the 12h reminder was never offered; offered once that game is closed.
     var reminderPending = false
+    /// The pseudo window showed on this game's result: nothing else is asked when the game closes.
+    var pseudoJustOffered = false
     var isBusy = false
     var cloud: FirebaseRepository?
     var uid: String?
@@ -44,6 +46,8 @@ import CNSNNCore
     var friendInviteResult: String?
     /// Asks the shell to show the leaderboard (from the home page).
     var leaderboardRequest = 0
+    /// Asks the shell to show the Défi tab ("Continuer le défi" on a result).
+    var defiRequest = 0
     /// Rattrapage on this iPhone, day: found. Outside every ranking, never sent to the server.
     private var local: any ProgressRepository
     private var savingAllowed = true
@@ -53,13 +57,16 @@ import CNSNNCore
         if RuntimeFlags.isTesting { self.local = MemoryRepository() } else { self.local = local }
         do { progress = try self.local.load() } catch { savingAllowed = false; self.error = "La sauvegarde locale est illisible. Elle n’a pas été écrasée." }
         if !RuntimeFlags.isTesting, let cached = CardCache.load() { cards = Self.catalogue(community: cached.cards) }
+        if RuntimeFlags.isTesting, ProcessInfo.processInfo.arguments.contains("--returning-player") { Self.seedReturningPlayer(&progress); champions = Champions.saved }
         isRestoring = !RuntimeFlags.isTesting && progress.username.isEmpty && FirebaseRepository.hasSignedInUser
+        AvatarSign.defisDone = DefiProgress.completedDays(progress)
     }
 
     // MARK: Saving
 
     /// Saves on the device at once, then in the cloud shortly after (grouping quick successive changes).
     func persist() {
+        AvatarSign.defisDone = DefiProgress.completedDays(progress)
         guard savingAllowed else { return }
         do { try local.save(progress) } catch { self.error = "La progression n’a pas pu être enregistrée. Réessayez avant de quitter." }
         scheduleCloudSave()
@@ -96,10 +103,11 @@ import CNSNNCore
     /// Takes in what another device saved. Saved on this device only: the cloud already has it.
     private func adopt(_ cloudCopy: CNSNNCore.Progress) {
         let merged = progress.merged(with: cloudCopy)
-        guard merged.attempts.count != progress.attempts.count || merged.submissions.count != progress.submissions.count
-            || (merged.dailyWords?.count ?? 0) != (progress.dailyWords?.count ?? 0) || merged.rulesVersion != progress.rulesVersion
-            || merged.modes != progress.modes else { return }
+        // Any change, not only new items: a proposal approved on another phone, a word revealed (audit 6 Dec).
+        let encoder = JSONEncoder(); encoder.outputFormatting = .sortedKeys
+        guard (try? encoder.encode(merged)) != (try? encoder.encode(progress)) else { return }
         progress = merged
+        AvatarSign.defisDone = DefiProgress.completedDays(progress)
         guard savingAllowed else { return }
         try? local.save(progress)
         refreshGlance()
@@ -107,23 +115,18 @@ import CNSNNCore
 
     // MARK: Session
 
-    /// First launch: the pseudo the player chose on the onboarding page (community rules accepted there).
-    /// Interface tests pass theirs with `--pseudo` and skip that page.
-    func start(username: String? = nil) async {
+    /// First launch: no question, the player plays at once under an automatic pseudo ("Joueur4821"),
+    /// which they can change in Profil (the community rules are accepted then).
+    func start() async {
         guard !isBusy else { return }
-        var name = (username ?? RuntimeFlags.testPseudo ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
-        if username == nil, RuntimeFlags.testPseudo != nil { progress.rulesVersion = CommunityRules.version }
-        if name.isEmpty { name = NameFilter.automatic() }
-        guard (2...20).contains(name.count) else { error = "Choisissez un pseudo de 2 à 20 caractères."; return }
-        guard NameFilter.isAllowed(name) else { error = AppState.refusedName; return }
         isBusy = true
         defer { isBusy = false }
+        var name = NameFilter.automatic()
+        if let chosen = RuntimeFlags.testPseudo { name = chosen; progress.rulesVersion = CommunityRules.version }
         if let cloud {
             do {
                 let profile = try await cloud.bootstrap(username: name, rulesVersion: progress.rulesVersion)
                 try activate(profile, preservingGuest: true)
-            } catch let error as CloudError where [.usernameTaken, .usernameInvalid].contains(error) {
-                self.error = CloudError.message(error); return
             } catch {
                 // Offline, or the free quota used up for today: play as a guest, the account is made at the next launch.
                 note(error)
@@ -140,6 +143,29 @@ import CNSNNCore
         if ScreenshotDemo.isActive { ScreenshotDemo.fill(self) }
         persist()
         await refreshAll()
+    }
+    /// Interface tests (1.7): a player of the previous versions opens the new one, their phone already full: two
+    /// months of Mot du jour (hints, misses, catch-ups, older saves without the ranking's time), Classique games,
+    /// old crowns with the longest accented names, a Mot d'or badge, and a Grille run with stale indices.
+    static func seedReturningPlayer(_ progress: inout CNSNNCore.Progress) {
+        let calendar = Calendar(identifier: .gregorian)
+        let days = (1...60).map { back -> Attempt in
+            let date = calendar.date(byAdding: .day, value: -back, to: Date()) ?? Date()
+            return Attempt(cardID: "daily-\(back)", mode: .daily, correct: back % 7 != 0, timeMs: 20_000 + back * 1_337, points: 0, date: date,
+                           dailyKey: DailySchedule.key(date), catchUp: back % 5 == 0 ? true : nil, scoreMs: back % 3 == 0 ? nil : 80_000 + back)
+        }
+        let classic = (1...40).map { i in
+            Attempt(cardID: "card-\(i)", mode: .classic, correct: i % 4 != 0, timeMs: 9_000 + i * 700, points: 12, date: Date(timeIntervalSinceNow: -Double(i) * 3_600))
+        }
+        progress.username = "Œdipe_Éléonore_Çàlà"
+        progress.rulesVersion = CommunityRules.version
+        progress.attempts = days + classic
+        let sinceMonday = (calendar.component(.weekday, from: Date()) + 5) % 7
+        let thisMonday = calendar.date(byAdding: .day, value: -sinceMonday, to: Date()) ?? Date()
+        let lastMonday = calendar.date(byAdding: .day, value: -7, to: thisMonday) ?? Date()
+        Champions(weekMonday: DailySchedule.key(lastMonday), weekUid: "someone", weekName: "Noritchou", tournamentWeek: DailySchedule.key(thisMonday), tournamentUid: "someone-else",
+                  tournamentName: "Œdipe_Éléonore_Çà", badges: ["someone": 81]).save()
+        DefiRun(day: DailySchedule.key(), startedAt: Date(timeIntervalSinceNow: -600), hints: 2, found: [0, 0, 3, 99, -1]).save(.grid)
     }
     func connectIfConfigured() async {
         defer { isRestoring = false }
@@ -198,6 +224,8 @@ import CNSNNCore
     }
     private func resetToGuest() {
         ModeRunStore.clearAll()
+        // A Grille or Phrase started by the account that leaves never goes on to the next one (Yasin, 5 Dec).
+        DefiKind.allCases.forEach { UserDefaults.standard.removeObject(forKey: DefiRun.key($0)) }
         uid = nil; isAnonymous = true; email = nil; isAdmin = false; isSuspended = false; official = nil; challenges = []; challengesReadAt = nil; rankings = Rankings()
         ChallengeWatch.setActive(false)
         progress = CNSNNCore.Progress(); cards = SeedCards.all + ExtraCards.all
@@ -220,6 +248,9 @@ import CNSNNCore
         var guestPractice = progress
         guestPractice.attempts = guestPractice.attempts.filter { $0.mode == .classic }
         guestPractice.dailyStarted = [:]; guestPractice.dailyStartedAt = [:]; guestPractice.submissions = []
+        // The guest's Grille and Phrase du jour are on the ranking under the guest's name: they stay with it, like its Mots du jour
+        // (Yasin, 6 Dec: Poupoutch showed them done but was on no ranking, and could not play them again).
+        guestPractice.defi = nil
         persist()
         let profile: CloudProfile
         do { profile = try await cloud.signIn(email: email, password: password) }
@@ -229,6 +260,11 @@ import CNSNNCore
         progress.username = profile.username
         persist()
         await refreshAll()
+        // The colour chosen on the account's other phone, published with its totals.
+        if let color = official?.avatar {
+            UserDefaults.standard.set(color, forKey: CNSNNTheme.avatarKey)
+            UserDefaults.standard.set(official?.sign, forKey: CNSNNTheme.signKey)
+        }
     }
     /// Deletes the account and everything stored for it, online and on this iPhone.
     func deleteAccount(password: String?) async throws {
@@ -239,6 +275,7 @@ import CNSNNCore
         LocalRepository().erase()
         ChallengeCache.clear(uid: uid)
         UserDefaults.standard.removeObject(forKey: CNSNNTheme.avatarKey)
+        UserDefaults.standard.removeObject(forKey: CNSNNTheme.signKey)
         resetToGuest()
     }
 
@@ -254,6 +291,7 @@ import CNSNNCore
             try? cloud.signOut()
             self.error = "Vos données sont supprimées. Reconnectez-vous une fois avec votre email pour supprimer aussi le compte."
         } catch {
+            Diagnostics.report(error)
             // Offline: still signed in, so the next launch tries again.
             self.error = "La suppression de votre compte n’est pas terminée. Elle reprendra au prochain lancement avec du réseau."
             return
@@ -261,15 +299,18 @@ import CNSNNCore
         LocalRepository(scope: id).erase()
         ChallengeCache.clear(uid: id)
         UserDefaults.standard.removeObject(forKey: CNSNNTheme.avatarKey)
+        UserDefaults.standard.removeObject(forKey: CNSNNTheme.signKey)
         resetToGuest()
     }
 
     // MARK: Profile and catalogue
 
-    func rename(_ name: String) async {
+    /// `quiet`: the problem is only returned (said by the caller), not shown in the app's alert.
+    @discardableResult func rename(_ name: String, quiet: Bool = false) async -> String? {
         let name = name.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard (2...20).contains(name.count) else { error = "Le pseudo doit contenir 2 à 20 caractères."; return }
-        guard NameFilter.isAllowed(name) else { error = AppState.refusedName; return }
+        func fail(_ message: String) -> String { if !quiet { error = message }; return message }
+        guard (2...20).contains(name.count) else { return fail("Le pseudo doit contenir 2 à 20 caractères.") }
+        guard NameFilter.isAllowed(name) else { return fail(AppState.refusedName) }
         do {
             if let cloud, let uid { try await cloud.rename(uid: uid, username: name) }
             progress.username = name
@@ -278,7 +319,8 @@ import CNSNNCore
             rankings.readAt = [:]
             if let uid { challenges = challenges.map { $0.renaming([uid: name]) } }
             await refreshOfficial()
-        } catch { self.error = CloudError.message(error) }
+            return nil
+        } catch { return fail(CloudError.message(error)) }
     }
     /// Classic plays the built-in cards plus every approved community card. The community cards are kept
     /// on this device and downloaded again only when a moderator changed the catalogue (`meta/cards`),
@@ -368,7 +410,8 @@ import CNSNNCore
     /// again, the app says so once instead of failing everywhere, and reads nothing more.
     var serverFullUntil: Date?
     var isServerFull: Bool { serverFullUntil.map { Date() < $0 } ?? false }
-    func note(_ error: Error) {
+    func note(_ error: Error, file: String = #fileID, line: Int = #line, function: String = #function) {
+        Diagnostics.report(error, file: file, line: line, function: function)
         if CloudError.code(error) == .serverFull { serverFullUntil = CloudError.quotaReset() }
     }
     private var syncedAt: Date?
@@ -400,6 +443,10 @@ import CNSNNCore
         var friendCode: String?
         /// Friends in the list when it was last read, to notice one who typed my code since.
         var friendCount: Int?
+        /// Défi du jour (1.7): the Grille and Phrase rankings (by DefiKind raw value) and my place in each,
+        /// by "kind-day" ("12e / 55 joueurs").
+        var defiTop: [String: [DefiRank]] = [:]
+        var defiPlace: [String: (rank: Int, players: Int)] = [:]
         var readAt: [String: Date] = [:]
     }
     var rankings = Rankings()
@@ -420,6 +467,42 @@ import CNSNNCore
             forgetFriendsRanking()
             friendInviteResult = name + " fait partie de vos amis."
         } catch { friendInviteResult = CloudError.message(error) }
+    }
+    /// The colour of a player's avatar: the one chosen in Profil (mine at once, the others' as published with
+    /// their lines), or one drawn from the id for a player whose app does not publish it yet.
+    func avatar(of player: String, published: Int? = nil) -> Int {
+        if player == uid { return CNSNNTheme.savedAvatar }
+        if let published { return published }
+        if let known = knownAvatars[player] { return known }
+        return avatarIndex(player)
+    }
+    /// The sign in a player's avatar (nil: the initial), like `avatar(of:)`. A line published with a colour
+    /// and no sign means the initial.
+    func sign(of player: String, color: Int? = nil, published: String? = nil) -> String? {
+        if player == uid { return CNSNNTheme.savedSign }
+        if color != nil { return published }
+        return knownLooks[player]?.sign
+    }
+    /// The colours and signs read with the rankings already on this iPhone (no extra read), for challenges and duels.
+    private var knownAvatars: [String: Int] { knownLooks.mapValues { $0.color } }
+    private var knownLooks: [String: (color: Int, sign: String?)] {
+        var looks: [String: (color: Int, sign: String?)] = [:]
+        for entry in rankings.fastest + rankings.players { if let a = entry.avatar { looks[entry.uid] = (a, entry.sign) } }
+        for line in rankings.today { if let a = line.avatar { looks[line.uid] = (a, line.sign) } }
+        for record in rankings.sprint { if let a = record.avatar { looks[record.uid] = (a, record.sign) } }
+        for friend in rankings.friends { if let a = friend.avatar { looks[friend.uid] = (a, friend.sign) } }
+        return looks
+    }
+    private var avatarSync: Task<Void, Never>?
+    /// A new colour or sign in Profil: onto the public lines once the player stops tapping (a few small writes, no read).
+    func publishAvatar() {
+        avatarSync?.cancel()
+        guard let cloud, let uid, !isServerFull else { return }
+        avatarSync = Task {
+            try? await Task.sleep(for: .seconds(2))
+            guard !Task.isCancelled else { return }
+            cloud.setAvatar(uid: uid, index: CNSNNTheme.savedAvatar, sign: CNSNNTheme.savedSign)
+        }
     }
     func forgetFriendsRanking() { rankings.readAt = rankings.readAt.filter { !$0.key.hasPrefix("friends-") } }
     /// Current pseudos, by player: the totals (leaderboard) are renamed with the profile, whereas a

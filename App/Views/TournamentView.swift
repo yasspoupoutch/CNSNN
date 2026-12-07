@@ -125,8 +125,7 @@ struct TournamentView: View {
                  ? "5 mots, une seule partie : votre chrono démarre dès que vous commencez. Vous avez jusqu’à \(TournamentText.day(end))."
                  : "Votre partie est commencée : le chrono tourne. Finissez avant \(TournamentText.day(end)).")
                 .scaledFont(13).foregroundStyle(Palette.secondary).fixedSize(horizontal: false, vertical: true)
-            Button { Haptics.selection(); playing = round } label: { Label(run == nil ? "Jouer mon match" : "Reprendre", systemImage: "play.fill") }
-                .buttonStyle(DuelButtonStyle(height: 50)).frame(maxWidth: .infinity)
+            GoldPlayButton(title: run == nil ? "Jouer mon match" : "Reprendre") { Haptics.selection(); playing = round }
                 .accessibilityIdentifier("tournamentPlay")
         }
         // What comes next: "Si vous gagnez : contre le gagnant de Léa / Sam".
@@ -172,7 +171,6 @@ struct TournamentView: View {
                 Text("Résultats au fil de la journée : les temps s’affichent quand le match est fini.")
                     .scaledFont(12).foregroundStyle(Palette.tertiary).fixedSize(horizontal: false, vertical: true)
                 TournamentTree(bracket: bracket, store: store, me: state.uid ?? store.demoUID)
-                    .padding(.horizontal, -20)
             }
         } else if store.loading {
             ProgressView().tint(Palette.secondary).frame(maxWidth: .infinity)
@@ -202,7 +200,62 @@ struct TournamentTree: View {
     static func height(_ slots: Int) -> CGFloat { pad * 2 + CGFloat(slots) * slotHeight }
     static func x(_ column: Int) -> CGFloat { margin + CGFloat(column) * (cardWidth + columnGap) }
 
-    var body: some View {
+    /// 1.7: the round tabs (Yasin found the whole tree unreadable: it opened off to the side and looked empty).
+    @State private var chosen: Int?
+
+    var body: some View { rounds }
+
+    /// The round being played: my latest match's, otherwise the first one not over, otherwise the final.
+    private var current: Int {
+        let total = bracket.rounds.count
+        if let me, let mine = bracket.rounds.indices.last(where: { bracket.rounds[$0].contains { $0.has(me) } }) { return mine + 1 }
+        if let open = bracket.rounds.firstIndex(where: { $0.contains { !$0.decided } }) { return open + 1 }
+        return max(1, total)
+    }
+
+    /// One tab per round (Tour 1 … Finale), opening on the round being played; under it, that round's
+    /// matches one under the other, mine first, readable without scrolling sideways.
+    private var rounds: some View {
+        let total = bracket.rounds.count
+        let round = min(max(1, chosen ?? current), max(1, total))
+        let matches = total == 0 ? [] : bracket.rounds[round - 1]
+        let order = matches.indices.sorted { a, b in
+            let ma = me.map(matches[a].has) ?? false, mb = me.map(matches[b].has) ?? false
+            return ma != mb ? ma : a < b
+        }
+        return VStack(alignment: .leading, spacing: 10) {
+            ScrollViewReader { proxy in
+                ScrollView(.horizontal) {
+                    HStack(spacing: 6) {
+                        ForEach(1...max(1, total), id: \.self) { r in
+                            let on = r == round
+                            Button { chosen = r; Haptics.selection() } label: {
+                                Text(Self.shortName(r, of: total)).scaledFont(13, .bold).lineLimit(1)
+                                    .foregroundStyle(on ? Color.white : r < current ? Palette.mint : Palette.tertiary)
+                                    .padding(.horizontal, 14).frame(minHeight: 36)
+                                    .background(Capsule().fill(on ? Palette.duel : Color.white.opacity(0.06)))
+                                    .overlay(Capsule().strokeBorder(on ? Palette.duelText.opacity(0.8) : Color.white.opacity(0.08), lineWidth: 1))
+                            }
+                            .buttonStyle(PressStyle(scale: 0.96)).id(r)
+                            .accessibilityAddTraits(on ? .isSelected : [])
+                        }
+                    }.padding(.horizontal, 20)
+                }
+                .scrollIndicators(.hidden)
+                .onAppear { DispatchQueue.main.async { proxy.scrollTo(round, anchor: .center) } }
+            }
+            .padding(.horizontal, -20)
+            if round == total { trophy(bracket.champion).frame(maxWidth: .infinity).padding(.vertical, 6) }
+            SectionKicker(text: TournamentFormat.roundName(round, of: total), color: Palette.duelText)
+            ForEach(order, id: \.self) { index in
+                card(matches[index], round: round, final: round == total)
+                    .frame(maxWidth: .infinity)
+            }
+        }
+        .accessibilityIdentifier("tournamentTree")
+    }
+
+    @ViewBuilder private var tree: some View {
         let layout = TournamentLayout(bracket, height: { Double(Self.height($0)) }, gap: Double(Self.gap))
         let total = bracket.rounds.count
         let width = Self.x(layout.columns) - Self.columnGap + Self.margin
@@ -466,5 +519,39 @@ struct TournamentPlayView: View {
     private func line(_ text: String) -> some View {
         Text(text).scaledFont(14).foregroundStyle(Palette.secondary).multilineTextAlignment(.center)
             .fixedSize(horizontal: false, vertical: true).padding(.horizontal, 24).padding(.top, 10)
+    }
+}
+
+/// "Jouer mon match": a gold pill that breathes (a soft halo rising and falling) so it cannot be missed;
+/// steady gold when the motion is reduced, and still under the UI tests (they wait for the app to be idle).
+struct GoldPlayButton: View {
+    var title: String
+    var action: () -> Void
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var glow = false
+
+    var body: some View {
+        Button(action: action) { Label(title, systemImage: "play.fill") }
+            .buttonStyle(Style(glow: glow))
+            .frame(maxWidth: .infinity)
+            .onAppear {
+                guard !reduceMotion, !glow, !RuntimeFlags.isTesting else { return }
+                withAnimation(.easeInOut(duration: 0.9).repeatForever(autoreverses: true)) { glow = true }
+            }
+    }
+
+    private struct Style: ButtonStyle {
+        var glow: Bool
+        func makeBody(configuration: Configuration) -> some View {
+            configuration.label
+                .scaledFont(16, .bold).foregroundStyle(Palette.onAccent)
+                .padding(.horizontal, 18).frame(maxWidth: .infinity).frame(minHeight: 50)
+                .background(Capsule().fill(LinearGradient(colors: [Palette.accentTop, Palette.accentBottom], startPoint: .top, endPoint: .bottom)))
+                .overlay(Capsule().strokeBorder(LinearGradient(colors: [.white.opacity(0.6), .clear], startPoint: .top, endPoint: .center), lineWidth: 1))
+                .background(Capsule().stroke(Palette.accent.opacity(glow ? 0.2 : 0), lineWidth: glow ? 10 : 0))
+                .shadow(color: Palette.accent.opacity(glow ? 0.75 : 0.35), radius: glow ? 14 : 5)
+                .scaleEffect(configuration.isPressed ? 0.97 : (glow ? 1.02 : 1))
+                .animation(CNSNNTheme.spring, value: configuration.isPressed)
+        }
     }
 }

@@ -64,6 +64,7 @@ import com.poupoutch.cnsnn.core.GameMode
 import com.poupoutch.cnsnn.core.GoldWord
 import com.poupoutch.cnsnn.core.WordEngine
 import com.poupoutch.cnsnn.data.GoldPuzzle
+import com.poupoutch.cnsnn.data.Diagnostics
 import com.poupoutch.cnsnn.state.AppViewModel
 import kotlinx.coroutines.launch
 
@@ -199,6 +200,13 @@ private fun line(s: GoldWord.Status, found: Boolean): androidx.compose.ui.text.A
     }
 }
 
+/** Interface tests ([GoldTestHooks.demo]): the Mot d'or screen with a sample word, over the home page. */
+@Composable
+fun GoldWordDemo(state: AppViewModel) {
+    var open by remember { mutableStateOf(true) }
+    if (open) GoldWordDialog(state, "2026-12-06", emptyList(), onFound = {}, close = { open = false })
+}
+
 /** The Mot d'or itself, like the game screen (notes/mot-dor/fenetre-mot-dor.png): no clock, as many guesses as needed. */
 @Composable
 private fun GoldWordDialog(state: AppViewModel, sunday: String, days: List<String>, onFound: () -> Unit, close: () -> Unit) {
@@ -208,13 +216,39 @@ private fun GoldWordDialog(state: AppViewModel, sunday: String, days: List<Strin
     var loading by remember { mutableStateOf(true) }
     var typed by remember { mutableStateOf(TypedAnswer("")) }
     var message by remember { mutableStateOf<String?>(null) }
-    var showHint by remember { mutableStateOf(false) }
+    // Hints like the Mot du jour (Yasin, 6 Dec): 1 = the vowels lit on the keyboard, 2 = the sentence, then one vowel
+    // placed in the word per tap, never the whole word. No cost: the badge stays (his choice).
+    var hints by remember { mutableIntStateOf(0) }
+    var vowels by remember { mutableStateOf("") }
+    var letterSteps by remember { mutableIntStateOf(0) }
+    var shown by remember { mutableStateOf<String?>(null) }
+    var hintBusy by remember { mutableStateOf(false) }
+    val hintAvailable = hints < 2 || hints - 2 < letterSteps
+    /** Takes hint number n (1 vowels, 2 sentence, 3… a placed step); a Sunday without published vowels goes to the sentence. */
+    suspend fun take(n: Int) {
+        when {
+            n == 1 -> {
+                val v = state.cloud.goldVowels(sunday)
+                if (v == null) { hints = 2; return }
+                vowels = v.first; letterSteps = v.second
+            }
+            n >= 3 -> shown = state.cloud.goldLetters(sunday, n - 2) ?: return
+        }
+        hints = n
+    }
     var busy by remember { mutableStateOf(false) }
     var found by remember { mutableStateOf(false) }
     var mistakes by remember { mutableIntStateOf(0) }
     LaunchedEffect(sunday) {
+        if (GoldTestHooks.demo) { puzzle = GoldPuzzle("SLDT", "Métiers", "Il monte la garde."); loading = false; return@LaunchedEffect }
         puzzle = runCatching { state.cloud.goldPuzzle(sunday) }.getOrNull()
         loading = false
+        val saved = state.local.goldHints(sunday)
+        if (saved > 0 && puzzle != null) runCatching {
+            take(1)
+            if (saved >= 2 && hints < 2) hints = 2
+            if (saved >= 3) take(saved)
+        }
     }
     fun edit(change: (TypedAnswer) -> TypedAnswer) { if (!busy) { typed = change(typed); message = null } }
     fun submit() {
@@ -225,16 +259,16 @@ private fun GoldWordDialog(state: AppViewModel, sunday: String, days: List<Strin
             try {
                 if (state.cloud.guessGold(uid, sunday, days, typed.text)) { haptics.success(); found = true; onFound() }
                 else { haptics.retry(); mistakes++; message = "Ce n’est pas le mot. Essayez encore !" }
-            } catch (e: Exception) {
+            } catch (e: Exception) { Diagnostics.report(e);
                 message = "Pas de connexion. Réessayez dans un instant."
             }
             busy = false
         }
     }
-    Dialog(close, DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
+    FullScreenDialog(close) { bars ->
         Box(Modifier.fillMaxSize().background(Palette.background)) {
             AmbientBackground(dimmed = !found)
-            Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().testTag("gold.screen"), horizontalAlignment = Alignment.CenterHorizontally) {
+            Column(Modifier.fillMaxSize().then(bars).testTag("gold.screen"), horizontalAlignment = Alignment.CenterHorizontally) {
                 Box(Modifier.fillMaxWidth().height(56.dp)) {
                     IconButton(close, Modifier.align(Alignment.CenterStart)) { Icon(Icons.Filled.Close, "Fermer") }
                     Column(Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -247,16 +281,16 @@ private fun GoldWordDialog(state: AppViewModel, sunday: String, days: List<Strin
                 val p = puzzle
                 when {
                     p != null -> {
-                        Box(Modifier.padding(top = 40.dp).padding(horizontal = 24.dp)
-                            .background(Brush.radialGradient(listOf(Palette.accent.copy(alpha = 0.22f), Color.Transparent))), contentAlignment = Alignment.Center) {
-                            androidx.compose.runtime.CompositionLocalProvider(androidx.compose.material3.LocalContentColor provides Palette.accent) {
-                                BoardLetters(p.consonants, if (p.consonants.length > 5) 64 else 88,
-                                    Modifier.semantics { contentDescription = "Consonnes : " + WordEngine.spoken(p.consonants) })
-                            }
+                        Box(Modifier.padding(top = 40.dp).padding(horizontal = 24.dp), contentAlignment = Alignment.Center) {
+                            val letters = shown ?: p.consonants
+                            GoldShimmerLetters(letters, if (letters.length > 5) 64 else 88,
+                                Modifier.semantics { contentDescription = (if (shown == null) "Consonnes : " else "Lettres : ") + WordEngine.spoken(letters) })
                         }
                         Box(Modifier.padding(top = 22.dp).width(36.dp).height(1.5.dp).background(Palette.tertiary))
-                        if (showHint || found) Text("« ${p.hint} »", Modifier.padding(horizontal = 24.dp).padding(top = 22.dp), style = Type.serifItalic(20), textAlign = TextAlign.Center)
+                        if (hints >= 2 || found) Text("« ${p.hint} »", Modifier.padding(horizontal = 24.dp).padding(top = 22.dp), style = Type.serifItalic(20), textAlign = TextAlign.Center)
                         Text("Thème : " + p.category, Modifier.padding(top = 10.dp), fontSize = 12.sp, color = Palette.tertiary)
+                        if (message == null && hints == 1 && !found)
+                            Text("Les voyelles du mot s’allument sur le clavier", Modifier.padding(top = 6.dp), fontSize = 12.sp, color = Palette.accent)
                         message?.let { Text(it, Modifier.padding(top = 6.dp, start = 24.dp, end = 24.dp), fontSize = 12.sp, color = Palette.secondary, textAlign = TextAlign.Center) }
                         Spacer(Modifier.weight(1f))
                         if (found) {
@@ -266,11 +300,21 @@ private fun GoldWordDialog(state: AppViewModel, sunday: String, days: List<Strin
                             PrimaryButton("Terminer", Modifier.padding(24.dp)) { close() }
                         } else {
                             AnswerLine(typed.text, mistakes, active = !busy, wrong = message != null && !busy, cursor = typed.inside)
-                            AssistChip({ haptics.selection(); showHint = true }, { Text(if (showHint) "Indice révélé" else "Indice", fontWeight = FontWeight.Bold) },
-                                Modifier.padding(vertical = 8.dp), enabled = !showHint, shape = RoundedCornerShape(50),
+                            AssistChip({
+                                haptics.selection()
+                                if (!hintBusy) { hintBusy = true; scope.launch {
+                                    try { take(hints + 1); state.local.setGoldHints(sunday, hints) }
+                                    catch (e: Exception) { Diagnostics.report(e); message = "Pas de connexion. Réessayez dans un instant." }
+                                    hintBusy = false
+                                } }
+                            }, { Text(when { !hintAvailable -> "Indices révélés"; hints == 0 -> "Indice"; hints == 1 -> "Indice 2"; else -> "Lettre" }, fontWeight = FontWeight.Bold) },
+                                Modifier.padding(vertical = 8.dp).testTag("gold.hint"), enabled = hintAvailable && !hintBusy, shape = RoundedCornerShape(50),
                                 colors = AssistChipDefaults.assistChipColors(containerColor = Palette.fill1))
-                            LetterKeyboard(press = { l -> edit { it.insert(l) } }, delete = { edit { it.deleteBackward() } }, submit = { submit() }, enabled = !busy,
-                                moveCursor = { steps -> edit { it.move(steps) } })
+                            // The same margins as in every other game (Yasin's iPhone, 6 Dec: the keys ran off both sides).
+                            Box(Modifier.readableWidth().padding(horizontal = 16.dp).padding(bottom = 6.dp)) {
+                                LetterKeyboard(lit = if (hints >= 1) vowels else "", press = { l -> edit { it.insert(l) } }, delete = { edit { it.deleteBackward() } }, submit = { submit() }, enabled = !busy,
+                                    moveCursor = { steps -> edit { it.move(steps) } })
+                            }
                         }
                     }
                     loading -> { Spacer(Modifier.weight(1f)); CircularProgressIndicator(color = Palette.accent); Spacer(Modifier.weight(1f)) }

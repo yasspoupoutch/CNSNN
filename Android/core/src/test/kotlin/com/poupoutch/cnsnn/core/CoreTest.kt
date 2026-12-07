@@ -39,10 +39,24 @@ class WordEngineTest {
 
 class NameFilterTest {
     @Test fun offensivePseudosAreRefused() {
-        for (name in listOf("Connard", "gros c0nnard", "P.U.T.A.I.N", "Bâtard 93", "FDP", "pute", "Nazi", "S4lope")) assertFalse(name, NameFilter.isAllowed(name))
+        for (name in listOf("Connard", "gros c0nnard", "P.U.T.A.I.N", "Bâtard 93", "FDP", "pute", "Nazi", "S4lope", "ta gueule", "TA GUEULE", "t@ gueul3", "Ta mère", "Débile", "tg")) assertFalse(name, NameFilter.isAllowed(name))
     }
     @Test fun ordinaryPseudosStay() {
-        for (name in listOf("Monique", "Computer", "Nazim", "Constance", "Pedro", "Yasin", "Poupoutch", "Violette", "Montenegro", "Alexandre")) assertTrue(name, NameFilter.isAllowed(name))
+        for (name in listOf("Monique", "Computer", "Nazim", "Constance", "Pedro", "Yasin", "Poupoutch", "Violette", "Montenegro", "Alexandre", "Gueuleton", "Culture", "Tamara", "Raton laveur", "Constantin")) assertTrue(name, NameFilter.isAllowed(name))
+    }
+    @Test fun pseudoOfferAfterFirstWordOrGame() {
+        var progress = Progress(username = "Joueur4821")
+        assertFalse("Nothing played yet", progress.pseudoOfferDue(false))
+        val missed = progress.copy(attempts = listOf(Attempt(cardID = "x", mode = GameMode.CLASSIC, correct = false, timeMs = 1000, date = Instant.EPOCH)))
+        assertTrue("A first word, even missed", missed.pseudoOfferDue(false))
+        val sprint = progress.recordingMode(PlayMode.SPRINT, mapOf(ModeStat.WORDS to 0), mapOf(ModeStat.GAMES to 1), "d").first
+        assertTrue("A first Sprint game, even with no word", sprint.pseudoOfferDue(false))
+        val shown = progress.copy(attempts = progress.attempts + Attempt(cardID = "z", mode = GameMode.DAILY, correct = false, timeMs = 1000, date = Instant.EPOCH, dailyKey = "2026-11-28"))
+        assertTrue("A Mot du jour finished, even shown by the last hint", shown.pseudoOfferDue(false))
+        progress = progress.copy(attempts = progress.attempts + Attempt(cardID = "y", mode = GameMode.DAILY, correct = true, timeMs = 1000, date = Instant.EPOCH))
+        assertTrue(progress.pseudoOfferDue(false))
+        assertFalse("Offered once only", progress.pseudoOfferDue(true))
+        assertFalse("A chosen pseudo", progress.copy(username = "Camille").pseudoOfferDue(false))
     }
     @Test fun automaticPseudo() {
         repeat(200) {
@@ -203,6 +217,13 @@ class GameRulesTest {
         assertEquals(596_000 + 531_000, next["monthSaved"]); assertEquals(2, next["monthPlayed"])
         val lost = LeaderboardEntry.tally(old, "a", "A", "2026-10-15", false, 9000, 600_000)
         assertEquals(0, lost["streak"]); assertEquals("2026-10-14", lost["lastWinDay"])
+        // 1.7: the colour chosen in Profil goes with the totals; a line that has one keeps it.
+        assertEquals(3, LeaderboardEntry.tally(old, "a", "A", "2026-10-15", true, 9000, 9000, avatar = 3)["avatar"])
+        assertEquals(2, LeaderboardEntry.tally(old.copy(avatar = 2), "a", "A", "2026-10-15", true, 9000, 9000)["avatar"])
+        assertFalse("avatar" in next)
+        assertEquals("C", LeaderboardEntry.tally(old.copy(avatar = 2, sign = "C"), "a", "A", "2026-10-15", true, 9000, 9000)["sign"])
+        assertFalse("sign" in LeaderboardEntry.tally(old.copy(avatar = 2, sign = "C"), "a", "A", "2026-10-15", true, 9000, 9000, avatar = 2))
+        assertEquals("gift", LeaderboardEntry.tally(old, "a", "A", "2026-10-15", true, 9000, 9000, avatar = 2, sign = "gift")["sign"])
         assertEquals(596_000, lost["monthSaved"]); assertEquals(2, lost["monthPlayed"])
         // A line from before monthly totals (month 0) starts this month from zero.
         val legacy = LeaderboardEntry("a", "A", 5, 4, 2, 3, 3000, "2026-09-30")
@@ -443,5 +464,15 @@ class TypedAnswerTest {
         val revealed = DailyScore.revealedRank("2026-11-15", 5_000)!!
         val lost = DailyScore.rank("2026-11-15", 600_000, false)!!
         assertTrue(found < revealed && revealed < lost)
+    }
+
+    @Test fun typedAnswerTakesALongerLimitForThePhrase() {
+        val long = "A".repeat(40)
+        assertEquals(long, TypedAnswer(long).insert("B").text)
+        val phrase = TypedAnswer(long, limit = 80).insert("B")
+        assertEquals(long + "B", phrase.text)
+        assertEquals(80, phrase.insert("C").limit)
+        // The caret moved back: a letter goes where it is.
+        assertEquals("LA VERITE", TypedAnswer("L VERITE", 1, 80).insert("A").text)
     }
 }

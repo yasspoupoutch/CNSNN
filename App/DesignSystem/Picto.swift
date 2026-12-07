@@ -5,7 +5,7 @@ import SwiftUI
 /// with one hand. Utility icons (close, back, share) stay standard.
 /// The points come from the SVG drawings in notes/design/pictos-1.6 (sampled, then simplified).
 enum Picto: CaseIterable {
-    case duel, tournament, ranking, play, stats, friends, profile, share, streak, classic, sprint, survival, duo, gift
+    case duel, tournament, ranking, play, stats, friends, profile, share, streak, classic, sprint, survival, duo, gift, defi
 }
 
 struct PictoStroke {
@@ -135,6 +135,14 @@ extension Picto {
             PictoStroke(role: .gold, closed: false, points: [16, 9.5, 16, 27]),
             PictoStroke(role: .gold, closed: false, points: [16, 9.5, 13.5, 6.5, 11.5, 5, 9.8, 5.6, 9.6, 7.4, 11.5, 8.8, 16, 9.5]),
             PictoStroke(role: .gold, closed: false, points: [16, 9.5, 18.5, 6.5, 20.5, 5, 22.2, 5.6, 22.4, 7.4, 20.5, 8.8, 16, 9.5])
+        ]
+        // Défi du jour (1.7, option A of notes/defi-onglet/picto-defi.png): a calendar, the CONSONNE "_" in gold.
+        case .defi: [
+            PictoStroke(role: .tint, closed: true, points: [22.5, 7.0, 23.54, 7.14, 24.5, 7.54, 25.33, 8.17, 25.96, 9.0, 26.36, 9.96, 26.5, 11.0, 26.5, 23.5, 26.36, 24.54, 25.96, 25.5, 25.33, 26.33, 24.5, 26.96, 23.54, 27.36, 22.5, 27.5, 9.5, 27.5, 8.46, 27.36, 7.5, 26.96, 6.67, 26.33, 6.04, 25.5, 5.64, 24.54, 5.5, 23.5, 5.5, 11.0, 5.64, 9.96, 6.04, 9.0, 6.67, 8.17, 7.5, 7.54, 8.46, 7.14, 9.5, 7.0]),
+            PictoStroke(role: .tint, closed: false, points: [11.5, 4, 11.5, 9.5]),
+            PictoStroke(role: .tint, closed: false, points: [20.5, 4, 20.5, 9.5]),
+            PictoStroke(role: .tint, closed: false, points: [5.5, 13.5, 26.5, 13.5]),
+            PictoStroke(role: .gold, closed: false, points: [12, 21, 20, 21])
         ]
         }
     }

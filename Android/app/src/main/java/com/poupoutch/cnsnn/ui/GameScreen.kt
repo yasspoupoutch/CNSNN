@@ -105,6 +105,8 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLifecycleOwner
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.platform.testTag
@@ -166,7 +168,11 @@ private fun GameContent(state: AppViewModel, game: GameViewModel, mode: GameMode
         }
         lifecycle.addObserver(observer); onDispose { lifecycle.removeObserver(observer) }
     }
-    BackHandler(onBack = close)
+    // The Mot du jour's clock is the server's and keeps running: leaving a game in progress is asked first
+    // (a back gesture is easily made by accident; audit 6 Dec).
+    var confirmLeave by remember { mutableStateOf(false) }
+    val leave = { if (mode == GameMode.DAILY && game.ranked && game.result == null && game.card != null) confirmLeave = true else close() }
+    BackHandler(onBack = leave)
     var confirmSkip by remember { mutableStateOf(false) }
     /** The last hint of the Mot du jour shows the word and ends the game: asked once. */
     var confirmReveal by remember { mutableStateOf(false) }
@@ -202,7 +208,7 @@ private fun GameContent(state: AppViewModel, game: GameViewModel, mode: GameMode
     Box(Modifier.fillMaxSize()) {
         AmbientBackground(dimmed = result == null)
         Column(Modifier.blur(blurRadius).readableWidth().fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(horizontal = 12.dp)) {
-            TopBar(state, game, mode, close) { reporting = true }
+            TopBar(state, game, mode, leave) { reporting = true }
             when (val phase = game.phase) {
                 GameViewModel.Phase.Loading -> Centered {
                     CircularProgressIndicator(color = Palette.secondary)
@@ -241,6 +247,7 @@ private fun GameContent(state: AppViewModel, game: GameViewModel, mode: GameMode
                     next = { game.next(state) }, close = close)
             }
         }
+        PseudoOfferOnResult(state, ready = LocalTutorialDemo.current == null && result != null && sheetShown)
         val word = game.card?.wordFull?.uppercase()
         celebration?.let { id ->
             if (word != null) androidx.compose.runtime.key(id) {
@@ -262,6 +269,11 @@ private fun GameContent(state: AppViewModel, game: GameViewModel, mode: GameMode
         title = { Text("Afficher le mot ?") },
         text = { Text(if (mode == GameMode.DAILY) "La partie se termine et vous serez classé après ceux qui l’ont trouvé." else "Il comptera comme non trouvé.") })
     if (reporting) ReportDialog(state, game.card) { reporting = false }
+    if (confirmLeave) AlertDialog({ confirmLeave = false },
+        confirmButton = { TextButton({ confirmLeave = false; close() }, Modifier.testTag("confirmLeave")) { Text("Quitter") } },
+        dismissButton = { TextButton({ confirmLeave = false }) { Text("Continuer") } },
+        title = { Text("Quitter la partie ?") },
+        text = { Text("Le chrono continue de tourner jusqu’à ce que vous trouviez le mot.") })
 }
 
 @Composable
@@ -413,7 +425,11 @@ private fun AnswerLine(game: GameViewModel) =
  * The caret sits at `cursor` (TypedAnswer), and a touch or a slide on the word moves it there with `place`.
  */
 @Composable
-fun AnswerLine(answer: String, mistakeTick: Int, active: Boolean, wrong: Boolean = false, cursor: Int? = null, place: ((Int) -> Unit)? = null) {
+fun AnswerLine(answer: String, mistakeTick: Int, active: Boolean, wrong: Boolean = false, cursor: Int? = null, passed: String? = null, passedTick: Int = 0, place: ((Int) -> Unit)? = null) {
+    // "C'était : TOURNESOL" for two seconds after a pass, in place of "votre réponse": it never covers the
+    // next clue, and the first letter typed replaces it (Yasin, 6 Dec 2026: it got in the way of fast players).
+    var showPassed by remember { mutableStateOf(false) }
+    LaunchedEffect(passedTick) { if (passedTick > 0 && passed != null) { showPassed = true; delay(2000); showPassed = false } }
     val shake = remember { Animatable(0f) }
     LaunchedEffect(mistakeTick) {
         if (mistakeTick > 0) { shake.snapTo(0f); shake.animateTo(1f, tween(420)) }
@@ -424,13 +440,32 @@ fun AnswerLine(answer: String, mistakeTick: Int, active: Boolean, wrong: Boolean
         .drawBehind { drawLine(Palette.tertiary, androidx.compose.ui.geometry.Offset(0f, size.height), androidx.compose.ui.geometry.Offset(size.width, size.height), 2f) }
         .semantics { contentDescription = "Votre réponse : " + answer.ifEmpty { "vide" } },
         horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
-        if (answer.isEmpty()) { Text("votre réponse", style = Type.serifItalic(22), color = Palette.tertiary); if (active) Caret(); return@Row }
+        if (answer.isEmpty()) {
+            if (showPassed && passed != null) {
+                val text = "C’était : " + passed.uppercase()
+                val size = fitToWidth(text, androidx.compose.material3.LocalTextStyle.current.merge(TextStyle(fontSize = 16.sp, fontWeight = FontWeight.SemiBold)), room - with(LocalDensity.current) { 16.dp.roundToPx() }, min = 9)
+                Text(text, fontSize = size.sp, fontWeight = FontWeight.SemiBold, color = Palette.secondary, maxLines = 1, softWrap = false,
+                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+            } else {
+                Text("votre réponse", style = Type.serifItalic(22), color = Palette.tertiary); if (active) Caret()
+            }
+            return@Row
+        }
         val typed = TypedAnswer(answer, if (active) cursor else null)
         // A long answer (an expression) shrinks to stay whole on the line, the caret included.
         val start = if (answer.length > 14) 22 else 30
-        val size = fitToWidth(answer, androidx.compose.material3.LocalTextStyle.current.merge(TextStyle(fontSize = start.sp, fontWeight = FontWeight.Medium, letterSpacing = 2.sp)), room - with(LocalDensity.current) { 12.dp.roundToPx() }, min = 10).sp
+        val fit = fitToWidth(answer, androidx.compose.material3.LocalTextStyle.current.merge(TextStyle(fontSize = start.sp, fontWeight = FontWeight.Medium, letterSpacing = 2.sp)), room - with(LocalDensity.current) { 12.dp.roundToPx() }, min = 10)
+        // Some phones draw with their own system font (Xiaomi's MiSans), wider than the one measured above: the
+        // text as really laid out shrinks again until it stays on one line, whole (Ingrid's Sprint, 5 Dec 2026).
+        var shrink by remember(answer, room) { mutableStateOf(1f) }
+        val size = (fit * shrink).coerceAtLeast(9f).sp
         val letters: @Composable (String) -> Unit = { part ->
-            if (part.isNotEmpty()) Text(if (wrong) highlighted(part, Palette.red, Palette.red) else highlighted(part), fontSize = size, fontWeight = FontWeight.Medium, letterSpacing = 2.sp, maxLines = 1, softWrap = false)
+            if (part.isNotEmpty()) Text(if (wrong) highlighted(part, Palette.red, Palette.red) else highlighted(part), fontSize = size, fontWeight = FontWeight.Medium, letterSpacing = 2.sp, maxLines = 1, softWrap = false,
+                onTextLayout = { layout ->
+                    // hasVisualOverflow is wrong without soft wrap: compare the line's real end to the room given.
+                    val cut = layout.lineCount > 1 || layout.getLineRight(0) > layout.size.width + 1
+                    if (cut && fit * shrink > 9f) shrink *= 0.9f
+                })
         }
         var width by remember { mutableIntStateOf(0) }
         Row(Modifier.onSizeChanged { width = it.width }.then(if (place == null || !active) Modifier else Modifier.pointerInput(answer) {
@@ -630,9 +665,12 @@ private fun ResultSheet(state: AppViewModel, result: Attempt, card: Card?, mode:
                     Icon(Icons.Filled.Share, null, Modifier.size(18.dp)); Text("Partager", Modifier.padding(start = 8.dp))
                 }
                 val ends = mode == GameMode.DAILY
-                PrimaryButton(if (ends) "Terminer" else "Mot suivant", Modifier.weight(1f)) {
+                // 1.7: today's word leads on to the rest of the Défi du jour (Grille, Phrase) while it is not done.
+                val defiNext = ends && !catchUp && com.poupoutch.cnsnn.core.DefiProgress.done(state.progress, result.dailyKey ?: com.poupoutch.cnsnn.core.DailySchedule.key()) < 3
+                PrimaryButton(if (defiNext) "Continuer le défi" else if (ends) "Terminer" else "Mot suivant", Modifier.weight(1f).testTag("result.next")) {
+                    if (defiNext) state.defiRequest++
                     // Today's word: straight to the day's ranking.
-                    if (ends && ranked && !catchUp) state.leaderboardRequest++
+                    else if (ends && ranked && !catchUp) state.leaderboardRequest++
                     if (ends) close() else next()
                 }
             }
@@ -718,7 +756,7 @@ fun VowelReveal(word: String, correct: Boolean, modifier: Modifier = Modifier, m
                 line.forEach { c ->
                     if (isVowel(c)) {
                         val p = progress[order++].value
-                        Text(c.toString(), fontSize = size.sp, fontWeight = FontWeight.Black, color = if (correct) Palette.accent else Palette.secondary,
+                        Text(c.toString(), fontSize = size.sp, fontWeight = FontWeight.Black, color = if (correct) Palette.vowel else Palette.secondary,
                             modifier = Modifier.collapse(p).alpha(p.coerceIn(0f, 1f)), softWrap = false)
                     } else Text(c.toString(), fontSize = size.sp, fontWeight = FontWeight.Black, color = Palette.foreground, softWrap = false)
                 }
@@ -780,8 +818,8 @@ internal fun fitConsonants(base: Int, available: androidx.compose.ui.unit.Dp, re
     if (rest <= 0) return base
     val density = LocalDensity.current
     val room = available - with(density) { rest.toDp() } - 12.dp
-    // The serif line takes about 1.2 × its size (line height and font padding), times the font scale.
-    return (room.value / 1.2f / lines / density.fontScale).toInt().coerceIn(if (lines > 1) 26 else 40, base)
+    // 1.4, not 1.2: Instrument Serif with its font padding is taller, the Sprint hint was cut on a S9 with bigger text (6 Dec).
+    return (room.value / 1.4f / lines / density.fontScale).toInt().coerceIn(if (lines > 1) 26 else 40, base)
 }
 
 /** Under the board once the first hint is taken (Mot du jour). */

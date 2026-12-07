@@ -180,21 +180,21 @@ private fun ColumnScope.Live(state: AppViewModel, duelVm: LiveDuelViewModel, due
             Line("Mêmes 5 mots, au même moment. Chaque mot passé ajoute 20 s.")
         }
         LiveDuel.State.Playing -> {
-            Tracks(duel, uid, game)
+            Tracks(state, duel, uid, game)
             val card = game.card
             if (card == null) Centered { CircularProgressIndicator(color = Palette.secondary); Line("Envoi de votre temps…") }
             else {
                 Text("Mot ${game.index + 1} sur ${ChallengeRules.WORDS}", fontSize = 12.sp, color = Palette.tertiary,
                     modifier = Modifier.align(Alignment.CenterHorizontally).padding(top = 10.dp))
-                Clue(card, duelVm.passed, duelVm.passedTick)
-                AnswerLine(duelVm.answer, duelVm.mistakeTick, true, duelVm.answerWrong, duelVm.cursor) { duelVm.placeCursor(it) }
+                Clue(card)
+                AnswerLine(duelVm.answer, duelVm.mistakeTick, true, duelVm.answerWrong, duelVm.cursor, duelVm.passed, duelVm.passedTick) { duelVm.placeCursor(it) }
                 SkipChip("Passer · +20 s", "Passer ce mot, 20 secondes de pénalité") { duelVm.skip(state) }
                 LetterKeyboard(press = { duelVm.press(it, state.uid) }, delete = { duelVm.delete() }, clear = { duelVm.clear() },
                     moveCursor = { duelVm.moveCursor(it) }, submit = { duelVm.submit(state) }, enabled = true)
             }
         }
         LiveDuel.State.Finished -> {
-            Tracks(duel, uid, game)
+            Tracks(state, duel, uid, game)
             Centered {
                 Text("Votre temps", fontSize = 14.sp, color = Palette.tertiary)
                 Text(ChallengeFormat.time(duel.scoreMs(duel.mine(uid)) ?: game.scoreMs(duel.startMs?.let { (now - it).coerceAtLeast(0) } ?: 0)), fontSize = 60.sp, fontWeight = FontWeight.Black)
@@ -204,7 +204,7 @@ private fun ColumnScope.Live(state: AppViewModel, duelVm: LiveDuelViewModel, due
         }
         LiveDuel.State.Waiting -> Centered { CircularProgressIndicator(color = Palette.secondary) }
         is LiveDuel.State.Over -> {
-            Tracks(duel, uid, game)
+            Tracks(state, duel, uid, game)
             Spacer(Modifier.weight(1f))
             Result(state, duelVm, duel, uid, duelState.result, game, close)
         }
@@ -213,22 +213,22 @@ private fun ColumnScope.Live(state: AppViewModel, duelVm: LiveDuelViewModel, due
 
 /** Both players' progress, one bar per word: the other one's moves come in live. */
 @Composable
-private fun Tracks(duel: LiveDuel, uid: String, game: ChallengeGame) {
+private fun Tracks(state: AppViewModel, duel: LiveDuel, uid: String, game: ChallengeGame) {
     val other = duel.theirs(uid)
     Surface(Modifier.fillMaxWidth().padding(top = 8.dp), shape = RoundedCornerShape(20.dp), color = Color.Transparent, border = Duel.border) {
         Column(Modifier.background(Duel.surface).padding(horizontal = 14.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Track("Vous", uid, maxOf(game.index, duel.mine(uid).done), game.finished, false)
-            Track(other.name, other.uid, other.done, other.finished, other.quit)
+            Track("Vous", state.avatarOf(uid), state.signOf(uid), maxOf(game.index, duel.mine(uid).done), game.finished, false)
+            Track(other.name, state.avatarOf(other.uid), state.signOf(other.uid), other.done, other.finished, other.quit)
         }
     }
 }
 
 @Composable
-private fun Track(name: String, id: String, done: Int, finished: Boolean, quit: Boolean) {
+private fun Track(name: String, color: Int, sign: String?, done: Int, finished: Boolean, quit: Boolean) {
     Row(Modifier.fillMaxWidth().semantics(mergeDescendants = true) {
         contentDescription = if (quit) "$name a quitté" else "$name : $done mots sur ${ChallengeRules.WORDS}"
     }, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        Avatar(name, colorIndex(id), 24.dp)
+        Avatar(name, color, 24.dp, sign = sign)
         Text(name, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.width(86.dp))
         Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             repeat(ChallengeRules.WORDS) { index ->

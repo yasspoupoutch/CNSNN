@@ -1,0 +1,715 @@
+# Grilles du jour (1.7) : une grille par ligne de thème, puis ses mots.
+# Format : "= MOT MYSTÈRE | indice du mot mystère | thème", puis "mot | indice" (11-12 candidats,
+# le générateur en garde 8 à 10 pour que les cases restantes soient exactement les consonnes du mot mystère).
+= CHOCOLAT | Un carré suffit rarement | Gourmandises
+CARAMEL | Du sucre fondu et doré
+BISCUIT | Un petit gâteau sec qu'on trempe parfois dans le lait
+TARTE | Une pâte garnie de fruits, cuite au four
+MIEL | Les abeilles le fabriquent dans la ruche
+GLACE | Un dessert froid servi en cornet
+SUCRE | Une poudre blanche et douce
+NOUGAT | Une confiserie de Montélimar
+PRALINE | Une amande enrobée de sucre caramélisé
+TRUFFE | Diamant noir, ou nez du chien
+GAUFRE | Une pâtisserie quadrillée, souvent servie à la fête foraine
+SORBET | Une glace aux fruits sans lait
+CHANTILLY | Crème fouettée bien sucrée
+BISCOTTE | Pain grillé qui casse quand on la tartine
+GOURMANDISE | Le défaut de qui aime trop les douceurs
+MERINGUE | Blancs d'œufs sucrés cuits au four
+BRIOCHE | Une viennoiserie moelleuse au beurre
+MADELEINE | Un petit gâteau en forme de coquillage, cher à Proust
+= VACANCES | Les jours qu'on attend toute l'année | Été
+SOLEIL | Il se lève à l'est
+VALISE | On la remplit avant de partir
+BATEAU | Il flotte sur la mer
+SIESTE | Un petit somme après le déjeuner
+CAMPING | On dort sous une tente pendant les vacances
+PISCINE | Un bassin où l'on nage
+MAILLOT | On l'échange à la fin du match
+LUNETTES | Elles aident à mieux voir
+VOYAGE | On part loin pour découvrir
+GLACIÈRE | Elle garde le pique-nique au frais
+= JARDIN | On y plante des fleurs | Nature
+ROSE | Une fleur à épines, symbole de l'amour
+POTAGER | Le jardin des légumes
+PELOUSE | L'herbe du terrain
+PELLE | On creuse la terre avec
+GRAINE | On la sème pour faire pousser une plante
+TULIPE | Une fleur en forme de coupe, célèbre aux Pays-Bas
+BROUETTE | Une roue et deux poignées
+PLANTE | Végétal qui pousse dans un pot
+JARDINIER | Il taille les haies et plante les fleurs
+TONDEUSE | Elle coupe l'herbe
+SÉCATEUR | On taille les rosiers avec
+PERSIL | Une herbe verte qu'on hache sur les plats
+FRAMBOISE | Un petit fruit rouge, cousin de la mûre
+BUISSON | Petit arbre très touffu
+SERRE | Une maison de verre pour les plantes
+= VAISSELLE | Assiettes et verres qu'on lave après le repas | Cuisine
+FOUR | On y cuit les gâteaux
+CASSEROLE | On y fait chauffer l'eau
+FOURCHETTE | Elle a des dents mais ne mord pas
+ASSIETTE | On y sert le repas
+ÉVIER | On y fait la vaisselle
+TABLIER | On le met pour ne pas se salir en cuisinant
+RECETTE | Elle explique comment préparer un plat
+SALADIER | Un grand bol pour servir la salade
+BOCAL | Pot en verre du poisson rouge
+PLACARD | On y range les vêtements ou la vaisselle
+ÉPONGE | On fait la vaisselle avec
+TORCHON | On essuie la vaisselle avec
+LOUCHE | Une grande cuillère pour servir la soupe
+= ÉCOLE | Les enfants y apprennent à lire et à écrire | Rentrée
+CARTABLE | Le sac de l'écolier
+CAHIER | On écrit dedans à l'école
+TABLEAU | Le maître y écrit à la craie
+CRAIE | On écrit au tableau avec
+RÈGLE | On trace des traits droits avec
+GOMME | Elle efface le crayon
+RÉCRÉ | La pause dans la cour, en abrégé
+DICTÉE | Un exercice où l'on écrit ce que la maîtresse lit
+CLASSE | Salle où les élèves ont cours
+STYLO | On écrit avec, à bille ou à plume
+MAÎTRESSE | Elle fait la classe aux petits
+CANTINE | On y déjeune à l'école
+DEVOIRS | Exercices à faire à la maison
+LEÇON | Ce qu'on apprend en classe
+BULLETIN | Les notes du trimestre envoyées aux parents
+COMPAS | On trace des cercles avec
+= HIVER | La saison la plus froide de l'année | Saisons
+GANT | Il protège la main du froid
+ÉCHARPE | On l'enroule autour du cou en hiver
+BONNET | Un chapeau de laine pour l'hiver
+LUGE | On descend la piste enneigée assis dessus
+FLOCON | Un petit cristal blanc qui tombe du ciel
+VERGLAS | Glace qui rend la route glissante
+CHEMINÉE | Le Père Noël y descend
+MANTEAU | On le met par-dessus tout en hiver
+PATIN | Une chaussure à lame pour glisser sur la glace
+MOUFLE | Un gant sans doigts séparés
+GIVRE | Une fine couche de glace blanche le matin
+BOTTES | Hautes chaussures pour marcher dans la neige
+PULL | Un vêtement chaud en laine
+SKI | Deux planches sur la neige
+BONHOMME | ... de neige, avec une carotte pour nez
+CHOCOLAT | Un carré suffit rarement
+= MÉLODIE | Une suite de notes agréable à l'oreille | Musique
+GUITARE | Six cordes et une caisse
+PIANO | Un instrument à touches noires et blanches
+TAMBOUR | On le frappe en rythme
+VIOLON | On le joue avec un archet
+CHANSON | Des paroles et une mélodie qu'on fredonne
+RYTHME | Le batteur le donne
+FLÛTE | Un instrument à vent qu'on apprend souvent à l'école
+TROMPETTE | Un instrument en cuivre à trois pistons
+REFRAIN | La partie de la chanson qu'on répète
+SOLFÈGE | On y apprend à lire les notes
+MICRO | On parle dedans pour amplifier sa voix
+= SÉANCE | L'heure où la projection commence | Cinéma
+FILM | On le regarde au cinéma
+ÉCRAN | On regarde les images dessus
+ACTEUR | Il joue un rôle dans un film
+TICKET | Petit billet pour entrer dans la salle
+FAUTEUIL | Un siège confortable avec des accoudoirs
+AFFICHE | Grande image qui annonce le film
+SCÈNE | Un moment précis du film
+CAMÉRA | L'appareil qui filme
+COMÉDIE | Un film pour rire
+ACTRICE | Femme qui joue un rôle dans un film
+GÉNÉRIQUE | La liste des noms qui défile à la fin du film
+PROJECTEUR | Il affiche une image sur l'écran
+BANDE | ... annonce, le petit extrait avant la sortie
+SPECTATEUR | Celui qui regarde le film dans la salle
+= PIEUVRE | Elle a huit bras | Mer
+REQUIN | Un prédateur des mers aux nombreuses dents
+DAUPHIN | Un mammifère marin très joueur
+BALEINE | Le plus grand animal du monde
+PHARE | Une tour lumineuse qui guide les bateaux
+VAGUE | Elle se brise sur la plage
+CORAIL | Il forme des récifs dans les mers chaudes
+MÉDUSE | Elle pique sans avoir de cerveau
+MOUETTE | Un oiseau des ports qui crie
+COQUILLAGE | On y entend la mer, sur la plage
+ANCRE | On la jette pour immobiliser le bateau
+HOMARD | Un crustacé aux grosses pinces
+CREVETTE | Crustacé qui rosit à la cuisson
+HUÎTRE | Un coquillage qui peut cacher une perle
+MOULE | Un coquillage noir qu'on mange avec des frites
+TENTACULE | Le bras de la pieuvre
+= FERME | Vaches, poules et cochons y vivent | Campagne
+TRACTEUR | Il tire la charrue
+GRANGE | On y stocke le foin
+CHÈVRE | Elle a une barbichette et elle bêle
+FOIN | Herbe séchée pour nourrir les animaux
+DINDON | Gros volatile qui glougloute
+OIE | Grand oiseau blanc de la ferme
+POUSSIN | Le petit de la poule
+TAUREAU | Le mâle de la vache
+AGNEAU | Le petit de la brebis
+PAILLE | On boit son jus avec
+ÉTABLE | L'abri des vaches
+CHEVAL | On le monte avec une selle
+FOURCHE | Elle a de longues dents pour soulever le foin
+= SPORT | Tennis, natation ou course à pied | Activités
+TENNIS | On frappe une balle jaune par-dessus un filet
+NATATION | Le sport qu'on pratique à la piscine
+VÉLO | Deux roues, un guidon et des pédales
+BOXE | Un sport de combat avec des gants
+JUDO | Art martial japonais en kimono
+SKI | Deux planches sur la neige
+DANSE | On bouge en rythme sur de la musique
+YOGA | Postures et respiration au calme
+RUGBY | Un sport avec un ballon ovale et des mêlées
+GOLF | On envoie une petite balle dans un trou avec un club
+HANDBALL | Sport de ballon joué à la main
+ESCRIME | On s'y affronte au fleuret
+MARATHON | Une course de 42 kilomètres
+CHAMPION | Le vainqueur de la compétition
+MÉDAILLE | On la gagne aux Jeux olympiques
+TRAMPOLINE | On y rebondit
+GYMNASTIQUE | Le sport des barres, de la poutre et du sol
+ARBITRE | Il siffle les fautes
+STADE | Là où se jouent les matchs
+= AVERSE | Une pluie soudaine et forte | Météo
+PLUIE | De l'eau qui tombe des nuages
+ORAGE | Éclairs et tonnerre dans le ciel
+VENT | De l'air qui souffle fort
+SOLEIL | Il se lève à l'est
+BROUILLARD | Un nuage au ras du sol qui cache la vue
+TEMPÊTE | Un vent très violent
+ÉCLAIR | Un gâteau allongé au chocolat ou au café
+CHALEUR | Quand il fait très chaud
+ARC | Une arme qui lance des flèches
+GIVRE | Une fine couche de glace blanche le matin
+CANICULE | Une longue période de très forte chaleur
+CLIMAT | Le temps qu'il fait d'habitude dans un pays
+FLAQUE | On saute dedans avec des bottes
+TONNERRE | Le grondement qui suit l'éclair
+PARAPLUIE | Votre petit toit les jours de pluie
+= MAISON | Le bâtiment où l'on habite | Chez soi
+PORTE | On frappe dessus avant d'entrer
+GARAGE | On y range la voiture
+CHAMBRE | La pièce où l'on dort
+COULOIR | Un passage qui relie les pièces
+ESCALIER | Des marches pour monter
+CAVE | Pièce fraîche sous la maison
+VOLET | On le ferme devant la fenêtre la nuit
+BALCON | Une petite terrasse accrochée à la façade
+SONNETTE | On appuie dessus en arrivant chez quelqu'un
+SERRURE | On y met la clé
+PLAFOND | Le haut d'une pièce, au-dessus de la tête
+PARQUET | Un sol en lames de bois
+= AUTOROUTE | Une route rapide avec des péages | Voiture
+VOLANT | On le tourne pour conduire
+PNEU | Le caoutchouc autour de la roue
+MOTEUR | Ce qui fait avancer la voiture
+FREIN | La pédale pour s'arrêter
+PHARE | Une tour lumineuse qui guide les bateaux
+COFFRE | On y met les bagages à l'arrière de la voiture
+PARKING | On y gare sa voiture
+ESSENCE | Carburant qu'on met à la pompe
+KLAXON | On appuie dessus pour faire « tut-tut »
+CEINTURE | Elle tient le pantalon
+PERMIS | Le papier qui donne le droit de conduire
+= HÔPITAL | On y soigne les malades | Santé
+INFIRMIÈRE | Elle fait les piqûres et les pansements
+PANSEMENT | On le colle sur une petite blessure
+PLÂTRE | On le pose sur un bras cassé
+FIÈVRE | Quand le corps est trop chaud parce qu'on est malade
+SIROP | On le mélange à l'eau pour la parfumer
+PIQÛRE | Ce que fait le moustique, ou l'infirmière
+RHUME | On éternue et on a le nez qui coule
+MÉDECIN | On va le voir quand on est malade
+BRANCARD | On y transporte les blessés
+= BIBLIOTHÈQUE | Des histoires rangées sur des étagères | Lecture
+LIVRE | On tourne ses pages
+ROMAN | Un long livre qui raconte une histoire inventée
+CONTE | « Il était une fois… »
+CHAPITRE | Une partie d'un livre
+LECTURE | Le fait de lire
+POÈME | Un texte en vers
+TITRE | Le nom du livre, sur la couverture
+SILENCE | Quand plus personne ne fait de bruit
+DICTIONNAIRE | Il donne le sens des mots
+ÉTAGÈRE | Une planche fixée au mur pour poser des livres
+LECTEUR | Celui qui lit
+BANDE | ... dessinée, avec des bulles
+HISTOIRE | On la lit aux enfants avant de dormir
+RÉCIT | Le fait de raconter une histoire
+MARQUE-PAGE | Il garde l'endroit où l'on s'est arrêté
+= ANIMAUX | Lions, girafes, zèbres : on les voit au zoo | Zoo
+SINGE | Il grimpe aux arbres et mange des bananes
+PANDA | Un ours noir et blanc qui adore le bambou
+PERROQUET | Il répète ce qu'on dit
+KANGOUROU | Il porte son petit dans une poche
+CROCODILE | Un reptile aux larmes célèbres
+GORILLE | Le plus grand des primates
+PINGOUIN | Un oiseau noir et blanc des mers froides
+PHOQUE | Un mammifère marin qui se prélasse sur la banquise
+LOUP | Il hurle à la lune et vit en meute
+ZOO | On y voit des lions et des girafes
+HIPPOPOTAME | Un poids lourd des rivières africaines
+CHIMPANZÉ | Un singe très proche de l'homme
+SOIGNEUR | Il nourrit les animaux du zoo
+= MONTAGNE | On y skie l'hiver | Altitude
+SOMMET | Le point le plus haut de la montagne
+CHALET | Une maison en bois à la montagne
+SAPIN | L'arbre qu'on décore à Noël
+ROCHER | Une grosse pierre au bord de la mer
+SENTIER | Petit chemin de randonnée
+TÉLÉSIÈGE | Un siège qui remonte les skieurs
+MARMOTTE | Elle hiberne dans la montagne
+VALLÉE | Un creux entre deux montagnes
+ALPINISTE | Il escalade les sommets
+RANDONNÉE | Une longue marche dans la nature
+CORDE | On fait des nœuds avec
+REFUGE | Cabane où dormir en montagne
+PIOLET | La petite pioche des alpinistes
+CRÊTE | La plus grande île grecque
+TÉLÉPHÉRIQUE | Une cabine suspendue à un câble en montagne
+AVALANCHE | Une coulée de neige qui dévale la montagne
+= PIQUENIQUE | Un repas sur l'herbe | Week-end
+NAPPE | On la pose avant le couvert
+PANIER | On y met les courses
+SANDWICH | Deux tranches de pain garnies
+SALADE | On la mélange avec de la vinaigrette
+GOURDE | Une bouteille qu'on emporte en randonnée
+FOURMI | Elle travaille en colonie
+SOLEIL | Il se lève à l'est
+PELOUSE | L'herbe du terrain
+THERMOS | Il garde le café chaud
+COUVERTURE | Elle tient chaud dans le lit
+= MARCHÉ | On y achète fruits et légumes en plein air | Courses
+FROMAGE | Il y en a un pour chaque jour de l'année
+POMME | Le fruit empoisonné de Blanche-Neige
+POIREAU | Un légume long, blanc et vert, idéal en soupe
+CAROTTE | Un légume orange qui croque sous la dent
+TOMATE | Un fruit rouge qu'on range souvent parmi les légumes
+PANIER | On y met les courses
+BALANCE | On pèse la farine avec
+MELON | Un fruit d'été rond à la chair orange
+RADIS | Petit légume rose servi avec du beurre
+CERISE | Fruit rouge à noyau, souvent par deux
+MARCHAND | Celui qui tient un étal
+ÉTAL | La table où le marchand expose
+CHOU | Un légume rond et feuillu, vert ou rouge
+HARICOT | Un légume vert et fin, ou une graine blanche en sauce
+BETTERAVE | Un légume rouge foncé qui tache les doigts
+PRUNE | La mirabelle en est une
+FRAISE | Un petit fruit rouge parsemé de graines
+= THÉÂTRE | Des acteurs jouent une pièce sur scène | Spectacle
+RIDEAU | On le tire devant la fenêtre
+SCÈNE | L'endroit où les acteurs jouent
+COSTUME | Veste et pantalon assortis
+RÔLE | Le personnage qu'on joue
+PUBLIC | Les gens qui applaudissent
+MASQUE | On le met sur le visage pour Halloween
+COULISSE | L'espace caché derrière la scène
+TEXTE | Ce que l'acteur apprend par cœur
+DÉCOR | Il montre où se passe l'histoire sur scène
+COMÉDIEN | Celui qui joue sur scène
+SPECTATEUR | Celui qui regarde la pièce
+TRAGÉDIE | Une pièce de théâtre qui finit mal
+BALCON | Une petite terrasse accrochée à la façade
+PROMPTEUR | Il souffle le texte aux acteurs
+APPLAUDISSEMENT | Le bruit des mains qui claquent à la fin du spectacle
+TROUPE | Groupe de comédiens qui jouent ensemble
+ENTRACTE | La pause au milieu du spectacle
+= COSMOS | L'univers tout entier | Espace
+FUSÉE | Elle part dans l'espace
+PLANÈTE | La Terre et Mars en sont
+ÉTOILE | Elle brille dans le ciel la nuit
+LUNE | Elle éclaire la nuit et change de forme chaque soir
+GALAXIE | La Voie lactée en est une
+ASTRONAUTE | Il voyage dans l'espace
+SATELLITE | Il tourne autour de la Terre
+ORBITE | Le chemin qu'on fait autour d'une planète
+SOLEIL | Il se lève à l'est
+MÉTÉORITE | Un caillou tombé du ciel
+MARTIEN | Petit homme vert venu de Mars
+CRATÈRE | Le trou au sommet d'un volcan
+NÉBULEUSE | Un nuage de gaz dans l'espace
+UNIVERS | Tout ce qui existe, les galaxies comprises
+= CLAIRIÈRE | Un endroit dégagé au milieu de la forêt | Forêt
+FEUILLE | Elle jaunit et tombe des arbres
+CHAMPIGNON | Il pousse dans les bois après la pluie
+SANGLIER | Le cousin sauvage du cochon
+CHÊNE | Un grand arbre qui donne des glands
+MOUSSE | Plante douce sur les pierres humides
+BICHE | La femelle du cerf
+BRANCHE | Les oiseaux s'y perchent
+LOUP | Il hurle à la lune et vit en meute
+CERF | Il porte de grands bois sur la tête
+CHOUETTE | Un rapace de la nuit
+FOUGÈRE | Plante des sous-bois
+LIERRE | Une plante grimpante qui s'accroche aux murs
+GLAND | Le fruit du chêne
+= FOURNIL | La pièce où le boulanger cuit le pain | Boulangerie
+BAGUETTE | Le pain le plus célèbre de France
+CROISSANT | Un classique du petit déjeuner
+FARINE | Poudre blanche pour faire la pâte
+FOUR | On y cuit les gâteaux
+BRIOCHE | Une viennoiserie moelleuse au beurre
+MIE | L'intérieur tout doux du pain
+TARTE | Une pâte garnie de fruits, cuite au four
+LEVURE | Elle fait gonfler la pâte
+CROÛTE | Le dessus dur du pain
+CHOUQUETTE | Petite viennoiserie aux grains de sucre
+BOULANGER | Il pétrit la pâte avant l'aube
+= CONFETTIS | Petits ronds de papier qu'on lance à la fête | Fête
+SURPRISE | Ce qu'on ressent devant l'inattendu
+CHANSON | Des paroles et une mélodie qu'on fredonne
+GUIRLANDE | On l'accroche au sapin
+FÊTE | On danse pour célébrer
+BOUGIES | On les souffle sur le gâteau
+GOÛTER | Le petit repas de quatre heures
+LAMPION | Lanterne en papier
+INVITATION | Carte pour venir à la fête
+COSTUME | Veste et pantalon assortis
+= SMARTPHONE | Un ordinateur dans la poche | Technologie
+ÉCRAN | On regarde les images dessus
+MESSAGE | On l'envoie par téléphone
+PHOTO | On la prend avec un appareil ou un téléphone
+SONNERIE | Le son qui annonce un appel
+BATTERIE | Un instrument à baguettes avec caisses et cymbales
+CHARGEUR | Il remplit la batterie du téléphone
+APPLI | Programme qu'on télécharge sur le téléphone
+CLAVIER | On tape dessus pour écrire sur l'ordinateur
+VIDÉO | Image qui bouge, qu'on regarde
+RÉSEAU | Il en faut pour appeler, sinon pas de barres
+TABLETTE | Un écran tactile plus grand qu'un téléphone
+CASQUE | Il protège la tête à vélo
+= VOYAGE | On part loin pour découvrir | Départ
+AVION | Il vole dans le ciel avec des passagers
+TRAIN | Il roule sur des rails
+VALISE | On la remplit avant de partir
+PASSEPORT | On le montre pour voyager à l'étranger
+CARTE | As, roi ou dame dans un jeu
+HÔTEL | On y dort en vacances
+BILLET | De l'argent en papier
+GARE | On y attend le train
+TOURISTE | Celui qui visite un pays
+SOUVENIR | Petit objet qu'on rapporte de voyage
+ESCALE | Un arrêt en cours de voyage
+BAGAGE | Valise ou sac de voyage
+CROISIÈRE | Un voyage de vacances en paquebot
+DOUANE | On y contrôle les bagages à la frontière
+= PRINTEMPS | La saison des bourgeons | Saisons
+FLEUR | Elle a des pétales et sent bon
+BOURGEON | Il éclot au printemps sur la branche
+HIRONDELLE | Elle annonce le printemps
+JONQUILLE | Une fleur jaune du printemps
+PAPILLON | Il commence sa vie en chenille
+PÂQUERETTE | Petite fleur blanche des pelouses
+POLLEN | La poudre jaune que transportent les abeilles
+VERDURE | Les plantes et l'herbe bien vertes
+ABEILLE | Elle fabrique le miel
+= AUTOMNE | La saison de la rentrée | Saisons
+FEUILLE | Elle jaunit et tombe des arbres
+CHÂTAIGNE | Fruit brun dans sa bogue piquante
+CITROUILLE | Elle devient un carrosse pour Cendrillon
+PLUIE | De l'eau qui tombe des nuages
+CHAMPIGNON | Il pousse dans les bois après la pluie
+PARAPLUIE | Votre petit toit les jours de pluie
+VENDANGE | La récolte du raisin
+BROUILLARD | Un nuage au ras du sol qui cache la vue
+POMME | Le fruit empoisonné de Blanche-Neige
+ÉCHARPE | On l'enroule autour du cou en hiver
+= PIRATE | Un bandit des mers avec un bandeau sur l'œil | Aventure
+TRÉSOR | Un coffre plein d'or, bien caché
+BATEAU | Il flotte sur la mer
+CARTE | As, roi ou dame dans un jeu
+PERROQUET | Il répète ce qu'on dit
+SABRE | L'épée courbe du pirate
+CAPITAINE | Il porte le brassard
+ÎLE | Une terre entourée d'eau de tous côtés
+DRAPEAU | Un tissu aux couleurs d'un pays
+CANON | Il tire des boulets
+COFFRE | On y met les bagages à l'arrière de la voiture
+CORSAIRE | Un pirate autorisé par le roi
+TONNEAU | Un grand récipient en bois pour le vin
+NAUFRAGE | Un bateau qui coule
+PLANCHE | On y fait marcher les prisonniers
+ABORDAGE | Quand on saute sur le bateau ennemi
+= FORTERESSE | Un château très bien défendu | Moyen Âge
+REINE | La femme du roi
+DONJON | La plus grande tour du château fort
+CHEVALIER | Noble guerrier du Moyen Âge
+DRAGON | Un monstre ailé qui crache du feu
+ÉPÉE | L'arme des chevaliers
+BOUCLIER | Le chevalier se protège avec
+PRINCESSE | La fille d'un roi dans les contes
+TRÔNE | Le siège du roi
+REMPART | La muraille qui protège une ville
+ARMURE | Le vêtement de métal du chevalier
+BLASON | Les armoiries d'une famille noble
+LANCE | Longue arme pointue du chevalier
+= CIRQUE | Un spectacle sous un chapiteau | Spectacle
+CLOWN | Il a un nez rouge et fait rire les enfants
+JONGLEUR | Il lance et rattrape des balles
+ACROBATE | Il fait des sauts périlleux au cirque
+TRAPÈZE | Barre suspendue où l'on se balance
+DOMPTEUR | Il fait obéir les fauves au cirque
+PISTE | Le rond où l'on joue le spectacle
+MAGICIEN | Il sort un lapin de son chapeau
+ÉLÉPHANT | Un géant à trompe
+CHAPITEAU | La grande tente du cirque
+= GRIMOIRE | Le livre des sorts | Magie
+BAGUETTE | Le pain le plus célèbre de France
+SORCIER | Il prépare des potions magiques
+POTION | Boisson magique
+FÉE | Elle a des ailes et une baguette magique
+SORT | Formule magique qu'on jette sur quelqu'un
+CARTE | As, roi ou dame dans un jeu
+CHAUDRON | Grande marmite de la sorcière
+BALAI | Il ramasse la poussière par terre
+CRAPAUD | Un cousin de la grenouille à la peau pleine de pustules
+CORBEAU | Un grand oiseau noir qui croasse
+ILLUSION | Ce qu'on croit voir mais qui est faux
+FORMULE | Les mots magiques
+CHAT | Il miaule et ronronne
+CITROUILLE | Elle devient un carrosse pour Cendrillon
+= PEINTURE | On l'étale au pinceau | Arts
+PALETTE | Plaque où l'artiste mélange ses couleurs
+CADRE | On y met une photo pour l'accrocher au mur
+PORTRAIT | Tableau qui représente une personne
+DESSIN | On le fait avec des crayons sur une feuille
+ARTISTE | Celui qui crée des œuvres
+CHEVALET | Le support du tableau du peintre
+GOUACHE | Peinture épaisse à l'eau
+FUSAIN | Bâton de charbon pour dessiner
+ESQUISSE | Premier dessin rapide
+VERNIS | Il fait briller le tableau
+PASTEL | Bâton de couleur comme une craie
+FRESQUE | Une peinture sur un mur
+= BRASSERIE | Grand café où l'on mange | Restaurant
+SERVEUR | Il apporte les plats au restaurant
+MENU | La liste des plats
+DESSERT | Le sucré à la fin du repas
+ADDITION | Une opération avec le signe +
+CHEF | Il dirige la cuisine
+POURBOIRE | Un petit billet laissé au serveur
+CARAFE | On y met l'eau sur la table
+NAPPE | On la pose avant le couvert
+CUISINIER | Il prépare les plats du restaurant
+BOISSON | Ce qu'on boit
+ASSIETTE | On y sert le repas
+= BUREAU | Une table de travail | Travail
+ORDINATEUR | Il calcule, on y tape
+RÉUNION | Île française de l'océan Indien
+CAFÉ | Une boisson noire qui réveille le matin
+STYLO | On écrit avec, à bille ou à plume
+DOSSIER | Chemise où l'on range les papiers
+COLLÈGUE | Celui avec qui on travaille
+IMPRIMANTE | Elle met les documents sur papier
+PATRON | Le chef de l'entreprise
+CLAVIER | On tape dessus pour écrire sur l'ordinateur
+TROMBONE | Instrument à coulisse ou attache
+AGRAFEUSE | Elle attache les feuilles
+CLASSEUR | On y range des feuilles perforées
+FAUTEUIL | Un siège confortable avec des accoudoirs
+PLANNING | Le programme de la semaine
+SALAIRE | L'argent reçu pour son travail
+= ÉPICERIE | Une petite boutique d'alimentation | Courses
+RIZ | Des petits grains blancs, base des sushis
+PÂTES | Spaghettis, coquillettes ou penne
+SEL | On en met une pincée dans l'eau des pâtes
+POIVRE | Épice noire qu'on moud
+FARINE | Poudre blanche pour faire la pâte
+LAIT | Une boisson blanche qui vient de la vache
+BEURRE | On l'étale sur une tartine le matin
+CONSERVE | Boîte en métal pleine de nourriture
+CAFÉ | Une boisson noire qui réveille le matin
+SUCRE | Une poudre blanche et douce
+BISCUIT | Un petit gâteau sec qu'on trempe parfois dans le lait
+MOUTARDE | Celle de Dijon monte au nez
+VINAIGRE | Liquide acide pour la salade
+CHOCOLAT | Un carré suffit rarement
+LENTILLE | Une petite graine verte ou corail
+HARICOT | Un légume vert et fin, ou une graine blanche en sauce
+CORNICHON | Un petit concombre au vinaigre
+= FALAISE | Une paroi rocheuse au-dessus de la mer | Océan
+VAGUE | Elle se brise sur la plage
+SABLE | La plage en est couverte
+PLONGEUR | Il descend sous l'eau avec des bouteilles
+BALEINE | Le plus grand animal du monde
+SOUS-MARIN | Un bateau qui navigue dans les profondeurs
+ÎLE | Une terre entourée d'eau de tous côtés
+TEMPÊTE | Un vent très violent
+ATOLL | Une île en anneau de corail
+MOUSSAILLON | Jeune apprenti marin
+LARGE | Le contraire d'étroit
+CORMORAN | Un oiseau marin noir qui sèche ses ailes au soleil
+PLONGÉE | On explore le fond de la mer avec un masque et des bouteilles
+HORIZON | La ligne où le ciel semble toucher la terre
+PLANCTON | Ce que mange la baleine
+CHALUTIER | Un bateau de pêche qui tire un filet
+= SECOURISTE | Il donne les premiers soins | Pompiers
+CAMION | Gros véhicule de marchandises
+SIRÈNE | Moitié femme, moitié poisson
+ÉCHELLE | On grimpe dessus pour atteindre le haut
+CASQUE | Il protège la tête à vélo
+INCENDIE | Grand feu qui détruit tout
+SAUVETAGE | Le fait de sauver quelqu'un
+CASERNE | Le bâtiment des pompiers
+FLAMME | La partie du feu qui brûle
+GENDARME | Un militaire qui fait la police à la campagne
+URGENCE | Quand il faut faire vite
+BRANCARD | On y transporte les blessés
+PANSEMENT | On le colle sur une petite blessure
+AMBULANCE | Elle transporte les blessés à l'hôpital
+EXTINCTEUR | Bouteille rouge qui éteint le feu
+DÉTECTEUR | ... de fumée, il sonne en cas de feu
+ALARME | Elle sonne pour prévenir d'un danger
+= PÂTISSIER | Il fait des éclairs et des tartes | Métiers
+ÉCLAIR | Un gâteau allongé au chocolat ou au café
+MACARON | Petit biscuit rond et coloré
+CHANTILLY | Crème fouettée bien sucrée
+FRAISIER | Gâteau aux fruits rouges et à la crème
+MERINGUE | Blancs d'œufs et sucre cuits au four
+FOUET | On bat les œufs avec
+SUCRE | Une poudre blanche et douce
+CHOU | Un légume rond et feuillu, vert ou rouge
+TARTELETTE | Petit dessert individuel aux fruits
+VANILLE | Une gousse noire qui parfume les desserts
+= PÉNICHE | Un long bateau plat qui navigue sur les canaux | Rivière
+BERGE | Le bord de la rivière
+PÊCHEUR | Il attrape des poissons pour les vendre
+MOULIN | Ses ailes tournent avec le vent
+GRENOUILLE | Elle coasse près de la mare
+CANOË | Un petit bateau qu'on fait avancer à la pagaie
+CAILLOU | Un petit morceau de pierre
+COURANT | Le mouvement de l'eau qui emporte
+TORRENT | Un cours d'eau de montagne très rapide
+BARRAGE | Un match pour se qualifier ou descendre
+ÉCLUSE | Elle fait monter les bateaux
+= CHAMBRE | La pièce où l'on dort | Nuit
+LIT | On dort dedans
+OREILLER | On y pose la tête la nuit
+COUETTE | On se glisse dessous pour dormir
+RÉVEIL | Il sonne le matin
+ARMOIRE | Un grand meuble où l'on range les vêtements
+RIDEAU | On le tire devant la fenêtre
+RÊVE | Ce qu'on voit en dormant
+SOMMEIL | Quand les yeux se ferment tout seuls
+COMMODE | Un meuble à tiroirs pour le linge
+PANTOUFLE | Une chaussure douce pour la maison
+DOUDOU | La peluche dont l'enfant ne se sépare jamais
+BERCEUSE | Chanson douce pour s'endormir
+MATELAS | On dort dessus
+SIESTE | Un petit somme après le déjeuner
+= PHOTOGRAPHE | Il fait des portraits avec son objectif | Métiers
+APPAREIL | ... auditif, pour mieux entendre
+ZOOM | Il permet de voir de plus près
+FLASH | Lumière soudaine quand on prend la photo
+CADRE | On y met une photo pour l'accrocher au mur
+SOURIRE | Étirer les lèvres quand on est content
+OBJECTIF | La lentille de l'appareil photo
+PORTRAIT | Photo d'une personne
+SELFIE | Une photo de soi prise avec son téléphone
+PELLICULE | Peaux blanches sur les épaules, ou film photo
+TRÉPIED | Un support à trois pieds pour l'appareil photo
+STUDIO | Le lieu où l'on tourne les films
+NETTE | Le contraire de floue
+CLICHÉ | Autre mot pour une photo
+POSE | L'attitude qu'on prend devant l'objectif
+= SAHARA | Le plus grand désert chaud | Désert
+DUNE | Une colline de sable
+OASIS | Un coin vert avec de l'eau au milieu du désert
+SOLEIL | Il se lève à l'est
+SCORPION | Sa queue porte un dard
+CACTUS | Une plante du désert pleine d'épines
+PALMIER | Arbre qui porte les noix de coco
+CARAVANE | Maison tirée par la voiture
+MIRAGE | Une illusion d'eau dans le désert
+CHALEUR | Quand il fait très chaud
+SABLE | La plage en est couverte
+TEMPÊTE | Un vent très violent
+TOUAREG | Homme bleu du désert
+CHAMELIER | Celui qui guide les dromadaires
+SÉCHERESSE | Une longue période sans pluie
+= TOBOGGAN | On glisse dessus au parc | Enfance
+POUPÉE | Un jouet qui ressemble à un petit enfant
+PUZZLE | On assemble ses pièces pour former une image
+TOUPIE | Un jouet qui tourne sur sa pointe
+PELUCHE | Un jouet tout doux en forme d'animal
+TRAIN | Il roule sur des rails
+ROBOT | Une machine qui imite l'humain
+CERF-VOLANT | Il vole au bout d'une ficelle les jours de vent
+MANÈGE | Il tourne avec des chevaux de bois
+BALANÇOIRE | On s'y élance dans le jardin
+PARC | Jardin public avec des bancs
+BAC | L'examen de fin de lycée
+CORDE | On fait des nœuds avec
+CERCEAU | Grand anneau qu'on fait tourner autour de la taille
+CACHE-CACHE | Un joueur compte, les autres disparaissent
+KERMESSE | Fête de l'école avec ses stands
+= MÉTRO | Un train qui roule sous la ville | Ville
+STATION | Là où le métro s'arrête
+TICKET | Petit billet pour passer
+TUNNEL | Un passage creusé sous une montagne
+RAME | On la tire pour faire avancer la barque
+VOYAGEUR | Celui qui part avec sa valise
+PLAN | La carte des lignes de métro
+SORTIE | Le chemin pour remonter dans la rue
+ESCALATOR | Marches qui montent toutes seules
+CORRESPONDANCE | Là où l'on change de ligne
+PORTILLON | Petite barrière qui s'ouvre avec le ticket
+CONDUCTEUR | Celui qui pilote la rame
+BANQUETTE | Un long siège rembourré
+SIGNAL | La sonnerie avant que les portes se ferment
+TERMINUS | Le dernier arrêt de la ligne
+HEURE | Soixante minutes
+= SAVANE | Une grande prairie d'Afrique avec des acacias | Afrique
+ÉLÉPHANT | Un géant à trompe
+GUÉPARD | L'animal terrestre le plus rapide
+BAOBAB | Un arbre géant d'Afrique
+GAZELLE | Une petite antilope gracieuse de la savane
+HIPPOPOTAME | Un poids lourd des rivières africaines
+ANTILOPE | Un herbivore rapide aux cornes fines
+AUTRUCHE | Le plus grand des oiseaux
+SAFARI | Voyage pour observer les animaux sauvages
+LIONNE | La femelle du lion, qui chasse pour la troupe
+BUFFLE | Un gros bovin aux cornes larges
+PHACOCHÈRE | Le Pumbaa du Roi Lion
+VAUTOUR | Un rapace qui mange les animaux morts
+= CALENDRIER | Il compte les jours de l'année | Semaine
+LUNDI | Le premier jour de la semaine
+MARDI | Le jour après lundi
+MERCREDI | La fille de la famille Addams a sa série
+VENDREDI | Le dernier jour de la semaine de travail
+SEMAINE | Sept jours
+MATIN | Le début de la journée
+SOIR | Le moment de la journée où le soleil se couche
+MIDI | L'heure du déjeuner
+HORLOGE | Elle donne l'heure au mur
+PENDULE | Une horloge à balancier
+MINUTE | Soixante secondes
+HEURE | Soixante minutes
+ANNÉE | Douze mois
+SAISON | Il y en a quatre dans l'année
+= ORCHESTRE | Des musiciens qui jouent ensemble | Musique
+CHEF | ... d'équipe, il dirige les autres
+VIOLON | On le joue avec un archet
+HARPE | Un grand instrument à cordes pincées
+TROMBONE | Instrument à coulisse ou attache
+CLARINETTE | Un instrument à vent en bois à anche
+TIMBALE | Un gros tambour d'orchestre, ou un gobelet
+PARTITION | Les notes écrites d'un morceau
+PUPITRE | Le petit bureau incliné de l'écolier ou du chef d'orchestre
+SYMPHONIE | Une grande œuvre pour orchestre
+= VILLAGE | Une toute petite commune à la campagne | Campagne
+ÉGLISE | Un lieu de prière avec un clocher
+MAIRIE | On s'y marie devant le maire
+PLACE | Espace ouvert au cœur du bourg
+FONTAINE | On y remplit sa cruche, l'eau y coule
+CAFÉ | Une boisson noire qui réveille le matin
+BOULANGER | Il pétrit la pâte avant l'aube
+CHEMIN | Petite route de terre
+CLOCHER | La tour de l'église
+LAVOIR | Bassin où l'on lavait le linge autrefois
+MARCHÉ | On y achète fruits et légumes en plein air
+FERME | Vaches, poules et cochons y vivent
+PRÉ | Un petit champ d'herbe où broutent les vaches
+CHAMP | Le fermier y cultive du blé

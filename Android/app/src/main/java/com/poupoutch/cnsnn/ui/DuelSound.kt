@@ -36,7 +36,7 @@ object DuelSound {
      *  the word is found made the animation skip its first images). */
     fun warmWord(context: Context) {
         if (pool != null) return
-        val attributes = AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ASSISTANCE_SONIFICATION)
+        val attributes = AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_GAME)
             .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build()
         val sounds = SoundPool.Builder().setMaxStreams(2).setAudioAttributes(attributes).build()
         sounds.setOnLoadCompleteListener { _, id, status -> if (status == 0) synchronized(loaded) { loaded += id } }
@@ -58,7 +58,7 @@ object DuelSound {
         val audio = context.getSystemService(Context.AUDIO_SERVICE) as? AudioManager ?: return
         if (audio.ringerMode != AudioManager.RINGER_MODE_NORMAL) return
         runCatching {
-            val attributes = AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ASSISTANCE_SONIFICATION)
+            val attributes = AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_GAME)
                 .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build()
             val player = MediaPlayer.create(context, sound, attributes, audio.generateAudioSessionId()) ?: return
             player.setOnCompletionListener { it.release() }

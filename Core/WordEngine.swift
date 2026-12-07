@@ -97,8 +97,10 @@ public struct TypedAnswer: Equatable {
     public static let maxLength = 40
     public var text: String
     public var cursor: Int?
+    /// The longest answer accepted (the Phrase du jour takes more than an expression).
+    public var limit: Int
 
-    public init(text: String, cursor: Int? = nil) { self.text = text; self.cursor = cursor }
+    public init(text: String, cursor: Int? = nil, limit: Int = TypedAnswer.maxLength) { self.text = text; self.cursor = cursor; self.limit = limit }
 
     /// Where the caret really is, even after the text was replaced behind its back.
     public var position: Int { min(max(cursor ?? text.count, 0), text.count) }
@@ -107,9 +109,9 @@ public struct TypedAnswer: Equatable {
     /// The caret's place when it sits inside the text, nil when it is at the end.
     public var inside: Int? { position < text.count ? position : nil }
 
-    /// No space at the start or next to another space, and 40 characters at most.
+    /// No space at the start or next to another space, and `limit` characters at most (40 by default).
     public mutating func insert(_ letter: String) {
-        guard text.count + letter.count <= Self.maxLength else { return }
+        guard text.count + letter.count <= limit else { return }
         if letter == " ", before.isEmpty || before.hasSuffix(" ") || after.hasPrefix(" ") { return }
         let at = position
         text = before + letter + after

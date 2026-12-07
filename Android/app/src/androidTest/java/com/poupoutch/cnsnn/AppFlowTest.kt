@@ -2,14 +2,12 @@ package com.poupoutch.cnsnn
 
 import com.poupoutch.cnsnn.state.AppViewModel
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
-import androidx.compose.ui.test.assertIsEnabled
-import androidx.compose.ui.test.hasSetTextAction
-import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
@@ -30,14 +28,9 @@ class AppFlowTest {
     @Test fun onboardingThenClassicGame() {
         rule.waitUntil(15_000) { rule.onAllNodes(hasText("J’ai déjà un compte")).fetchSemanticsNodes().isNotEmpty() || rule.onAllNodes(hasText("Bonjour,")).fetchSemanticsNodes().isNotEmpty() }
         if (rule.onAllNodes(hasText("J’ai déjà un compte")).fetchSemanticsNodes().isNotEmpty()) {
-            // First launch, as in 1.4: the rules of the game, then a pseudo and the community rules to accept.
-            AppViewModel.testPseudo = null
+            // First launch: no pseudo to type, no box to tick.
+            AppViewModel.testPseudo = "Testeur"
             rule.onNodeWithText("C’est parti").performClick()
-            rule.waitUntil(5_000) { rule.onAllNodes(hasTestTag("onboarding.start")).fetchSemanticsNodes().isNotEmpty() }
-            rule.onNode(hasSetTextAction()).performTextInput("Testeur")
-            rule.onNodeWithTag("onboarding.start").assertIsNotEnabled()
-            rule.onNodeWithContentDescription("J’accepte les règles de la communauté et la politique de confidentialité").performClick()
-            rule.onNodeWithTag("onboarding.start").assertIsEnabled().performClick()
         }
         rule.waitUntil(20_000) { rule.onAllNodes(hasText("Bonjour,")).fetchSemanticsNodes().isNotEmpty() }
         // A player from before the rules accepts them once.
@@ -53,6 +46,21 @@ class AppFlowTest {
         }
         rule.waitUntil(10_000) { rule.onAllNodes(hasText("NORITCHOU", substring = true)).fetchSemanticsNodes().isNotEmpty() }
         rule.onNodeWithTag("tournamentCard").performScrollTo().assertIsDisplayed()
+        // 1.7: every crown at once, all mine, with the longest accented pseudo (two-line footer), a Légende Mot d'or
+        // badge that sparkles, and last week's crown: the home page must still open (the 1.6 crash was a missing case).
+        rule.activityRule.scenario.onActivity {
+            val vm = androidx.lifecycle.ViewModelProvider(it)[AppViewModel::class.java]
+            val me = vm.uid ?: "me"
+            val week = com.poupoutch.cnsnn.core.TournamentRules.currentWeek(System.currentTimeMillis())
+            val lastMonday = java.time.LocalDate.now().with(java.time.temporal.TemporalAdjusters.previousOrSame(java.time.DayOfWeek.MONDAY)).minusWeeks(1).toString()
+            vm.showChampions(com.poupoutch.cnsnn.data.Champions(lastMonday, me, "Œdipe_Éléonore_Çà", week, me, "Œdipe_Éléonore_Çàlà",
+                mapOf(me to 81, "someone-else" to 3)))
+            // And Noël's pictures on the home page, the tab bar and the Défi tab, for the rest of the run.
+            com.poupoutch.cnsnn.ui.Holiday.preview = com.poupoutch.cnsnn.ui.Holiday.NOEL
+        }
+        rule.waitUntil(10_000) { rule.onAllNodes(hasText("ŒDIPE", substring = true)).fetchSemanticsNodes().isNotEmpty() }
+        rule.onNodeWithTag("tournamentCard").performScrollTo().assertIsDisplayed()
+        rule.onNodeWithText("Classique").performScrollTo().assertIsDisplayed()
         // Classique opens its filters in a sheet.
         rule.onNodeWithText("Classique").performScrollTo().performClick()
         rule.waitUntil(5_000) { rule.onAllNodes(hasText("Lancer une partie")).fetchSemanticsNodes().isNotEmpty() }
@@ -96,11 +104,16 @@ class AppFlowTest {
         rule.onNodeWithTag("profile.propose").performScrollTo().performClick()
         rule.waitUntil(5_000) { rule.onAllNodes(hasText("Les mots validés par l’équipe rejoignent le jeu.")).fetchSemanticsNodes().isNotEmpty() }
         rule.onNodeWithContentDescription("Fermer").performClick()
-        // The Amis tab: the player's own code shows up, ready to share, with the field for a friend's.
-        rule.onNodeWithText("Amis").performClick()
+        // Profil > Mes amis (1.7): the player's own code shows up, ready to share, with the field for a friend's.
+        rule.onNodeWithTag("profile.friends").performScrollTo().performClick()
         rule.waitUntil(5_000) { rule.onAllNodes(hasText("Votre code ami")).fetchSemanticsNodes().isNotEmpty() }
         rule.onNodeWithText("Votre code ami").assertIsDisplayed()
         rule.onNodeWithText("Code d’un ami").assertIsDisplayed()
         rule.waitUntil(15_000) { rule.onAllNodes(hasContentDescription("Partager mon code")).fetchSemanticsNodes().isNotEmpty() }
+        rule.onNodeWithContentDescription("Fermer").performClick()
+        // The Défi tab (1.7): the Grille and the Phrase still to play.
+        rule.onNodeWithText("Défi").performClick()
+        rule.waitUntil(5_000) { rule.onAllNodes(hasTestTag("defi.open.1")).fetchSemanticsNodes().isNotEmpty() }
+        rule.onNodeWithTag("defi.open.2").performScrollTo().assertIsDisplayed()
     }
 }

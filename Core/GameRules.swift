@@ -148,6 +148,16 @@ public enum DailySchedule {
               let reference = utc.date(from: DateComponents(year: 2024, month: 1, day: 1, hour: 12)) else { return nil }
         return utc.dateComponents([.day], from: reference, to: date).day
     }
+    /// The Mot du jour's number in shares, like Wordle's: #1 on the first one (14 Oct 2026, Firebase/tools/daily.mjs).
+    public static func shareNumber(forKey key: String) -> Int? {
+        guard let day = dayNumber(forKey: key), let first = dayNumber(forKey: "2026-10-14") else { return nil }
+        return day - first + 1
+    }
+    /// Hints taken in a Mot du jour, read back from its ranked time (each one costs 30 s; a catch-up's 5 min left out).
+    public static func hintsTaken(_ attempt: Attempt) -> Int {
+        let extra = (attempt.scoreMs ?? attempt.timeMs) - attempt.timeMs - (attempt.catchUp == true ? DailyScore.catchUpPenaltyMs : 0)
+        return max(0, extra / DailyScore.letterPenaltyMs)
+    }
     /// Legacy local schedule over an arbitrary catalogue, kept for older saves.
     public static func card(for date: Date, cards: [Card]) -> Card? {
         let sorted = cards.filter { $0.status == .approved }.sorted { $0.id < $1.id }

@@ -85,7 +85,18 @@ enum ScreenshotDemo {
         progress.recordMode(.survival, best: [ModeStat.level: 6, ModeStat.words: 27], add: [ModeStat.games: 18], device: "demo")
         progress.recordMode(.duo, best: [ModeStat.duo: DuoRecord.value(solved: 5, ms: 74_000)],
                             add: [ModeStat.games: 12, ModeStat.perfect: 4, ModeStat.duosSolved: 51, ModeStat.duosPlayed: 60], device: "demo")
+        // `--defi-done`: today's Grille and Phrase finished, to look at the home cards and the Défi tab once done.
+        let defiDone = ProcessInfo.processInfo.arguments.contains("--defi-done")
+        if defiDone {
+            var days = progress.defi ?? [:]
+            days[today] = DefiDay(grid: DefiResult(timeMs: 252_000, hints: 2), phrase: DefiResult(timeMs: 1_800_000, hints: 4))
+            progress.defi = days
+        }
         state.progress = progress
+        if defiDone {
+            state.rankings.defiPlace[DefiKind.grid.rawValue + "-" + today] = (rank: 3, players: 27)
+            state.rankings.defiPlace[DefiKind.phrase.rawValue + "-" + today] = (rank: 12, players: 148)
+        }
 
         // Signed in (offline): the rankings below show who "vous" is.
         state.uid = uid

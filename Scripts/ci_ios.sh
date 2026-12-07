@@ -92,7 +92,13 @@ PY
     xcodebuild test-without-building "${project[@]}" "${sim[@]}" \
       -parallel-testing-enabled NO -test-timeouts-enabled YES \
       "${only[@]}" -resultBundlePath "$CI_ROOT/$name.xcresult" "${unsigned[@]}" \
-      2>&1 | tee "$CI_ROOT/logs/$name.log"
+      2>&1 | tee "$CI_ROOT/logs/$name.log" || {
+      status=$?
+      # The reasons of the failures, at the very end of the log where a phone screenshot shows them.
+      echo; echo "Raisons des échecs :"
+      grep -E "error: -\[|XCTAssert|failed -|Failed to|timed out" "$CI_ROOT/logs/$name.log" | sed -E 's#^.*/(Tests/)#\1#' | tail -40 || true
+      exit "$status"
+    }
     ;;
 
   release)

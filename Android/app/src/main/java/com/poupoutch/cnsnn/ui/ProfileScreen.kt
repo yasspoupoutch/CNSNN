@@ -31,6 +31,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.AccountCircle
 import androidx.compose.material.icons.outlined.BarChart
+import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.Email
 import androidx.compose.material.icons.automirrored.outlined.HelpOutline
 import androidx.compose.material.icons.outlined.Gavel
@@ -38,6 +39,8 @@ import androidx.compose.material.icons.outlined.NotificationsActive
 import androidx.compose.material.icons.outlined.AddComment
 import androidx.compose.material.icons.outlined.PrivacyTip
 import androidx.compose.material.icons.outlined.Shield
+import androidx.compose.material.icons.outlined.Group
+import androidx.compose.material.icons.outlined.Palette as PaletteIcon
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
@@ -84,6 +87,7 @@ import com.poupoutch.cnsnn.core.NameFilter
 import com.poupoutch.cnsnn.core.Format
 import com.poupoutch.cnsnn.core.Site
 import com.poupoutch.cnsnn.data.CloudError
+import com.poupoutch.cnsnn.data.Diagnostics
 import androidx.compose.material.icons.outlined.Campaign
 import com.poupoutch.cnsnn.reminders.Reminders
 import com.poupoutch.cnsnn.state.AppViewModel
@@ -110,6 +114,8 @@ fun ProfileScreen(state: AppViewModel) {
     var attendance by rememberSaveable { mutableStateOf(false) }
     var privacy by rememberSaveable { mutableStateOf(false) }
     var rules by rememberSaveable { mutableStateOf(false) }
+    var friends by rememberSaveable { mutableStateOf(false) }
+    var colors by rememberSaveable { mutableStateOf(false) }
     val context = LocalContext.current
     LaunchedEffect(Unit) { state.refreshModeration() }
 
@@ -118,21 +124,28 @@ fun ProfileScreen(state: AppViewModel) {
         ScreenTitle("Profil", Modifier.padding(top = 8.dp))
         SectionCard(radius = 34.dp, padding = 22.dp) {
             Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-                Avatar(state.progress.username, state.avatar, 96.dp)
+                Avatar(state.progress.username, state.avatar, 96.dp, sign = state.sign)
                 Text(state.progress.username, style = MaterialTheme.typography.headlineMedium, modifier = Modifier.padding(top = 16.dp))
                 Text("Niveau ${state.progress.level} · ${Format.number(state.progress.correctAnswers)} mot${if (state.progress.correctAnswers > 1) "s" else ""} trouvé${if (state.progress.correctAnswers > 1) "s" else ""}", color = Palette.secondary, modifier = Modifier.padding(top = 4.dp))
-                AvatarPicker(state.avatar, state::chooseAvatar, Modifier.padding(top = 14.dp))
+                AvatarPicker(state.avatar, state::pickAvatar, Modifier.padding(top = 14.dp))
+                SignPicker(state.progress.username, state.avatar, state.sign, state::pickSign, Modifier.padding(top = 8.dp))
                 TonalButton(if (NameFilter.isAutomatic(state.progress.username)) "Choisir mon pseudo" else "Modifier le pseudo",
                     Modifier.fillMaxWidth().padding(top = 14.dp)) { needingRules("rename") }
             }
         }
         SectionCard(padding = 0.dp, radius = 24.dp) {
+            NavRow("Mes amis", Icons.Outlined.Group, Modifier.testTag("profile.friends")) { friends = true }
+            Divider()
+            NavRow("Couleur des voyelles", Icons.Outlined.PaletteIcon, Modifier.testTag("profile.colors")) { colors = true }
+            Divider()
             NavRow(if (state.isAnonymous) "Sauvegarder mon compte" else "Mon compte", Icons.Outlined.AccountCircle) { account = true }
             Divider()
             NavRow("Proposer un mot", Icons.Outlined.AddComment, Modifier.testTag("profile.propose")) { needingRules("propose") }
             if (state.isAdmin) {
                 Divider(); NavRow("Modération", Icons.Outlined.Shield) { moderation = true }
                 Divider(); NavRow("Fréquentation", Icons.Outlined.BarChart) { attendance = true }
+                // The holidays' pictures on the home page and the Défi tab, any day: each tap shows the next one.
+                Divider(); NavRow("Aperçu des fêtes : " + ((Holiday.preview?.title ?: "aucune")), Icons.Outlined.AutoAwesome) { Holiday.nextPreview() }
             }
         }
         if (state.isSuspended) SectionCard(radius = 24.dp) { Text(AppViewModel.SUSPENDED_TEXT, color = Palette.red, fontSize = 14.sp) }
@@ -167,6 +180,8 @@ fun ProfileScreen(state: AppViewModel) {
     if (editingName) RenameDialog(state.progress.username.takeUnless { NameFilter.isAutomatic(it) } ?: "", { editingName = false }) { state.rename(it); editingName = false }
     if (account) FullScreen("Votre compte", { account = false }) { AccountContent(state) { account = false } }
     if (propose) FullScreen("Proposer un mot", { propose = false }) { ProposeScreen(state, inSheet = true) }
+    if (friends) FullScreen("Mes amis", { friends = false }) { FriendsScreen(state) }
+    if (colors) FullScreen("Mes couleurs", { colors = false }) { VowelColorsContent(state) { colors = false } }
     if (moderation) FullScreen("Modération", { moderation = false }) { ModerationContent(state) }
     if (attendance) FullScreen("Fréquentation", { attendance = false }) { AttendanceContent(state) }
     if (privacy) FullScreen("Confidentialité", { privacy = false }) { PrivacyContent() }
@@ -198,10 +213,10 @@ private fun RenameDialog(current: String, dismiss: () -> Unit, save: (String) ->
 
 @Composable
 fun FullScreen(title: String, close: () -> Unit, content: @Composable () -> Unit) {
-    Dialog(close, DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
+    FullScreenDialog(close) { bars ->
         Box(Modifier.fillMaxSize()) {
             AmbientBackground(dimmed = true)
-            Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().imePadding()) {
+            Column(Modifier.fillMaxSize().then(bars).imePadding()) {
                 Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                     IconButton(close) { Icon(Icons.Filled.Close, "Fermer") }
                     Text(title, style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(start = 4.dp))
@@ -308,7 +323,7 @@ private fun AccountContent(state: AppViewModel, close: () -> Unit) {
                         try {
                             if (login) state.signIn(trimmed, password) else state.createAccount(trimmed, password)
                             close()
-                        } catch (e: Exception) {
+                        } catch (e: Exception) { Diagnostics.report(e);
                             // The address already has an account: offer to sign in to it instead.
                             if (CloudError.code(e) == CloudError.Code.EMAIL_IN_USE) login = true
                             throw e

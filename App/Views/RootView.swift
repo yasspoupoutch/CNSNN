@@ -7,7 +7,6 @@ struct RootView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// The opening wordmark stays until its vowels have slid in, then gives way to the app.
     @State private var introDone = RuntimeFlags.isTesting
-    @AppStorage(AdMeasurement.key) private var adAnswer: Bool?
     var body: some View {
         ZStack {
             AmbientBackground()
@@ -15,11 +14,6 @@ struct RootView: View {
             else if !state.progress.username.isEmpty { MainShell().transition(.opacity) }
             else {
                 OnboardingView().readableWidth().transition(.opacity)
-                    // New players only, once: may CNSNN's ads be measured (Google Ads)? Nothing is sent before "Oui".
-                    .alert("Aider CNSNN à se faire connaître ?", isPresented: Binding(get: { adAnswer == nil && AdMeasurement.shouldAsk }, set: { _ in })) {
-                        Button("Oui, d’accord") { AdMeasurement.set(true) }
-                        Button("Non merci", role: .cancel) { AdMeasurement.set(false) }
-                    } message: { Text(AdMeasurement.question) }
             }
         }
         .animation(.easeInOut(duration: 0.35), value: introDone)
@@ -42,13 +36,13 @@ struct RootView: View {
 }
 
 enum AppTab: String, CaseIterable, Identifiable {
-    case play = "Jouer", stats = "Stats", friends = "Amis", profile = "Profil"
+    case play = "Jouer", defi = "Défi", stats = "Stats", profile = "Profil"
     var id: String { rawValue }
     var picto: Picto {
         switch self {
         case .play: .play
         case .stats: .stats
-        case .friends: .friends
+        case .defi: .defi
         case .profile: .profile
         }
     }
@@ -71,12 +65,16 @@ struct GameRoute: Identifiable {
     var catchUpDay: String? = nil
     /// The first-launch tutorial on the Mot du jour page, with an example word.
     var tutorial = false
+    /// The Grille or the Phrase of the Défi du jour (1.7).
+    var defi: DefiKind? = nil
 }
 
 struct MainShell: View {
     @Environment(AppState.self) private var state
     @State private var tab: AppTab = .play
     @State private var game: GameRoute?
+    /// --gold-screen (screenshot tests): the Mot d'or screen with a made-up puzzle, open from the start.
+    @State private var goldDemo = GoldWordView.demo != nil
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.requestReview) private var requestReview
     @AppStorage(Tutorial.seenKey) private var tutorialSeen = false
@@ -84,6 +82,14 @@ struct MainShell: View {
     /// "À vous de jouer" at the end of the tutorial: the real daily game opens once it has closed.
     @State private var dailyAfterTutorial = false
     @State private var askReminder = false
+    /// New players only, once, back on the home page after a game (never at launch, never with another question):
+    /// may CNSNN's ads be measured (Google, Meta)? Nothing is sent before "Oui" (audit 6 Dec, Yasin).
+    @State private var askAds = false
+    /// 1.7: the Défi tab shown once, with a halo, to players who already knew the app.
+    @AppStorage(DefiIntroOverlay.seenKey) private var defiIntroSeen = false
+    @State private var showDefiIntro = false
+    /// The next step of the Défi, opened once the game that led to it has closed.
+    @State private var nextRoute: GameRoute?
     var body: some View {
         ZStack(alignment: .bottom) {
             // Every page stays alive so it keeps its state, as with a native tab view.
@@ -98,6 +104,10 @@ struct MainShell: View {
                 .padding(.bottom, 8)
                 .ignoresSafeArea(.keyboard)
         }
+        .alert("Aider CNSNN à se faire connaître ?", isPresented: $askAds) {
+            Button("Oui, d’accord") { AdMeasurement.set(true) }
+            Button("Non merci", role: .cancel) { AdMeasurement.set(false) }
+        } message: { Text(AdMeasurement.question) }
         // The first-launch tutorial, above the tab bar, pointing at the daily card.
         .overlayPreferenceValue(TutorialAnchors.self) { anchors in
             if showTutorial {
@@ -108,8 +118,25 @@ struct MainShell: View {
                 .transition(.opacity)
             }
         }
+        .overlayPreferenceValue(TutorialAnchors.self) { anchors in
+            if showDefiIntro && !showTutorial {
+                DefiIntroOverlay(anchor: anchors[.defiTab]) { tab = .defi }
+                    .transition(.opacity)
+            }
+        }
         .animation(reduceMotion ? nil : CNSNNTheme.ease, value: tab)
         .animation(CNSNNTheme.ease, value: showTutorial)
+        .animation(CNSNNTheme.ease, value: showDefiIntro)
+        .task {
+            guard !defiIntroSeen, !RuntimeFlags.isTesting, !Tutorial.shouldShow(seen: tutorialSeen, state) else { return }
+            try? await Task.sleep(for: .seconds(0.8))
+            if !defiIntroSeen && tab != .defi { showDefiIntro = true }
+        }
+        .onChange(of: tab) { _, page in
+            if page == .defi { defiIntroSeen = true; showDefiIntro = false }
+        }
+        // "Continuer le défi" at the end of the Mot du jour.
+        .onChange(of: state.defiRequest) { _, _ in tab = .defi }
         .task {
             guard Tutorial.shouldShow(seen: tutorialSeen, state) else { return }
             try? await Task.sleep(for: .seconds(0.6))
@@ -134,11 +161,15 @@ struct MainShell: View {
             get: { state.friendInviteResult != nil }, set: { if !$0 { state.friendInviteResult = nil } })) {
             Button("OK", role: .cancel) {}
         }
+        .fullScreenCover(isPresented: $goldDemo) { GoldWordView(sunday: "2026-12-06", days: []) {} }
         .fullScreenCover(item: $game, onDismiss: afterGame) { route in
             if let challenge = route.challenge { ChallengeGameView(challenge: challenge) }
             else if let live = route.live { LiveDuelView(start: live) }
             else if route.tournament { TournamentView() }
             else if let play = route.play { ModeGameView(mode: play) }
+            else if let defi = route.defi {
+                if defi == .grid { GridGameView(catchUpDay: route.catchUpDay) { nextRoute = $0 } } else { PhraseGameView(catchUpDay: route.catchUpDay) { nextRoute = $0 } }
+            }
             else if route.tutorial {
                 GameView(mode: .daily, tutorial: { play in
                     tutorialSeen = true; dailyAfterTutorial = play; game = nil
@@ -152,16 +183,27 @@ struct MainShell: View {
             switch page {
             case .play: HomeView { game = $0 }
             case .stats: StatsView()
-            case .friends: FriendsView { game = $0 }
+            case .defi: DefiView { game = $0 }
             case .profile: ProfileView()
             }
         }.readableWidth()
     }
     /// Back on the home page after a found daily word: the reminder first (once), else the rating prompt.
     private func afterGame() {
+        if let route = nextRoute {
+            nextRoute = nil
+            Task { try? await Task.sleep(for: .seconds(0.35)); game = route }
+            return
+        }
         if dailyAfterTutorial {
             dailyAfterTutorial = false
             Task { try? await Task.sleep(for: .seconds(0.3)); game = GameRoute(mode: .daily) }
+            return
+        }
+        // The pseudo was just offered on the result: the reminder waits for the next game (one question at a time).
+        if state.pseudoJustOffered { state.pseudoJustOffered = false; return }
+        if AdMeasurement.shouldAsk && state.progress.hasPlayedAFirstGame {
+            Task { try? await Task.sleep(for: .seconds(0.6)); askAds = true }
             return
         }
         if state.reminderPending { offerReminder() } else { askReviewIfPending() }
@@ -199,6 +241,8 @@ struct MainShell: View {
 /// Floating liquid-glass tab bar from the prototype.
 struct TabPill: View {
     @Binding var selection: AppTab
+    @AppStorage(Holiday.previewKey) private var preview = ""
+    private var holiday: Holiday? { _ = preview; return Holiday.of(DailySchedule.key()) }
     var body: some View {
         HStack(spacing: 2) {
             ForEach(AppTab.allCases) { item in
@@ -220,10 +264,23 @@ struct TabPill: View {
                 .accessibilityLabel(item.rawValue)
                 .accessibilityAddTraits(selected ? .isSelected : [])
                 .accessibilityShowsLargeContentViewer()
+                .transformAnchorPreference(key: TutorialAnchors.self, value: .bounds) { if item == .defi { $0[.defiTab] = $1 } }
+                .overlay(alignment: .topTrailing) {
+                    // A holiday: its small picture on the Défi tab.
+                    if item == .defi, let holiday {
+                        HolidayPicture(holiday: holiday, spot: .tab, width: 20).offset(x: -10, y: 2)
+                    }
+                }
             }
         }
         .padding(6)
         .modifier(TabBarGlass())
+        .overlay(alignment: .top) {
+            // A holiday: its edge (snow) along the top of the bar.
+            if let holiday {
+                HolidayPicture(holiday: holiday, spot: .edge, width: nil).padding(.horizontal, 18).offset(y: -8)
+            }
+        }
     }
 }
 
@@ -266,25 +323,10 @@ struct LaunchView: View {
 struct OnboardingView: View {
     @Environment(AppState.self) private var state
     @Environment(\.horizontalSizeClass) private var sizeClass
-    @AppStorage(CNSNNTheme.avatarKey) private var avatar = 0
-    @State private var step = 0
-    @State private var username = ""
-    @State private var accepted = false
     @State private var signingIn = false
-    @FocusState private var fieldFocused: Bool
-    private var trimmed: String { username.trimmingCharacters(in: .whitespacesAndNewlines) }
-    private var valid: Bool { (2...20).contains(trimmed.count) }
-    /// Two pages, as in 1.4: the rules of the game, then the pseudo with the community rules to accept.
+    /// One screen, no question: the rules of the game, then straight in under an automatic pseudo
+    /// ("Joueur4821"), changed in Profil whenever the player likes.
     var body: some View {
-        ZStack {
-            if step == 0 { rules.transition(.asymmetric(insertion: .move(edge: .leading), removal: .move(edge: .leading)).combined(with: .opacity)) }
-            else { pseudo.transition(.move(edge: .trailing).combined(with: .opacity)) }
-        }
-        .animation(CNSNNTheme.ease, value: step)
-        .sheet(isPresented: $signingIn) { SignInSheet() }
-    }
-
-    private var rules: some View {
         VStack(spacing: 0) {
             // The whole page fits without scrolling: roomy on a big screen, tighter on a small
             // phone (iPhone SE) or a short iPad window, and only scrolls when nothing else fits
@@ -295,7 +337,7 @@ struct OnboardingView: View {
                 ScrollView { welcome(compact: true) }.scrollBounceBehavior(.basedOnSize)
             }.frame(maxHeight: .infinity, alignment: sizeClass == .regular ? .center : .top)
             VStack(spacing: 4) {
-                Button(state.isBusy ? "Un instant…" : "C’est parti", action: next)
+                Button(state.isBusy ? "Un instant…" : "C’est parti", action: start)
                     .buttonStyle(PrimaryPillStyle())
                     .disabled(state.isBusy)
                 Button("J’ai déjà un compte") { signingIn = true }
@@ -304,67 +346,7 @@ struct OnboardingView: View {
                     .accessibilityIdentifier("existing-account")
             }.padding(.horizontal, 26).padding(.top, 12).padding(.bottom, 8)
         }
-    }
-
-    private var pseudo: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 0) {
-                    CircleIconButton(symbol: "chevron.left", label: "Retour") { fieldFocused = false; step = 0 }
-                    Text("Choisissez un pseudo").scaledFont(34, .bold).tracking(-0.6).padding(.top, 22)
-                    Text("Pas d’inscription, pas d’email. Juste un nom pour jouer.")
-                        .scaledFont(16).foregroundStyle(Palette.secondary).padding(.top, 8)
-                    AvatarView(name: trimmed.isEmpty ? "?" : trimmed, colorIndex: avatar, size: 104)
-                        .shadow(color: Palette.glassShadow, radius: 20, y: 16)
-                        .frame(maxWidth: .infinity).padding(.top, 34)
-                    AvatarPicker(selection: $avatar).frame(maxWidth: .infinity).padding(.top, 20)
-                    TextField("", text: $username, prompt: Text("ex. voyelle_hunter").foregroundStyle(Palette.tertiary))
-                        .scaledFont(19, .medium).foregroundStyle(Palette.foreground)
-                        .textContentType(.nickname).autocorrectionDisabled().textInputAutocapitalization(.never)
-                        .submitLabel(.go).onSubmit(start)
-                        .focused($fieldFocused)
-                        .padding(.horizontal, 20).frame(minHeight: 58)
-                        .glassPanel(radius: 20, padding: 0)
-                        .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).strokeBorder(fieldFocused ? Palette.focusRing : .clear, lineWidth: 1))
-                        .padding(.top, 30)
-                        .accessibilityLabel("Pseudo, entre 2 et 20 caractères")
-                        .accessibilityIdentifier("onboarding.pseudo")
-                    Text(message.text).scaledFont(13).foregroundStyle(message.color)
-                        .frame(minHeight: 20).padding(.horizontal, 4).padding(.top, 10)
-                }.padding(.horizontal, 26).padding(.top, 10)
-            }.scrollDismissesKeyboard(.interactively).scrollBounceBehavior(.basedOnSize)
-            VStack(spacing: 12) {
-                acceptance
-                Button(state.isBusy ? "Un instant…" : "Jouer", action: start)
-                    .buttonStyle(PrimaryPillStyle())
-                    .disabled(state.isBusy || !valid || !accepted)
-                    .accessibilityIdentifier("onboarding.start")
-                Text("Modifiable à tout moment depuis votre profil.").scaledFont(12).foregroundStyle(Palette.tertiary)
-            }.padding(.horizontal, 26).padding(.bottom, 12)
-        }
-    }
-
-    /// Community rules and privacy policy, accepted before the first game.
-    private var acceptance: some View {
-        HStack(alignment: .top, spacing: 12) {
-            Button { Haptics.selection(); accepted.toggle() } label: {
-                Image(systemName: accepted ? "checkmark.circle.fill" : "circle")
-                    .font(.system(size: 24, weight: .semibold))
-                    .foregroundStyle(accepted ? Palette.mint : Palette.tertiary)
-                    .frame(width: 44, height: 44)
-            }
-            .accessibilityIdentifier("accept-rules")
-            .accessibilityLabel("J’accepte les règles de la communauté et la politique de confidentialité")
-            .accessibilityAddTraits(accepted ? .isSelected : [])
-            Text("J’accepte les [règles de la communauté](\(Site.rules.absoluteString)) et la [politique de confidentialité](\(Site.privacy.absoluteString)).")
-                .scaledFont(14).foregroundStyle(Palette.secondary).tint(Palette.foreground)
-                .fixedSize(horizontal: false, vertical: true).padding(.top, 11)
-        }
-    }
-
-    private var message: (text: String, color: Color) {
-        if trimmed.isEmpty { return ("", Palette.tertiary) }
-        return valid ? ("✓ Parfait", Palette.mint) : ("Entre 2 et 20 caractères", Palette.tertiary)
+        .sheet(isPresented: $signingIn) { SignInSheet() }
     }
 
     private func welcome(compact: Bool) -> some View {
@@ -397,18 +379,121 @@ struct OnboardingView: View {
         }
     }
 
-    /// "C’est parti": the pseudo page (interface tests that pass `--pseudo` go straight in).
-    private func next() {
-        guard !state.isBusy else { return }
-        if RuntimeFlags.testPseudo != nil { Haptics.success(); Task { await state.start() }; return }
-        Haptics.selection(); step = 1
-    }
     private func start() {
-        guard valid, accepted, !state.isBusy else { return }
-        fieldFocused = false
+        guard !state.isBusy else { return }
         Haptics.success()
-        state.progress.rulesVersion = CommunityRules.version
-        Task { await state.start(username: trimmed) }
+        Task { await state.start() }
+    }
+}
+
+/// On the result of a first word (Mot du jour, Classique: found, missed or shown) or of a first game
+/// (Sprint, Survie, Double sens), right over it: the automatic pseudo, ready to change, offered once.
+struct PseudoOfferOnResult: ViewModifier {
+    @Environment(AppState.self) private var state
+    /// The automatic pseudo it was last offered to: a new account (new "Joueur…") is offered again.
+    @AppStorage(PseudoOfferSheet.offeredKey) private var offeredTo = ""
+    @State private var showing = false
+    private var offered: Bool { offeredTo == state.progress.username }
+    /// The result is on screen (after the found word's celebration or the Sprint record).
+    var ready: Bool
+    func body(content: Content) -> some View {
+        content
+            .task(id: ready) {
+                guard ready, state.progress.pseudoOfferDue(offered: offered) else { return }
+                try? await Task.sleep(for: .seconds(0.9))
+                guard !Task.isCancelled, ready, state.progress.pseudoOfferDue(offered: offered) else { return }
+                showing = true
+            }
+            .sheet(isPresented: $showing) {
+                PseudoOfferSheet().presentationDetents([.large]).presentationDragIndicator(.visible)
+                    // Counted once it is on screen: a presentation that did not happen is tried on the next result.
+                    .onAppear { offeredTo = state.progress.username; state.pseudoJustOffered = true }
+            }
+    }
+}
+extension View {
+    func pseudoOfferOnResult(ready: Bool) -> some View { modifier(PseudoOfferOnResult(ready: ready)) }
+}
+
+/// The automatic pseudo, ready to change. Changing it asks to accept the
+/// community rules (the pseudo is seen by other players); "Plus tard" keeps "Joueur4821".
+struct PseudoOfferSheet: View {
+    static let offeredKey = "cnsnn.pseudoOfferedTo"
+    @Environment(AppState.self) private var state
+    @Environment(\.dismiss) private var dismiss
+    @State private var name = ""
+    @State private var accepted = false
+    @State private var saving = false
+    /// A refused or taken pseudo, said here (the app's alert cannot show over this sheet).
+    @State private var problem: String?
+    @FocusState private var focused: Bool
+    private var trimmed: String { name.trimmingCharacters(in: .whitespacesAndNewlines) }
+    private var changed: Bool { trimmed != state.progress.username }
+    private var valid: Bool { (2...20).contains(trimmed.count) }
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 0) {
+                    Text("Votre pseudo").scaledFont(34, .bold).tracking(-0.6).padding(.top, 28)
+                    Text("Les autres joueurs vous voient sous ce nom dans les classements et les duels. Vous pouvez le garder ou le changer.")
+                        .scaledFont(16).foregroundStyle(Palette.secondary).padding(.top, 8)
+                    TextField("", text: $name, prompt: Text("ex. voyelle_hunter").foregroundStyle(Palette.tertiary))
+                        .scaledFont(19, .medium).foregroundStyle(Palette.foreground)
+                        .textContentType(.nickname).autocorrectionDisabled().textInputAutocapitalization(.never)
+                        .focused($focused).submitLabel(.done)
+                        .padding(.horizontal, 20).frame(minHeight: 58)
+                        .glassPanel(radius: 20, padding: 0)
+                        .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).strokeBorder(focused ? Palette.focusRing : .clear, lineWidth: 1))
+                        .padding(.top, 26)
+                        .accessibilityLabel("Pseudo, entre 2 et 20 caractères")
+                        .accessibilityIdentifier("pseudo-offer.field")
+                    if let problem { Text(problem).scaledFont(13).foregroundStyle(Palette.red).padding(.horizontal, 4).padding(.top, 10) }
+                    if changed && !state.rulesAccepted { acceptance.padding(.top, 14) }
+                }.padding(.horizontal, 26)
+            }.scrollDismissesKeyboard(.interactively).scrollBounceBehavior(.basedOnSize)
+            VStack(spacing: 4) {
+                Button(saving ? "Un instant…" : (changed ? "Enregistrer" : "Garder ce pseudo"), action: save)
+                    .buttonStyle(PrimaryPillStyle())
+                    .disabled(saving || (changed && (!valid || !(accepted || state.rulesAccepted))))
+                    .accessibilityIdentifier("pseudo-offer.save")
+                Button("Plus tard") { dismiss() }
+                    .scaledFont(15, .semibold).foregroundStyle(Palette.foreground).frame(minHeight: 44)
+            }.padding(.horizontal, 26).padding(.top, 12).padding(.bottom, 8)
+        }
+        .onAppear { name = state.progress.username }
+        .animation(CNSNNTheme.ease, value: changed)
+    }
+
+    /// Community rules and privacy policy, accepted once before a pseudo the other players will see.
+    private var acceptance: some View {
+        HStack(alignment: .top, spacing: 12) {
+            Button { Haptics.selection(); accepted.toggle() } label: {
+                Image(systemName: accepted ? "checkmark.circle.fill" : "circle")
+                    .font(.system(size: 24, weight: .semibold))
+                    .foregroundStyle(accepted ? Palette.mint : Palette.tertiary)
+                    .frame(width: 44, height: 44)
+            }
+            .accessibilityIdentifier("pseudo-offer.accept")
+            .accessibilityLabel("J’accepte les règles de la communauté et la politique de confidentialité")
+            .accessibilityAddTraits(accepted ? .isSelected : [])
+            Text("J’accepte les [règles de la communauté](\(Site.rules.absoluteString)) et la [politique de confidentialité](\(Site.privacy.absoluteString)).")
+                .scaledFont(14).foregroundStyle(Palette.secondary).tint(Palette.foreground)
+                .fixedSize(horizontal: false, vertical: true).padding(.top, 11)
+        }
+    }
+
+    private func save() {
+        guard changed else { dismiss(); return }
+        guard valid, accepted || state.rulesAccepted, !saving else { return }
+        focused = false
+        saving = true
+        Task {
+            if !state.rulesAccepted { state.acceptRules() }
+            let failure = await state.rename(trimmed, quiet: true)
+            saving = false
+            // A refused or taken pseudo: said in the sheet, which stays to try another one.
+            if let failure { problem = failure } else { Haptics.success(); dismiss() }
+        }
     }
 }
 
@@ -464,6 +549,36 @@ struct SignInSheet: View {
             defer { busy = false }
             do { try await work() } catch { message = CloudError.message(error) }
         }
+    }
+}
+
+/// The sign in the avatar (1.7): the initial, a CONSONNE letter or pictogram. The ones still locked show
+/// how many Défis du jour open them, and cannot be picked yet.
+struct SignPicker: View {
+    var name: String
+    var color: Int
+    @Binding var selection: String?
+    var body: some View {
+        HStack(alignment: .top, spacing: 0) {
+            chip(id: nil, label: "Initiale", defis: 0)
+            ForEach(AvatarSign.all) { choice in chip(id: choice.id, label: choice.label, defis: choice.defis) }
+        }.padding(4)
+    }
+    private func chip(id: String?, label: String, defis: Int) -> some View {
+        let open = defis <= AvatarSign.defisDone
+        let selected = AvatarSign.valid(selection) == id
+        return Button { Haptics.selection(); if open { selection = id } } label: {
+            VStack(spacing: 4) {
+                AvatarView(name: name, colorIndex: color, size: 34, sign: id)
+                    .opacity(open ? 1 : 0.35)
+                    .overlay(Circle().strokeBorder(Palette.foreground, lineWidth: selected ? 3 : 0).padding(-4))
+                Text(open ? " " : "\(defis) défis").scaledFont(9, .semibold).foregroundStyle(Palette.accent).lineLimit(1).fixedSize()
+            }
+            .frame(maxWidth: .infinity).hitTarget()
+        }
+        .buttonStyle(PressStyle(scale: 0.9))
+        .accessibilityLabel(open ? label : label + ", se débloque après \(defis) défis du jour")
+        .accessibilityAddTraits(selected ? .isSelected : [])
     }
 }
 

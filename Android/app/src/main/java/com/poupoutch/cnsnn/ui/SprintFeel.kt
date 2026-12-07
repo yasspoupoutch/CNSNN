@@ -313,19 +313,23 @@ fun VowelRain(modifier: Modifier = Modifier) {
     class Drop(val letter: String, val x: Float, val size: Int, val delay: Float, val duration: Float, val turn: Float)
     val drops = remember { List(46) { i -> Drop("AEIOU"[i % 5].toString(), Random.nextFloat(), 18 + Random.nextInt(35), Random.nextFloat() * 0.9f, 2.2f + Random.nextFloat() * 1.6f, -270f + Random.nextFloat() * 540f) } }
     val measurer = rememberTextMeasurer()
-    val layouts = remember { HashMap<String, TextLayoutResult>() }
-    var t by remember { mutableFloatStateOf(0f) }
+    // Every letter measured once, before the first frame: measuring them while falling made the first frames jerky (Yasin, 6 Dec).
+    val layouts = remember { drops.associate { (it.letter + it.size) to measurer.measure(it.letter, Type.serif(it.size).copy(color = Palette.accent)) } }
+    // The time is read only while drawing: one redraw per frame, no recomposition.
+    val t = remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
+    var done by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) {
         val start = withFrameNanos { it }
-        while (t < 4.8f) { t = (withFrameNanos { it } - start) / 1e9f }
+        while (t.floatValue < 4.8f) { t.floatValue = (withFrameNanos { it } - start) / 1e9f }
+        done = true
     }
-    if (t >= 4.8f) return
+    if (done) return
     Canvas(modifier.fillMaxSize()) {
+        val now = t.floatValue
         for (drop in drops) {
-            val p = (t - drop.delay) / drop.duration
+            val p = (now - drop.delay) / drop.duration
             if (p <= 0f || p >= 1f) continue
-            val key = drop.letter + drop.size
-            val layout = layouts.getOrPut(key) { measurer.measure(drop.letter, Type.serif(drop.size).copy(color = Palette.accent)) }
+            val layout = layouts.getValue(drop.letter + drop.size)
             val y = -60.dp.toPx() + (size.height + 120.dp.toPx()) * p.pow(1.4f)
             translate(drop.x * size.width, y) {
                 rotate(drop.turn * p, Offset.Zero) {
@@ -346,7 +350,7 @@ object SprintSound {
     val steps: Int get() = scale.size
     private const val BASE = 523.25
     private const val RATE = 44_100
-    private val cache = HashMap<String, ShortArray>()
+    private val cache = java.util.concurrent.ConcurrentHashMap<String, ShortArray>()
     private val main = Handler(Looper.getMainLooper())
 
     private fun freq(semitones: Int) = BASE * 2.0.pow(semitones / 12.0)
@@ -357,7 +361,10 @@ object SprintSound {
         val s = step(n)
         play(context, "c$s") { mix(0.7, listOf(0, 4, 7, 12).mapIndexed { i, d -> Triple(freq(s + d - 12), i * 0.035, 0.07) }) }
     }
-    fun record(context: Context) = play(context, "r") { mix(0.45, listOf(0, 4, 7, 12).mapIndexed { i, d -> Triple(freq(d + 7), i * 0.09, 0.11) }) }
+    /** The record notes made ahead, off the main thread: making them at the record moment cost a few frames of the rain. */
+    fun warmRecord() { Thread { cache.getOrPut("r") { recordPcm() } }.start() }
+    private fun recordPcm() = mix(0.45, listOf(0, 4, 7, 12).mapIndexed { i, d -> Triple(freq(d + 7), i * 0.09, 0.11) })
+    fun record(context: Context) = play(context, "r") { recordPcm() }
     fun miss(context: Context) = play(context, "m") { mix(0.25, listOf(Triple(150.0, 0.0, 0.18))) }
 
     /** Tones (frequency, start in s, volume), each [length] seconds: a sine with a little octave, 8 ms attack, a falling tail. */

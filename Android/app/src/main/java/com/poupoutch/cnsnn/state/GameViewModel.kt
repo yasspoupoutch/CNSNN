@@ -23,6 +23,7 @@ import com.poupoutch.cnsnn.core.SecretDaily
 import com.poupoutch.cnsnn.core.TypedAnswer
 import com.poupoutch.cnsnn.core.WordEngine
 import com.poupoutch.cnsnn.data.CloudError
+import com.poupoutch.cnsnn.data.Diagnostics
 import com.poupoutch.cnsnn.data.CloudRepository
 import kotlinx.coroutines.launch
 import java.time.Duration
@@ -159,6 +160,9 @@ class GameViewModel : ViewModel() {
                     card = masked.copy(hint = cloud.dailyHint(key) ?: ""); state.storeDailyWord(card!!, key)
                 }
                 if (session.finished) {
+                    // The hints taken come back before the result shows: its time with their penalties, its rank,
+                    // and "Voici le mot du jour" for a word shown by the last hint (audit 6 Dec, same as the iPhone).
+                    usedVowels = session.vowelsUsed; lettersUsed = session.lettersUsed; revealedWord = session.revealed
                     val official = cloud.publishDailyResult(uid, key)
                     if (official != null) {
                         state.recordOfficial(official); result = official; loadStanding(cloud, official)
@@ -364,7 +368,7 @@ class GameViewModel : ViewModel() {
                 lastGuess = guess
                 // A secret word is checked by the server only; a known one is checked here first.
                 if (secret || WordEngine.matches(answer, shown.wordFull)) {
-                    val confirmed = try { state.cloud.finishDaily(uid, day, true, count - 1, guess) } catch (e: Exception) {
+                    val confirmed = try { state.cloud.finishDaily(uid, day, true, count - 1, guess) } catch (e: Exception) { Diagnostics.report(e);
                         if (CloudError.code(e) != CloudError.Code.PERMISSION_DENIED) throw e
                         null
                     }
@@ -384,7 +388,7 @@ class GameViewModel : ViewModel() {
                 missed(count)
                 // The 20th wrong guess ends the game as lost.
                 if (count >= Guesses.MAX) outOfGuesses(state, uid, day)
-            } catch (e: Exception) {
+            } catch (e: Exception) { Diagnostics.report(e);
                 when ((e as? CloudError)?.kind) {
                     CloudError.Kind.GUESS_LIMIT -> { wrongAnswers = Guesses.MAX; outOfGuesses(state, uid, day) }
                     // Finished on another device: show the official result.
@@ -412,7 +416,7 @@ class GameViewModel : ViewModel() {
      */
     private suspend fun recordLoss(cloud: CloudRepository, uid: String, day: String): Boolean = try {
         cloud.finishDaily(uid, day, false, wrongAnswers, revealed = revealedWord)
-    } catch (e: Exception) {
+    } catch (e: Exception) { Diagnostics.report(e);
         if (CloudError.code(e) != CloudError.Code.PERMISSION_DENIED) throw e
         val session = cloud.dailySession(uid, day) ?: throw e
         if (session.finished) true
@@ -437,8 +441,10 @@ class GameViewModel : ViewModel() {
         }
         val shown = card ?: return
         val ms = elapsedMs
+        val score = if (day == null) null else if (catchUpDay != null) DailyScore.catchUpScoreMs(ms, usedHint, correct, usedVowels, lettersUsed)
+            else DailyScore.scoreMs(ms, usedHint, correct, usedVowels, lettersUsed)
         val attempt = Attempt(cardID = shown.id, mode = mode, correct = correct, timeMs = ms, date = Instant.now(), dailyKey = day,
-            catchUp = if (catchUpDay != null) true else null)
+            catchUp = if (catchUpDay != null) true else null, scoreMs = score)
         celebrate = correct && !revealedWord
         result = attempt
         state.record(attempt)

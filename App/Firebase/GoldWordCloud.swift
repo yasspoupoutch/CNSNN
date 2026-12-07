@@ -17,6 +17,17 @@ extension FirebaseRepository {
               let consonants = d["consonants"] as? String else { return nil }
         return GoldPuzzle(consonants: consonants, category: d["category"] as? String ?? "", hint: d["hint"] as? String ?? "")
     }
+    /// The hints after the sentence-less start (firestore.rules goldVowels / goldLetters, from its Sunday on):
+    /// the word's vowels and how many placed steps follow; nil when this Sunday has none published.
+    func goldVowels(sunday: String) async throws -> (vowels: String, letters: Int)? {
+        guard let d = try await goldStore.collection("goldVowels").document(sunday).getDocument().data(),
+              let vowels = d["vowels"] as? String else { return nil }
+        return (vowels, d["letters"] as? Int ?? 0)
+    }
+    /// The word with its first k vowels placed (never the whole word).
+    func goldLetters(sunday: String, k: Int) async throws -> String? {
+        try await goldStore.collection("goldLetters").document("\(sunday)_\(k)").getDocument().data()?["shown"] as? String
+    }
     /// The player already found this Sunday's word (a missing result is refused to read: false).
     func goldFound(uid: String, sunday: String) async -> Bool {
         (try? await goldStore.collection("goldResults").document(uid + "_" + sunday).getDocument(source: .server).exists) ?? false

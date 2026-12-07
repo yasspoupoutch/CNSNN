@@ -188,7 +188,13 @@ struct GoldWordView: View {
     @State private var answer = ""
     @State private var cursor: Int?
     @State private var message: String?
-    @State private var showHint = false
+    /// Hints taken, like the Mot du jour (Yasin, 6 Dec): 1 = the vowels lit on the keyboard, 2 = the sentence,
+    /// then one vowel placed in the word per tap, never the whole word. No cost: the badge stays (his choice).
+    @State private var hints = 0
+    @State private var vowels = ""
+    @State private var letterSteps = 0
+    @State private var shown: String?
+    @State private var hintBusy = false
     @State private var busy = false
     @State private var found = false
     @State private var shakes: CGFloat = 0
@@ -211,17 +217,18 @@ struct GoldWordView: View {
                 }
                 .frame(minHeight: 48).padding(.horizontal, 16)
                 if let puzzle {
-                    BoardLetters(text: puzzle.consonants, size: puzzle.consonants.count > 5 ? 64 : 88)
-                        .foregroundStyle(Palette.accent)
-                        .background(RadialGradient(colors: [Palette.accent.opacity(0.25), .clear], center: .center, startRadius: 0, endRadius: 170).padding(-60))
+                    GoldShimmerLetters(text: shown ?? puzzle.consonants, size: (shown ?? puzzle.consonants).count > 5 ? 64 : 88)
                         .padding(.top, 40)
-                        .accessibilityLabel("Consonnes : " + WordEngine.spoken(puzzle.consonants))
+                        .accessibilityLabel((shown == nil ? "Consonnes : " : "Lettres : ") + WordEngine.spoken(shown ?? puzzle.consonants))
                     Rectangle().fill(Palette.tertiary).frame(width: 36, height: 1.5).padding(.top, 22)
-                    if showHint || found {
+                    if hints >= 2 || found {
                         Text("« \(puzzle.hint) »").font(Typo.serifItalic(20)).multilineTextAlignment(.center)
                             .padding(.horizontal, 24).padding(.top, 22)
                     }
                     Text("Thème : " + puzzle.category).scaledFont(12).foregroundStyle(Palette.tertiary).padding(.top, 10)
+                    if message == nil && hints == 1 && !found {
+                        Text("Les voyelles du mot s’allument sur le clavier").scaledFont(12).foregroundStyle(Palette.accent).padding(.top, 6)
+                    }
                     if let message { Text(message).scaledFont(12).foregroundStyle(found ? Palette.accent : Palette.secondary).multilineTextAlignment(.center).padding(.top, 6).padding(.horizontal, 24) }
                     Spacer(minLength: 12)
                     if found {
@@ -233,13 +240,20 @@ struct GoldWordView: View {
                     } else {
                         answerLine
                         Button {
-                            Haptics.selection(); withAnimation(CNSNNTheme.ease) { showHint = true }
+                            Haptics.selection(); Task { await revealHint() }
                         } label: {
-                            Text(showHint ? "Indice révélé" : "Indice").fontWeight(.bold).scaledFont(13, .medium).foregroundStyle(Palette.foreground)
+                            HStack(spacing: 8) {
+                                Text(hintTitle).fontWeight(.bold)
+                                if !hintAvailable { Text("révélés") }
+                            }.scaledFont(13, .medium).foregroundStyle(Palette.foreground)
                                 .padding(.horizontal, 16).frame(minHeight: 36).glassCapsule().hitTarget()
-                        }.buttonStyle(PressStyle()).disabled(showHint).opacity(showHint ? 0.5 : 1).padding(.vertical, 12)
-                        LetterKeyboard(press: { letter in edit { $0.insert(letter) } }, delete: { edit { $0.deleteBackward() } },
+                        }.buttonStyle(PressStyle()).disabled(!hintAvailable || hintBusy).opacity(hintAvailable ? 1 : 0.5).padding(.vertical, 12)
+                        .accessibilityIdentifier("gold.hint")
+                        .accessibilityHint(hints == 0 ? "Allume les voyelles du mot sur le clavier." : hints == 1 ? "Affiche une phrase sur le mot." : hintAvailable ? "Place la voyelle suivante dans le mot." : "")
+                        LetterKeyboard(lit: hints >= 1 ? vowels : "", press: { letter in edit { $0.insert(letter) } }, delete: { edit { $0.deleteBackward() } },
                                        moveCursor: { steps in edit { $0.move(by: steps) } }, submit: { Task { await submit() } })
+                            // The same margins as in every other game: it ran off both sides (Yasin's iPhone, 6 Dec).
+                            .padding(.horizontal, 16).padding(.bottom, 6).readableWidth()
                     }
                 } else if loading {
                     Spacer(); ProgressView().tint(Palette.secondary).controlSize(.large); Spacer()
@@ -251,9 +265,59 @@ struct GoldWordView: View {
             }
         }
         .task {
-            puzzle = try? await state.cloud?.goldPuzzle(sunday: sunday)
+            if let demo = GoldWordView.demo { puzzle = demo } else { puzzle = try? await state.cloud?.goldPuzzle(sunday: sunday) }
             loading = false
+            await restoreHints()
         }
+    }
+
+    /// A test hook (--gold-screen): the screen with a made-up puzzle, no server, to capture it on every size.
+    static var demo: GoldPuzzle? {
+        ProcessInfo.processInfo.arguments.contains("--gold-screen") ? GoldPuzzle(consonants: "SLDT", category: "Métiers", hint: "Il monte la garde.") : nil
+    }
+
+    private var hintsKey: String { "cnsnn.goldHints.\(sunday)" }
+    private var hintAvailable: Bool { hints < 2 || hints - 2 < letterSteps }
+    /// "Indice", "Indice 2", then "Lettre" for each vowel placed; "Indices" once all are out.
+    private var hintTitle: String { !hintAvailable ? "Indices" : hints == 0 ? "Indice" : hints == 1 ? "Indice 2" : "Lettre" }
+
+    private func revealHint() async {
+        guard hintAvailable, !hintBusy else { return }
+        hintBusy = true
+        defer { hintBusy = false }
+        do {
+            try await take(hints + 1)
+            UserDefaults.standard.set(hints, forKey: hintsKey)
+        } catch {
+            Diagnostics.report(error)
+            message = "Pas de connexion. Réessayez dans un instant."
+        }
+    }
+
+    /// Takes hint number `n` (1 vowels, 2 sentence, 3… a placed step). A Sunday without published vowels
+    /// goes straight to the sentence.
+    private func take(_ n: Int) async throws {
+        if n == 1 {
+            if GoldWordView.demo != nil { vowels = "AO"; letterSteps = 1 }
+            else if let v = try await state.cloud?.goldVowels(sunday: sunday) { vowels = v.vowels; letterSteps = v.letters }
+            else { withAnimation(CNSNNTheme.ease) { hints = 2 }; return }
+        } else if n >= 3 {
+            let k = n - 2
+            let step: String?
+            if GoldWordView.demo != nil { step = "SOLDT" } else { step = try await state.cloud?.goldLetters(sunday: sunday, k: k) }
+            guard let step else { return }
+            withAnimation(CNSNNTheme.ease) { shown = step }
+        }
+        withAnimation(CNSNNTheme.ease) { hints = n }
+    }
+
+    /// The hints taken before leaving the screen come back (kept per Sunday on this phone).
+    private func restoreHints() async {
+        let saved = UserDefaults.standard.integer(forKey: hintsKey)
+        guard saved > 0, puzzle != nil, GoldWordView.demo == nil else { return }
+        try? await take(1)
+        if saved >= 2 && hints < 2 { hints = 2 }
+        if saved >= 3 { try? await take(saved) }
     }
 
     private var answerLine: some View {
@@ -290,7 +354,99 @@ struct GoldWordView: View {
                 withAnimation(.linear(duration: 0.4)) { shakes += 1 }
             }
         } catch {
+            Diagnostics.report(error)
             message = "Pas de connexion. Réessayez dans un instant."
         }
+    }
+}
+
+/// The Mot d'or consonants in real gold (notes/mot-dor/scintillement, Yasin's pick B « Étincelles »): metal gold letters
+/// with a glow that follows their shape (no box behind) and small four-point stars that light up one after another
+/// ON the letters. Still (gold + glow only) with Reduce Motion.
+struct GoldShimmerLetters: View {
+    let text: String
+    let size: CGFloat
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var points: [CGPoint] = []
+    @State private var measured: CGSize = .zero
+
+    static let metal = LinearGradient(stops: [
+        .init(color: Color(red: 0.69, green: 0.48, blue: 0.13), location: 0),
+        .init(color: Color(red: 1.00, green: 0.78, blue: 0.36), location: 0.22),
+        .init(color: Color(red: 1.00, green: 0.91, blue: 0.65), location: 0.34),
+        .init(color: Color(red: 0.91, green: 0.66, blue: 0.24), location: 0.50),
+        .init(color: Color(red: 1.00, green: 0.82, blue: 0.48), location: 0.68),
+        .init(color: Color(red: 0.66, green: 0.45, blue: 0.12), location: 1),
+    ], startPoint: .topLeading, endPoint: .bottomTrailing)
+    static let starEvery = 0.38
+    static let starLife = 0.9
+
+    private var letters: some View { BoardLetters(text: text, size: size) }
+
+    var body: some View {
+        TimelineView(.animation(paused: reduceMotion)) { timeline in
+            let t = timeline.date.timeIntervalSinceReferenceDate
+            letters
+                .foregroundStyle(Self.metal)
+                .shadow(color: Palette.accent.opacity(0.45), radius: 14)
+                .overlay { if !reduceMotion { sparkles(at: t) } }
+        }
+        .background { GeometryReader { geo in Color.clear.onAppear { sample(geo.size) }.onChange(of: geo.size) { _, s in sample(s) } } }
+        .onChange(of: text) { _, _ in sample(measured) }
+    }
+
+    /// Up to three stars at a time, each one at a spot inside a letter, growing, turning and fading in 0.9 s.
+    private func sparkles(at t: TimeInterval) -> some View {
+        Canvas { ctx, _ in
+            guard !points.isEmpty else { return }
+            let current = Int(t / Self.starEvery)
+            for slot in (current - 2)...current {
+                let age = t - Double(slot) * Self.starEvery
+                guard age >= 0, age < Self.starLife else { continue }
+                let k = age / Self.starLife
+                let a = sin(k * .pi)
+                var h = UInt64(bitPattern: Int64(slot)) &* 0x9E3779B97F4A7C15
+                h ^= h >> 31
+                let p = points[Int(h % UInt64(points.count))]
+                let r = (size / 88) * (7 + Double((h >> 8) % 7)) * a
+                let glow = Path(ellipseIn: CGRect(x: p.x - r * 1.6, y: p.y - r * 1.6, width: r * 3.2, height: r * 3.2))
+                ctx.fill(glow, with: .radialGradient(Gradient(colors: [Color(red: 1, green: 0.94, blue: 0.78).opacity(0.9 * a), .clear]),
+                                                     center: p, startRadius: 0, endRadius: r * 1.6))
+                var star = Path()
+                let rot = Double((h >> 16) % 100) / 100 + k * 1.2
+                for i in 0..<8 {
+                    let ang = rot + Double(i) * .pi / 4
+                    let len = i.isMultiple(of: 2) ? r : r * 0.18
+                    let q = CGPoint(x: p.x + cos(ang) * len, y: p.y + sin(ang) * len)
+                    if i == 0 { star.move(to: q) } else { star.addLine(to: q) }
+                }
+                star.closeSubpath()
+                ctx.fill(star, with: .color(Color(red: 1, green: 0.98, blue: 0.92).opacity(a)))
+            }
+        }
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+
+    /// Spots inside the glyphs, read once from a white render of the letters at the size they are shown.
+    @MainActor private func sample(_ box: CGSize) {
+        measured = box
+        guard box.width > 0, box.height > 0, !reduceMotion else { return }
+        let renderer = ImageRenderer(content: letters.foregroundStyle(.white).frame(width: box.width, height: box.height))
+        renderer.scale = 1
+        guard let image = renderer.cgImage else { return }
+        let w = image.width, h = image.height
+        var pixels = [UInt8](repeating: 0, count: w * h * 4)
+        guard let ctx = CGContext(data: &pixels, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w * 4,
+                                  space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return }
+        ctx.draw(image, in: CGRect(x: 0, y: 0, width: w, height: h))
+        var found: [CGPoint] = []
+        let sx = box.width / CGFloat(w), sy = box.height / CGFloat(h)
+        for y in stride(from: 0, to: h, by: 3) {
+            for x in stride(from: 0, to: w, by: 3) where pixels[(y * w + x) * 4 + 3] > 200 {
+                found.append(CGPoint(x: CGFloat(x) * sx, y: CGFloat(y) * sy))
+            }
+        }
+        points = found
     }
 }

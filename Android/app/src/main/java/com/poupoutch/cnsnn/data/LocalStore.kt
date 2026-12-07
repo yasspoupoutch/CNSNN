@@ -32,6 +32,9 @@ class LocalStore(context: Context) {
     }
     fun save(progress: Progress, scope: String? = null) { prefs.edit().putString(key(scope), progress.toJson()).apply() }
     fun erase(scope: String? = null) { prefs.edit().remove(key(scope)).apply() }
+    /** Mot d'or hints taken on this phone, per Sunday (they come back when the screen reopens). */
+    fun goldHints(sunday: String): Int = prefs.getInt("gold.hints.$sunday", 0)
+    fun setGoldHints(sunday: String, n: Int) { prefs.edit().putInt("gold.hints.$sunday", n).apply() }
 
     /** The account whose archive is in use, so a relaunch opens the right copy before the network answers. */
     var activeScope: String?
@@ -46,6 +49,35 @@ class LocalStore(context: Context) {
     var avatar: Int
         get() = prefs.getInt("avatar", 0)
         set(value) { prefs.edit().putInt("avatar", value).apply() }
+    /** The sign chosen in Profil (AvatarSign), null for the pseudo's initial. */
+    var sign: String?
+        get() = prefs.getString("avatar.sign", null)
+        set(value) { prefs.edit().putString("avatar.sign", value).apply() }
+    /** The vowels' colour chosen in Profil (VowelColor key), gold when absent (1.7). */
+    var vowelColor: String?
+        get() = prefs.getString("vowelColor", null)
+        set(value) { prefs.edit().putString("vowelColor", value).apply() }
+    /** 1.7: the Défi tab shown once with a halo; the grid tutorial played once. */
+    var defiIntroSeen: Boolean
+        get() = prefs.getBoolean("defiIntroSeen", false)
+        set(value) { prefs.edit().putBoolean("defiIntroSeen", value).apply() }
+    var gridTutorialSeen: Boolean
+        get() = prefs.getBoolean("gridTutorialSeen", false)
+        set(value) { prefs.edit().putBoolean("gridTutorialSeen", value).apply() }
+    /** A Grille or Phrase in progress: "day|startedAtMs|hints|found,found…", so leaving does not restart the clock. */
+    fun loadDefiRun(kind: com.poupoutch.cnsnn.core.DefiKind, day: String, catchUp: Boolean = false): DefiRun {
+        val parts = prefs.getString(defiRunKey(kind, catchUp), null)?.split("|")
+        if (parts != null && parts.size >= 4 && parts[0] == day) {
+            return DefiRun(day, parts[1].toLongOrNull() ?: System.currentTimeMillis(), parts[2].toIntOrNull() ?: 0,
+                parts[3].split(",").mapNotNull { it.toIntOrNull() }, parts.getOrNull(4)?.toIntOrNull()?.takeIf { it >= 0 }, catchUp)
+        }
+        return DefiRun(day, System.currentTimeMillis(), catchUp = catchUp).also { saveDefiRun(kind, it) }
+    }
+    /** A catch-up run has its own key: it never replaces today's run in progress. */
+    private fun defiRunKey(kind: com.poupoutch.cnsnn.core.DefiKind, catchUp: Boolean) = "defiRun.${kind.key}" + if (catchUp) ".rattrapage" else ""
+    fun saveDefiRun(kind: com.poupoutch.cnsnn.core.DefiKind, run: DefiRun) {
+        prefs.edit().putString(defiRunKey(kind, run.catchUp), "${run.day}|${run.startedAt}|${run.hints}|${run.found.joinToString(",")}" + (run.words?.let { "|$it" } ?: "")).apply()
+    }
     /** Players this phone chose to hide from the leaderboards. */
     /** Challenges by link whose joiner was added to the friends (so it is done once). */
     fun befriended(uid: String): Set<String> = prefs.getStringSet("challenge.befriended.$uid", emptySet())!!.toSet()
@@ -86,6 +118,13 @@ class LocalStore(context: Context) {
     var reminderOffered: Boolean
         get() = prefs.getBoolean("reminders.offered", false)
         set(value) { prefs.edit().putBoolean("reminders.offered", value).apply() }
+    /**
+     * The automatic pseudo ("Joueur4821") the choice of a pseudo was last offered to, on a first result
+     * (see PseudoOfferOnResult): a new account, with a new automatic pseudo, is offered again.
+     */
+    var pseudoOfferedTo: String?
+        get() = prefs.getString("pseudo.offeredTo", null)
+        set(value) { prefs.edit().putString("pseudo.offeredTo", value).apply() }
     /** Offered once to every player without the reminder, new ones and those from before 1.2. */
     val reminderOfferDue: Boolean get() = !remindersEnabled && !reminderOffered
 
@@ -122,7 +161,11 @@ class LocalStore(context: Context) {
         prefs.getString("run.${mode.key}", null)?.let { json -> runCatching { ProgressJson.decodeFromString(ModeRun.serializer(), json) }.getOrNull() }
     fun saveRun(run: ModeRun) { prefs.edit().putString("run.${run.mode}", ProgressJson.encodeToString(ModeRun.serializer(), run)).apply() }
     fun clearRun(mode: PlayMode) { prefs.edit().remove("run.${mode.key}").apply() }
-    fun clearRuns() { PlayMode.entries.forEach(::clearRun) }
+    fun clearRuns() {
+        PlayMode.entries.forEach(::clearRun)
+        // A Grille or Phrase started by the account that leaves never goes on to the next one (Yasin, 5 Dec).
+        com.poupoutch.cnsnn.core.DefiKind.entries.forEach { prefs.edit().remove("defiRun.${it.key}").remove("defiRun.${it.key}.rattrapage").apply() }
+    }
 
     /** An unfinished friend challenge: "index,found,skips,errors", the play time and when it was saved. */
     fun loadChallengeRun(id: String): Triple<String, Long, Long>? {
@@ -193,4 +236,16 @@ data class ModeRun(
     val finished: Boolean get() = sprint?.finished ?: survival?.finished ?: duo?.finished ?: true
     /** The game time once reopened: the Sprint and Double sens clocks never stop, time away included. */
     fun resumedElapsedMs(now: Long = System.currentTimeMillis()): Int = elapsedMs + maxOf(0L, now - savedAt).coerceAtMost(Int.MAX_VALUE.toLong() / 2).toInt()
+}
+
+/** A Grille or Phrase in progress (see LocalStore.loadDefiRun). */
+/** [words]: Phrase only, the words shown in full (null in a run saved before 5 Dec: one per word hint). */
+/** [catchUp]: a missed day of the week played later, 5 minutes more on the clock from the start (like the Mot du jour). */
+data class DefiRun(val day: String, val startedAt: Long, val hints: Int = 0, val found: List<Int> = emptyList(), val words: Int? = null,
+                   val catchUp: Boolean = false) {
+    fun elapsedMs(now: Long = System.currentTimeMillis()): Int = (now - startedAt).coerceIn(0L, Int.MAX_VALUE.toLong() / 2).toInt()
+    /** The time counted: the clock plus 20 s per hint. */
+    fun totalMs(now: Long = System.currentTimeMillis()): Int =
+        minOf(elapsedMs(now) + hints * com.poupoutch.cnsnn.core.DefiSchedule.HINT_MS + (if (catchUp) com.poupoutch.cnsnn.core.DailyScore.CATCH_UP_PENALTY_MS else 0),
+            com.poupoutch.cnsnn.core.DefiSchedule.MAX_MS)
 }

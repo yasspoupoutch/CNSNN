@@ -288,6 +288,125 @@ final class CNSNNScreenshotTests: XCTestCase {
         XCUIDevice.shared.orientation = .portrait
     }
 
+    /// The Défi games on every screen size (Yasin, 5 Dec 2026, iPhone and Galaxy S9): the Grille du jour shows its
+    /// grid, its last clue and the hint button without scrolling; once every word is found, the mystery word's
+    /// answer line and the keyboard; the Phrase du jour its keyboard.
+    @MainActor func testDefiFit() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["--uitesting", "--screenshots", "--mode-seed=7", "--pseudo", "Camille"]
+        app.launch()
+        if UIDevice.current.userInterfaceIdiom == .pad { XCUIDevice.shared.orientation = .portrait }
+        let start = app.buttons["C’est parti"]
+        if start.waitForExistence(timeout: 10) { start.tap() }
+        openDefi(app, step: 1)
+        XCTAssertTrue(app.buttons["grid.hint"].waitForExistence(timeout: 10))
+        assertOnScreen(app, app.buttons["grid.hint"], "Grille : bouton Indice")
+        assertOnScreen(app, app.descendants(matching: .any)["grid.clue.last"], "Grille : dernier indice")
+        capture("20-grille")
+        app.buttons["Fermer"].firstMatch.tap()
+        openDefi(app, step: 2)
+        XCTAssertTrue(app.buttons["Valider"].waitForExistence(timeout: 10))
+        assertOnScreen(app, app.buttons["Valider"], "Phrase : Valider")
+        capture("22-phrase")
+
+        // Every word found: the answer line and Valider on screen.
+        app.terminate()
+        app.launchArguments += ["--grid-solved"]
+        app.launch()
+        if start.waitForExistence(timeout: 5) { start.tap() }
+        openDefi(app, step: 1)
+        let answer = app.descendants(matching: .any)["grid.answer"]
+        XCTAssertTrue(answer.waitForExistence(timeout: 10))
+        assertOnScreen(app, answer, "Mot mystère : ligne de réponse")
+        assertOnScreen(app, app.buttons["Valider"], "Mot mystère : Valider")
+        capture("21-grille-mot-mystere")
+    }
+
+    /// The home top cards and the Défi games with the LONGEST mystery word and phrase (`--defi-longest`), first before
+    /// they are played (a long word typed in each answer), then once done: the 3 cards keep about the Mot du jour's
+    /// height and the modes start on screen (Yasin, 5 Dec 23h23-23h40). Pictures 18-33, looked at before every build.
+    @MainActor func testHomeDefiDone() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        let base = ["--uitesting", "--screenshots", "--mode-seed=7", "--pseudo", "Camille", "--defi-longest"]
+        let start = app.buttons["C’est parti"]
+        // 1. Before: the home cards, then a long word typed as the mystery word and the start of the phrase typed.
+        app.launchArguments = base + ["--grid-solved"]
+        app.launch()
+        if UIDevice.current.userInterfaceIdiom == .pad { XCUIDevice.shared.orientation = .portrait }
+        if start.waitForExistence(timeout: 10) { start.tap() }
+        let dots = app.descendants(matching: .any)["home.topDots"]
+        XCTAssertTrue(dots.waitForExistence(timeout: 10))
+        sleep(1)
+        swipeTopCard(dots); capture("18-accueil-phrase-avant")
+        swipeTopCard(dots); capture("19-accueil-grille-avant")
+        openDefi(app, step: 1)
+        XCTAssertTrue(app.buttons["Valider"].waitForExistence(timeout: 10))
+        typeIfPresent(app, "ABCDEFGHIJKLMNOP")
+        capture("26-mot-mystere-long-tape")
+        app.buttons["Fermer"].firstMatch.tap()
+        openDefi(app, step: 2)
+        XCTAssertTrue(app.buttons["Valider"].waitForExistence(timeout: 10))
+        typeIfPresent(app, "A LA CHANDELEUR LHIVER SE MEURT OU PREND VIGUEUR")
+        capture("27-phrase-longue-tapee")
+        app.buttons["Fermer"].firstMatch.tap()
+        app.terminate()
+        // 2. Done: the 3 home cards, then the Défi tab.
+        app.launchArguments = base + ["--defi-done"]
+        app.launch()
+        if start.waitForExistence(timeout: 5) { start.tap() }
+        XCTAssertTrue(dots.waitForExistence(timeout: 10))
+        sleep(1)
+        capture("30-accueil-mot-du-jour")
+        swipeTopCard(dots); capture("31-accueil-phrase")
+        swipeTopCard(dots); capture("32-accueil-grille")
+        let tab = app.buttons["Défi"].firstMatch
+        XCTAssertTrue(tab.waitForExistence(timeout: 10))
+        tab.tap()
+        sleep(1)
+        capture("33-defi-fini")
+    }
+
+    /// The end of a Grille: the place counted up in the middle of the screen, the result card blurred behind
+    /// (Yasin, 6 Dec: it sat low and the card showed through). Picture 28.
+    @MainActor func testDefiCelebration() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["--uitesting", "--screenshots", "--mode-seed=7", "--pseudo", "Camille", "--defi-celebrate"]
+        app.launch()
+        let start = app.buttons["C’est parti"]
+        if start.waitForExistence(timeout: 10) { start.tap() }
+        openDefi(app, step: 1)
+        XCTAssertTrue(app.staticTexts["Vous êtes"].waitForExistence(timeout: 10), "classement non affiché")
+        sleep(2)
+        capture("28-grille-classement")
+    }
+
+    /// The home's top cards: a swipe left to the next one, above the dots.
+    @MainActor private func swipeTopCard(_ dots: XCUIElement) {
+        let card = dots.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0)).withOffset(CGVector(dx: 120, dy: -120))
+        card.press(forDuration: 0.05, thenDragTo: card.withOffset(CGVector(dx: -260, dy: 0)))
+        sleep(1)
+    }
+
+    /// Taps letters on the game keyboard; a missing key is skipped.
+    @MainActor private func typeIfPresent(_ app: XCUIApplication, _ letters: String) {
+        for letter in letters {
+            let key = app.buttons[letter == " " ? "Espace" : String(letter)].firstMatch
+            if key.exists && key.isHittable { key.tap() }
+        }
+    }
+
+    @MainActor private func openDefi(_ app: XCUIApplication, step: Int) {
+        let tab = app.buttons["Défi"].firstMatch
+        XCTAssertTrue(tab.waitForExistence(timeout: 10))
+        tab.tap()
+        let open = app.descendants(matching: .any)["defi.open.\(step)"]
+        XCTAssertTrue(open.waitForExistence(timeout: 10), "défi \(step) absent")
+        open.tap()
+    }
+
     @MainActor private func playClassic(_ app: XCUIApplication, name: String) {
         let classic = tile(app, "Classique")
         XCTAssertTrue(classic.waitForExistence(timeout: 10))
@@ -341,6 +460,27 @@ final class CNSNNScreenshotTests: XCTestCase {
     }
 
     /// Waits for the animations to settle, then keeps the whole screen in the test results.
+    /// The Mot d'or screen (its keyboard ran off both sides on Yasin's iPhone, 6 Dec): keyboard and hint on
+    /// screen, then the three hints like the Mot du jour (vowels, sentence, one vowel placed).
+    @MainActor func testGoldWordFit() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["--uitesting", "--screenshots", "--pseudo", "Camille", "--gold-screen"]
+        app.launch()
+        if UIDevice.current.userInterfaceIdiom == .pad { XCUIDevice.shared.orientation = .portrait }
+        let start = app.buttons["C’est parti"]
+        if start.waitForExistence(timeout: 5) { start.tap() }
+        let hint = app.buttons["gold.hint"]
+        XCTAssertTrue(hint.waitForExistence(timeout: 10))
+        for key in ["A", "P", "Valider"] { assertOnScreen(app, app.buttons[key].firstMatch, "Mot d’or : touche \(key)") }
+        assertOnScreen(app, hint, "Mot d’or : bouton Indice")
+        capture("34-mot-dor")
+        hint.tap(); sleep(1); hint.tap(); sleep(1); hint.tap()
+        XCTAssertTrue(app.staticTexts["« Il monte la garde. »"].waitForExistence(timeout: 5))
+        assertOnScreen(app, app.buttons["Valider"].firstMatch, "Mot d’or : Valider après les indices")
+        capture("35-mot-dor-indices")
+    }
+
     @MainActor private func capture(_ name: String, settle: TimeInterval = 1.5) {
         Thread.sleep(forTimeInterval: settle)
         let attachment = XCTAttachment(screenshot: XCUIScreen.main.screenshot())

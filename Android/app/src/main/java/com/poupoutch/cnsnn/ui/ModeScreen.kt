@@ -65,6 +65,7 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
@@ -136,6 +137,7 @@ fun ModeScreen(state: AppViewModel, mode: PlayMode, close: () -> Unit) {
         LaunchedEffect(game.mistakeTick) { if (game.mistakeTick > 0 && game.answerWrong) SprintSound.miss(sound) }
     }
     var rainTick by remember { mutableIntStateOf(0) }
+    LaunchedEffect(Unit) { SprintSound.warmRecord() }
     // Sprint, a beaten record: « Nouveau record » first, then the results.
     val reduce = rememberReduceMotion()
     // The very first game sets a record too (« Premier record »).
@@ -164,6 +166,7 @@ fun ModeScreen(state: AppViewModel, mode: PlayMode, close: () -> Unit) {
             ModeResult(state, game, replay = { haptics.selection(); rainTick = 0; revealDone = false; game.begin(state) }, close = close, rain = { rainTick++ }, revealed = recordShow && game.improved(ModeStat.WORDS))
         }
         if (rainTick > 0) androidx.compose.runtime.key(rainTick) { VowelRain() }
+        PseudoOfferOnResult(state, ready = game.over && !revealing)
     }
 
     if (confirmQuit) AlertDialog({ confirmQuit = false },
@@ -272,7 +275,7 @@ private fun ColumnScope.SprintBoard(state: AppViewModel, game: ModeViewModel, sp
     ghostTick
     SprintRecordBar(sprint.found, sprint.streak, sprint.accuracy, game.previous.best(ModeStat.WORDS), state.sprintLeader, state.uid, game.successTick,
         game.ghostCount(game.elapsedMs), Modifier.padding(top = 12.dp))
-    sprint.card?.let { Clue(it, game.passed, game.passedTick) }
+    sprint.card?.let { Clue(it) }
     Controls(state, game, "Passer · −5 s", "Passer ce mot, 5 secondes de pénalité")
 }
 
@@ -312,7 +315,7 @@ private fun ColumnScope.SurvivalBoard(state: AppViewModel, game: ModeViewModel, 
     val left = SurvivalGame.BONUS_EVERY - survival.found % SurvivalGame.BONUS_EVERY
     Text(if (left == 1) "Encore 1 mot pour regagner une vie" else "Une vie regagnée tous les ${SurvivalGame.BONUS_EVERY} mots",
         fontSize = 12.sp, color = Palette.tertiary, modifier = Modifier.align(Alignment.CenterHorizontally).padding(top = 8.dp))
-    survival.card?.let { Clue(it, game.passed, game.passedTick) }
+    survival.card?.let { Clue(it) }
     Controls(state, game, "Passer · −1 vie", "Passer ce mot, une vie en moins")
 }
 
@@ -379,58 +382,40 @@ private fun DuoClue(number: Int, word: DuoWord, found: Boolean, revealed: Boolea
     }
 }
 
-/** "C'était : TOURNESOL" for two seconds after a pass, over the bottom of the clue so nothing moves. */
 @Composable
-internal fun ColumnScope.Clue(card: Card, passed: String? = null, passedTick: Int = 0) {
-    Box(Modifier.weight(1f).fillMaxWidth()) {
-        ClueText(card)
-        PassedBadge(passed, passedTick, Modifier.align(Alignment.BottomCenter).padding(bottom = 6.dp))
-    }
-}
-
-@Composable
-private fun PassedBadge(passed: String?, passedTick: Int, modifier: Modifier) {
-    var visible by remember { mutableStateOf(false) }
-    LaunchedEffect(passedTick) { if (passedTick > 0 && passed != null) { visible = true; delay(2000); visible = false } }
-    // The whole answer on one line, smaller if it is a long expression (« C’était : LA BELLE AU BOIS DORMANT »),
-    // on an opaque pill so the hint under it does not show through.
-    BoxWithConstraints(modifier.fillMaxWidth(), contentAlignment = Alignment.BottomCenter) {
-        val text = "C’était : " + (passed ?: "").uppercase()
-        val room = with(LocalDensity.current) { (maxWidth - 28.dp - 16.dp).roundToPx() }
-        val size = fitToWidth(text, androidx.compose.material3.LocalTextStyle.current.merge(TextStyle(fontSize = 14.sp, fontWeight = FontWeight.SemiBold)), room, min = 9)
-        AnimatedVisibility(visible && passed != null, enter = fadeIn(), exit = fadeOut()) {
-            Surface(shape = RoundedCornerShape(50), color = Palette.surfaceHigh, border = androidx.compose.foundation.BorderStroke(1.dp, Palette.line)) {
-                Text(text, fontSize = size.sp, fontWeight = FontWeight.SemiBold, color = Palette.secondary, maxLines = 1, softWrap = false,
-                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp).semantics { liveRegion = LiveRegionMode.Polite })
-            }
-        }
-    }
+internal fun ColumnScope.Clue(card: Card) {
+    Box(Modifier.weight(1f).fillMaxWidth()) { ClueText(card) }
 }
 
 @Composable
 private fun ClueText(card: Card) {
     val reduce = rememberReduceMotion()
-    // The whole clue shows without scrolling, even on a small phone (Galaxy S9): the hint keeps its
-    // room and the consonants take what is left, smaller if need be.
+    // The whole clue shows without scrolling, even on a small phone with bigger system text (Galaxy S9, 6 Dec):
+    // the theme and the clue take their natural height first, the consonants get the room left, sized to it.
     BoxWithConstraints(Modifier.fillMaxSize()) {
-        val available = maxHeight
-        val tight = available < 260.dp
-        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), horizontalAlignment = Alignment.CenterHorizontally) {
-            AnimatedContent(card, transitionSpec = {
-                if (reduce) fadeIn() togetherWith fadeOut() else (fadeIn(tween(220)) + slideInVertically { it / 8 }) togetherWith fadeOut(tween(120))
-            }, contentKey = { it.id }, label = "card") { shown ->
-                var content by remember { mutableIntStateOf(0) }
-                var letters by remember { mutableIntStateOf(0) }
-                Column(Modifier.onSizeChanged { content = it.height }, horizontalAlignment = Alignment.CenterHorizontally) {
-                    val consonants = shown.wordNoVowels
-                    val base = if (consonants.length > 9) 52 else if (consonants.length > 5) 64 else 84
-                    BoardLetters(consonants, fitConsonants(base, available, if (content == 0 || letters == 0) 0 else content - letters, WordEngine.lines(consonants).size),
-                        modifier = Modifier.padding(top = if (tight) 8.dp else 18.dp).onSizeChanged { letters = it.height }
-                            .semantics { contentDescription = "Consonnes : " + WordEngine.spoken(consonants) })
-                    Text("${shown.category.label} · ${shown.difficulty.label}", fontSize = 12.sp, color = Palette.tertiary, modifier = Modifier.padding(top = 4.dp))
-                    Text("« ${shown.hint} »", style = Type.serifItalic(if (tight) 20 else 22), textAlign = TextAlign.Center,
-                        modifier = Modifier.padding(top = if (tight) 8.dp else 14.dp, start = 10.dp, end = 10.dp))
+        val tight = maxHeight < 260.dp
+        AnimatedContent(card, Modifier.fillMaxSize(), transitionSpec = {
+            if (reduce) fadeIn() togetherWith fadeOut() else (fadeIn(tween(220)) + slideInVertically { it / 8 }) togetherWith fadeOut(tween(120))
+        }, contentKey = { it.id }, label = "card") { shown ->
+            Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
+                val consonants = shown.wordNoVowels
+                val base = if (consonants.length > 9) 52 else if (consonants.length > 5) 64 else 84
+                val lines = WordEngine.lines(consonants).size
+                BoxWithConstraints(Modifier.weight(1f).fillMaxWidth().padding(top = if (tight) 4.dp else 10.dp), contentAlignment = Alignment.Center) {
+                    // The largest size whose lines, really measured (font padding and system font scale included), fit the height.
+                    val shownLines = WordEngine.lines(consonants).joinToString("\n")
+                    val measurer = rememberTextMeasurer()
+                    val room = constraints.maxHeight
+                    val size = remember(shownLines, room, base) {
+                        var s = if (lines > 1) minOf(base, 50) else base
+                        while (s > 12 && measurer.measure(shownLines, Type.serif(s).copy(letterSpacing = 3.sp), softWrap = false).size.height > room) s -= 1
+                        s
+                    }
+                    BoardLetters(consonants, size, modifier = Modifier.semantics { contentDescription = "Consonnes : " + WordEngine.spoken(consonants) })
                 }
+                Text("${shown.category.label} · ${shown.difficulty.label}", fontSize = 12.sp, color = Palette.tertiary, modifier = Modifier.padding(top = 4.dp))
+                Text("« ${shown.hint} »", style = Type.serifItalic(if (tight) 20 else 22), textAlign = TextAlign.Center,
+                    modifier = Modifier.padding(top = if (tight) 6.dp else 12.dp, bottom = 6.dp, start = 10.dp, end = 10.dp))
             }
         }
     }
@@ -440,7 +425,7 @@ private fun ClueText(card: Card) {
 private fun Controls(state: AppViewModel, game: ModeViewModel, skip: String, skipLabel: String) {
     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
         Box {
-            AnswerLine(game.answer, game.mistakeTick, true, game.answerWrong, game.cursor) { game.placeCursor(it) }
+            AnswerLine(game.answer, game.mistakeTick, true, game.answerWrong, game.cursor, game.passed, game.passedTick) { game.placeCursor(it) }
             if (game.mode == PlayMode.SPRINT) FlyingWord(game.foundWord, game.successTick, Modifier.matchParentSize().padding(horizontal = 24.dp))
         }
         SkipChip(skip, skipLabel) { game.skip(state) }

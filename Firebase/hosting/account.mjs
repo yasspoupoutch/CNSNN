@@ -26,6 +26,8 @@ export async function deleteAccountData(db, uid, fs) {
   refs.push(...(await getDocs(collection(db, 'users', uid, 'friends'))).docs.map((d) => d.ref));
   refs.push(...(await owned('friendCodes', 'uid')).map((d) => d.ref));
   refs.push(...(await owned('usernames', 'uid')).map((d) => d.ref));
+  // Défi du jour (1.7): the Grille and Phrase results.
+  for (const name of ['gridResults', 'phraseResults']) refs.push(...(await owned(name, 'uid')).map((d) => d.ref));
   for (const name of ['dailyResults', 'dailySessions', 'reports', 'playerReports']) refs.push(...(await owned(name)).map((d) => d.ref));
   // Friend challenges, sent or received: they carry the player's name.
   for (const field of ['from', 'to']) refs.push(...(await owned('challenges', field)).map((d) => d.ref));

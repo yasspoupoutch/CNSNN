@@ -20,6 +20,18 @@ final class GoldWordTests: XCTestCase {
         XCTAssertTrue(status.missed)
         XCTAssertEqual(status.played, 6)
     }
+    func testNeverOpenBeforeSunday() {
+        // Monday to Saturday all played: still closed on Saturday, even at 23:59; Sunday's word is what opens it.
+        var progress = CNSNNCore.Progress()
+        let week = GoldWord.week(of: "2026-12-06")
+        progress.attempts = week.dropLast().map { daily($0) }
+        for day in week.dropLast() { XCTAssertFalse(GoldWord.status(progress, today: day).unlocked, day) }
+        XCTAssertFalse(GoldWord.status(progress, today: "2026-12-06").unlocked)
+        progress.attempts.append(daily("2026-12-06"))
+        XCTAssertTrue(GoldWord.status(progress, today: "2026-12-06").unlocked)
+        // The Monday after: a new week, closed again.
+        XCTAssertFalse(GoldWord.status(progress, today: "2026-12-07").unlocked)
+    }
     func testBadgesFromCompleteWeeks() {
         XCTAssertEqual([0, 1, 2, 3, 5, 10, 20, 40, 90].map { GoldWord.badge(weeks: $0) }, [0, 1, 1, 2, 3, 4, 5, 6, 6])
         XCTAssertEqual(GoldWord.decode(7).badge, 2)

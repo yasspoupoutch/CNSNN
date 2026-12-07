@@ -210,7 +210,7 @@ struct LiveDuelView: View {
     }
     private func track(name: String, uid: String, done: Int, finished: Bool, quit: Bool) -> some View {
         HStack(spacing: 10) {
-            AvatarView(name: name, colorIndex: avatarIndex(uid), size: 24)
+            AvatarView(name: name, colorIndex: state.avatar(of: uid), size: 24, sign: state.sign(of: uid))
             Text(name).scaledFont(13, .semibold).lineLimit(1).frame(width: 86, alignment: .leading)
             HStack(spacing: 4) {
                 ForEach(0..<ChallengeRules.words, id: \.self) { index in
@@ -304,18 +304,7 @@ struct WordsBoard: View {
     var body: some View {
         VStack(spacing: 0) {
             if let card = game.card { clue(card, number: game.index + 1) }
-            Spacer(minLength: 8).overlay {
-                ZStack {
-                    if showPassed, let passed {
-                        Text("C’était : " + passed.uppercased())
-                            .scaledFont(14, .semibold).foregroundStyle(Palette.secondary).lineLimit(1).minimumScaleFactor(0.4).fixedSize(horizontal: false, vertical: true)
-                            .padding(.horizontal, 14).frame(minHeight: 32).glassCapsule()
-                            .transition(.opacity)
-                    }
-                }
-                .animation(reduceMotion ? nil : .easeOut(duration: 0.25), value: showPassed)
-                .accessibilityHidden(true)
-            }
+            Spacer(minLength: 8)
             answerLine
             Button { Haptics.selection(); skip() } label: {
                 Text("Passer · +20 s").scaledFont(13, .medium).foregroundStyle(Palette.secondary)
@@ -345,11 +334,16 @@ struct WordsBoard: View {
 
     private var answerLine: some View {
         HStack(spacing: 2) {
-            if answer.isEmpty {
+            // "C’était : TOURNESOL" for two seconds after a pass, in place of "votre réponse": it never covers the
+            // next clue, and the first letter typed replaces it (Yasin, 6 Dec 2026: it got in the way of fast players).
+            if answer.isEmpty, showPassed, let passed = passed {
+                Text("C’était : " + passed.uppercased()).scaledFont(16, .semibold).foregroundStyle(Palette.secondary)
+                    .minimumScaleFactor(0.4).transition(.opacity)
+            } else if answer.isEmpty {
                 Text("votre réponse").font(Typo.serifItalic(22)).foregroundStyle(Palette.tertiary)
             }
             if !answer.isEmpty { AnswerLetters(answer: answer, wrong: answerWrong, cursor: cursor, place: placeCursor) }
-            if TypedAnswer(text: answer, cursor: cursor).inside == nil { Caret() }
+            if !(answer.isEmpty && showPassed), TypedAnswer(text: answer, cursor: cursor).inside == nil { Caret() }
         }
         .lineLimit(1).minimumScaleFactor(0.3)
         .frame(maxWidth: .infinity, minHeight: 52)

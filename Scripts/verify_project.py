@@ -4,8 +4,16 @@ from pathlib import Path
 import json,plistlib,re,xml.etree.ElementTree as ET
 root=Path(__file__).resolve().parents[1]
 count=0
-for path in list(root.rglob('*.json')):
- if any(part in ('node_modules','.git','work') for part in path.parts):continue
+# Only the project's own files (tracked by git): a CI machine also holds test results, Android build output,
+# downloaded packages and node_modules, none of them ours to check (4 Dec 2026: TestFlight stopped in 8 s
+# after the tests ran in the same build).
+import subprocess
+try:
+ tracked=subprocess.run(['git','-C',str(root),'ls-files','-z','*.json'],capture_output=True,check=True).stdout.decode().split('\0')
+ json_files=[root/p for p in tracked if p]
+except Exception:
+ json_files=[p for p in root.rglob('*.json') if not any(part in ('node_modules','.git','work','build','DerivedData','SourcePackages','.build','.gradle') for part in p.relative_to(root).parts)]
+for path in json_files:
  json.loads(path.read_text());count+=1
 for path in [root/'App/Resources/Info.plist',root/'App/Resources/PrivacyInfo.xcprivacy']:
  plistlib.loads(path.read_bytes());count+=1

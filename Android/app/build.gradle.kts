@@ -20,7 +20,7 @@ android {
         targetSdk = 36
         // Google Play builds pass their own number (google-play.yml), always above the CI builds.
         versionCode = (System.getenv("CNSNN_VERSION_CODE") ?: System.getenv("GITHUB_RUN_NUMBER"))?.toIntOrNull() ?: 1
-        versionName = "1.6.2"
+        versionName = "1.7"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         // The instrumented tests talk to the Firebase emulators instead of production.
         buildConfigField("String", "EMULATOR_HOST", "\"${System.getenv("CNSNN_EMULATOR_HOST") ?: ""}\"")
@@ -66,6 +66,7 @@ dependencies {
     implementation(platform("com.google.firebase:firebase-bom:33.7.0"))
     implementation("com.google.firebase:firebase-auth")
     implementation("com.google.firebase:firebase-firestore")
+    implementation("com.google.firebase:firebase-appcheck-playintegrity")
     implementation("com.google.firebase:firebase-crashlytics")
     // Meta ads measurement, only after the player's yes (ads/AdMeasurement.kt).
     implementation("com.facebook.android:facebook-core:19.0.1")

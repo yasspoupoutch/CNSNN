@@ -4,6 +4,7 @@ import CNSNNCore
 struct ProfileView: View {
     @Environment(AppState.self) private var state
     @AppStorage(CNSNNTheme.avatarKey) private var avatar = 0
+    @AppStorage(CNSNNTheme.signKey) private var sign: String?
     @State private var editingName = false
     @State private var name = ""
     @State private var nameTitle = "Modifier le pseudo"
@@ -11,8 +12,11 @@ struct ProfileView: View {
     @State private var propose = false
     @State private var moderation = false
     @State private var attendance = false
+    @AppStorage(Holiday.previewKey) private var holidayPreview = ""
     @State private var privacy = false
     @State private var rules = false
+    @State private var friends = false
+    @State private var colors = false
     /// What opens once the community rules are accepted (a player with the automatic pseudo accepts
     /// them the first time they choose a pseudo or propose a word).
     @State private var rulesNext: RulesNext?
@@ -35,16 +39,25 @@ struct ProfileView: View {
                 Text("Profil").scaledFont(34, .bold).tracking(-0.6)
                     .padding(.horizontal, 2).padding(.top, 6).padding(.bottom, 4).accessibilityAddTraits(.isHeader)
                 VStack(spacing: 0) {
-                    AvatarView(name: state.progress.username, colorIndex: avatar, size: 96)
+                    AvatarView(name: state.progress.username, colorIndex: avatar, size: 96, sign: sign)
                         .shadow(color: Palette.glassShadow, radius: 20, y: 16)
                     Text(state.progress.username).scaledFont(28, .bold).tracking(-0.5).padding(.top, 16)
                     Text("Niveau \(state.progress.level) · \(Format.number(state.progress.correctAnswers)) " + (state.progress.correctAnswers > 1 ? "mots trouvés" : "mot trouvé"))
                         .scaledFont(15).foregroundStyle(Palette.secondary).padding(.top, 4)
                     AvatarPicker(selection: $avatar).padding(.top, 18)
+                        .onChange(of: avatar) { state.publishAvatar() }
+                    SignPicker(name: state.progress.username, color: avatar, selection: $sign).padding(.top, 10)
+                        .onChange(of: sign) { state.publishAvatar() }
                     Button(NameFilter.isAutomatic(state.progress.username) ? "Choisir mon pseudo" : "Modifier le pseudo") { needingRules(.rename) }
                         .buttonStyle(GlassPillStyle(height: 48)).padding(.top, 18)
                 }.frame(maxWidth: .infinity).glassCard(radius: 34, padding: 22)
                 VStack(spacing: 0) {
+                    Button { friends = true } label: { row("Mes amis", symbol: "person.2") }
+                        .accessibilityIdentifier("profile.friends")
+                    Rectangle().fill(Palette.line).frame(height: 1)
+                    Button { colors = true } label: { row("Couleur des voyelles", symbol: "paintpalette") }
+                        .accessibilityIdentifier("profile.colors")
+                    Rectangle().fill(Palette.line).frame(height: 1)
                     Button { account = true } label: { row(state.isAnonymous ? "Sauvegarder mon compte" : "Mon compte", symbol: "person.crop.circle.badge.checkmark") }
                     Rectangle().fill(Palette.line).frame(height: 1)
                     Button { needingRules(.propose) } label: { row("Proposer un mot", symbol: "plus.bubble") }
@@ -54,6 +67,11 @@ struct ProfileView: View {
                         Button { moderation = true } label: { row("Modération", symbol: "checkmark.shield") }
                         Rectangle().fill(Palette.line).frame(height: 1)
                         Button { attendance = true } label: { row("Fréquentation", symbol: "chart.bar") }
+                        Rectangle().fill(Palette.line).frame(height: 1)
+                        // The holidays' pictures on the home page and the Défi tab, any day: each tap shows the next one.
+                        Button { holidayPreview = Holiday.nextPreview(after: holidayPreview); Haptics.selection() } label: {
+                            row("Aperçu des fêtes : " + (Holiday(rawValue: holidayPreview)?.title ?? "aucune"), symbol: "sparkles")
+                        }.accessibilityIdentifier("profile.holidayPreview")
                     }
                 }.glassPanel(radius: 24, padding: 0).buttonStyle(PressStyle(scale: 0.99))
                 if state.isSuspended {
@@ -98,6 +116,16 @@ struct ProfileView: View {
             .sheet(isPresented: $attendance) { NavigationStack { AttendanceView() } }
             .sheet(isPresented: $privacy) { PrivacyView() }
             .sheet(isPresented: $rules) { CommunityRulesView() }
+            .sheet(isPresented: $friends) {
+                FriendsView().environment(\.colorScheme, .dark)
+                    .presentationDetents([.large]).presentationDragIndicator(.visible)
+                    .presentationBackground(.ultraThinMaterial)
+            }
+            .sheet(isPresented: $colors) {
+                VowelColorsView().environment(\.colorScheme, .dark)
+                    .presentationDetents([.medium, .large]).presentationDragIndicator(.visible)
+                    .presentationBackground(.ultraThinMaterial)
+            }
             .alert(nameTitle, isPresented: $editingName) {
                 TextField("Pseudo", text: $name)
                 Button("Enregistrer") { Task { await state.rename(name) } }
@@ -143,7 +171,7 @@ struct AdMeasurementSettings: View {
             }
             .tint(Palette.mint).padding(.horizontal, 18).frame(minHeight: 58)
             .accessibilityIdentifier("profile.adMeasurement")
-            Text("Statistiques anonymes envoyées à Google pour savoir si nos pubs amènent de nouveaux joueurs. Ni pseudo, ni email, ni identifiant publicitaire.")
+            Text("Statistiques d’utilisation envoyées à Google, et Meta prévenu de l’installation, pour savoir si nos pubs amènent de nouveaux joueurs. Ni pseudo, ni email.")
                 .font(.footnote).foregroundStyle(Palette.tertiary).padding(.horizontal, 18).padding(.bottom, 14)
         }
         .glassPanel(radius: 24, padding: 0)
@@ -325,7 +353,7 @@ struct PrivacyView: View {
         ("Ce que nous enregistrons", "Votre pseudo, vos parties (mots du jour, temps, indices, séries), vos propositions de cartes, vos signalements et vos amis ajoutés par code. Si vous créez un compte, votre adresse email sert uniquement à vous connecter."),
         ("Ce qui est public", "Votre pseudo et vos résultats officiels apparaissent dans les classements. Les cartes que vous proposez ne montrent pas votre nom aux autres joueurs. Votre email n’est jamais affiché."),
         ("Statistiques anonymes", "L’app compte, chaque jour, combien de téléphones l’ont ouverte et combien de parties ont été jouées dans chaque mode. Ces totaux ne contiennent ni pseudo, ni identifiant, ni appareil : personne ne peut savoir qui a joué."),
-        ("Mesure des publicités (si vous l’acceptez)", "CNSNN fait un peu de publicité sur Google. Si vous dites oui (au premier lancement ou dans Profil), Google Analytics for Firebase envoie des statistiques anonymes d’utilisation (ouverture de l’app, durée des sessions, modèle d’iPhone, pays) pour savoir si ces pubs amènent de nouveaux joueurs. Ni pseudo, ni email, ni identifiant publicitaire, aucune pub personnalisée. Vous pouvez dire non ou changer d’avis à tout moment."),
+        ("Mesure des publicités (si vous l’acceptez)", "CNSNN fait un peu de publicité sur Google, Facebook et Instagram. Si vous dites oui (au premier lancement ou dans Profil), Google Analytics for Firebase envoie des statistiques anonymes d’utilisation (ouverture de l’app, durée des sessions, modèle d’iPhone, pays), et le SDK de Meta prévient Meta que l’app est installée et ouverte, pour savoir si ces pubs amènent de nouveaux joueurs. L’identifiant publicitaire n’est envoyé à Meta que si vous l’autorisez aussi dans la question d’iOS « Autoriser le suivi ». Ni pseudo, ni email. Vous pouvez dire non ou changer d’avis à tout moment (Profil, ou Réglages > Confidentialité > Suivi)."),
         ("Où sont les données", "Sur les serveurs Firebase de Google (Authentication, Cloud Firestore et, si vous l’acceptez, Analytics), et sur votre iPhone. Aucune publicité dans l’app, aucun suivi entre apps, aucune revente de données."),
         ("Notifications et widget", "Le rappel du mot du jour et le widget sont calculés sur votre iPhone : rien n’est envoyé par un serveur."),
         ("Supprimer vos données", "Profil > Mon compte > Supprimer mon compte efface votre profil, vos résultats, votre place au classement, vos amis, vos signalements et vos propositions non publiées. Les cartes déjà publiées restent dans le jeu, sans votre nom."),

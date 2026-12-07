@@ -72,7 +72,7 @@ struct ChallengeTile: View {
                 HStack(spacing: 14) {
                     if let featured, let uid = state.uid, !featured.challenge.isOpen {
                         let other = featured.challenge.theirs(uid)
-                        AvatarView(name: other.name, colorIndex: avatarIndex(other.uid), size: 40)
+                        AvatarView(name: other.name, colorIndex: state.avatar(of: other.uid), size: 40, sign: state.sign(of: other.uid))
                     } else {
                         DuelGlyph()
                     }
@@ -140,6 +140,9 @@ struct DuelTournamentCards: View {
     @State private var pulse = false
     /// The card's last line ("week|1|line"), shown at launch until the tournament is read (TournamentStore.ready).
     @AppStorage("tournament.cardLine") private var savedLine = ""
+    @AppStorage(Holiday.previewKey) private var preview = ""
+    /// A holiday: Duel warm, Tournoi cool (notes/grille-6x6/fetes/noel-saint-valentin-images.png).
+    private var holiday: Holiday? { _ = preview; return Holiday.of(DailySchedule.key()) }
     var duel: () -> Void
     var tournament: () -> Void
 
@@ -150,9 +153,9 @@ struct DuelTournamentCards: View {
         let crown = state.champions?.tournamentCrown(nowMs: state.tournament.nowMs)
         let mine = crown != nil && crown?.uid == (state.uid ?? state.tournament.demoUID)
         layout {
-            card(picto: .duel, tint: Palette.duelText, title: "Duel", line: "En direct, au hasard ou avec un ami", id: "duelCard", action: duel)
+            card(picto: .duel, tint: Palette.duelText, title: "Duel", line: "En direct, au hasard ou avec un ami", id: "duelCard", wash: holiday?.warm, action: duel)
             card(picto: .tournament, tint: Palette.foreground, title: "Tournoi", line: status.line, id: "tournamentCard", toPlay: status.toPlay,
-                 crowned: mine, footer: crown.map(\.name), footerMine: mine, action: tournament)
+                 crowned: mine, footer: crown.map(\.name), footerMine: mine, wash: holiday?.cool, action: tournament)
         }.fixedSize(horizontal: false, vertical: true)
         .onChange(of: state.tournament.ready ? "\(live.toPlay)\(live.line)" : "") { _, key in
             if !key.isEmpty { savedLine = "\(TournamentRules.currentWeek(nowMs: state.tournament.nowMs))|\(live.toPlay ? 1 : 0)|\(live.line)" }
@@ -177,7 +180,7 @@ struct DuelTournamentCards: View {
         var line = AttributedString()
         for character in name.uppercased() {
             var letter = AttributedString(String(character))
-            letter.foregroundColor = Vowels.contains(character) ? Palette.accent : Palette.foreground
+            letter.foregroundColor = Vowels.contains(character) ? Palette.vowel : Palette.foreground
             line += letter
         }
         return line
@@ -217,7 +220,7 @@ struct DuelTournamentCards: View {
     }
 
     private func card(picto: Picto, tint: Color, title: String, line: String, id: String, toPlay: Bool = false, crowned: Bool = false,
-                      footer: String? = nil, footerMine: Bool = false, action: @escaping () -> Void) -> some View {
+                      footer: String? = nil, footerMine: Bool = false, wash: Color? = nil, action: @escaping () -> Void) -> some View {
         let shape = RoundedRectangle(cornerRadius: 26, style: .continuous)
         return Button { Haptics.selection(); action() } label: {
             VStack(alignment: .leading, spacing: 6) {
@@ -258,11 +261,15 @@ struct DuelTournamentCards: View {
             .padding(.horizontal, 16).padding(.vertical, 14)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             .modifier(DuelSurface())
+            .background { if let wash { shape.fill(wash.opacity(0.55)) } }
             .overlay {
-                // My match is waiting: a glowing gold edge.
+                // My match is waiting: the card breathes in gold (a gold wash and halo that rise and fall),
+                // a steady gold edge when the motion is reduced.
                 if toPlay {
-                    shape.strokeBorder(Palette.accent.opacity(pulse ? 0.45 : 0.95), lineWidth: 1.5)
-                        .shadow(color: Palette.accent.opacity(0.5), radius: pulse ? 3 : 9)
+                    shape.fill(Palette.accent.opacity(pulse ? 0.12 : 0)).allowsHitTesting(false)
+                    shape.strokeBorder(Palette.accent, lineWidth: 2)
+                        .shadow(color: Palette.accent.opacity(pulse ? 0.8 : 0.4), radius: pulse ? 14 : 5)
+                        .background(shape.stroke(Palette.accent.opacity(pulse ? 0.22 : 0), lineWidth: pulse ? 8 : 0))
                 }
             }
             .contentShape(shape)
@@ -276,7 +283,7 @@ struct DuelTournamentCards: View {
         .onChange(of: toPlay, initial: true) { _, play in
             // No endless animation under test: the UI tests wait for the app to be idle.
             guard play, !reduceMotion, !pulse, !RuntimeFlags.isTesting else { return }
-            withAnimation(.easeInOut(duration: 1.1).repeatForever(autoreverses: true)) { pulse = true }
+            withAnimation(.easeInOut(duration: 0.9).repeatForever(autoreverses: true)) { pulse = true }
         }
     }
 }
@@ -428,7 +435,7 @@ struct ChallengeSheet: View {
                     if index > 0 { Rectangle().fill(Palette.line).frame(height: 1) }
                     let other = c.theirs(uid), status = c.state(for: uid, now: ChallengeClock.nowMs)
                     HStack(spacing: 12) {
-                        if c.isOpen { DuelGlyph(size: 34) } else { AvatarView(name: other.name, colorIndex: avatarIndex(other.uid), size: 34) }
+                        if c.isOpen { DuelGlyph(size: 34) } else { AvatarView(name: other.name, colorIndex: state.avatar(of: other.uid), size: 34, sign: state.sign(of: other.uid)) }
                         VStack(alignment: .leading, spacing: 1) {
                             Text(c.opponentName(uid)).scaledFont(15, .semibold).lineLimit(1)
                             Text(openLine(c, status: status, uid: uid)).scaledFont(12).foregroundStyle(Palette.tertiary).lineLimit(2)
@@ -472,7 +479,7 @@ struct ChallengeSheet: View {
                 let name = state.currentNames[friend.uid] ?? friend.name
                 if index > 0 { Rectangle().fill(Palette.line).frame(height: 1) }
                 HStack(spacing: 12) {
-                    AvatarView(name: name, colorIndex: avatarIndex(friend.uid), size: 34)
+                    AvatarView(name: name, colorIndex: state.avatar(of: friend.uid), size: 34, sign: state.sign(of: friend.uid))
                     VStack(alignment: .leading, spacing: 1) {
                         Text(name).scaledFont(15, .semibold).lineLimit(1)
                         Text(state.challengeTally(friend: friend.uid).label ?? "Aucun défi pour l’instant")
@@ -740,18 +747,7 @@ struct ChallengeGameView: View {
         // "C'était : …" over the free space for two seconds after a pass, so the board never moves.
         // Built only while shown: Liquid Glass ignores a zero opacity, so a hidden capsule left an empty bubble;
         // the text keeps its full height even when little room is left, or it vanished.
-        Spacer(minLength: 8).overlay {
-            ZStack {
-                if showPassed, let passed = session.passed {
-                    Text("C’était : " + passed.uppercased())
-                        .scaledFont(14, .semibold).foregroundStyle(Palette.secondary).lineLimit(1).minimumScaleFactor(0.4).fixedSize(horizontal: false, vertical: true)
-                        .padding(.horizontal, 14).frame(minHeight: 32).glassCapsule()
-                        .transition(.opacity)
-                }
-            }
-            .animation(reduceMotion ? nil : .easeOut(duration: 0.25), value: showPassed)
-            .accessibilityHidden(true)
-        }
+        Spacer(minLength: 8)
         answerLine
         Button { Haptics.selection(); session.skip(state: state) } label: {
             Text("Passer · +20 s").scaledFont(13, .medium).foregroundStyle(Palette.secondary)
@@ -780,11 +776,16 @@ struct ChallengeGameView: View {
 
     private var answerLine: some View {
         HStack(spacing: 2) {
-            if session.answer.isEmpty {
+            // "C’était : TOURNESOL" for two seconds after a pass, in place of "votre réponse": it never covers the
+            // next clue, and the first letter typed replaces it (Yasin, 6 Dec 2026: it got in the way of fast players).
+            if session.answer.isEmpty, showPassed, let passed = session.passed {
+                Text("C’était : " + passed.uppercased()).scaledFont(16, .semibold).foregroundStyle(Palette.secondary)
+                    .minimumScaleFactor(0.4).transition(.opacity)
+            } else if session.answer.isEmpty {
                 Text("votre réponse").font(Typo.serifItalic(22)).foregroundStyle(Palette.tertiary)
             }
             if !session.answer.isEmpty { AnswerLetters(answer: session.answer, wrong: session.answerWrong, cursor: session.cursor, place: session.placeCursor) }
-            if TypedAnswer(text: session.answer, cursor: session.cursor).inside == nil { Caret() }
+            if !(session.answer.isEmpty && showPassed), TypedAnswer(text: session.answer, cursor: session.cursor).inside == nil { Caret() }
         }
         .lineLimit(1).minimumScaleFactor(0.3)
         .frame(maxWidth: .infinity, minHeight: 52)

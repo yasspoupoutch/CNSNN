@@ -46,6 +46,7 @@ struct ModeGameView: View {
             }
         }
         .animation(reduceMotion ? nil : CNSNNTheme.ease, value: session.over)
+        .pseudoOfferOnResult(ready: session.over && (!recordShow || revealDone))
         .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
         .task {
             if session.sprint == nil && session.survival == nil && session.duo == nil { session.begin(state: state) }
@@ -170,8 +171,7 @@ struct ModeGameView: View {
         }
         .padding(.top, 12)
         if let card = game.card { clue(card) }
-        // Over the free space, so the board never moves.
-        Spacer(minLength: 8).overlay { passedLine }
+        Spacer(minLength: 8)
         answerLine.overlay { FlyingWord(word: session.foundWord, tick: session.successTick).padding(.horizontal, 24) }
         actions(skip: "Passer · −5 s", skipLabel: "Passer ce mot, 5 secondes de pénalité")
         LetterKeyboard(press: session.press, delete: session.delete, clear: session.clear, moveCursor: session.moveCursor, submit: { session.submit(state: state) })
@@ -186,8 +186,7 @@ struct ModeGameView: View {
         Text(SurvivalGame.bonusEvery - game.found % SurvivalGame.bonusEvery == 1 ? "Encore 1 mot pour regagner une vie" : "Une vie regagnée tous les \(SurvivalGame.bonusEvery) mots")
             .scaledFont(12).foregroundStyle(Palette.tertiary).padding(.top, 8)
         if let card = game.card { clue(card) }
-        // Over the free space, so the board never moves.
-        Spacer(minLength: 8).overlay { passedLine }
+        Spacer(minLength: 8)
         answerLine
         actions(skip: "Passer · −1 vie", skipLabel: "Passer ce mot, une vie en moins")
         LetterKeyboard(press: session.press, delete: session.delete, clear: session.clear, moveCursor: session.moveCursor, submit: { session.submit(state: state) })
@@ -215,25 +214,6 @@ struct ModeGameView: View {
                 LetterKeyboard(press: session.press, delete: session.delete, clear: session.clear, moveCursor: session.moveCursor, submit: { session.submit(state: state) })
             }
         }
-    }
-
-    /// "C'était : TOURNESOL" for two seconds after a pass, so the answer is never lost.
-    /// A plain capsule, not Liquid Glass: the glass showed up without its text (an empty bubble, seen
-    /// again in 1.4.2), so the bubble and its text are now drawn together, as on Android.
-    /// The text keeps its full height even when little room is left above the answer, or it vanished.
-    private var passedLine: some View {
-        ZStack {
-            if showPassed, let passed = session.passed {
-                Text("C’était : " + passed.uppercased())
-                    .scaledFont(14, .semibold).foregroundStyle(Palette.secondary).lineLimit(1).minimumScaleFactor(0.4)
-                    .padding(.horizontal, 14).frame(minHeight: 32)
-                    .background(Capsule().fill(Palette.surface.opacity(0.92)).overlay(Capsule().strokeBorder(Palette.glassBorder, lineWidth: 1)))
-                    .fixedSize(horizontal: false, vertical: true)
-                    .transition(.opacity)
-            }
-        }
-        .animation(reduceMotion ? nil : .easeOut(duration: 0.25), value: showPassed)
-        .accessibilityHidden(true)
     }
 
     private func clue(_ card: Card) -> some View {
@@ -269,11 +249,16 @@ struct ModeGameView: View {
 
     private var answerLine: some View {
         HStack(spacing: 2) {
-            if session.answer.isEmpty {
+            // "C’était : TOURNESOL" for two seconds after a pass, in place of "votre réponse": it never covers the
+            // next clue, and the first letter typed replaces it (Yasin, 6 Dec 2026: it got in the way of fast players).
+            if session.answer.isEmpty, showPassed, let passed = session.passed {
+                Text("C’était : " + passed.uppercased()).scaledFont(16, .semibold).foregroundStyle(Palette.secondary)
+                    .minimumScaleFactor(0.4).transition(.opacity)
+            } else if session.answer.isEmpty {
                 Text("votre réponse").font(Typo.serifItalic(22)).foregroundStyle(Palette.tertiary)
             }
             if !session.answer.isEmpty { AnswerLetters(answer: session.answer, wrong: session.answerWrong, cursor: session.cursor, place: session.placeCursor) }
-            if TypedAnswer(text: session.answer, cursor: session.cursor).inside == nil { Caret() }
+            if !(session.answer.isEmpty && showPassed), TypedAnswer(text: session.answer, cursor: session.cursor).inside == nil { Caret() }
         }
         .lineLimit(1).minimumScaleFactor(0.3)
         .frame(maxWidth: .infinity, minHeight: 52)
@@ -282,7 +267,7 @@ struct ModeGameView: View {
         .modifier(Shake(animatableData: shakes))
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Votre réponse")
-        .accessibilityValue(session.answer.isEmpty ? "vide" : session.answer)
+        .accessibilityValue(!session.answer.isEmpty ? session.answer : showPassed && session.passed != nil ? "C’était : " + (session.passed ?? "") : "vide")
     }
 
     private func actions(skip: String, skipLabel: String) -> some View {

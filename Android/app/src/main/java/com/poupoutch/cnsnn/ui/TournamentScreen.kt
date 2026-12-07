@@ -58,6 +58,16 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.clickable
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.RepeatMode
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.heading
@@ -186,7 +196,7 @@ private fun Mine(store: TournamentStore, uid: String, play: (Int) -> Unit) {
                 } else {
                     Text(if (run == null) "5 mots, une seule partie : votre chrono démarre dès que vous commencez. Vous avez jusqu’à ${TournamentText.day(end)}."
                         else "Votre partie est commencée : le chrono tourne. Finissez avant ${TournamentText.day(end)}.", fontSize = 13.sp, color = Palette.secondary)
-                    DuelButton(if (run == null) "Jouer mon match" else "Reprendre", Modifier.fillMaxWidth().testTag("tournamentPlay")) { play(round) }
+                    GoldPlayButton(if (run == null) "Jouer mon match" else "Reprendre", Modifier.fillMaxWidth().testTag("tournamentPlay")) { play(round) }
                 }
                 // What comes next: "Si vous gagnez : contre le gagnant de Léa / Sam".
                 val index = bracket.rounds[round - 1].indexOf(match)
@@ -227,7 +237,53 @@ private fun Bracket(store: TournamentStore, uid: String?) {
         return
     }
     Text("Résultats au fil de la journée : les temps s’affichent quand le match est fini.", fontSize = 12.sp, color = Palette.tertiary)
-    TournamentTree(store, bracket, uid)
+    TournamentRounds(store, bracket, uid)
+}
+
+/**
+ * 1.7: one tab per round (Tour 1 … Finale), opening on the round being played; under it, that round's matches
+ * one under the other, mine first, readable without scrolling sideways (Yasin found the whole tree unreadable:
+ * it opened off to the side and looked empty). Same as the iPhone's TournamentTree.rounds.
+ */
+@Composable
+private fun TournamentRounds(store: TournamentStore, bracket: TournamentBracket, me: String?) {
+    val total = bracket.rounds.size
+    if (total == 0) return
+    val haptics = rememberHaptics()
+    val current = remember(bracket, me) {
+        val mine = me?.let { uid -> bracket.rounds.indexOfLast { round -> round.any { it.has(uid) } } } ?: -1
+        val open = bracket.rounds.indexOfFirst { round -> round.any { !it.decided } }
+        when { mine >= 0 -> mine + 1; open >= 0 -> open + 1; else -> total }
+    }
+    var chosen by remember { mutableStateOf<Int?>(null) }
+    val round = (chosen ?: current).coerceIn(1, total)
+    val matches = bracket.rounds[round - 1]
+    val order = matches.indices.sortedWith(compareBy({ if (me != null && matches[it].has(me)) 0 else 1 }, { it }))
+    val scroll = rememberScrollState()
+    Column(Modifier.fillMaxWidth().testTag("tournamentTree"), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(Modifier.fillMaxWidth().bleed(20.dp).horizontalScroll(scroll).padding(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            for (r in 1..total) {
+                val on = r == round
+                Text(Tree.shortName(r, total), fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1,
+                    color = if (on) Color.White else if (r < current) Palette.mint else Palette.tertiary,
+                    modifier = Modifier.clip(RoundedCornerShape(50)).background(if (on) Duel.color else Color.White.copy(alpha = 0.06f))
+                        .border(1.dp, if (on) Duel.text.copy(alpha = 0.8f) else Color.White.copy(alpha = 0.08f), RoundedCornerShape(50))
+                        .clickable(role = Role.Tab) { chosen = r; haptics.selection() }
+                        .heightIn(min = 36.dp).padding(horizontal = 14.dp, vertical = 9.dp))
+            }
+        }
+        if (round == total) {
+            val champion = bracket.champion
+            Column(Modifier.fillMaxWidth().semantics(mergeDescendants = true) { contentDescription = champion?.let { "Champion : ${it.name}" } ?: "Le vainqueur n’est pas encore connu" },
+                horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Icon(if (champion == null) Icons.Filled.EmojiEvents else CrownIcon, null, Modifier.size(32.dp), tint = Palette.accent)
+                Text(champion?.name ?: "Vainqueur ?", fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    color = if (champion == null) Palette.tertiary else Palette.accent)
+            }
+        }
+        Kicker(TournamentFormat.roundName(round, total), Duel.text)
+        for (index in order) TreeCard(store, matches[index], round, round == total, me, Modifier.fillMaxWidth())
+    }
 }
 
 /** Sizes of the bracket drawn like a football one (same as the iPhone's TournamentTree). */
@@ -414,8 +470,8 @@ fun TournamentPlayScreen(state: AppViewModel, round: Int, close: () -> Unit) {
                     else {
                         Text("Mot ${game.index + 1} sur ${ChallengeRules.WORDS}", fontSize = 12.sp, color = Palette.tertiary,
                             modifier = Modifier.align(Alignment.CenterHorizontally).padding(top = 10.dp))
-                        Clue(card, vm.passed, vm.passedTick)
-                        AnswerLine(vm.answer, vm.mistakeTick, true, vm.answerWrong, vm.cursor) { vm.placeCursor(it) }
+                        Clue(card)
+                        AnswerLine(vm.answer, vm.mistakeTick, true, vm.answerWrong, vm.cursor, vm.passed, vm.passedTick) { vm.placeCursor(it) }
                         SkipChip("Passer · +20 s", "Passer ce mot, 20 secondes de pénalité") { vm.skip(state) }
                         LetterKeyboard(press = { vm.press(it) }, delete = { vm.delete() }, clear = { vm.clear() },
                             moveCursor = { vm.moveCursor(it) }, submit = { vm.submit(state) }, enabled = true)
@@ -453,4 +509,26 @@ private fun Centered(content: @Composable ColumnScope.() -> Unit) {
 @Composable
 private fun Line(text: String) {
     Text(text, fontSize = 14.sp, color = Palette.secondary, textAlign = TextAlign.Center, modifier = Modifier.padding(start = 24.dp, end = 24.dp, top = 10.dp))
+}
+
+/**
+ * "Jouer mon match": a gold pill that breathes (a soft halo rising and falling) so it cannot be missed;
+ * steady gold when the motion is reduced, and still under the UI tests.
+ */
+@Composable
+private fun GoldPlayButton(text: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    val haptics = rememberHaptics()
+    val still = rememberReduceMotion() || isTesting()
+    val level = if (still) 0f else rememberInfiniteTransition(label = "play")
+        .animateFloat(0f, 1f, infiniteRepeatable(tween(900), RepeatMode.Reverse), label = "glow").value
+    val shape = RoundedCornerShape(50)
+    Row(modifier.heightIn(min = 50.dp).graphicsLayer { scaleX = 1f + 0.02f * level; scaleY = scaleX }
+        .goldHalo(level, 25.dp)
+        .clip(shape).background(Brush.verticalGradient(listOf(Palette.accentTop, Palette.accentBottom)))
+        .clickable(role = Role.Button) { haptics.selection(); onClick() }
+        .padding(horizontal = 18.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally), verticalAlignment = Alignment.CenterVertically) {
+        Icon(Icons.Filled.PlayArrow, null, Modifier.size(20.dp), tint = Palette.onAccent)
+        Text(text, fontWeight = FontWeight.Bold, fontSize = 16.sp, color = Palette.onAccent)
+    }
 }
