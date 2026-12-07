@@ -100,6 +100,18 @@ jobs:
           app="$TF_ROOT/CNSNN.xcarchive/Products/Applications/CNSNN.app"
           test -d "$app/PlugIns/CNSNNWidget.appex" || { echo '::error::Widget absent de l archive.'; exit 1; }
           Scripts/check_embedded_frameworks.sh "$app"
+          # ITMS-91064 (build 53): a Meta framework manifest lists tracking domains with NSPrivacyTracking false.
+          # The app does track with Meta (after the player's yes and the iOS prompt), so mark it true; iOS then
+          # blocks those domains until the player allows tracking.
+          find "$app" -name PrivacyInfo.xcprivacy | while read -r manifest; do
+            domains=$(plutil -extract NSPrivacyTrackingDomains json -o - "$manifest" 2>/dev/null || echo '[]')
+            tracking=$(plutil -extract NSPrivacyTracking raw -o - "$manifest" 2>/dev/null || echo false)
+            echo "Manifeste ${manifest#$app/} : suivi=$tracking domaines=$domains"
+            if [ "$domains" != '[]' ] && [ "$tracking" != 'true' ]; then
+              plutil -replace NSPrivacyTracking -bool YES "$manifest"
+              echo "Corrigé : ${manifest#$app/} (NSPrivacyTracking true)" | tee -a "$GITHUB_STEP_SUMMARY"
+            fi
+          done
           if [ -d "$app/Frameworks" ]; then
             find "$app/Frameworks" -maxdepth 1 \( -name '*.framework' -o -name '*.dylib' \) -exec codesign --force --sign - --timestamp=none {} \;
           fi
