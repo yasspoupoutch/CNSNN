@@ -90,7 +90,7 @@ on:
         type: boolean
         default: false
       daily_change:
-        description: "Mots du jour : voir (aujourd'hui et 14 jours, chiffré), liste (tous les mots, chiffré) ou appliquer (Firebase/daily/changes.enc.json)"
+        description: "Mots du jour : voir (aujourd'hui et 14 jours, chiffré), liste (tous les mots, chiffré) ou appliquer (Firebase/daily/changes*.enc.json)"
         type: choice
         options: ['', voir, liste, appliquer]
         default: ''
