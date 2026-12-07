@@ -57,7 +57,7 @@ def call(method, path, body=None):
             return json.loads(raw) if raw else {}
     except urllib.error.HTTPError as err:
         errors = json.loads(err.read() or b'{}').get('errors', [])
-        detail = '; '.join(f"{e.get('code')} {e.get('title')} {e.get('detail', '')}" for e in errors)
+        detail = '; '.join(f"{e.get('code')} {e.get('title')} {e.get('detail', '')} {json.dumps(e.get('meta', {}))[:1500]}" for e in errors)
         print(f'::warning::{method} {path} -> {err.code} {detail}')
         return None
 
@@ -173,6 +173,8 @@ attached = (call('GET', f"/v1/appStoreVersions/{version['id']}/build") or {}).ge
 if not attached:
     sys.exit('::error::Aucune build attachée : rien envoyé.')
 print(f"Envoi de la version {version['attributes']['versionString']} (build {attached['attributes']['version']}) à Apple.")
+every = call('GET', f"/v1/reviewSubmissions?filter[app]={app['id']}&filter[platform]=IOS&limit=5") or {'data': []}
+print('Soumissions : ' + ', '.join(f"{x['id'][:8]} {x['attributes'].get('state')}" for x in every['data']))
 open_subs = call('GET', f"/v1/reviewSubmissions?filter[app]={app['id']}&filter[platform]=IOS"
                         f"&filter[state]=READY_FOR_REVIEW&include=items") or {'data': []}
 sub = open_subs['data'][0] if open_subs['data'] else None
