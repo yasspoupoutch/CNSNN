@@ -69,7 +69,10 @@ jobs:
           xcrun simctl install "$SIMULATOR_ID" "$app"
           check() {
             sleep 25
-            if xcrun simctl spawn "$SIMULATOR_ID" launchctl list | grep -q 'UIKitApplication:com.poupoutch.cnsnn'; then echo "== $1 : l'app tourne toujours"; else echo "::error::$1 : l'app s'est fermée"; failed=1; fi
+            # The list is read whole first: grep -q stopping early made launchctl die of a broken pipe, and with
+            # pipefail a running app looked closed (7 Dec 2026).
+            running=$(xcrun simctl spawn "$SIMULATOR_ID" launchctl list 2>/dev/null)
+            if grep -q 'UIKitApplication:com.poupoutch.cnsnn' <<<"$running"; then echo "== $1 : l'app tourne toujours"; else echo "::error::$1 : l'app s'est fermée"; failed=1; fi
             xcrun simctl io "$SIMULATOR_ID" screenshot "$RUNNER_TEMP/$1.png" || true
           }
           xcrun simctl launch --terminate-running-process "$SIMULATOR_ID" com.poupoutch.cnsnn; check premier-lancement
