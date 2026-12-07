@@ -225,16 +225,11 @@ import CNSNNCore
     private func resetToGuest() {
         ModeRunStore.clearAll()
         // A Grille or Phrase started by the account that leaves never goes on to the next one (Yasin, 5 Dec).
-        Self.clearDefiRuns()
+        DefiKind.allCases.forEach { UserDefaults.standard.removeObject(forKey: DefiRun.key($0)) }
         uid = nil; isAnonymous = true; email = nil; isAdmin = false; isSuspended = false; official = nil; challenges = []; challengesReadAt = nil; rankings = Rankings()
         ChallengeWatch.setActive(false)
         progress = CNSNNCore.Progress(); cards = SeedCards.all + ExtraCards.all
         local = LocalRepository(); persist()
-    }
-
-    /// A Grille or Phrase in progress (catch-ups too) belongs to the player who started it.
-    private static func clearDefiRuns() {
-        for kind in DefiKind.allCases { for catchUp in [false, true] { UserDefaults.standard.removeObject(forKey: DefiRun.key(kind, catchUp: catchUp)) } }
     }
 
     // MARK: Accounts
@@ -261,9 +256,6 @@ import CNSNNCore
         do { profile = try await cloud.signIn(email: email, password: password) }
         catch CloudError.deletionPending { await resumeDeletion(); return }
         try activate(profile, preservingGuest: false)
-        // The guest's unfinished Grille or Phrase does not go on under the account (Yasin, 7 Dec: Poupoutch found
-        // the guest's grid at the mystery word and its Phrase with 4 words shown).
-        Self.clearDefiRuns()
         progress = progress.merged(with: guestPractice)
         progress.username = profile.username
         persist()

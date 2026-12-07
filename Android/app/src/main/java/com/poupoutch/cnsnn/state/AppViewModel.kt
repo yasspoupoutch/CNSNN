@@ -349,8 +349,6 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             if (e.kind == CloudError.Kind.DELETION_PENDING) { resumeDeletion(); return } else throw e
         }
         activate(profile, preservingGuest = false)
-        // The guest's unfinished Grille or Phrase does not go on under the account (Yasin, 7 Dec).
-        local.clearDefiRuns()
         progress = progress.merged(guestPractice).copy(username = profile.username)
         persist()
         refreshAll()
