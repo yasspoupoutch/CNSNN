@@ -17,7 +17,7 @@ PUBLISH = '--publish' in sys.argv[5:]
 SUBMIT = '--submit' in sys.argv[5:]
 APPLY = SUBMIT or '--apply' in sys.argv[5:]
 API = 'https://api.appstoreconnect.apple.com'
-EDITABLE = {'PREPARE_FOR_SUBMISSION', 'DEVELOPER_REJECTED', 'REJECTED', 'METADATA_REJECTED'}
+EDITABLE = {'PREPARE_FOR_SUBMISSION', 'DEVELOPER_REJECTED', 'REJECTED', 'METADATA_REJECTED', 'INVALID_BINARY'}
 # Age rating: nothing sensitive in CNSNN. Players do create content (usernames shown in rankings,
 # cards proposed then moderated), with reporting and blocking. No chat, no ads, no web browser.
 FREQUENCY_NONE = ['alcoholTobaccoOrDrugUseOrReferences', 'contests', 'gamblingSimulated', 'gunsOrOtherWeapons',
