@@ -391,6 +391,45 @@ workflows:
           trap 'rm -rf "$HOME/cnsnn-tmp"' EXIT
           cd Firebase && GOOGLE_APPLICATION_CREDENTIALS="$HOME/cnsnn-tmp/sa.json" node tools/pseudos.mjs renommer tools/pseudos-a-renommer.txt
 
+  # Trap day of the Mot du jour (1.7.1, Yasin 11 Dec): publishes the days of Firebase/daily/piege-*.enc.json
+  # still ahead (the same consonants for everyone, a word per account), never a day already started. Started by
+  # hand in Codemagic (Start new build, this branch), only with Yasin's OK. ~2 min.
+  mot-du-jour-piege:
+    name: Mot du jour - publier le jour piège
+    <<: *mac
+    max_build_duration: 10
+    environment:
+      xcode: latest
+      groups:
+        - firebase
+      node: 22
+    scripts:
+      - *pseudos_key
+      - name: Publier le jour piège
+        script: |
+          set -euo pipefail
+          trap 'rm -rf "$HOME/cnsnn-tmp"' EXIT
+          cd Firebase && GOOGLE_APPLICATION_CREDENTIALS="$HOME/cnsnn-tmp/sa.json" node tools/daily.mjs trap
+
+  # After a trap day is over everywhere: every player with their word, their guesses in order and their times,
+  # ⚠ on whoever typed another account's word. Reads only. Set the variable PIEGE_JOUR (YYYY-MM-DD) when starting.
+  mot-du-jour-piege-bilan:
+    name: Mot du jour - bilan du jour piège
+    <<: *mac
+    max_build_duration: 10
+    environment:
+      xcode: latest
+      groups:
+        - firebase
+      node: 22
+    scripts:
+      - *pseudos_key
+      - name: Bilan du jour piège
+        script: |
+          set -euo pipefail
+          trap 'rm -rf "$HOME/cnsnn-tmp"' EXIT
+          cd Firebase && GOOGLE_APPLICATION_CREDENTIALS="$HOME/cnsnn-tmp/sa.json" node tools/daily.mjs trap-report "${PIEGE_JOUR:?Indique PIEGE_JOUR}"
+
   # Checks that the key in the variable group "firebase" is the one the encrypted files were made for
   # (Firebase/daily/public.pem: daily words, Android signing key). Prints only OK or not, never the key.
   cle-verifier:

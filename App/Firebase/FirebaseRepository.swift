@@ -455,19 +455,40 @@ enum DailyGuesses {
     nonisolated static func secretDay(cardID: String) -> String? {
         cardID.hasPrefix("secret-") ? String(cardID.dropFirst("secret-".count)) : nil
     }
+    // Trap day (1.7.1): the variant this account starts with (from the puzzle), then the one its session
+    // records (authoritative: a session started without one, by an older app, plays the usual word).
+    private var puzzleVariants: [String: Int] = [:]
+    private var sessionVariants: [String: Int] = [:]
+    private func variant(day: String) async -> Int {
+        if let v = sessionVariants[day] { return v }
+        if let uid = auth.currentUser?.uid { _ = try? await dailySession(uid: uid, day: day) }
+        return sessionVariants[day] ?? 0
+    }
+    /// Only a trap day's documents carry the lists: any other day needs no variant (and no extra read).
+    private func variant(day: String, when list: Any?) async -> Int {
+        guard list != nil else { return 0 }
+        return await variant(day: day)
+    }
     func dailyPuzzle(day: String) async throws -> Card? {
         let doc = try await db.collection("dailyPuzzles").document(day).getDocument()
         guard let d = doc.data(), let consonants = d["consonants"] as? String, !consonants.isEmpty,
               let category = CNSNNCore.Category(rawValue: d["category"] as? String ?? ""),
               let difficulty = Difficulty(rawValue: d["difficulty"] as? String ?? "") else { return nil }
+        if let uid = auth.currentUser?.uid {
+            puzzleVariants[day] = DailyVariant.of(uid: uid, variants: d["variants"] as? Int ?? 1, assign: d["assign"] as? [String: Int] ?? [:])
+        }
         return Card(id: Self.secretCardID(day: day), wordFull: "", hint: "", category: category, difficulty: difficulty, masked: consonants)
     }
     func dailyHint(day: String) async throws -> String? {
-        try await db.collection("dailyHints").document(day).getDocument().data()?["hint"] as? String
+        let d = try await db.collection("dailyHints").document(day).getDocument().data()
+        let v = await variant(day: day, when: d?["hints"])
+        return DailyVariant.pick(d?["hints"] as? [String], v, else: d?["hint"] as? String)
     }
     func dailySecret(day: String) async throws -> Card? {
         let doc = try await db.collection("dailySecrets").document(day).getDocument()
-        guard let d = doc.data(), let word = d["word"] as? String, let hint = d["hint"] as? String,
+        let v = await variant(day: day, when: doc.data()?["words"])
+        guard let d = doc.data(), let word = DailyVariant.pick(d["words"] as? [String], v, else: d["word"] as? String),
+              let hint = DailyVariant.pick(d["hints"] as? [String], v, else: d["hint"] as? String),
               let category = CNSNNCore.Category(rawValue: d["category"] as? String ?? ""),
               let difficulty = Difficulty(rawValue: d["difficulty"] as? String ?? "") else { return nil }
         return Card(id: Self.secretCardID(day: day), wordFull: word, hint: hint, category: category, difficulty: difficulty)
@@ -483,6 +504,7 @@ enum DailyGuesses {
         let docs = try await db.collection("dailySessions").whereField("userId", isEqualTo: uid)
             .whereField("day", isEqualTo: day).limit(to: 1).getDocuments(source: .server).documents
         guard let doc = docs.first else { return nil }
+        sessionVariants[day] = doc.data()["variant"] as? Int ?? 0
         return Self.session(day: day, doc.data())
     }
     /// Starts today's clock on the server. Only returns once the server has recorded the start,
@@ -492,6 +514,7 @@ enum DailyGuesses {
         let ref = sessionRef(uid, day)
         var data: [String: Any] = ["userId":uid,"day":day,"cardId":cardID,"startedAt":FieldValue.serverTimestamp(),"hintUsed":false]
         if catchUp { data["catchUp"] = true }
+        if let v = puzzleVariants[day], v > 0 { data["variant"] = v }
         let payload = data
         let acknowledged = try await Self.awaitWrite { done in
             ref.setData(payload, completion: done)
@@ -510,16 +533,22 @@ enum DailyGuesses {
         return try await dailyVowels(day: day) ?? ""
     }
     func dailyVowels(day: String) async throws -> String? {
-        try await db.collection("dailyVowels").document(day).getDocument().data()?["vowels"] as? String
+        let d = try await db.collection("dailyVowels").document(day).getDocument().data()
+        let v = await variant(day: day, when: d?["variants"])
+        return DailyVariant.pick(d?["variants"] as? [[String: Any]], v, else: d)?["vowels"] as? String
     }
     /// How many vowels the hints after the sentence place (the last one reveals the word): 1 for a day
     /// published before them, so the word is revealed right after the sentence.
     func dailyLetterCount(day: String) async throws -> Int {
-        try await db.collection("dailyVowels").document(day).getDocument().data()?["letters"] as? Int ?? 1
+        let d = try await db.collection("dailyVowels").document(day).getDocument().data()
+        let v = await variant(day: day, when: d?["variants"])
+        return DailyVariant.pick(d?["variants"] as? [[String: Any]], v, else: d)?["letters"] as? Int ?? 1
     }
     /// The word with its first `k` vowels placed (the rules open it once the session counts k).
     func dailyLetters(day: String, k: Int) async throws -> String? {
-        try await db.collection("dailyLetters").document("\(day)_\(k)").getDocument().data()?["shown"] as? String
+        let d = try await db.collection("dailyLetters").document("\(day)_\(k)").getDocument().data()
+        let v = await variant(day: day, when: d?["variants"])
+        return DailyVariant.pick(d?["variants"] as? [String], v, else: d?["shown"] as? String)
     }
     /// Records the k-th placed vowel on the server first, then reads the word with it.
     func revealSecretLetter(uid: String, day: String, k: Int) async throws -> String? {
@@ -547,7 +576,9 @@ enum DailyGuesses {
             let data = try transaction.getDocument(ref).data() ?? [:]
             let next = (data["guesses"] as? Int ?? 0) + 1
             guard data["finishedAt"] == nil, next <= DailyGuesses.max else { throw CloudError.noGuessesLeft }
-            transaction.updateData(["guesses": next, "guess": guess, "guessAt": FieldValue.serverTimestamp()], forDocument: ref)
+            // Every guess in order (1.7.1): a wrong word stays visible after the right one (trap day).
+            let tried = (data["tried"] as? [String] ?? []) + [guess]
+            transaction.updateData(["guesses": next, "guess": guess, "guessAt": FieldValue.serverTimestamp(), "tried": tried], forDocument: ref)
             return next
         }
         guard let count = count as? Int else { throw CloudError.offline }

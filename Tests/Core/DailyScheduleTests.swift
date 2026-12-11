@@ -136,4 +136,15 @@ final class DailyScheduleTests: XCTestCase {
         XCTAssertEqual(DailyScore.catchUpScoreMs(timeMs: 500_000, usedHint: false, correct: true), 600_000)
         XCTAssertEqual(DailyScore.catchUpScoreMs(timeMs: 40_000, usedHint: false, correct: false), 600_000)
     }
+    /// Trap day (1.7.1): same buckets as firestore.rules and Firebase/tests/daily.test.mjs.
+    func testTrapDayVariant() {
+        XCTAssertEqual(["x0", "xK", "xL", "xZ", "xa", "xf", "xg", "xz"].map(DailyVariant.bucket), [0, 0, 1, 1, 1, 1, 2, 2])
+        XCTAssertEqual(DailyVariant.of(uid: "abcg", variants: 3), 2)
+        XCTAssertEqual(DailyVariant.of(uid: "abcg", variants: 2), 0)
+        XCTAssertEqual(DailyVariant.of(uid: "abcg", variants: 1), 0)
+        XCTAssertEqual(DailyVariant.of(uid: "Lyn1", variants: 3, assign: ["Lyn1": 2]), 2)
+        XCTAssertEqual(DailyVariant.pick(["a", "b"], 1, else: "u"), "b")
+        XCTAssertEqual(DailyVariant.pick(["a", "b"], 0, else: "u"), "u")
+        XCTAssertEqual(DailyVariant.pick(nil as [String]?, 1, else: "u"), "u")
+    }
 }
