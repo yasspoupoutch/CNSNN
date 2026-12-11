@@ -400,3 +400,229 @@ private struct Breathe: ViewModifier {
             }
     }
 }
+
+// MARK: - Playable tutorial (1.7.1)
+
+/// First launch since 1.7.1 (Yasin, 11 Dec, mockup notes/tuto-jouable/maquette-tuto.png): no more welcome page with SOURIRE,
+/// the player plays at once three example words, easy to hard. A word with many consonants reads on its own (PRINTEMPS),
+/// few consonants make it hard (ORANGE, AVION): the second one teaches the Indice, the third lets the player use it alone.
+/// Nothing is recorded or sent; the real Mot du jour comes next.
+enum PlayableTutorial {
+    struct Word {
+        let consonants: String, word: String, clue: String
+        /// The sentence shown from the start (the first, easy word only).
+        let clueShown: Bool
+        let level: String, bubble: String
+        /// Said after a while without the word, with Indice pulsing.
+        let stuckBubble: String?
+    }
+    static let words = [
+        Word(consonants: "PRNTMPS", word: "PRINTEMPS", clue: "La saison des fleurs.", clueShown: true, level: "Mot 1 · Facile",
+             bubble: "Les voyelles ont disparu ! Retrouvez le mot et tapez-le en entier.", stuckBubble: nil),
+        Word(consonants: "RNG", word: "ORANGE", clue: "Un fruit, et une couleur.", clueShown: false, level: "Mot 2 · Plus dur",
+             bubble: "Plus de phrase cette fois, et le chrono tourne.",
+             stuckBubble: "Pas évident ? Touchez Indice : les voyelles du mot s’allument et une phrase vous aide."),
+        Word(consonants: "VN", word: "AVION", clue: "Il vole dans le ciel.", clueShown: false, level: "Mot 3 · Difficile",
+             bubble: "Dernier mot, le plus dur ! Bloqué ? Vous savez quoi faire : l’indice.", stuckBubble: nil),
+    ]
+    static let stuckAfter: Double = 10
+}
+
+struct PlayableTutorialView: View {
+    /// true: "Jouer le Mot du jour", the real daily game opens next.
+    var finish: (Bool) -> Void
+    @Environment(AppState.self) private var state
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var index = 0
+    @State private var answer = ""
+    @State private var startedAt = Date()
+    @State private var foundMs: Int?
+    /// 0 none, 1 vowels lit + sentence, then one more vowel placed per press.
+    @State private var hints = 0
+    @State private var stuck = false
+    @State private var wrong = false
+    @State private var ended = false
+    @State private var signingIn = false
+
+    private var word: PlayableTutorial.Word { PlayableTutorial.words[index] }
+
+    var body: some View {
+        ZStack {
+            AmbientBackground()
+            VStack(spacing: 0) {
+                topBar.padding(.horizontal, 18).padding(.top, 8)
+                if ended { end } else if let ms = foundMs { found(ms) } else { play }
+            }.readableWidth()
+        }
+        // Signed in to an existing account: that player already knows the game.
+        .sheet(isPresented: $signingIn, onDismiss: { if !state.isAnonymous { finish(false) } }) { SignInSheet() }
+        .task(id: index) {
+            guard word.stuckBubble != nil else { return }
+            try? await Task.sleep(for: .seconds(PlayableTutorial.stuckAfter))
+            if foundMs == nil && hints == 0 { withAnimation(CNSNNTheme.ease) { stuck = true } }
+        }
+    }
+
+    private var topBar: some View {
+        HStack {
+            Group {
+                if index == 0 && foundMs == nil && !ended {
+                    Button("J’ai déjà un compte") { signingIn = true }.scaledFont(13, .semibold).foregroundStyle(Palette.secondary)
+                        .accessibilityIdentifier("existing-account")
+                } else { Color.clear }
+            }.frame(maxWidth: .infinity, alignment: .leading)
+            HStack(spacing: 6) {
+                ForEach(0..<PlayableTutorial.words.count, id: \.self) { i in
+                    Capsule().fill(i < index || (i == index && (foundMs != nil || ended)) ? Palette.mint : i == index ? Palette.accent : Color.white.opacity(0.14))
+                        .frame(width: 26, height: 6)
+                }
+            }
+            .accessibilityElement().accessibilityLabel("Mot \(index + 1) sur \(PlayableTutorial.words.count)")
+            Group {
+                if ended { Color.clear }
+                else if index == 0 {
+                    Button("Passer") { finish(false) }.scaledFont(14, .semibold).padding(.horizontal, 14).frame(minHeight: 36).glassCapsule()
+                        .accessibilityIdentifier("tutorial.skip")
+                } else if foundMs == nil {
+                    TimelineView(.periodic(from: .now, by: 1)) { context in
+                        Text(Format.clock(max(0, Int(context.date.timeIntervalSince(startedAt) * 1000))))
+                            .scaledFont(14, .bold).monospacedDigit().padding(.horizontal, 13).frame(minHeight: 36).glassCapsule()
+                            .accessibilityLabel("Chrono")
+                    }
+                } else { Color.clear }
+            }.frame(maxWidth: .infinity, alignment: .trailing)
+        }.frame(minHeight: 44)
+    }
+
+    private var bubbleText: String { stuck && hints == 0 ? (word.stuckBubble ?? word.bubble) : word.bubble }
+
+    private var shownBoard: String {
+        // After the first hint, each press places one more vowel; the last one gives the word.
+        let steps = WordEngine.placedVowels(word.word).steps
+        let placed = hints - 1
+        if placed <= 0 { return word.consonants }
+        return placed <= steps.count ? steps[placed - 1] : word.word
+    }
+
+    private var play: some View {
+        VStack(spacing: 0) {
+            SectionKicker(text: word.level).padding(.top, 10)
+            Text(bubbleText).scaledFont(15, .semibold).foregroundStyle(Palette.onAccent).multilineTextAlignment(.leading)
+                .padding(.horizontal, 16).padding(.vertical, 12).frame(maxWidth: .infinity, alignment: .leading)
+                .background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(Palette.accent))
+                .padding(.horizontal, 18).padding(.top, 12)
+                .id(bubbleText).transition(.opacity)
+                .accessibilityIdentifier("tutorial.bubble")
+            Text(shownBoard).font(Typo.serif(76)).tracking(4).lineLimit(1).minimumScaleFactor(0.5)
+                .padding(.horizontal, 18).padding(.top, 24)
+                .accessibilityLabel("Consonnes : " + word.consonants.map(String.init).joined(separator: ", "))
+            if word.clueShown || hints > 0 {
+                Text("« " + word.clue + " »").font(Typo.serifItalic(18)).foregroundStyle(hints > 0 ? Palette.accent : Palette.secondary)
+                    .multilineTextAlignment(.center).padding(.horizontal, 24).padding(.top, 10)
+            }
+            answerLine.padding(.horizontal, 40).padding(.top, 22)
+            if index > 0 {
+                Button { takeHint() } label: {
+                    Text("Indice").scaledFont(15, .semibold).padding(.horizontal, 18).frame(minHeight: 40)
+                        .overlay {
+                            if stuck && hints == 0 {
+                                Capsule().strokeBorder(Palette.accent, lineWidth: 2.5).modifier(Pulse(active: !reduceMotion))
+                            }
+                        }
+                        .glassCapsule()
+                }
+                .buttonStyle(PressStyle(scale: 0.95)).padding(.top, 16)
+                .disabled(hints > WordEngine.placedVowels(word.word).steps.count)
+                .accessibilityIdentifier("tutorial.hint")
+            }
+            Spacer(minLength: 8)
+            LetterKeyboard(lit: hints > 0 ? WordEngine.vowels(word.word) : "", press: { letter in
+                wrong = false
+                guard letter != " " else { return }
+                answer.append(letter); Haptics.key()
+            }, delete: { wrong = false; if !answer.isEmpty { answer.removeLast() } },
+               clear: { answer = "" }, submit: submit)
+            .padding(.horizontal, 6).padding(.bottom, 6)
+        }
+        .animation(CNSNNTheme.ease, value: bubbleText)
+    }
+
+    private var answerLine: some View {
+        VStack(spacing: 8) {
+            HStack(spacing: 2) {
+                if answer.isEmpty {
+                    Text("votre réponse").scaledFont(17).foregroundStyle(Palette.tertiary)
+                } else {
+                    Text(answer).scaledFont(28, .heavy).tracking(3).lineLimit(1).minimumScaleFactor(0.5)
+                        .foregroundStyle(wrong ? Color.red.opacity(0.85) : Palette.foreground)
+                    Capsule().fill(Palette.accent).frame(width: 2, height: 26)
+                }
+            }.frame(minHeight: 40)
+            Rectangle().fill(Color.white.opacity(0.25)).frame(height: 2)
+        }
+        .accessibilityElement(children: .ignore).accessibilityLabel("Votre réponse").accessibilityValue(answer)
+    }
+
+    private func takeHint() {
+        Haptics.selection()
+        withAnimation(CNSNNTheme.ease) { hints += 1; stuck = false }
+        // The last press shows the whole word: it counts as found, the tutorial goes on.
+        if shownBoard == word.word { answer = word.word; submit() }
+    }
+
+    private func submit() {
+        guard !answer.isEmpty else { return }
+        if WordEngine.matches(answer, word: word.word) {
+            Haptics.success()
+            withAnimation(CNSNNTheme.ease) { foundMs = max(1000, Int(Date().timeIntervalSince(startedAt) * 1000)) }
+        } else {
+            Haptics.failure(); wrong = true
+        }
+    }
+
+    private func found(_ ms: Int) -> some View {
+        VStack(spacing: 0) {
+            Text(word.consonants).font(Typo.serif(50)).tracking(3).foregroundStyle(Palette.secondary).padding(.top, 60)
+            Text(GameView.goldVowels(word.word)).scaledFont(34, .heavy).tracking(4).lineLimit(1).minimumScaleFactor(0.6).padding(.top, 18)
+            Text("✓ Bravo ! Trouvé en \(max(1, ms / 1000)) s").scaledFont(18, .bold).foregroundStyle(Palette.mint).padding(.top, 14)
+            if index == 0 {
+                Text("Les consonnes restent dans l’ordre,\nvous ajoutez les voyelles.").scaledFont(15).foregroundStyle(Palette.secondary)
+                    .multilineTextAlignment(.center).frame(maxWidth: .infinity).padding(20)
+                    .background(RoundedRectangle(cornerRadius: 26, style: .continuous).fill(Color.white.opacity(0.055)))
+                    .padding(.horizontal, 18).padding(.top, 28)
+            }
+            Spacer()
+            Button(index + 1 < PlayableTutorial.words.count ? "Mot suivant" : "Continuer") { next() }
+                .buttonStyle(PrimaryPillStyle()).padding(.horizontal, 22).padding(.bottom, 24)
+                .accessibilityIdentifier("tutorial.next")
+        }
+    }
+
+    private func next() {
+        Haptics.selection()
+        withAnimation(CNSNNTheme.ease) {
+            if index + 1 < PlayableTutorial.words.count {
+                index += 1; answer = ""; hints = 0; stuck = false; wrong = false; foundMs = nil; startedAt = Date()
+            } else { ended = true }
+        }
+    }
+
+    private var end: some View {
+        VStack(spacing: 0) {
+            Text("Vous savez jouer !").font(Typo.serif(46)).multilineTextAlignment(.center).padding(.top, 70)
+            VStack(alignment: .leading, spacing: 8) {
+                SectionKicker(text: "Mot du jour")
+                Text("Le même mot pour tout le monde, un nouveau chaque jour. Le plus rapide est en tête du classement.")
+                    .scaledFont(16).fixedSize(horizontal: false, vertical: true)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading).padding(20)
+            .background(RoundedRectangle(cornerRadius: 26, style: .continuous).fill(Color.white.opacity(0.055)))
+            .padding(.horizontal, 18).padding(.top, 30)
+            Spacer()
+            Button("Jouer le Mot du jour") { finish(true) }.buttonStyle(PrimaryPillStyle()).padding(.horizontal, 22)
+                .accessibilityIdentifier("tutorial.daily")
+            Button("Plus tard") { finish(false) }.scaledFont(15, .semibold).foregroundStyle(Palette.foreground)
+                .frame(minHeight: 44).padding(.bottom, 16)
+        }
+    }
+}

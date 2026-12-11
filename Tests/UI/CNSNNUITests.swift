@@ -5,9 +5,6 @@ final class CNSNNUITests: XCTestCase {
         // With Noël's pictures (1.7) on the home page, the tab bar and the Défi tab: everything still works.
         app.launchArguments = ["--uitesting", "--pseudo", "Camille", "-cnsnn.previewHoliday", "noel"]
         app.launch()
-        let start = app.buttons["C’est parti"]
-        XCTAssertTrue(start.waitForExistence(timeout: 5))
-        start.tap()
         XCTAssertTrue(app.buttons["Stats"].waitForExistence(timeout:5))
         app.buttons["Stats"].tap()
         XCTAssertTrue(app.staticTexts["Statistiques"].waitForExistence(timeout:5))
@@ -57,10 +54,6 @@ final class CNSNNUITests: XCTestCase {
         let app = XCUIApplication()
         app.launchArguments = ["--uitesting"]
         app.launch()
-        let start = app.buttons["C’est parti"]
-        XCTAssertTrue(start.waitForExistence(timeout:5))
-        XCTAssertTrue(app.buttons["existing-account"].exists)
-        start.tap()
         XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Joueur'")).firstMatch.waitForExistence(timeout:5))
         // No rules sheet at launch.
         XCTAssertFalse(app.buttons["rules.accept"].waitForExistence(timeout:2))
@@ -85,9 +78,6 @@ final class CNSNNUITests: XCTestCase {
         let app = XCUIApplication()
         app.launchArguments = ["--uitesting", "--mode-seed=42"]
         app.launch()
-        let start = app.buttons["C’est parti"]
-        XCTAssertTrue(start.waitForExistence(timeout: 5))
-        start.tap()
         let duo = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Double sens.")).firstMatch
         XCTAssertTrue(duo.waitForExistence(timeout: 5))
         XCTAssertFalse(app.staticTexts["Votre pseudo"].exists, "Nothing asked before a first game")
@@ -132,10 +122,6 @@ final class CNSNNUITests: XCTestCase {
         app.launchArguments = ["--uitesting", "--ask-ads", "--pseudo", "Camille", "--mode-seed=42"]
         app.launch()
         let alert = app.alerts["Aider CNSNN à se faire connaître ?"]
-        let start = app.buttons["C’est parti"]
-        XCTAssertTrue(start.waitForExistence(timeout: 8))
-        XCTAssertFalse(alert.exists, "Nothing asked before playing")
-        start.tap()
         let duo = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Double sens.")).firstMatch
         XCTAssertTrue(duo.waitForExistence(timeout: 5))
         XCTAssertFalse(alert.exists, "Nothing asked before a first game")
@@ -174,9 +160,6 @@ final class CNSNNUITests: XCTestCase {
         let app = XCUIApplication()
         app.launchArguments = ["--uitesting", "--mode-seed=42", "--pseudo", "Camille"]
         app.launch()
-        let start = app.buttons["C’est parti"]
-        XCTAssertTrue(start.waitForExistence(timeout: 5))
-        start.tap()
         // The 1.7 home is taller (Défi cards with their week): a tile low on the page can sit under the tab bar,
         // where a tap would land on the tab bar. Scroll it into view first, as a player would.
         func tile(_ title: String) -> XCUIElement {
@@ -253,9 +236,6 @@ final class CNSNNUITests: XCTestCase {
         let app = XCUIApplication()
         app.launchArguments = ["--uitesting", "--daily-found", "--pseudo", "Camille"]
         app.launch()
-        let start = app.buttons["C’est parti"]
-        XCTAssertTrue(start.waitForExistence(timeout: 5))
-        start.tap()
 
         let ranking = app.buttons["Classement"]
         XCTAssertTrue(ranking.waitForExistence(timeout: 5))
@@ -311,53 +291,49 @@ final class CNSNNUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Voici le mot."].waitForExistence(timeout: 5))
     }
 
-    /// First-launch tutorial: the daily card and its Jouer button (tapped through the spotlight), then TR:
-    /// TROU or AUTEUR, then Indice (tapped) with the theme and the clock. Profil > Revoir le tutoriel shows it again, and Passer closes it.
+    /// First launch (1.7.1): no welcome page, the playable tutorial opens at once. PRINTEMPS (sentence shown),
+    /// ORANGE (Indice lights the vowels and gives the sentence), AVION, then "Vous savez jouer !" opens the real daily.
+    /// Profil > Revoir le tutoriel shows it again, and Passer closes it.
     @MainActor func testTutorial() {
         let app = XCUIApplication()
-        app.launchArguments = ["--uitesting", "--tutorial", "--pseudo", "Camille"]
+        app.launchArguments = ["--uitesting", "--tutorial"]
         app.launch()
-        let start = app.buttons["C’est parti"]
-        XCTAssertTrue(start.waitForExistence(timeout: 5))
-        start.tap()
-
-        XCTAssertTrue(app.staticTexts["Le mot du jour"].waitForExistence(timeout: 5))
-        // Only Jouer, ringed in gold, goes on: it opens the real Mot du jour page.
-        XCTAssertFalse(app.buttons["Suivant"].exists)
-        let lit = app.buttons["tutorial.play"]
-        XCTAssertTrue(lit.waitForExistence(timeout: 5))
-        XCTAssertTrue(lit.isHittable)
-        lit.tap()
-        XCTAssertTrue(app.staticTexts["J’ai enlevé les voyelles"].waitForExistence(timeout: 5))
-        XCTAssertTrue(app.buttons["Indice"].exists || app.staticTexts["Indice"].exists, "The real game page is behind")
-        XCTAssertTrue(app.staticTexts["Consonnes : T, R"].exists)
-        app.buttons["Suivant"].firstMatch.tap()
-        XCTAssertTrue(app.staticTexts["Ça peut être TROU…"].waitForExistence(timeout: 5))
-        app.buttons["Retour"].firstMatch.tap()
-        XCTAssertTrue(app.staticTexts["J’ai enlevé les voyelles"].waitForExistence(timeout: 5))
-        app.buttons["Suivant"].firstMatch.tap()
-        XCTAssertTrue(app.staticTexts["Ça peut être TROU…"].waitForExistence(timeout: 5))
-        app.buttons["Suivant"].firstMatch.tap()
-        XCTAssertTrue(app.staticTexts["… ou AUTEUR…"].waitForExistence(timeout: 5))
-        app.buttons["Suivant"].firstMatch.tap()
-        XCTAssertTrue(app.staticTexts["Si vous ne trouvez pas…"].waitForExistence(timeout: 5))
-        // Indice blinks; the real button lights the word's vowels (A, E, U) on the keyboard.
-        app.buttons["Indice"].firstMatch.tap()
-        XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "A, E et U s’allument")).firstMatch.waitForExistence(timeout: 5))
-        app.buttons["À vous de jouer"].tap()
-        wait(for: [expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: app.buttons["tutorial.skip"])], timeout: 5)
+        XCTAssertTrue(app.staticTexts["« La saison des fleurs. »"].waitForExistence(timeout: 8))
+        XCTAssertTrue(app.buttons["existing-account"].exists)
+        XCTAssertTrue(app.buttons["tutorial.skip"].exists)
+        func type(_ word: String) {
+            for letter in word { app.buttons[String(letter)].firstMatch.tap() }
+            app.buttons["Valider"].firstMatch.tap()
+        }
+        type("PRINTEMPS")
+        XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label BEGINSWITH %@", "✓ Bravo")).firstMatch.waitForExistence(timeout: 5))
+        app.buttons["tutorial.next"].tap()
+        // ORANGE: a wrong answer stays, then Indice gives the sentence.
+        type("RENGA")
+        XCTAssertTrue(app.buttons["tutorial.hint"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.staticTexts["« Un fruit, et une couleur. »"].exists)
+        app.buttons["tutorial.hint"].tap()
+        XCTAssertTrue(app.staticTexts["« Un fruit, et une couleur. »"].waitForExistence(timeout: 5))
+        for _ in 0..<5 { app.buttons["Effacer"].firstMatch.tap() }
+        type("ORANGE")
+        XCTAssertTrue(app.buttons["tutorial.next"].waitForExistence(timeout: 5))
+        app.buttons["tutorial.next"].tap()
+        type("AVION")
+        XCTAssertTrue(app.buttons["tutorial.next"].waitForExistence(timeout: 5))
+        app.buttons["tutorial.next"].tap()
+        XCTAssertTrue(app.staticTexts["Vous savez jouer !"].waitForExistence(timeout: 5))
+        app.buttons["tutorial.daily"].tap()
         // The real daily game opens next.
         let close = app.buttons["Fermer"]
         XCTAssertTrue(close.waitForExistence(timeout: 8))
-        XCTAssertFalse(app.staticTexts["« Il a écrit le livre. »"].exists)
         close.tap()
 
         app.buttons["Profil"].tap()
         let again = app.buttons["profile.tutorial"]
         XCTAssertTrue(again.waitForExistence(timeout: 5))
         again.tap()
-        XCTAssertTrue(app.staticTexts["Le mot du jour"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["« La saison des fleurs. »"].waitForExistence(timeout: 5))
         app.buttons["tutorial.skip"].tap()
-        wait(for: [expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: app.staticTexts["Le mot du jour"])], timeout: 5)
+        wait(for: [expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: app.buttons["tutorial.skip"])], timeout: 5)
     }
 }

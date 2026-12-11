@@ -12,8 +12,11 @@ struct RootView: View {
             AmbientBackground()
             if !introDone || state.isRestoring { LaunchView(loading: introDone).transition(.opacity) }
             else if !state.progress.username.isEmpty { MainShell().transition(.opacity) }
+            // 1.7.1: no welcome page any more. The player gets an automatic pseudo and lands straight in the
+            // playable tutorial (three words), which also offers "J’ai déjà un compte".
             else {
-                OnboardingView().readableWidth().transition(.opacity)
+                LaunchView(loading: true).transition(.opacity)
+                    .task { await state.start() }
             }
         }
         .animation(.easeInOut(duration: 0.35), value: introDone)
@@ -139,11 +142,11 @@ struct MainShell: View {
         .onChange(of: state.defiRequest) { _, _ in tab = .defi }
         .task {
             guard Tutorial.shouldShow(seen: tutorialSeen, state) else { return }
-            try? await Task.sleep(for: .seconds(0.6))
+            try? await Task.sleep(for: .seconds(0.2))
             tab = .play
-            showTutorial = true
+            game = GameRoute(mode: .daily, tutorial: true)
         }
-        .onChange(of: state.tutorialRequest) { _, _ in tab = .play; showTutorial = true }
+        .onChange(of: state.tutorialRequest) { _, _ in tab = .play; game = GameRoute(mode: .daily, tutorial: true) }
         .onChange(of: state.leaderboardRequest) { _, _ in tab = .stats }
         .alert("On vous prévient chaque jour ?", isPresented: $askReminder) {
             Button("Oui, me le rappeler") { Task { await turnOnReminder() } }
@@ -171,9 +174,9 @@ struct MainShell: View {
                 if defi == .grid { GridGameView(catchUpDay: route.catchUpDay) { nextRoute = $0 } } else { PhraseGameView(catchUpDay: route.catchUpDay) { nextRoute = $0 } }
             }
             else if route.tutorial {
-                GameView(mode: .daily, tutorial: { play in
+                PlayableTutorialView { play in
                     tutorialSeen = true; dailyAfterTutorial = play; game = nil
-                })
+                }
             }
             else { GameView(mode: route.mode, category: route.category, difficulty: route.difficulty, catchUpDay: route.catchUpDay) }
         }

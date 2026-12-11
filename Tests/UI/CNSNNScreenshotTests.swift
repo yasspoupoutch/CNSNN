@@ -13,9 +13,6 @@ final class CNSNNScreenshotTests: XCTestCase {
         app.launch()
 
         // Onboarding, as in CNSNNUITests.
-        let start = app.buttons["C’est parti"]
-        XCTAssertTrue(start.waitForExistence(timeout: 10))
-        start.tap()
 
         // 1. Accueil: today's word found, Léa's challenge, the modes and their records.
         let ranking = app.buttons["Classement"]
@@ -83,9 +80,6 @@ final class CNSNNScreenshotTests: XCTestCase {
         let app = XCUIApplication()
         app.launchArguments = ["--uitesting", "--screenshots", "--duel-demo", "--mode-seed=7", "--pseudo", "Camille"]
         app.launch()
-        let start = app.buttons["C’est parti"]
-        XCTAssertTrue(start.waitForExistence(timeout: 10))
-        start.tap()
         XCTAssertTrue(app.buttons["Classement"].waitForExistence(timeout: 10))
         dismissKeyboardIfNeeded(app)
 
@@ -143,9 +137,6 @@ final class CNSNNScreenshotTests: XCTestCase {
         let app = XCUIApplication()
         app.launchArguments = ["--uitesting", "--screenshots", "--mode-seed=7", "--pseudo", "Camille"]
         app.launch()
-        let start = app.buttons["C’est parti"]
-        XCTAssertTrue(start.waitForExistence(timeout: 10))
-        start.tap()
         XCTAssertTrue(app.buttons["Classement"].waitForExistence(timeout: 10))
         dismissKeyboardIfNeeded(app)
         Thread.sleep(forTimeInterval: 1)
@@ -202,9 +193,6 @@ final class CNSNNScreenshotTests: XCTestCase {
         app.launchArguments = ["--uitesting", "--classic-card=seed-questcequonafaitaubondieu", "--mode-seed=7", "--pseudo", "Camille"]
         app.launch()
         // One welcome screen since the automatic pseudo: no pseudo to type, no box to tick.
-        let start = app.buttons["C’est parti"]
-        XCTAssertTrue(start.waitForExistence(timeout: 10))
-        start.tap()
         XCTAssertTrue(app.buttons["Stats"].waitForExistence(timeout: 10))
         dismissKeyboardIfNeeded(app)
 
@@ -237,16 +225,6 @@ final class CNSNNScreenshotTests: XCTestCase {
         app.launch()
         let iPad = UIDevice.current.userInterfaceIdiom == .pad
         if iPad { XCUIDevice.shared.orientation = .portrait }
-
-        // 1. Welcome page: the last line of the rules and both buttons on screen, no scrolling.
-        let start = app.buttons["C’est parti"]
-        XCTAssertTrue(start.waitForExistence(timeout: 10))
-        Thread.sleep(forTimeInterval: 2)
-        assertOnScreen(app, app.staticTexts["Un mot du jour commun, et le mode Classique sans limite"], "dernière règle")
-        assertOnScreen(app, start, "C’est parti")
-        assertOnScreen(app, app.buttons["existing-account"], "J’ai déjà un compte")
-        capture("01-bienvenue")
-        start.tap()
 
         // 2. Home, the tab bar reachable.
         XCTAssertTrue(app.buttons["Classement"].waitForExistence(timeout: 10))
@@ -297,8 +275,6 @@ final class CNSNNScreenshotTests: XCTestCase {
         app.launchArguments = ["--uitesting", "--screenshots", "--mode-seed=7", "--pseudo", "Camille"]
         app.launch()
         if UIDevice.current.userInterfaceIdiom == .pad { XCUIDevice.shared.orientation = .portrait }
-        let start = app.buttons["C’est parti"]
-        if start.waitForExistence(timeout: 10) { start.tap() }
         openDefi(app, step: 1)
         XCTAssertTrue(app.buttons["grid.hint"].waitForExistence(timeout: 10))
         assertOnScreen(app, app.buttons["grid.hint"], "Grille : bouton Indice")
@@ -314,7 +290,6 @@ final class CNSNNScreenshotTests: XCTestCase {
         app.terminate()
         app.launchArguments += ["--grid-solved"]
         app.launch()
-        if start.waitForExistence(timeout: 5) { start.tap() }
         openDefi(app, step: 1)
         let answer = app.descendants(matching: .any)["grid.answer"]
         XCTAssertTrue(answer.waitForExistence(timeout: 10))
@@ -330,12 +305,10 @@ final class CNSNNScreenshotTests: XCTestCase {
         continueAfterFailure = false
         let app = XCUIApplication()
         let base = ["--uitesting", "--screenshots", "--mode-seed=7", "--pseudo", "Camille", "--defi-longest"]
-        let start = app.buttons["C’est parti"]
         // 1. Before: the home cards, then a long word typed as the mystery word and the start of the phrase typed.
         app.launchArguments = base + ["--grid-solved"]
         app.launch()
         if UIDevice.current.userInterfaceIdiom == .pad { XCUIDevice.shared.orientation = .portrait }
-        if start.waitForExistence(timeout: 10) { start.tap() }
         let dots = app.descendants(matching: .any)["home.topDots"]
         XCTAssertTrue(dots.waitForExistence(timeout: 10))
         sleep(1)
@@ -355,7 +328,6 @@ final class CNSNNScreenshotTests: XCTestCase {
         // 2. Done: the 3 home cards, then the Défi tab.
         app.launchArguments = base + ["--defi-done"]
         app.launch()
-        if start.waitForExistence(timeout: 5) { start.tap() }
         XCTAssertTrue(dots.waitForExistence(timeout: 10))
         sleep(1)
         capture("30-accueil-mot-du-jour")
@@ -375,8 +347,6 @@ final class CNSNNScreenshotTests: XCTestCase {
         let app = XCUIApplication()
         app.launchArguments = ["--uitesting", "--screenshots", "--mode-seed=7", "--pseudo", "Camille", "--defi-celebrate"]
         app.launch()
-        let start = app.buttons["C’est parti"]
-        if start.waitForExistence(timeout: 10) { start.tap() }
         openDefi(app, step: 1)
         XCTAssertTrue(app.staticTexts["Vous êtes"].waitForExistence(timeout: 10), "classement non affiché")
         sleep(2)
@@ -468,8 +438,6 @@ final class CNSNNScreenshotTests: XCTestCase {
         app.launchArguments = ["--uitesting", "--screenshots", "--pseudo", "Camille", "--gold-screen"]
         app.launch()
         if UIDevice.current.userInterfaceIdiom == .pad { XCUIDevice.shared.orientation = .portrait }
-        let start = app.buttons["C’est parti"]
-        if start.waitForExistence(timeout: 5) { start.tap() }
         let hint = app.buttons["gold.hint"]
         XCTAssertTrue(hint.waitForExistence(timeout: 10))
         for key in ["A", "P", "Valider"] { assertOnScreen(app, app.buttons[key].firstMatch, "Mot d’or : touche \(key)") }
