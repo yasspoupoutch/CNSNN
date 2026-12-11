@@ -672,7 +672,9 @@ fun GridGameScreen(state: AppViewModel, next: (DefiKind?) -> Unit, catchUpDay: S
                                     // A clue a bit too long goes a little smaller; a really long one takes two lines rather than
                                     // tiny letters (S9 capture, 5 Dec).
                                     // Always one line (Yasin, 6 Dec: two-line clues made the grid small again).
-                                    Text(word.clue, fontSize = fs * listScale, lineHeight = fs * 1.25f, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis,
+                                    // At 80 % a clue still too long goes on two lines rather than ending with "…" (Yasin, 9 Dec).
+                                    val atFloor = listScale <= 0.8f
+                                    Text(word.clue, fontSize = fs * listScale, lineHeight = fs * 1.25f, maxLines = if (atFloor) 2 else 1, softWrap = atFloor, overflow = TextOverflow.Ellipsis,
                                         modifier = Modifier.weight(1f).padding(end = 10.dp),
                                         color = if (done) Palette.secondary else if (hinted == index) Palette.accent else Palette.foreground.copy(alpha = 0.88f),
                                         onTextLayout = { if (it.hasVisualOverflow && listScale > 0.8f) listScale = maxOf(0.8f, listScale - 0.04f) })

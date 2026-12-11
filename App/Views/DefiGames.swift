@@ -324,8 +324,10 @@ struct GridGameView: View {
                         // compact list, 5 Dec, notes/grille-6x6/grille-plus-grande-A-B.png).
                         let size: CGFloat = compact ? 12.5 : 13.5
                         // One line and ONE size for every clue (Yasin, 6 Dec: mixed sizes "gâche tout"): the whole list
-                        // shrinks together until its longest clue fits, down to 80 %, and only beyond that a clue ends with "…".
-                        Text(word.clue).scaledFont(size * clueScale).lineLimit(1)
+                        // shrinks together until its longest clue fits, down to 80 %; beyond that, a clue still too long goes on
+                        // two lines rather than ending with "…" (Yasin, 9 Dec: clues cut on iPhone 12 Pro / 15 Pro).
+                        Text(word.clue).scaledFont(size * clueScale).lineLimit(clueScale > 0.8 ? 1 : 2)
+                            .fixedSize(horizontal: false, vertical: true)
                             .background {
                                 ViewThatFits(in: .horizontal) {
                                     Text(word.clue).scaledFont(size * clueScale).lineLimit(1).hidden()
