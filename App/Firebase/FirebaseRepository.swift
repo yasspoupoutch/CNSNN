@@ -1176,7 +1176,12 @@ enum DailyGuesses {
 
     // MARK: Weekly tournament
 
-    private func tournament(_ week: String) -> DocumentReference { db.collection("tournaments").document(week) }
+    /// An empty week (or uid) would make Firestore raise an Objective-C exception, which Swift cannot
+    /// catch: the app would crash (seen in 1.7 on the tournament screen). Throw a normal error instead.
+    private func tournament(_ week: String, uid: String? = nil) throws -> DocumentReference {
+        guard !week.isEmpty, uid?.isEmpty != true else { throw CloudError.offline }
+        return db.collection("tournaments").document(week)
+    }
     private static var nowMs: Int { Int(Date().timeIntervalSince1970 * 1000) }
     /// The players signed up for a week (the draw takes the first 64).
     func tournamentPlayers(week: String) async throws -> [TournamentPlayer] {
@@ -1190,14 +1195,14 @@ enum DailyGuesses {
         try await tournament(week).collection("players").count.getAggregation(source: .server).count.intValue
     }
     func isSignedUp(week: String, uid: String) async throws -> Bool {
-        try await tournament(week).collection("players").document(uid).getDocument(source: .server).exists
+        try await tournament(week, uid: uid).collection("players").document(uid).getDocument(source: .server).exists
     }
     func signUp(week: String, uid: String, username: String) async throws {
-        let ref = tournament(week).collection("players").document(uid)
+        let ref = try tournament(week, uid: uid).collection("players").document(uid)
         guard try await Self.awaitWrite({ done in ref.setData(["uid": uid, "name": username, "at": FieldValue.serverTimestamp(), "v": TournamentRules.version], completion: done) }) else { throw CloudError.offline }
     }
     func withdraw(week: String, uid: String) async throws {
-        let ref = tournament(week).collection("players").document(uid)
+        let ref = try tournament(week, uid: uid).collection("players").document(uid)
         guard try await Self.awaitWrite({ done in ref.delete(completion: done) }) else { throw CloudError.offline }
     }
     /// The runs of a week from a round on (the earlier ones never change and stay on the phone).
@@ -1206,11 +1211,11 @@ enum DailyGuesses {
             .getDocuments(source: .server).documents.compactMap { Self.run($0.data()) }
     }
     func tournamentRun(week: String, round: Int, uid: String) async throws -> TournamentRun? {
-        try await tournament(week).collection("runs").document("\(round)_\(uid)").getDocument(source: .server).data().flatMap(Self.run)
+        try await tournament(week, uid: uid).collection("runs").document("\(round)_\(uid)").getDocument(source: .server).data().flatMap(Self.run)
     }
     /// Starts my clock for a round (once), then gives its words: drawn by the first player to start.
     func startTournamentRound(week: String, round: Int, uid: String) async throws -> (run: TournamentRun, cardIds: [String], clock: ServerClock?) {
-        let runRef = tournament(week).collection("runs").document("\(round)_\(uid)")
+        let runRef = try tournament(week, uid: uid).collection("runs").document("\(round)_\(uid)")
         var run = try await runRef.getDocument(source: .server).data().flatMap(Self.run)
         var clock: ServerClock?
         if run == nil {
@@ -1220,7 +1225,7 @@ enum DailyGuesses {
             if let run { var learnt = ServerClock(); learnt.learn(serverMs: run.startedMs, sentMs: sent, receivedMs: Self.nowMs); clock = learnt }
         }
         guard let run else { throw CloudError.offline }
-        let roundRef = tournament(week).collection("rounds").document("\(round)")
+        let roundRef = try tournament(week).collection("rounds").document("\(round)")
         if let ids = try await roundRef.getDocument(source: .server).data()?["cardIds"] as? [String] { return (run, ids, clock) }
         do {
             _ = try await Self.awaitWrite { done in
@@ -1231,7 +1236,7 @@ enum DailyGuesses {
         return (run, ids, clock)
     }
     func finishTournamentRound(week: String, round: Int, uid: String, skips: Int, errors: Int) async throws -> Bool {
-        let ref = tournament(week).collection("runs").document("\(round)_\(uid)")
+        let ref = try tournament(week, uid: uid).collection("runs").document("\(round)_\(uid)")
         return try await Self.awaitWrite { done in
             ref.updateData(["finishedAt": FieldValue.serverTimestamp(), "skips": skips, "errors": errors], completion: done)
         }
