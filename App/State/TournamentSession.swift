@@ -80,7 +80,8 @@ import CNSNNCore
     /// The week under way: its players (once: they no longer change) and the runs still moving.
     func loadBracket(state: AppState, force: Bool = false) async {
         if demoUID != nil { return }
-        guard let cloud = state.cloud else { return }
+        // Not read yet (no account at that moment, or the first look still running): nothing to load.
+        guard let cloud = state.cloud, !currentWeek.isEmpty else { return }
         if !force, let runsReadAt, Date().timeIntervalSince(runsReadAt) < 60 { return }
         do {
             if !currentLoaded {
