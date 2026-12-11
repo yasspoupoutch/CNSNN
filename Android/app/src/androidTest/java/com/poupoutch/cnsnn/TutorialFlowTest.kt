@@ -18,9 +18,8 @@ import org.junit.Test
 import org.junit.runner.RunWith
 
 /**
- * The tutorial, opened again from Profil: the daily card with only its Jouer button lit, then the real
- * Mot du jour page: TR, TROU or AUTEUR, the theme and the clock, then Indice (tapped). Retour goes back a
- * step, "À vous de jouer" opens the real daily game.
+ * The playable tutorial (1.7.1), opened again from Profil: PRINTEMPS with its sentence, ORANGE where Indice
+ * lights the vowels and gives the sentence, AVION, then "Jouer le Mot du jour" opens the real daily game.
  */
 @RunWith(AndroidJUnit4::class)
 class TutorialFlowTest {
@@ -30,46 +29,46 @@ class TutorialFlowTest {
         rule.waitUntil(5_000) { rule.onAllNodes(hasText(text, substring = substring)).fetchSemanticsNodes().isNotEmpty() }
 
     @Test fun tutorialFromProfile() {
-        rule.waitUntil(15_000) { has("J’ai déjà un compte") || has("Bonjour,") }
-        if (has("J’ai déjà un compte")) {
-            AppViewModel.testPseudo = "Tuto"
-            rule.onNodeWithText("C’est parti").performClick()
-        }
+        AppViewModel.testPseudo = "Tuto"
+        rule.skipTutorial()
         rule.waitUntil(20_000) { has("Bonjour,") }
         if (has("J’accepte")) rule.onNodeWithText("J’accepte").performClick()
         rule.skipTutorial()
 
         rule.onNodeWithText("Profil").performClick()
         rule.onNodeWithText("Revoir le tutoriel").performScrollTo().performClick()
-        waitFor("Le mot du jour")
-        // Only Jouer, ringed in gold, goes on: it opens the real Mot du jour page.
-        assertFalse(has("Suivant"))
-        rule.waitUntil(5_000) { rule.onAllNodes(hasTestTag("tutorial.play")).fetchSemanticsNodes().isNotEmpty() }
-        rule.onNodeWithTag("tutorial.play").assertIsDisplayed().performClick()
-        waitFor("J’ai enlevé les voyelles")
-        rule.onNodeWithContentDescription("Consonnes : T, R").assertExists()
-        rule.onNodeWithText("Suivant").performClick()
-        waitFor("Ça peut être TROU…")
-        rule.onNodeWithText("Retour").performClick()
-        waitFor("J’ai enlevé les voyelles")
-        rule.onNodeWithText("Suivant").performClick()
-        waitFor("Ça peut être TROU…")
-        rule.onNodeWithText("Suivant").performClick()
-        waitFor("… ou AUTEUR…")
-        rule.onNodeWithText("Suivant").performClick()
-        waitFor("Si vous ne trouvez pas…")
-        // Indice blinks; tapping it really lights the word's vowels (A, E, U) on the keyboard.
+        waitFor("« La saison des fleurs. »")
+        rule.onNodeWithTag("existing-account").assertExists()
+        type("PRINTEMPS")
+        waitFor("✓ Bravo", substring = true)
+        rule.onNodeWithTag("tutorial.next").performClick()
+        // ORANGE: no sentence until Indice, which lights the word's vowels (A, E, O) and gives it.
+        rule.waitUntil(5_000) { rule.onAllNodes(hasTestTag("tutorial.hint")).fetchSemanticsNodes().isNotEmpty() }
+        assertFalse(has("« Un fruit, et une couleur. »"))
         rule.onNodeWithTag("tutorial.hint").performClick()
-        waitFor("A, E et U s’allument", substring = true)
-        rule.onNodeWithContentDescription("A, voyelle du mot").assertExists()
-        rule.onNodeWithContentDescription("U, voyelle du mot").assertExists()
-        assertFalse(rule.onAllNodes(androidx.compose.ui.test.hasContentDescription("O, voyelle du mot")).fetchSemanticsNodes().isNotEmpty())
-        rule.onNodeWithText("À vous de jouer").performClick()
-        rule.waitUntil(5_000) { rule.onAllNodes(hasTestTag("tutorial")).fetchSemanticsNodes().isEmpty() }
+        waitFor("« Un fruit, et une couleur. »")
+        rule.onNodeWithContentDescription("O, voyelle du mot").assertExists()
+        assertFalse(rule.onAllNodes(androidx.compose.ui.test.hasContentDescription("U, voyelle du mot")).fetchSemanticsNodes().isNotEmpty())
+        type("ORANGE")
+        rule.waitUntil(5_000) { rule.onAllNodes(hasTestTag("tutorial.next")).fetchSemanticsNodes().isNotEmpty() }
+        rule.onNodeWithTag("tutorial.next").performClick()
+        type("AVION")
+        rule.waitUntil(5_000) { rule.onAllNodes(hasTestTag("tutorial.next")).fetchSemanticsNodes().isNotEmpty() }
+        rule.onNodeWithTag("tutorial.next").performClick()
+        waitFor("Vous savez jouer !")
+        rule.onNodeWithTag("tutorial.daily").performClick()
         // The real daily game opens next.
         rule.waitUntil(10_000) { rule.onAllNodes(androidx.compose.ui.test.hasContentDescription("Fermer")).fetchSemanticsNodes().isNotEmpty() }
-        assertFalse(has("« Il a écrit le livre. »"))
         rule.onNodeWithContentDescription("Fermer").performClick()
         waitFor("Bonjour,")
+    }
+
+    private fun type(word: String) {
+        word.forEach { letter ->
+            val key = androidx.compose.ui.test.hasContentDescription("$letter") or androidx.compose.ui.test.hasContentDescription("$letter, voyelle du mot")
+            rule.onNode(key).performClick()
+        }
+        rule.onNodeWithText("Valider").performClick()
+        rule.waitForIdle()
     }
 }

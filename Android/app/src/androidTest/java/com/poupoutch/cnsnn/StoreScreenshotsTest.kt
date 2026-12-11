@@ -79,9 +79,8 @@ class StoreScreenshotsTest {
             .grantRuntimePermission(context.packageName, android.Manifest.permission.POST_NOTIFICATIONS)
 
         ActivityScenario.launch(MainActivity::class.java)
-        waitFor("J’ai déjà un compte")
         AppViewModel.testPseudo = "Alex"
-        rule.onNodeWithText("C’est parti").performClick()
+        rule.skipTutorial()
         waitFor("Bonjour,")
         rule.skipTutorial()
         shot("01-accueil")

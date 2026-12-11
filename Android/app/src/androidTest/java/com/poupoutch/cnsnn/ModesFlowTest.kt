@@ -48,11 +48,8 @@ class ModesFlowTest {
         rule.waitUntil(10_000) { rule.onAllNodes(hasContentDescription(text)).fetchSemanticsNodes().isNotEmpty() }
 
     private fun home() {
-        rule.waitUntil(15_000) { has("J’ai déjà un compte") || has("Bonjour,") }
-        if (has("J’ai déjà un compte")) {
-            AppViewModel.testPseudo = "Testeur"
-            rule.onNodeWithText("C’est parti").performClick()
-        }
+        AppViewModel.testPseudo = "Testeur"
+        rule.skipTutorial()
         waitFor("Bonjour,", 20_000)
         if (has("J’accepte")) rule.onNodeWithText("J’accepte").performClick()
         rule.waitUntil(5_000) { !has("J’accepte") }

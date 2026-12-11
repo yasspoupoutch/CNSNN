@@ -134,7 +134,9 @@ fun RootScreen(state: AppViewModel) {
         AnimatedContent(screen, transitionSpec = { fadeIn() togetherWith fadeOut() }, label = "root") { page ->
             when (page) {
                 0 -> LaunchScreen(loading = introDone)
-                1 -> Box(Modifier.readableWidth().fillMaxSize()) { OnboardingScreen(state) }
+                // 1.7.1: no welcome page any more. The player gets an automatic pseudo and lands straight in the
+                // playable tutorial (three words), which also offers "J’ai déjà un compte".
+                1 -> { LaunchScreen(loading = true); LaunchedEffect(Unit) { if (!state.isBusy) state.start() } }
                 else -> AppNavigation(state)
             }
         }
@@ -201,11 +203,12 @@ private fun AppNavigation(state: AppViewModel) {
         }
         composable("tutorial") {
             // "À vous de jouer": the real daily game opens in its place.
-            GameScreen(state, GameMode.DAILY, null, null, tutorial = { play ->
+            // "Jouer le Mot du jour": the real daily game opens in its place.
+            PlayableTutorialScreen(state) { play ->
                 state.local.tutorialSeen = true
                 nav.popBackStack()
                 if (play) nav.navigate("game/${GameMode.DAILY.name}?category=&difficulty=")
-            }) { nav.popBackStack() }
+            }
         }
         composable("catchup/{day}", arguments = listOf(navArgument("day") { type = NavType.StringType })) { entry ->
             GameScreen(state, GameMode.DAILY, null, null, catchUpDay = entry.arguments?.getString("day")) { nav.popBackStack() }
@@ -279,10 +282,10 @@ private fun MainShell(state: AppViewModel, play: (GameMode, Category?, Difficult
     val targets = remember { TutorialTargets() }
     var tutorial by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(Unit) {
-        if (!state.local.tutorialSeen && state.progress.attempts.isEmpty() && state.inviteCode == null) { delay(600); tab = Tab.PLAY; tutorial = true }
+        if (!state.local.tutorialSeen && state.progress.attempts.isEmpty() && state.inviteCode == null) { delay(200); tab = Tab.PLAY; playTutorial() }
     }
     var seenTutorialRequest by rememberSaveable { mutableStateOf(state.tutorialRequest) }
-    LaunchedEffect(state.tutorialRequest) { if (state.tutorialRequest != seenTutorialRequest) { seenTutorialRequest = state.tutorialRequest; tab = Tab.PLAY; tutorial = true } }
+    LaunchedEffect(state.tutorialRequest) { if (state.tutorialRequest != seenTutorialRequest) { seenTutorialRequest = state.tutorialRequest; tab = Tab.PLAY; playTutorial() } }
     if (GoldTestHooks.demo) GoldWordDemo(state)
     Box(Modifier.fillMaxSize()) {
         CompositionLocalProvider(LocalTutorialTargets provides targets) {
@@ -532,7 +535,7 @@ private fun Bullet(text: String) {
 
 /** Signs in to an existing account from the first launch, so a returning player (new phone, reinstall) finds their profile instead of creating a second one. */
 @Composable
-private fun SignInDialog(state: AppViewModel, close: () -> Unit) {
+internal fun SignInDialog(state: AppViewModel, close: () -> Unit) {
     var email by rememberSaveable { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
