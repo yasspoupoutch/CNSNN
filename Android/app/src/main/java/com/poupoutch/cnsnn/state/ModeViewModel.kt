@@ -11,6 +11,7 @@ import com.poupoutch.cnsnn.core.ModeRandom
 import com.poupoutch.cnsnn.core.ModeRecords
 import com.poupoutch.cnsnn.core.ModeStat
 import com.poupoutch.cnsnn.core.PlayMode
+import com.poupoutch.cnsnn.core.SeenCards
 import com.poupoutch.cnsnn.core.SprintGame
 import com.poupoutch.cnsnn.core.SurvivalGame
 import com.poupoutch.cnsnn.core.TypedAnswer
@@ -94,7 +95,8 @@ class ModeViewModel : ViewModel() {
         }
         resumed = false
         val seed = testSeed ?: ModeRandom.seed()
-        val recent = state.local.recent(mode)
+        // Cards: this phone's and the account's (seen on another phone); duos: this phone's.
+        val recent = if (mode == PlayMode.DUO) state.local.recent(mode) else SeenCards.combine(state.progress.seenCards.orEmpty(), state.local.recent(mode))
         sprint = if (mode == PlayMode.SPRINT) SprintGame(seed, recent) else null
         survival = if (mode == PlayMode.SURVIVAL) SurvivalGame(seed, recent) else null
         duo = if (mode == PlayMode.DUO) DuoGame(seed, recent) else null
@@ -220,11 +222,11 @@ class ModeViewModel : ViewModel() {
         val now = elapsedMs
         when (mode) {
             PlayMode.SPRINT -> sprint?.let {
-                beaten = state.recordMode(mode, it.best, it.add); state.local.remember(it.used, mode)
+                beaten = state.recordMode(mode, it.best, it.add, it.used)
                 if (it.found > previous.best(ModeStat.WORDS)) state.local.sprintGhost = foundTimes.toList()
                 if (it.found > publishedFound) state.publishSprint(it.found)
             }
-            PlayMode.SURVIVAL -> survival?.let { beaten = state.recordMode(mode, it.best, it.add); state.local.remember(it.used, mode) }
+            PlayMode.SURVIVAL -> survival?.let { beaten = state.recordMode(mode, it.best, it.add, it.used) }
             PlayMode.DUO -> duo?.let { beaten = state.recordMode(mode, it.best(now), it.add); state.local.remember(it.duos.map { d -> d.id }, mode) }
         }
         // The last Double sens round first shows its words; "Voir le résultat" opens the results.

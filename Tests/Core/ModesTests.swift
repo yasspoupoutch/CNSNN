@@ -336,4 +336,20 @@ final class ModeRecordsTests: XCTestCase {
         XCTAssertEqual(progress.level, 1)
         XCTAssertTrue(progress.attempts.isEmpty)
     }
+
+    func testSeenCardsFollowTheAccount() throws {
+        // Newest last, a card seen again moves to the end, the oldest fall past the limit.
+        XCTAssertEqual(SeenCards.combine(["a", "b"], ["c", "a"], ["d"]), ["b", "c", "a", "d"])
+        let many = (0..<(SeenCards.limit + 5)).map { "c\($0)" }
+        XCTAssertEqual(SeenCards.combine(many), Array(many.suffix(SeenCards.limit)))
+        // Another phone's cards join this one's at sign-in, and an older copy without them still reads.
+        var phone = Progress(); phone.seenCards = ["x", "y"]
+        var cloud = Progress(); cloud.seenCards = ["z", "x"]
+        XCTAssertEqual(phone.merged(with: cloud).seenCards, ["z", "x", "y"])
+        XCTAssertEqual(phone.merged(with: Progress()).seenCards, ["x", "y"])
+        XCTAssertEqual(Progress().merged(with: cloud).seenCards, ["z", "x"])
+        XCTAssertNil(Progress().merged(with: Progress()).seenCards)
+        let decoded = try JSONDecoder().decode(Progress.self, from: JSONEncoder().encode(phone))
+        XCTAssertEqual(decoded.seenCards, ["x", "y"])
+    }
 }

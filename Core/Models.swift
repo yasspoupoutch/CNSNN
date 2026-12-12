@@ -69,6 +69,9 @@ public struct Progress: Codable, Sendable {
     public var modes: [String: ModeRecords]?
     /// Défi du jour (1.7): the day's Grille and Phrase results, by day key.
     public var defi: [String: DefiDay]?
+    /// Sprint and Survie cards seen lately, newest last (1.7.1): kept with the account, so a new game
+    /// draws other cards on every phone of the player (see SeenCards).
+    public var seenCards: [String]?
     public init() {}
     public var correctAnswers: Int { attempts.filter(\.correct).count }
     /// Level from the words found (no more points): 20 words per level.
@@ -142,6 +145,20 @@ extension Progress {
             for (day, d) in theirs { mine[day] = mine[day]?.merged(with: d) ?? d }
             result.defi = mine
         }
+        if let theirs = other.seenCards { result.seenCards = SeenCards.combine(theirs, result.seenCards ?? []) }
         return result
+    }
+}
+
+/// The Sprint and Survie cards a player saw lately (1.7.1). Each phone also keeps its own list (guests,
+/// older versions): a new game avoids both, and the account's list takes this phone's in.
+public enum SeenCards {
+    public static let limit = 2000
+    /// The lists joined, newest last: a card seen twice keeps its latest place; the oldest go past the limit.
+    public static func combine(_ lists: [String]...) -> [String] {
+        var known = Set<String>()
+        var newestFirst: [String] = []
+        for id in lists.joined().reversed() where known.insert(id).inserted { newestFirst.append(id) }
+        return Array(newestFirst.prefix(limit).reversed())
     }
 }

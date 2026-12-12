@@ -118,6 +118,11 @@ data class Progress(
     val modes: Map<String, ModeRecords>? = null,
     /** Défi du jour (1.7): the day's Grille and Phrase results, by day key. */
     val defi: Map<String, DefiDay>? = null,
+    /**
+     * Sprint and Survie cards seen lately, newest last (1.7.1): kept with the account, so a new game
+     * draws other cards on every phone of the player (see SeenCards).
+     */
+    val seenCards: List<String>? = null,
 ) {
     val correctAnswers: Int get() = attempts.count { it.correct }
     /** Level from the words found (no more points): 20 words per level. */
@@ -187,6 +192,7 @@ data class Progress(
             rulesVersion = rules,
             modes = records,
             defi = defis,
+            seenCards = if (other.seenCards == null) seenCards else SeenCards.combine(other.seenCards, seenCards.orEmpty()),
         )
     }
 
@@ -194,6 +200,21 @@ data class Progress(
 
     companion object {
         fun fromJson(json: String): Progress = ProgressJson.decodeFromString(serializer(), json)
+    }
+}
+
+/**
+ * The Sprint and Survie cards a player saw lately (1.7.1). Each phone also keeps its own list (guests,
+ * older versions): a new game avoids both, and the account's list takes this phone's in.
+ */
+object SeenCards {
+    const val LIMIT = 2000
+    /** The lists joined, newest last: a card seen twice keeps its latest place; the oldest go past the limit. */
+    fun combine(vararg lists: List<String>): List<String> {
+        val known = HashSet<String>()
+        val newestFirst = ArrayList<String>()
+        for (id in lists.flatMap { it }.asReversed()) if (known.add(id)) newestFirst += id
+        return newestFirst.take(LIMIT).asReversed()
     }
 }
 

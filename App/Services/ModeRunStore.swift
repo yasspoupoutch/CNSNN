@@ -43,7 +43,7 @@ enum ModeRunStore {
         return (try? JSONDecoder().decode([String].self, from: data)) ?? []
     }
     static func remember(_ ids: [String], mode: PlayMode) {
-        let limit = mode == .duo ? 20 : 2000
+        let limit = mode == .duo ? 100 : SeenCards.limit
         var list = recent(mode).filter { !ids.contains($0) } + ids
         list = Array(list.suffix(limit))
         set(try? JSONEncoder().encode(list), "cnsnn.recent." + (mode == .duo ? "duo" : "cards"))

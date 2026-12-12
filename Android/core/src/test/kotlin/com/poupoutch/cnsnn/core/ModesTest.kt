@@ -371,4 +371,20 @@ class ModeRecordsTest {
         val progress = Progress().recordingMode(PlayMode.SPRINT, mapOf("words" to 50), mapOf("games" to 1), "A").first
         assertEquals(0, progress.correctAnswers); assertTrue(progress.attempts.isEmpty()); assertEquals(0, progress.dailyWins)
     }
+
+    @Test fun seenCardsFollowTheAccount() {
+        // Newest last, a card seen again moves to the end, the oldest fall past the limit.
+        assertEquals(listOf("b", "c", "a", "d"), SeenCards.combine(listOf("a", "b"), listOf("c", "a"), listOf("d")))
+        val many = List(SeenCards.LIMIT + 5) { "c$it" }
+        assertEquals(many.takeLast(SeenCards.LIMIT), SeenCards.combine(many))
+        // Another phone's cards join this one's at sign-in, and travel in the iPhone format.
+        val phone = Progress(seenCards = listOf("x", "y"))
+        val cloud = Progress(seenCards = listOf("z", "x"))
+        assertEquals(listOf("z", "x", "y"), phone.merged(cloud).seenCards)
+        assertEquals(listOf("x", "y"), phone.merged(Progress()).seenCards)
+        assertEquals(listOf("z", "x"), Progress().merged(cloud).seenCards)
+        assertEquals(null, Progress().merged(Progress()).seenCards)
+        assertTrue(phone.toJson().contains("\"seenCards\":[\"x\",\"y\"]"))
+        assertEquals(phone, Progress.fromJson(phone.toJson()))
+    }
 }

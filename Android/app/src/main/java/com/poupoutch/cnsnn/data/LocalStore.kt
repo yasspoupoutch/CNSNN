@@ -6,6 +6,7 @@ import com.poupoutch.cnsnn.core.Challenge
 import com.poupoutch.cnsnn.core.DuoGame
 import com.poupoutch.cnsnn.core.Glance
 import com.poupoutch.cnsnn.core.PlayMode
+import com.poupoutch.cnsnn.core.SeenCards
 import com.poupoutch.cnsnn.core.Progress
 import com.poupoutch.cnsnn.core.ProgressJson
 import com.poupoutch.cnsnn.core.SprintGame
@@ -220,7 +221,7 @@ class LocalStore(context: Context) {
     fun recent(mode: PlayMode): List<String> =
         prefs.getString(recentKey(mode), null)?.let { json -> runCatching { ProgressJson.decodeFromString(ListSerializer(String.serializer()), json) }.getOrNull() } ?: emptyList()
     fun remember(ids: List<String>, mode: PlayMode) {
-        val limit = if (mode == PlayMode.DUO) 20 else 2000
+        val limit = if (mode == PlayMode.DUO) 100 else SeenCards.LIMIT
         val list = (recent(mode).filter { it !in ids } + ids).takeLast(limit)
         prefs.edit().putString(recentKey(mode), ProgressJson.encodeToString(ListSerializer(String.serializer()), list)).apply()
     }

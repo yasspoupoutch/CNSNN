@@ -1362,7 +1362,6 @@ F	Géographie	Thaïlande	Le pays de Bangkok.
 D	Géographie	Indonésie	Un pays de milliers d’îles, dont Bali.
 F	Géographie	Philippines	Un archipel d’Asie, capitale Manille.
 D	Géographie	Iran	L’ancienne Perse.
-M	Géographie	Israël	Un pays du Proche-Orient avec Tel-Aviv au bord de la mer.
 M	Géographie	Liban	Le pays du cèdre.
 D	Géographie	Algérie	Le plus grand pays d’Afrique.
 D	Géographie	Tunisie	Le pays de Carthage.
@@ -4684,3 +4683,1482 @@ F	Objets	Bac à sable	Les petits y font des pâtés.
 M	Objets	Tourniquet	Un manège qu’on fait tourner à la main.
 M	Objets	Tyrolienne	Un câble pour glisser d’un arbre à l’autre.
 M	Général	Accrobranche	Un parcours dans les arbres avec harnais.
+
+# Cartes ajoutées en version 1.7.1 (expressions, verbes, métiers, foot facile, villes, objets).
+M	Général	Poser un lapin	Ne pas venir à un rendez-vous sans prévenir.
+M	Général	Coûter les yeux de la tête	Être vraiment très cher.
+M	Général	Avoir le cafard	Avoir un coup de déprime.
+M	Général	Avoir la frite	Être en pleine forme.
+M	Général	Avoir la pêche	Être plein d’énergie.
+M	Général	Casser les pieds	Embêter quelqu’un.
+M	Général	Donner sa langue au chat	Abandonner, renoncer à deviner.
+F	Général	Mettre les pieds dans le plat	Aborder un sujet gênant sans délicatesse.
+M	Général	Tirer les vers du nez	Faire parler quelqu’un qui ne veut rien dire.
+F	Général	Avoir un chat dans la gorge	Être enroué.
+M	Général	Raconter des salades	Dire des mensonges.
+M	Général	Être dans la lune	Être distrait, rêveur.
+F	Général	Tomber dans les pommes	S’évanouir.
+D	Général	Faire la tête	Bouder, rester fâché.
+M	Général	Faire une gaffe	Commettre une maladresse.
+F	Général	Prendre ses jambes à son cou	S’enfuir en courant.
+M	Général	Il pleut des cordes	Il tombe des trombes d’eau.
+F	Général	Mettre son grain de sel	Donner son avis sans qu’on le demande.
+F	Général	Avoir la tête dans les nuages	Rêvasser, ne pas être attentif.
+M	Général	Couper la poire en deux	Trouver un compromis.
+M	Général	En faire tout un fromage	Exagérer l’importance d’une chose.
+F	Général	Appeler un chat un chat	Dire les choses franchement.
+F	Général	Avoir du pain sur la planche	Avoir beaucoup de travail.
+F	Général	Ne pas être dans son assiette	Se sentir mal, pas en forme.
+M	Général	Être une poule mouillée	Être peureux.
+M	Général	Avoir une faim de loup	Être affamé.
+F	Général	Avoir une mémoire d’éléphant	Se souvenir de tout.
+M	Général	Être têtu comme une mule	Ne jamais changer d’avis.
+D	Général	Rire jaune	Rire sans en avoir envie, gêné.
+D	Général	Voir rouge	Se mettre très en colère.
+M	Général	Broyer du noir	Avoir des idées tristes.
+F	Général	Être blanc comme un linge	Être très pâle.
+M	Général	Rouler sur l’or	Être très riche.
+M	Général	Jeter l’éponge	Abandonner le combat.
+M	Général	Mettre la main à la pâte	Participer au travail.
+M	Général	Se serrer les coudes	S’entraider dans la difficulté.
+M	Général	Tenir la chandelle	Être de trop avec un couple d’amoureux.
+M	Général	Passer un savon	Gronder sévèrement.
+M	Général	Être au bout du rouleau	Être épuisé.
+M	Général	Faire chou blanc	Échouer, revenir bredouille.
+M	Général	Cracher le morceau	Avouer, finir par tout dire.
+M	Général	Avoir le bras long	Avoir de l’influence, des relations.
+M	Général	Garder la tête froide	Rester calme.
+M	Général	Perdre le nord	Perdre la tête, s’affoler.
+M	Général	Faire la sourde oreille	Faire semblant de ne pas entendre.
+M	Général	Mettre les voiles	S’en aller.
+F	Général	Faire d’une pierre deux coups	Obtenir deux résultats avec une seule action.
+F	Général	Chercher midi à quatorze heures	Compliquer une chose simple.
+M	Général	Revenir à ses moutons	Reprendre le sujet de départ.
+M	Général	La cerise sur le gâteau	Le petit plus qui couronne le tout.
+F	Général	Mettre la charrue avant les bœufs	Faire les choses dans le désordre.
+M	Général	Vendre la peau de l’ours	Se réjouir trop tôt d’une victoire.
+F	Général	Être sur son trente-et-un	Être très bien habillé.
+M	Général	Avoir la langue bien pendue	Parler beaucoup, avec aisance.
+M	Général	Tourner autour du pot	Ne pas aller droit au but.
+D	Général	Coup de pouce	Une petite aide.
+D	Général	Coup de cœur	Une chose qu’on adore tout de suite.
+M	Général	Coup de théâtre	Un rebondissement inattendu.
+M	Général	Coup de vent	Une rafale soudaine.
+M	Général	Coup de poing	Un coup donné avec la main fermée.
+M	Général	Coup de sifflet	Le signal de l’arbitre.
+D	Général	Coup d’œil	Un regard rapide.
+M	Général	Coup de grâce	Le dernier coup qui achève.
+M	Général	Coup de chance	Un hasard heureux.
+M	Général	Coup de froid	Une baisse soudaine de température.
+D	Général	Coup de balai	Un nettoyage rapide.
+M	Général	Coup de fatigue	Une baisse d’énergie passagère.
+M	Général	Avoir le trac	Avoir peur avant de monter sur scène.
+M	Général	Avoir la chair de poule	Frissonner de froid ou de peur.
+M	Général	Avoir un poil dans la main	Être très paresseux.
+M	Général	Être aux anges	Être ravi, très heureux.
+M	Général	Être aux petits soins	S’occuper de quelqu’un avec attention.
+M	Général	Tomber à pic	Arriver au bon moment.
+M	Général	Tomber des nues	Être très surpris.
+M	Général	Faire la grasse matinée	Rester au lit tard le matin.
+M	Général	Prendre l’air	Sortir respirer dehors.
+M	Général	Tomber amoureux	Se mettre à aimer quelqu’un.
+M	Général	Passer l’aspirateur	Nettoyer le sol en aspirant la poussière.
+M	Général	Sortir la poubelle	Descendre les déchets.
+M	Général	Se laver les mains	Le geste d’hygiène avant de passer à table.
+M	Général	Bête comme ses pieds	Vraiment pas malin.
+M	Général	Malin comme un singe	Très rusé.
+M	Général	Rusé comme un renard	Très malin.
+M	Général	Doux comme un agneau	Très gentil et calme.
+M	Général	Fort comme un bœuf	Très costaud.
+M	Général	Fier comme un paon	Très orgueilleux.
+M	Général	Muet comme une carpe	Qui ne dit pas un mot.
+M	Général	Rapide comme l’éclair	Extrêmement vite.
+F	Général	Haut comme trois pommes	Tout petit.
+M	Général	Sage comme une image	Très calme, très obéissant.
+F	Général	Long comme un jour sans pain	Interminable.
+M	Général	Simple comme bonjour	Très facile.
+M	Général	Myope comme une taupe	Qui ne voit vraiment pas bien.
+F	Général	Serrés comme des sardines	Très à l’étroit, collés les uns aux autres.
+M	Général	Frais comme un gardon	En pleine forme.
+F	Général	Heureux comme un poisson dans l’eau	Parfaitement à l’aise.
+M	Général	Bavard comme une pie	Qui parle sans arrêt.
+M	Général	Rouge comme une tomate	Très gêné, ou qui a pris un coup de soleil.
+M	Général	Avoir le cœur sur la main	Être très généreux.
+F	Général	Avoir les dents longues	Être très ambitieux.
+M	Général	Avoir la main verte	Être doué pour le jardinage.
+F	Général	Avoir le compas dans l’œil	Mesurer avec précision à vue d’œil.
+M	Général	Avoir le pied marin	Ne pas avoir le mal de mer.
+M	Général	Avoir la grosse tête	Se croire supérieur.
+F	Général	Avoir les chevilles qui enflent	Devenir prétentieux.
+M	Général	Avoir un cœur d’artichaut	Tomber amoureux très facilement.
+F	Général	Avoir des fourmis dans les jambes	Avoir des picotements, ou envie de bouger.
+M	Général	Avoir l’eau à la bouche	Saliver d’envie.
+M	Général	Avoir le vent en poupe	Connaître le succès.
+F	Général	Avoir plusieurs cordes à son arc	Avoir plusieurs talents.
+M	Général	Avoir la puce à l’oreille	Se douter de quelque chose.
+M	Général	Avoir le moral à zéro	Être très triste.
+M	Général	Être dans le pétrin	Être dans une situation difficile.
+M	Général	Être dans les choux	Être en mauvaise position, dernier.
+D	Général	Être à l’ouest	Être un peu perdu, déconnecté.
+F	Général	Être tiré à quatre épingles	Être habillé avec grand soin.
+M	Général	Être un cordon bleu	Très bien cuisiner.
+M	Général	Être une fine bouche	Être difficile pour la nourriture.
+M	Général	Être un ours mal léché	Être bourru, peu aimable.
+F	Général	Être le dindon de la farce	Être la victime d’une moquerie.
+F	Général	Être né avec une cuillère en argent	Être né dans une famille riche.
+F	Général	Être pris la main dans le sac	Être surpris en train de mal agir.
+M	Général	Être sur les nerfs	Être très tendu, énervé.
+D	Général	Faire la queue	Attendre son tour en file.
+M	Général	Faire la planche	Flotter sur le dos dans l’eau.
+M	Général	Faire du lèche-vitrines	Se promener en regardant les magasins.
+D	Général	Faire la bise	Embrasser sur les joues pour dire bonjour.
+M	Général	Faire marche arrière	Reculer, revenir sur sa décision.
+F	Général	Faire des pieds et des mains	Tout faire pour obtenir quelque chose.
+D	Général	Faire mouche	Atteindre son but, viser juste.
+M	Général	Faire la fine bouche	Faire le difficile.
+M	Général	Faire un carton	Avoir un grand succès.
+M	Général	Faire le pont	Ne pas travailler entre un jour férié et le week-end.
+M	Général	Faire l’école buissonnière	Sécher les cours.
+M	Général	Faire un tabac	Remporter un énorme succès.
+M	Général	Faire le poirier	Se tenir sur la tête, les jambes en l’air.
+F	Général	Faire chauffer la carte bleue	Dépenser beaucoup en achats.
+F	Général	Mettre de l’eau dans son vin	Modérer ses exigences.
+M	Général	Mettre la puce à l’oreille	Éveiller les soupçons.
+F	Général	Mettre les points sur les i	Mettre les choses au clair.
+M	Général	Mettre sa main au feu	Être absolument certain.
+M	Général	Mettre le paquet	Faire un gros effort.
+M	Général	Mettre le feu aux poudres	Déclencher une dispute.
+F	Général	Mettre les bouchées doubles	Accélérer le travail.
+M	Général	Prendre la mouche	Se vexer pour un rien.
+M	Général	Prendre son pied	Prendre beaucoup de plaisir.
+F	Général	Prendre le taureau par les cornes	Affronter un problème de face.
+F	Général	Prendre la poudre d’escampette	S’enfuir discrètement.
+M	Général	Prendre une veste	Subir un échec.
+M	Général	Prendre racine	Rester trop longtemps quelque part.
+M	Général	Prendre le large	Partir, s’éloigner.
+F	Général	Couper l’herbe sous le pied	Devancer quelqu’un pour le gêner.
+F	Général	Couper les cheveux en quatre	Être trop pointilleux.
+M	Général	Casser sa pipe	Mourir, en langage familier.
+F	Général	Casser du sucre sur le dos	Dire du mal de quelqu’un en son absence.
+M	Général	Donner le feu vert	Autoriser à commencer.
+M	Général	Donner un coup de main	Aider quelqu’un.
+F	Général	Donner du fil à retordre	Causer beaucoup de difficultés.
+M	Général	Tirer son épingle du jeu	Se sortir habilement d’une situation.
+F	Général	Tirer la sonnette d’alarme	Alerter d’un danger.
+M	Général	Tirer à pile ou face	Laisser le hasard décider avec une pièce.
+M	Général	Tirer la langue	Montrer sa langue pour se moquer.
+M	Général	Tenir le coup	Résister.
+M	Général	Tenir sa langue	Garder un secret.
+D	Général	Tenir tête	S’opposer fermement.
+D	Général	Tomber à l’eau	Échouer, être annulé.
+M	Général	Tomber sur un os	Rencontrer une difficulté imprévue.
+M	Général	Tourner la page	Passer à autre chose.
+M	Général	Tourner de l’œil	S’évanouir.
+M	Général	Tourner en rond	Ne pas avancer, s’ennuyer.
+M	Général	Jeter un froid	Créer un malaise.
+M	Général	Jeter de l’huile sur le feu	Envenimer une situation.
+F	Général	Jeter l’argent par les fenêtres	Dépenser sans compter.
+M	Général	Boire la tasse	Avaler de l’eau en nageant.
+F	Général	Dormir sur ses deux oreilles	Dormir tranquille, sans inquiétude.
+M	Général	Dormir à la belle étoile	Passer la nuit dehors.
+M	Général	Marcher sur des œufs	Agir avec beaucoup de prudence.
+M	Général	Manger sur le pouce	Manger rapidement.
+M	Général	Manger comme quatre	Manger énormément.
+F	Général	Pleurer comme une madeleine	Pleurer beaucoup.
+M	Général	Rire aux éclats	Rire très fort.
+M	Général	Rire sous cape	Rire discrètement.
+M	Général	Sauter du coq à l’âne	Changer brusquement de sujet.
+M	Général	Sauter au plafond	Être fou de joie ou de colère.
+F	Général	Travailler d’arrache-pied	Travailler sans relâche.
+M	Général	Veiller au grain	Rester vigilant.
+M	Général	Vider son sac	Dire tout ce qu’on a sur le cœur.
+M	Général	Voir la vie en rose	Être optimiste.
+F	Général	Voir trente-six chandelles	Être étourdi par un coup.
+D	Général	Bouche cousue	Promesse de garder un secret.
+M	Général	Ça coule de source	C’est évident.
+M	Général	C’est du gâteau	C’est très facile.
+F	Général	C’est la fin des haricots	C’est la catastrophe.
+M	Général	C’est le bouquet	C’est le comble.
+F	Général	Les doigts dans le nez	Très facilement.
+M	Général	Sur le bout de la langue	Le mot qu’on cherche sans le retrouver.
+M	Général	Sans queue ni tête	Qui n’a aucun sens.
+M	Général	Entre chien et loup	À la tombée de la nuit.
+M	Général	Au pied de la lettre	Littéralement, exactement.
+D	Général	Au pied levé	Sans préparation, à la dernière minute.
+M	Général	À la bonne franquette	Sans cérémonie, simplement.
+D	Général	À vue d’œil	Très rapidement, de manière visible.
+D	Général	À tue-tête	Très fort, en criant.
+D	Général	À la queue leu leu	L’un derrière l’autre.
+F	Général	Quand les poules auront des dents	Autrement dit : jamais.
+M	Général	Petit à petit	Peu à peu, progressivement.
+D	Général	Bonne année	Ce qu’on se souhaite le premier janvier.
+D	Général	À tout à l’heure	Pour se quitter quand on se revoit bientôt.
+M	Général	À la prochaine	Pour se quitter sans fixer de date.
+M	Général	Pas de panique	Restez calmes.
+D	Général	Point de vue	Une façon de voir les choses.
+M	Général	Fin du monde	La catastrophe ultime.
+M	Général	Bouc émissaire	Celui qu’on accuse de tout.
+M	Général	Talon d’Achille	Le point faible.
+M	Général	Épée de Damoclès	Une menace permanente.
+M	Général	Cheval de Troie	Un piège caché dans un cadeau, ou un virus.
+M	Général	Château de cartes	Une construction fragile.
+D	Général	Tour d’ivoire	Un isolement hautain.
+M	Général	Pomme de discorde	Un sujet de dispute.
+D	Général	Nid de poule	Un trou dans la route.
+D	Général	Œil de lynx	Une vue perçante.
+M	Général	Larmes de crocodile	Des pleurs hypocrites.
+M	Général	Fièvre acheteuse	L’envie irrésistible de faire les magasins.
+M	Général	Ver solitaire	Un parasite de l’intestin.
+M	Général	Vieux loup de mer	Un marin expérimenté.
+D	Général	Voir	Ce que font les yeux.
+M	Général	Entendre	Ce que font les oreilles.
+M	Général	Enseigner	Le métier du professeur.
+F	Général	Réfléchir	Se servir de sa tête avant de répondre.
+M	Général	Appeler	Composer un numéro de téléphone.
+M	Général	Donner	Offrir quelque chose à quelqu’un.
+F	Général	Prendre	Saisir avec la main.
+M	Général	Cacher	Mettre hors de vue.
+F	Général	Montrer	Pointer du doigt pour faire voir.
+M	Général	Escalader	Grimper une paroi ou un mur.
+F	Général	Ramasser	Prendre ce qui est par terre.
+M	Général	Soulever	Lever un objet lourd.
+M	Général	Détruire	Démolir complètement.
+F	Général	Déchirer	Mettre une feuille en morceaux.
+D	Général	Frire	Cuire dans l’huile bouillante.
+D	Général	Remuer	Tourner la cuillère dans la casserole.
+M	Général	Hacher	Couper en tout petits morceaux.
+D	Général	Bégayer	Répéter des syllabes en parlant.
+M	Général	Serrer	Tenir fort dans ses bras ou sa main.
+M	Général	Caresser	Passer doucement la main sur le pelage.
+F	Général	Gratter	Ce qu’on fait quand ça démange.
+F	Général	Taper	Frapper sur un clavier.
+M	Général	Cogner	Frapper fort, heurter.
+F	Général	Combattre	Se battre contre un adversaire.
+D	Général	Fuir	Partir en courant devant un danger.
+M	Général	Poursuivre	Courir derrière quelqu’un pour l’attraper.
+F	Général	Cultiver	Faire pousser des plantes.
+M	Général	Semer	Mettre des graines en terre.
+F	Général	Récolter	Ramasser les fruits du travail des champs.
+D	Général	Tondre	Couper l’herbe de la pelouse.
+M	Général	Peser	Monter sur la balance.
+F	Général	Mesurer	Utiliser une règle ou un mètre.
+M	Général	Accélérer	Appuyer sur la pédale pour aller plus vite.
+F	Général	Doubler	Dépasser une voiture.
+F	Général	Surfer	Glisser sur les vagues avec une planche.
+M	Général	Accuser	Désigner un coupable.
+F	Général	Défendre	Protéger contre une attaque.
+M	Général	Grelotter	Trembler de froid.
+D	Général	Pâlir	Devenir tout blanc de peur.
+F	Général	Grossir	Prendre du poids.
+M	Général	Maigrir	Perdre du poids.
+M	Général	Rajeunir	Paraître moins âgé.
+M	Général	Vivre	Le contraire de mourir.
+D	Général	Épouser	Se marier avec quelqu’un.
+M	Général	Divorcer	Mettre fin à un mariage.
+M	Général	Emménager	S’installer dans un nouveau logement.
+F	Général	Habiter	Avoir son logement quelque part.
+D	Général	Louer	Payer pour utiliser un appartement.
+F	Général	Rembourser	Rendre l’argent prêté.
+D	Général	Emballer	Envelopper un cadeau dans du papier.
+M	Général	Déballer	Ouvrir un paquet.
+M	Général	Fêter	Célébrer un anniversaire.
+M	Général	Inviter	Proposer à quelqu’un de venir chez soi.
+M	Général	Accueillir	Recevoir des invités.
+F	Général	Patienter	Attendre sans s’énerver.
+M	Général	Traîner	Avancer sans se presser, lambiner.
+M	Général	Flâner	Se promener sans but.
+F	Général	Discuter	Échanger des paroles.
+M	Général	Négocier	Discuter pour trouver un accord sur un prix.
+F	Général	Convaincre	Amener quelqu’un à changer d’avis.
+F	Général	Refuser	Dire non.
+M	Général	Accepter	Dire oui.
+D	Général	Jurer	Promettre solennellement.
+F	Général	Remarquer	S’apercevoir d’un détail.
+M	Général	Deviner	Trouver la réponse sans la connaître.
+F	Général	Découvrir	Trouver ce qui était caché.
+M	Général	Fouiller	Chercher partout dans un sac.
+F	Général	Surveiller	Garder un œil sur quelque chose.
+M	Général	Guetter	Attendre en observant attentivement.
+M	Général	Viser	Pointer vers une cible.
+D	Général	Essayer	Tenter sa chance.
+M	Général	Continuer	Ne pas s’arrêter.
+F	Général	Commencer	Le contraire de terminer.
+F	Général	Finir	Arriver au bout.
+M	Général	Bouger	Ne pas rester immobile.
+M	Général	Gigoter	Remuer sans arrêt.
+M	Général	Sursauter	Bondir de surprise.
+D	Général	S’évanouir	Perdre connaissance.
+M	Général	Se réveiller	Ouvrir les yeux le matin.
+M	Général	S’habiller	Mettre ses vêtements.
+D	Général	Se coiffer	Arranger ses cheveux.
+M	Général	Se maquiller	Mettre du fond de teint et du rouge à lèvres.
+D	Général	Se raser	Couper sa barbe.
+M	Général	Bâtir	Construire une maison.
+M	Général	Démolir	Abattre un bâtiment.
+D	Général	Croasser	Le cri du corbeau.
+D	Général	Glousser	Le cri de la poule.
+F	Général	Grogner	Le bruit d’un chien mécontent.
+M	Général	Ronronner	Le bruit d’un chat content.
+D	Général	Couiner	Le petit cri de la souris.
+M	Général	Brailler	Crier fort et de façon désagréable.
+M	Général	Chanceler	Tituber, perdre l’équilibre.
+F	Général	Trébucher	Buter contre un obstacle en marchant.
+M	Général	Trottiner	Marcher à petits pas rapides.
+D	Général	Sautiller	Faire de petits bonds.
+M	Général	Bondir	Faire un grand saut.
+M	Général	Bouillonner	Faire des bulles en chauffant.
+M	Général	Rétrécir	Devenir plus petit au lavage.
+M	Général	Agrandir	Rendre plus grand.
+D	Général	Secouer	Agiter dans tous les sens.
+D	Général	Tordre	Déformer en tournant.
+D	Général	Écraser	Aplatir en appuyant fort.
+M	Général	Éclabousser	Projeter de l’eau sur quelqu’un.
+D	Général	Mouiller	Rendre humide.
+F	Général	Sécher	Enlever l’eau.
+M	Général	Décorer	Rendre plus joli avec des ornements.
+F	Général	Enregistrer	Sauvegarder un son ou un fichier.
+F	Général	Télécharger	Récupérer un fichier depuis internet.
+F	Général	Recharger	Remettre de la batterie.
+F	Général	Débrancher	Retirer la prise.
+F	Général	Brancher	Mettre la prise.
+M	Général	Zapper	Changer de chaîne sans arrêt.
+F	Général	Scroller	Faire défiler l’écran avec le doigt.
+M	Général	Liker	Mettre un cœur sur une publication.
+F	Général	Distribuer	Donner à chacun, comme des cartes.
+F	Général	Collectionner	Rassembler des objets du même genre.
+D	Général	Échanger	Donner une chose contre une autre.
+F	Général	Livrer	Apporter un colis.
+F	Général	Commander	Passer une commande au restaurant.
+F	Général	Réserver	Garder une table ou une place à l’avance.
+M	Général	Annuler	Supprimer un rendez-vous.
+D	Général	Oser	Avoir le courage de faire.
+M	Général	Insister	Demander encore et encore.
+M	Général	Supplier	Demander avec insistance et humilité.
+D	Général	Ordonner	Donner un ordre.
+D	Général	Obéir	Faire ce qu’on vous dit.
+M	Général	Désobéir	Ne pas faire ce qu’on vous dit.
+D	Général	Râler	Se plaindre en grognant.
+M	Général	Taquiner	Embêter gentiment pour rire.
+M	Général	Rassurer	Calmer une inquiétude.
+D	Général	Effrayer	Faire peur.
+F	Général	Surprendre	Prendre au dépourvu.
+D	Général	Ennuyer	Lasser, embêter.
+D	Général	Amuser	Faire rire, divertir.
+F	Général	Ressembler	Avoir l’air de quelqu’un d’autre.
+D	Général	Imiter	Faire comme quelqu’un d’autre.
+M	Général	Repriser	Raccommoder une chaussette trouée.
+M	Général	Déjeuner	Prendre le repas de midi.
+M	Général	Randonner	Faire une longue marche en montagne.
+M	Général	Chavirer	Se renverser, pour un bateau.
+M	Général	Dériver	Être emporté par le courant.
+D	Général	Amarrer	Attacher un bateau au quai.
+D	Général	Se garer	Trouver une place pour la voiture.
+F	Général	Démarrer	Mettre le moteur en marche.
+F	Général	Crever	Avoir un pneu à plat.
+M	Général	S’entraîner	Répéter des exercices pour progresser.
+D	Général	S’étirer	Allonger ses muscles après le sport.
+D	Général	Soupirer	Expirer longuement de lassitude.
+M	Général	Somnoler	Être à moitié endormi.
+M	Général	Cauchemarder	Faire un mauvais rêve.
+M	Général	Rêvasser	Laisser aller son esprit.
+F	Général	Méditer	Se concentrer en silence pour se calmer.
+M	Général	S’excuser	Dire pardon.
+M	Général	Annoncer	Faire savoir une nouvelle.
+D	Général	Avouer	Reconnaître sa faute.
+M	Général	Additionner	Faire un plus.
+M	Général	Soustraire	Faire un moins.
+F	Général	Multiplier	Faire un fois.
+F	Général	Diviser	Partager en parts égales.
+M	Général	Arrondir	Supprimer les chiffres après la virgule.
+M	Général	Réciter	Dire par cœur.
+D	Général	Épeler	Dire un mot lettre par lettre.
+M	Général	Conjuguer	Faire varier un verbe selon le temps.
+D	Général	Traduire	Passer d’une langue à une autre.
+F	Cinéma	Monstres et Compagnie	Sulli et Bob font peur aux enfants pour l’énergie.
+F	Cinéma	Les Aventures de Tintin	Un reporter à la houppe et son chien Milou.
+F	Cinéma	Alice au pays des merveilles	Elle suit un lapin blanc dans un terrier.
+M	Cinéma	Boule et Bill	Un garçon et son cocker.
+M	Cinéma	Winnie l’ourson	Un ourson qui adore le miel.
+M	Cinéma	Dragon Ball	Son Goku cherche sept boules magiques.
+D	Cinéma	Naruto	Un jeune ninja qui veut devenir Hokage.
+D	Cinéma	One Piece	Luffy veut devenir le roi des pirates.
+M	Cinéma	Goldorak	Un robot géant piloté par Actarus.
+D	Cinéma	Totoro	Une grosse créature de la forêt dans un film de Miyazaki.
+M	Cinéma	Dark Vador	Je suis ton père.
+M	Cinéma	Luke Skywalker	Le jeune Jedi de la première trilogie.
+F	Cinéma	Chewbacca	Un Wookiee très poilu.
+M	Cinéma	Gollum	Mon précieux.
+D	Cinéma	Lupin	Assane Diop s’inspire du gentleman cambrioleur.
+M	Cinéma	Stranger Things	Des enfants affrontent le monde à l’envers.
+M	Cinéma	La Casa de papel	Des braqueurs en combinaison rouge et masque de Dalí.
+D	Cinéma	Squid Game	Des jeux d’enfants mortels en Corée.
+M	Cinéma	Game of Thrones	L’hiver vient.
+F	Cinéma	Friends	Six amis à New York et le Central Perk.
+M	Cinéma	Breaking Bad	Un professeur de chimie devient trafiquant.
+M	Cinéma	The Walking Dead	Survivre dans un monde de zombies.
+M	Cinéma	Prison Break	Il se fait tatouer le plan de la prison.
+M	Cinéma	Plus belle la vie	Le feuilleton du Mistral à Marseille.
+F	Cinéma	Sherlock	Le détective de Baker Street.
+D	Cinéma	Dr House	Un médecin génial mais odieux.
+M	Cinéma	Grey’s Anatomy	Des chirurgiens à Seattle.
+M	Cinéma	Peaky Blinders	Un gang de Birmingham aux casquettes.
+M	Cinéma	Bridgerton	Romance dans la haute société londonienne.
+M	Cinéma	Emily in Paris	Une Américaine travaille dans le marketing à Paris.
+M	Cinéma	Les Simpsons	Homer et sa famille.
+D	Cinéma	Miraculous	Ladybug et Chat Noir à Paris.
+D	Cinéma	Peppa Pig	Une petite cochonne rose qui saute dans les flaques.
+M	Cinéma	Tchoupi	Un petit pingouin des tout-petits.
+M	Cinéma	Petit Ours Brun	Un ourson des livres pour enfants.
+M	Cinéma	Babar	Le roi des éléphants.
+M	Cinéma	Pat’ Patrouille	Des chiots sauveteurs.
+F	Cinéma	Frankenstein	Un savant crée un être avec des morceaux de corps.
+M	Cinéma	Dracula	Le célèbre vampire de Transylvanie.
+M	Cinéma	Mowgli	Le petit d’homme.
+M	Cinéma	Jack Sparrow	Le capitaine pirate excentrique.
+M	Cinéma	Mister Bean	Un homme maladroit qui parle très peu.
+D	Cinéma	Kev Adams	L’acteur de Soda.
+F	Cinéma	Le Comte de Monte-Cristo	Edmond Dantès se venge.
+M	Cinéma	Les Trois Mousquetaires	D’Artagnan, Athos, Porthos et Aramis.
+M	Cinéma	Notre-Dame de Paris	Quasimodo et Esmeralda.
+M	Cinéma	Bolt	Un chien qui se croit super-héros.
+M	Cinéma	Les Lapins crétins	Des lapins qui crient Bwaaah.
+M	Cinéma	Lara Croft	L’aventurière de Tomb Raider.
+M	Général	Avoir la main lourde	Mettre trop de quelque chose, comme le sel.
+F	Général	Avoir les yeux en face des trous	Être bien réveillé, lucide.
+M	Général	Avoir le nez creux	Avoir de l’intuition.
+M	Général	Avoir le cœur gros	Être triste.
+M	Général	Avoir le coup de main	Avoir l’habitude, savoir faire.
+F	Général	Avoir l’estomac dans les talons	Avoir très faim.
+M	Général	Avoir une araignée au plafond	Être un peu fou.
+F	Général	Avoir la tête sur les épaules	Être raisonnable.
+M	Général	Avoir le dernier mot	Conclure une discussion.
+M	Général	Avoir froid aux yeux	Manquer de courage.
+M	Général	Avoir les nerfs à vif	Être très irritable.
+M	Général	Avoir un trou de mémoire	Oublier soudainement.
+M	Général	Avoir la bougeotte	Ne pas tenir en place.
+M	Général	Avoir le mal du pays	Regretter son pays natal.
+M	Général	Avoir les mains liées	Ne pas pouvoir agir.
+M	Général	Avoir le feu sacré	Être passionné.
+F	Général	Avoir un caractère de cochon	Être de mauvaise humeur facilement.
+M	Général	Avoir le teint pâle	Avoir mauvaise mine.
+F	Général	Avoir des papillons dans le ventre	Être amoureux, nerveux.
+F	Général	Avoir une dent contre quelqu’un	Lui en vouloir.
+M	Général	Avoir le sang chaud	S’emporter facilement.
+F	Général	Avoir les jambes en coton	Se sentir faible.
+M	Général	Avoir la boule au ventre	Être angoissé.
+M	Général	Avoir la larme à l’œil	Être ému.
+M	Général	Avoir le souffle coupé	Être stupéfait.
+M	Général	Avoir la tête ailleurs	Penser à autre chose.
+M	Général	Avoir de la bouteille	Avoir de l’expérience.
+M	Général	Avoir de la veine	Avoir de la chance.
+D	Général	Avoir la cote	Être apprécié, populaire.
+M	Général	Être au septième ciel	Être au comble du bonheur.
+F	Général	Être à cheval sur les principes	Être très strict.
+M	Général	Être à côté de la plaque	Se tromper complètement.
+M	Général	Être à la ramasse	Être en retard, dépassé.
+M	Général	Être à fleur de peau	Être très sensible.
+D	Général	Être au taquet	Être prêt, à fond.
+M	Général	Être au courant	Savoir ce qui se passe.
+M	Général	Être au pied du mur	Ne plus pouvoir reculer.
+M	Général	Être bien dans sa peau	Se sentir bien avec soi-même.
+M	Général	Être collé à l’école	Être puni et rester après les cours.
+F	Général	Être comme chien et chat	Se disputer sans cesse.
+F	Général	Être dans de beaux draps	Être dans une situation difficile.
+M	Général	Être dans le rouge	Avoir un compte à découvert.
+M	Général	Être dans le vent	Être à la mode.
+M	Général	Être de mauvais poil	Être de mauvaise humeur.
+D	Général	Être en nage	Être couvert de sueur.
+M	Général	Être fleur bleue	Être très romantique.
+M	Général	Être haut en couleur	Être original, pittoresque.
+D	Général	Être largué	Ne plus rien comprendre.
+M	Général	Être mal luné	Être de mauvaise humeur.
+F	Général	Être sur la même longueur d’onde	Bien se comprendre.
+M	Général	Être sur le qui-vive	Être aux aguets.
+M	Général	Être un panier percé	Dépenser sans compter.
+M	Général	Être une tête de mule	Être très entêté.
+M	Général	Être un moulin à paroles	Parler sans arrêt.
+D	Général	Être tout ouïe	Écouter très attentivement.
+D	Général	Être vieux jeu	Être démodé.
+M	Général	Faire bonne figure	Faire bonne impression.
+F	Général	Faire des châteaux en Espagne	Faire des projets irréalistes.
+D	Général	Faire du zèle	En faire trop pour bien paraître.
+M	Général	Faire feu de tout bois	Utiliser tous les moyens.
+F	Général	Faire la pluie et le beau temps	Tout décider, avoir le pouvoir.
+D	Général	Faire le mur	Sortir sans permission.
+M	Général	Faire le plein	Remplir le réservoir.
+F	Général	Faire les quatre cents coups	Faire beaucoup de bêtises.
+M	Général	Faire l’autruche	Refuser de voir la réalité.
+M	Général	Faire mine de rien	Faire semblant d’ignorer.
+M	Général	Faire sensation	Attirer l’attention de tous.
+M	Général	Faire table rase	Tout recommencer de zéro.
+M	Général	Faire un malheur	Avoir un succès énorme.
+M	Général	Faire une croix dessus	Renoncer définitivement.
+M	Général	Faire la courte échelle	Aider quelqu’un à grimper avec ses mains.
+M	Général	Faire un nœud au mouchoir	Se faire un pense-bête.
+M	Général	Débarrasser la table	Enlever les assiettes après le repas.
+M	Général	Faire son lit	Tirer la couette le matin.
+M	Général	Faire la lessive	Laver le linge.
+M	Général	Étendre le linge	Le pendre pour le faire sécher.
+M	Général	Faire le ménage	Nettoyer la maison.
+M	Général	Arroser les plantes	Leur donner à boire.
+M	Général	Promener le chien	Le sortir en laisse.
+M	Général	Mettre le réveil	Le régler pour le lendemain matin.
+M	Général	Prendre un bain	Se laver allongé dans la baignoire.
+F	Général	Se brosser les cheveux	Les démêler.
+M	Général	Faire du roller	Glisser sur des patins à roulettes.
+M	Général	Faire du cheval	Monter à cheval.
+M	Général	Faire du shopping	Courir les boutiques.
+M	Général	Faire du camping	Dormir sous la tente en vacances.
+M	Général	Faire du stop	Lever le pouce au bord de la route.
+M	Général	Faire du sport	S’entraîner, bouger.
+D	Général	Faire un vœu	Souhaiter en soufflant les bougies.
+M	Général	Faire un câlin	Serrer dans ses bras.
+M	Général	Faire un clin d’œil	Fermer un œil pour faire un signe complice.
+M	Général	Faire une sieste	Dormir un peu l’après-midi.
+M	Général	Faire un selfie	Se prendre en photo soi-même.
+M	Général	Faire une blague	Dire une chose drôle pour faire rire.
+M	Général	Faire une surprise	Préparer quelque chose d’inattendu.
+M	Général	Faire un régime	Manger moins pour maigrir.
+M	Général	Faire demi-tour	Repartir dans l’autre sens.
+D	Général	Faire la paix	Se réconcilier.
+M	Général	Faire la grimace	Tordre le visage en signe de dégoût.
+D	Général	Faire peur	Effrayer.
+D	Général	Faire pitié	Inspirer de la compassion.
+M	Général	Faire semblant	Faire comme si.
+M	Général	Faire attention	Être prudent.
+M	Général	Faire confiance	Croire en quelqu’un.
+M	Général	Faire exprès	Agir volontairement.
+M	Général	Mettre en boîte	Se moquer de quelqu’un.
+M	Général	Mettre à la porte	Renvoyer, chasser.
+M	Général	Mettre au point	Régler, préciser.
+M	Général	Mettre bas	Donner naissance, pour un animal.
+M	Général	Mettre en garde	Avertir d’un danger.
+M	Général	Mettre la pression	Stresser quelqu’un.
+F	Général	Mettre le doigt sur le problème	Trouver ce qui ne va pas.
+M	Général	Mettre les gaz	Accélérer à fond.
+M	Général	Mettre sous clé	Enfermer.
+F	Général	Mettre son nez partout	Être très curieux.
+M	Général	Mettre les pouces	Céder, abandonner.
+M	Général	Mettre le turbo	Accélérer d’un coup.
+M	Général	Prendre la porte	Être mis dehors.
+M	Général	Prendre la route	Partir en voyage.
+M	Général	Prendre le train	Voyager sur des rails.
+M	Général	Prendre l’avion	Voyager dans les airs.
+M	Général	Prendre son temps	Ne pas se presser.
+M	Général	Prendre soin	S’occuper avec attention.
+M	Général	Prendre froid	Attraper un rhume.
+M	Général	Prendre feu	S’enflammer.
+M	Général	Prendre la parole	Commencer à parler devant tous.
+F	Général	Prendre des nouvelles	Demander comment va quelqu’un.
+M	Général	Prendre rendez-vous	Fixer une date et une heure.
+M	Général	Prendre le pli	Prendre l’habitude.
+M	Général	Prendre son envol	Devenir indépendant.
+M	Général	Prendre un coup de vieux	Paraître soudain plus âgé.
+M	Général	Prendre au sérieux	Considérer comme important.
+M	Général	Prendre des gants	Agir avec délicatesse.
+M	Général	Prendre la tangente	S’esquiver.
+F	Général	Prendre son mal en patience	Attendre sans se plaindre.
+M	Général	Perdre la boule	Devenir fou.
+M	Général	Perdre les pédales	Perdre son sang-froid.
+M	Général	Perdre la face	Être humilié.
+M	Général	Perdre patience	S’énerver à force d’attendre.
+M	Général	Perdre la tête	Devenir fou, s’affoler.
+M	Général	Perdre son temps	Ne rien faire d’utile.
+M	Général	Perdre la voix	Ne plus pouvoir parler.
+M	Général	Gagner du temps	Retarder une échéance.
+M	Général	Gagner sa vie	Avoir un salaire.
+M	Général	Garder le sourire	Rester de bonne humeur.
+M	Général	Garder le lit	Rester couché quand on est malade.
+M	Général	Garder un œil sur	Surveiller.
+M	Général	Garder la ligne	Rester mince.
+M	Général	Lever le pied	Ralentir.
+M	Général	Lever les yeux au ciel	Montrer son agacement.
+M	Général	Lever la main	Demander la parole en classe.
+M	Général	Baisser les bras	Renoncer.
+M	Général	Baisser la garde	Relâcher sa vigilance.
+M	Général	Hausser les épaules	Montrer son indifférence.
+M	Général	Croiser les doigts	Souhaiter bonne chance.
+M	Général	Se tourner les pouces	Ne rien faire.
+M	Général	Se creuser la tête	Réfléchir intensément.
+M	Général	Se faire du souci	S’inquiéter.
+M	Général	Se faire des films	S’imaginer des choses.
+D	Général	Se faire avoir	Être trompé.
+M	Général	Se faire tout petit	Essayer de passer inaperçu.
+M	Général	Se mettre en quatre	Faire tout son possible.
+M	Général	Se mettre au vert	Partir se reposer à la campagne.
+D	Général	Se jeter à l’eau	Se décider enfin.
+M	Général	Se lever du pied gauche	Être de mauvaise humeur dès le matin.
+M	Général	Se noyer dans un verre d’eau	Être dépassé par un petit problème.
+M	Général	Se prendre un râteau	Être éconduit.
+F	Général	Se regarder le nombril	Ne penser qu’à soi.
+M	Général	Se serrer la ceinture	Faire des économies.
+M	Général	Se faire la malle	Partir discrètement.
+M	Général	Se mordre les doigts	Regretter.
+M	Général	Se casser la tête	Se donner du mal pour trouver.
+M	Général	Se ronger les ongles	S’inquiéter, être nerveux.
+M	Général	Se voiler la face	Refuser de voir la vérité.
+F	Général	Se tirer une balle dans le pied	Se nuire à soi-même.
+M	Général	S’en laver les mains	Refuser toute responsabilité.
+F	Général	S’en mordre les doigts	Regretter amèrement.
+M	Général	Battre de l’aile	Être en difficulté.
+M	Général	Battre son plein	Être à son maximum.
+M	Général	Briser la glace	Rompre le silence, détendre.
+M	Général	Brûler les étapes	Aller trop vite.
+M	Général	Changer d’avis	Ne plus penser la même chose.
+M	Général	Changer d’air	Partir ailleurs.
+M	Général	Courir sur le haricot	Énerver, agacer.
+M	Général	Crier sur les toits	Annoncer à tout le monde.
+M	Général	Décrocher la lune	Réussir l’impossible.
+M	Général	Dorer la pilule	Présenter une mauvaise nouvelle joliment.
+F	Général	Enfoncer une porte ouverte	Dire une évidence.
+M	Général	Filer à l’anglaise	Partir sans dire au revoir.
+M	Général	Fermer les yeux	Faire semblant de ne pas voir.
+M	Général	Graisser la patte	Soudoyer.
+M	Général	Lâcher prise	Arrêter de tout contrôler.
+M	Général	Lâcher le morceau	Finir par avouer.
+F	Général	Manger les pissenlits par la racine	Être mort et enterré.
+F	Général	Monter sur ses grands chevaux	S’emporter.
+M	Général	Monter la tête	Influencer quelqu’un contre un autre.
+M	Général	Noyer le poisson	Embrouiller pour éviter le sujet.
+D	Général	Ouvrir l’œil	Être attentif.
+M	Général	Payer les pots cassés	Subir les conséquences.
+M	Général	Péter les plombs	Craquer, s’énerver.
+M	Général	Poser une colle	Poser une question difficile.
+M	Général	Porter le chapeau	Être accusé à tort.
+F	Général	Remettre les pendules à l’heure	Clarifier la situation.
+F	Général	Rendre la monnaie de sa pièce	Se venger de la même façon.
+M	Général	Retourner sa veste	Changer d’opinion.
+M	Général	Rester sur sa faim	Être déçu, insatisfait.
+M	Général	Rester de marbre	Ne montrer aucune émotion.
+M	Général	Rire comme une baleine	Rire très fort.
+M	Général	Rouler des mécaniques	Se vanter de sa force.
+F	Général	Ruer dans les brancards	Protester, se rebeller.
+D	Général	Sauter aux yeux	Être évident.
+M	Général	Sortir de ses gonds	Se mettre en colère.
+M	Général	Suer à grosses gouttes	Transpirer beaucoup.
+M	Général	Taper dans l’œil	Plaire au premier regard.
+M	Général	Tomber de haut	Être très déçu.
+M	Général	Tomber de sommeil	Être épuisé.
+M	Général	Traîner des pieds	Faire quelque chose sans envie.
+F	Général	Vivre d’amour et d’eau fraîche	Vivre sans se soucier de l’argent.
+F	Général	Voler de ses propres ailes	Être autonome.
+M	Général	Y laisser des plumes	Subir des pertes.
+M	Objets	Sèche-linge	La machine qui sèche les vêtements.
+M	Objets	Table à repasser	On y pose le linge pour le défroisser.
+M	Objets	Planche à découper	On coupe les légumes dessus.
+M	Objets	Plaque de cuisson	On y pose les casseroles pour cuire.
+D	Objets	Égouttoir	On y pose la vaisselle lavée.
+F	Objets	Chiffon	Un bout de tissu pour essuyer la poussière.
+D	Objets	Faitout	Une grande casserole à deux anses.
+M	Objets	Set de table	Un petit tapis sous l’assiette.
+M	Objets	Pichet	Un petit broc pour servir l’eau.
+M	Objets	Robe de chambre	On l’enfile sur le pyjama.
+M	Objets	Peignoir	On l’enfile en sortant du bain.
+M	Objets	Chemisier	Une chemise de femme.
+D	Objets	Tee-shirt	Un haut à manches courtes en coton.
+M	Objets	Parka	Un manteau chaud à capuche.
+D	Objets	Cape	Un manteau sans manches, comme celui de Superman.
+M	Objets	Djellaba	Une longue robe à capuche portée au Maghreb.
+D	Objets	Boubou	Une grande tunique colorée d’Afrique de l’Ouest.
+D	Objets	Chouchou	Un élastique en tissu pour les cheveux.
+D	Objets	Serre-tête	Un arceau qui retient les cheveux.
+D	Objets	Lisseur	Un appareil chauffant pour rendre les cheveux raides.
+M	Objets	Fer à friser	Il fait boucler les cheveux.
+M	Objets	Mousse à raser	On l’étale avant de passer le rasoir.
+M	Objets	Fil dentaire	On le passe entre les dents.
+D	Objets	Gel douche	Un savon liquide pour se laver.
+F	Objets	Shampooing	On se lave les cheveux avec.
+M	Objets	Après-shampooing	Il démêle les cheveux après le lavage.
+M	Objets	Coupe-ongles	Une petite pince pour les ongles.
+M	Objets	Serviette de bain	On s’essuie avec en sortant de la douche.
+M	Objets	Pommeau de douche	L’eau en sort en pluie.
+M	Objets	Armoire à pharmacie	On y range les médicaments.
+F	Objets	Sparadrap	Un ruban collant pour tenir un pansement.
+F	Objets	Compresse	Un petit carré de gaze pour soigner.
+F	Objets	Désinfectant	Il tue les microbes sur une plaie.
+D	Objets	Attelle	Elle maintient un membre blessé.
+M	Objets	Table basse	Elle est devant le canapé.
+M	Objets	Lampe de chevet	Elle éclaire à côté du lit.
+M	Objets	Prise électrique	On y branche les appareils.
+M	Objets	Rallonge	Un fil électrique pour aller plus loin.
+M	Objets	Multiprise	Elle permet de brancher plusieurs appareils.
+M	Objets	Écran plat	Une télévision très fine.
+M	Objets	Console de jeux	On y branche des manettes pour jouer.
+D	Objets	Disque dur	Il stocke les fichiers de l’ordinateur.
+M	Objets	Box internet	Le boîtier qui donne le wifi à la maison.
+M	Objets	Montre connectée	Elle compte les pas et affiche les messages.
+D	Objets	Liseuse	Une tablette pour lire des livres.
+M	Objets	Palette	La planche du peintre pour mélanger ses couleurs.
+M	Objets	Pâte à modeler	Une pâte colorée pour créer des formes.
+D	Objets	Intercalaire	Il sépare les parties d’un classeur.
+M	Objets	Carnet	Un petit cahier de notes.
+M	Objets	Colis	Un paquet envoyé par la poste.
+M	Objets	Chausson	On le met à la maison pour avoir chaud aux pieds.
+F	Objets	Brassard	On le gonfle au bras pour apprendre à nager.
+M	Objets	Caleçon	Un sous-vêtement d’homme.
+M	Objets	Culotte	Un sous-vêtement.
+M	Objets	Soutien-gorge	Un sous-vêtement féminin.
+M	Général	Salle d’attente	On y patiente chez le médecin.
+M	Général	Salle des fêtes	La grande salle de la commune pour les mariages.
+M	Général	Terrain de foot	Une pelouse avec deux buts.
+M	Général	Terrain de basket	Un sol avec deux paniers.
+M	Général	Piscine municipale	Le bassin public de la ville.
+M	Général	Pomme d’amour	Une pomme enrobée de sucre rouge.
+M	Général	Chamboule-tout	On lance une balle pour faire tomber des boîtes.
+M	Général	Pêche aux canards	Un jeu de fête foraine pour les petits.
+M	Général	Maison hantée	On dit qu’elle est pleine de fantômes.
+F	Général	Cabane dans les arbres	Une petite maison perchée.
+M	Général	Château gonflable	On saute dedans à la fête.
+M	Général	Piscine à balles	Un bassin rempli de boules colorées.
+M	Général	Jeu de cartes	Il contient 52 cartes.
+D	Général	Jeu de l’oie	Un jeu de dés sur un parcours en spirale.
+M	Général	Mille bornes	Un jeu de cartes de course automobile.
+M	Général	Puissance quatre	Aligner quatre pions de sa couleur.
+D	Général	Saute-mouton	On saute par-dessus le dos d’un ami.
+M	Général	Un deux trois soleil	On avance quand celui qui compte ne regarde pas.
+M	Général	Téléphone arabe	Un message chuchoté d’oreille en oreille qui se déforme.
+D	Général	Ni oui ni non	Un jeu où l’on n’a pas le droit de dire deux mots.
+D	Général	Jenga	Une tour de blocs de bois qu’il ne faut pas faire tomber.
+D	Général	Pictionary	Faire deviner un mot en dessinant.
+M	Général	Trivial Pursuit	Un jeu de questions avec des camemberts.
+F	Général	Twister	Main droite sur le rond rouge !
+D	Général	Pistolet à eau	Un jouet pour arroser ses amis.
+D	Général	Pâte à sel	Farine, sel et eau pour bricoler.
+M	Général	Petit train	Un manège ou un jouet sur rails.
+M	Général	Circuit de voitures	Un jouet de course sur piste.
+D	Général	Chaise haute	Le siège du bébé pour manger à table.
+D	Général	Parc à bébé	Un enclos pour faire jouer bébé en sécurité.
+M	Général	Babyphone	Il permet d’entendre bébé d’une autre pièce.
+M	Général	Table à langer	On y change le bébé.
+D	Général	Gigoteuse	Un sac de couchage pour bébé.
+D	Général	Petit pot	Un repas tout prêt pour bébé.
+D	Général	Bouillie	Une purée très liquide pour bébé.
+M	Général	Carte d’anniversaire	On l’écrit pour souhaiter une bonne fête.
+D	Général	Pinata	On la frappe les yeux bandés pour faire tomber les bonbons.
+M	Général	Pétard	Il éclate avec un grand bruit.
+M	Général	Lampion	Une lanterne en papier pour les fêtes.
+D	Général	Bal masqué	Une soirée où l’on cache son visage.
+D	Général	Faux nez	Un accessoire de déguisement rouge de clown.
+M	Général	Costume de pirate	Bandeau, chapeau et crochet.
+M	Général	Couronne de reine	Elle orne la tête de la souveraine.
+M	Général	Épée en plastique	Un jouet de chevalier.
+F	Géographie	Villeurbanne	La grande voisine de Lyon.
+M	Géographie	Boulogne-Billancourt	La ville des usines Renault, à l’ouest de Paris.
+D	Géographie	Argenteuil	Une grande ville du Val-d’Oise au bord de la Seine.
+F	Géographie	Montreuil	Une ville de Seine-Saint-Denis connue pour son marché aux puces.
+M	Géographie	Tourcoing	La ville jumelle de Roubaix.
+F	Géographie	Nanterre	La préfecture des Hauts-de-Seine.
+M	Géographie	Créteil	La préfecture du Val-de-Marne, avec son lac.
+F	Géographie	Valenciennes	Une ville du Nord surnommée l’Athènes du Nord.
+D	Géographie	Arras	Une ville du Pas-de-Calais aux deux grandes places flamandes.
+D	Géographie	Troyes	Une ville de l’Aube aux maisons à colombages.
+D	Géographie	Évry	La préfecture de l’Essonne.
+M	Géographie	Bobigny	La préfecture de la Seine-Saint-Denis.
+F	Géographie	Sarcelles	Une grande ville du Val-d’Oise.
+M	Géographie	Aubervilliers	Une ville de Seine-Saint-Denis au bord du canal.
+M	Géographie	Vitry-sur-Seine	Une ville du Val-de-Marne au bord du fleuve parisien.
+F	Géographie	Béziers	Une ville de l’Hérault célèbre pour son rugby.
+M	Géographie	Montauban	La préfecture du Tarn-et-Garonne, en briques roses.
+M	Géographie	Rodez	La préfecture de l’Aveyron.
+M	Géographie	Périgueux	La préfecture de la Dordogne.
+D	Géographie	Niort	La préfecture des Deux-Sèvres, près du Marais poitevin.
+D	Géographie	La Baule	Une station balnéaire à la très longue plage.
+M	Géographie	Laval	La préfecture de la Mayenne.
+M	Géographie	Cholet	Une ville du Maine-et-Loire connue pour ses mouchoirs rouges.
+F	Géographie	Chambéry	La préfecture de la Savoie.
+M	Géographie	Gap	La préfecture des Hautes-Alpes.
+M	Géographie	Briançon	La ville la plus haute de France.
+F	Géographie	Digne	La préfecture des Alpes-de-Haute-Provence, ville de la lavande.
+M	Géographie	Fréjus	Une ville du Var avec un tunnel vers l’Italie.
+D	Géographie	Hyères	Une ville du Var aux palmiers, face à Porquerolles.
+F	Géographie	Draguignan	Une ville du Var, capitale de l’artillerie.
+M	Géographie	Auxerre	La préfecture de l’Yonne, connue pour son club de foot.
+D	Géographie	Nevers	La préfecture de la Nièvre, connue pour sa faïence.
+M	Géographie	Bourges	La préfecture du Cher, célèbre pour son Printemps.
+M	Géographie	Châteauroux	La préfecture de l’Indre.
+M	Géographie	Blois	Une ville de la Loire avec un château royal.
+M	Géographie	Vendôme	Une ville du Loir-et-Cher, et une place de Paris.
+M	Géographie	Alençon	La préfecture de l’Orne, connue pour sa dentelle.
+M	Géographie	Lisieux	Une ville normande du pays d’Auge et sa basilique.
+D	Géographie	Bayeux	La ville normande d’une célèbre tapisserie.
+F	Géographie	Granville	Un port normand face aux îles Chausey.
+F	Géographie	Chantilly	Une ville de l’Oise avec un château et des courses de chevaux.
+D	Géographie	Compiègne	Une ville de l’Oise avec une grande forêt.
+M	Géographie	Beauvais	La préfecture de l’Oise avec un aéroport low cost.
+M	Géographie	Saint-Quentin	Une ville de l’Aisne.
+M	Géographie	Lens	Une ville du Pas-de-Calais au club sang et or.
+D	Géographie	Douai	Une ville du Nord avec un beffroi.
+D	Géographie	Maubeuge	Une ville du Nord près de la Belgique.
+M	Géographie	Charleville-Mézières	La ville natale de Rimbaud.
+D	Géographie	Sedan	Une ville des Ardennes au plus grand château fort d’Europe.
+D	Géographie	Épinal	La préfecture des Vosges, célèbre pour ses images.
+F	Géographie	Belfort	Une ville au lion sculpté dans la roche.
+F	Géographie	Montbéliard	Une ville du Doubs liée à Peugeot.
+M	Géographie	Haguenau	Une ville d’Alsace près d’une grande forêt.
+F	Géographie	Thionville	Une ville de Moselle près du Luxembourg.
+F	Géographie	Forbach	Une ville de Moselle à la frontière allemande.
+M	Géographie	Aquitaine	L’ancienne région de Bordeaux.
+D	Géographie	Occitanie	La région de Toulouse et Montpellier.
+M	Géographie	Landes	Le département des grandes forêts de pins.
+M	Géographie	Tarn	Une rivière et un département du Sud-Ouest.
+M	Géographie	Durance	Une rivière de Provence qui rejoint le Rhône.
+D	Géographie	Isère	Le département de Grenoble.
+M	Géographie	Lac d’Annecy	Un lac de montagne très pur en Haute-Savoie.
+D	Géographie	Île d’Oléron	Une grande île de Charente-Maritime reliée par un pont.
+D	Géographie	La Réunion	Une île française de l’océan Indien.
+M	Géographie	Saint-Barthélemy	Une petite île chic des Antilles françaises.
+M	Géographie	Saint-Martin	Une île des Antilles partagée avec les Pays-Bas.
+D	Géographie	Sacré-Cœur	La basilique blanche de Montmartre.
+F	Géographie	Montmartre	La butte des peintres à Paris.
+F	Géographie	Panthéon	À Paris, on y honore les grands personnages.
+M	Géographie	Invalides	Le dôme doré où repose Napoléon.
+M	Géographie	Château de Versailles	Le palais de Louis XIV.
+M	Géographie	Pont du Gard	Un aqueduc romain dans le Sud.
+M	Géographie	Château de Chambord	Le plus grand château de la Loire.
+M	Géographie	Viaduc de Millau	Le pont le plus haut du monde, dans l’Aveyron.
+F	Géographie	Futuroscope	Un parc d’attractions près de Poitiers.
+M	Géographie	Parc Astérix	Un parc d’attractions gaulois.
+D	Géographie	Puy du Fou	Un parc vendéen aux grands spectacles historiques.
+M	Géographie	Parc des Princes	Le stade du PSG.
+D	Football	Giroud	Le meilleur buteur de l’histoire des Bleus.
+D	Football	Lloris	Le gardien capitaine champion du monde 2018.
+D	Football	Varane	Un défenseur central des Bleus passé par le Real Madrid.
+M	Football	Dembélé	Un ailier des Bleus, Ballon d’or 2025.
+D	Football	Desailly	Le roc de la défense championne du monde 1998.
+D	Football	Pirès	Un milieu des Bleus de 1998, star d’Arsenal.
+M	Football	Trezeguet	Son but en or offre l’Euro 2000 à la France.
+M	Football	Makelele	Un milieu récupérateur qui a donné son nom à un poste.
+D	Football	Vieira	Le capitaine des Invincibles d’Arsenal.
+D	Football	Ginola	Un ailier français au style flamboyant, passé par le PSG.
+M	Football	Camavinga	Un jeune milieu des Bleus au Real Madrid.
+D	Football	Tchouaméni	Un milieu des Bleus au Real Madrid, né à Rouen.
+D	Football	Saliba	Un défenseur des Bleus à Arsenal.
+D	Football	Koundé	Un défenseur des Bleus au Barça.
+D	Football	Maignan	Le gardien des Bleus passé par Lille et Milan.
+D	Football	Rabiot	Un milieu des Bleus passé par le PSG et la Juventus.
+D	Football	Upamecano	Un défenseur des Bleus au Bayern Munich.
+D	Football	Coman	Un ailier des Bleus au palmarès immense.
+F	Football	Ronaldinho	Le Brésilien au sourire, magicien du Barça et du PSG.
+M	Football	Cruyff	La légende néerlandaise du football total.
+D	Football	Yachine	Le seul gardien Ballon d’or, l’araignée noire.
+M	Football	Haaland	Un buteur norvégien de Manchester City.
+M	Football	Salah	Le pharaon égyptien de Liverpool.
+D	Football	Mané	Un attaquant sénégalais champion d’Afrique.
+F	Football	Lewandowski	Un buteur polonais passé par le Bayern et le Barça.
+M	Football	Modric	Le meneur croate Ballon d’or 2018.
+D	Football	Iniesta	Le milieu espagnol buteur en finale du Mondial 2010.
+D	Football	Xavi	Le métronome du Barça.
+M	Football	Casillas	Le gardien capitaine de l’Espagne championne du monde.
+M	Football	Buffon	Une légende des gardiens italiens.
+D	Football	Pirlo	Un meneur italien à la barbe célèbre.
+M	Football	Totti	Le capitaine éternel de l’AS Rome.
+M	Football	Maldini	Un défenseur légendaire de l’AC Milan.
+D	Football	Baggio	L’Italien à la queue de cheval qui rate en finale 1994.
+F	Football	Beckham	Le spécialiste anglais des coups francs.
+D	Football	Rooney	Le meilleur buteur de Manchester United.
+M	Football	Drogba	La légende ivoirienne de Chelsea.
+D	Football	Eto’o	Le buteur camerounais quatre fois Ballon d’or africain.
+D	Football	Weah	Le Libérien Ballon d’or devenu président.
+D	Football	Hakimi	Le latéral marocain du PSG.
+D	Football	Ziyech	Un ailier gaucher marocain.
+D	Football	Bounou	Le gardien marocain de la Coupe du monde 2022.
+M	Football	Mahrez	L’ailier algérien champion d’Angleterre avec Leicester.
+M	Football	Ibrahimovic	Le géant suédois passé par le PSG.
+D	Football	Kane	Le capitaine buteur de l’Angleterre.
+M	Football	Bellingham	Un milieu anglais du Real Madrid.
+D	Football	Vinicius	Un ailier brésilien du Real Madrid.
+D	Football	Yamal	Le prodige espagnol du Barça né en 2007.
+D	Football	Kaká	Le Brésilien Ballon d’or 2007.
+D	Football	Suárez	Un buteur uruguayen passé par Liverpool et le Barça.
+M	Football	Cavani	Le buteur uruguayen du PSG.
+D	Football	Agüero	L’Argentin buteur du titre de City en 2012.
+D	Football	Di María	L’ailier argentin passé par le PSG.
+M	Football	Batistuta	Le buteur argentin surnommé Batigol.
+M	Football	Valderrama	Le Colombien à la crinière blonde.
+M	Football	Robben	Le Néerlandais qui rentre toujours sur son pied gauche.
+F	Football	Bergkamp	Le Néerlandais d’Arsenal qui ne prenait pas l’avion.
+M	Football	Van Basten	Le buteur néerlandais de l’AC Milan.
+D	Football	Gullit	Le Néerlandais aux dreadlocks de l’AC Milan.
+M	Football	Hazard	Le Belge de Lille et Chelsea.
+D	Football	De Bruyne	Le meneur belge de Manchester City.
+D	Football	Courtois	Le grand gardien belge du Real Madrid.
+M	Football	Lukaku	Un puissant attaquant belge.
+D	Football	Neuer	Le gardien allemand champion du monde 2014.
+D	Football	Klose	Le meilleur buteur de l’histoire des Coupes du monde.
+D	Football	Özil	Le meneur allemand passé par le Real et Arsenal.
+M	Football	Zlatan	Il parle de lui à la troisième personne.
+F	Football	Juventus	Le club de la Vieille Dame à Turin.
+M	Football	Inter Milan	Le club nerazzurro de Lombardie.
+M	Football	Bayern Munich	Le géant du football allemand.
+M	Football	Borussia Dortmund	Le club jaune et noir de la Ruhr.
+M	Football	Manchester United	Les Red Devils d’Old Trafford.
+M	Football	Manchester City	Les Skyblues de Guardiola.
+F	Football	Chelsea	Le club londonien des Blues.
+M	Football	Arsenal	Les Gunners de Londres.
+F	Football	Tottenham	Les Spurs de Londres.
+D	Football	Ajax	Le club d’Amsterdam.
+M	Football	Benfica	Le club de Lisbonne.
+M	Football	Galatasaray	Un grand club d’Istanbul.
+M	Football	Boca Juniors	Le club bleu et jaune de Buenos Aires.
+D	Football	Flamengo	Le club le plus populaire du Brésil.
+M	Football	Atlético Madrid	Le rival madrilène du Real.
+M	Football	Sochaux	Le club du Doubs lié à Peugeot.
+M	Football	Coupe de France	Le tournoi où les petits clubs affrontent les grands.
+D	Football	Ligue Europa	La deuxième coupe européenne des clubs.
+D	Football	Meneur de jeu	Le joueur qui organise les attaques.
+D	Football	Ciseau	Une reprise acrobatique en l’air.
+M	Football	Grand pont	Dribbler en passant le ballon d’un côté et en courant de l’autre.
+D	Football	Roulette	Un dribble en tournant sur soi avec le ballon, signé Zidane.
+D	Football	Volée	Frapper le ballon avant qu’il touche le sol.
+M	Football	Frappe enroulée	Un tir qui tourne vers la lucarne.
+M	Football	Rond central	Le cercle au milieu du terrain.
+M	Football	Point de penalty	Le point blanc à onze mètres du but.
+M	Football	Banc de touche	Les remplaçants y sont assis.
+M	Football	Brassard de capitaine	Il se porte au bras du chef de l’équipe.
+M	Football	Drapeau de touche	L’arbitre assistant le lève.
+F	Football	Possession	Le pourcentage de temps avec le ballon.
+M	Football	Coup du chapeau	Trois buts du même joueur dans un match.
+M	Football	Clairefontaine	Le centre d’entraînement des Bleus.
+D	Football	Ola	La vague humaine dans les tribunes.
+M	Général	Aide-soignant	Il aide les infirmiers à prendre soin des malades.
+M	Général	Huissier	Il vient constater ou saisir les biens.
+F	Général	Chef	Celui qui commande en cuisine.
+F	Général	Charcutier	Il vend du jambon et des saucissons.
+M	Général	Esthéticienne	Elle fait les soins du visage et l’épilation.
+M	Général	Danseur	Il bouge en rythme sur scène.
+F	Général	Développeur	Il écrit le code des applications.
+F	Général	Technicien	Il installe et répare le matériel.
+F	Général	Carrossier	Il répare la tôle des voitures accidentées.
+D	Général	Routier	Il conduit un camion sur de longues distances.
+M	Général	Chauffeur de taxi	Il conduit des clients contre paiement.
+M	Général	Paysagiste	Il dessine et entretient les jardins.
+M	Général	Garde forestier	Il surveille les bois.
+F	Général	Colonel	Un officier supérieur de l’armée.
+M	Général	Lieutenant	Un officier sous le capitaine.
+F	Général	Sergent	Un sous-officier qui commande quelques soldats.
+F	Général	Caporal	Le premier grade au-dessus du simple soldat.
+M	Général	Pilote de chasse	Il vole dans un avion militaire.
+M	Général	Sous-marinier	Un marin qui vit sous la mer.
+M	Général	Instituteur	Le maître d’école d’autrefois.
+F	Général	Surveillant	Il veille sur les élèves dans la cour.
+F	Général	Conseiller	Celui qui donne des avis.
+M	Général	Agent immobilier	Il fait visiter les appartements à vendre.
+M	Général	Assureur	Il vous rembourse après un sinistre.
+M	Général	Standardiste	Elle répond au téléphone de l’entreprise.
+F	Général	Réceptionniste	Il accueille les clients à l’hôtel.
+M	Général	Concierge	Il garde l’immeuble et distribue le courrier.
+M	Général	Agent de sécurité	Il surveille l’entrée du magasin.
+D	Général	Vigile	Un gardien qui fait des rondes.
+M	Général	Coach	Il entraîne et motive.
+F	Général	Sportif	Quelqu’un qui fait beaucoup d’exercice.
+F	Général	Footballeur	Il joue avec un ballon rond sur une pelouse.
+F	Général	Basketteur	Il marque des paniers.
+M	Général	Tennisman	Il joue avec une raquette sur un court.
+D	Général	Nageur	Il fait des longueurs dans le bassin.
+M	Général	Boxeur	Il se bat sur un ring avec des gants.
+M	Général	Judoka	Il porte un kimono et une ceinture.
+M	Général	Rugbyman	Il joue avec un ballon ovale.
+M	Général	Handballeur	Il lance un ballon dans le but avec la main.
+M	Général	Pilote de course	Il conduit une Formule 1.
+M	Général	Streamer	Il joue en direct devant des spectateurs sur internet.
+M	Général	Gamer	Un passionné de jeux vidéo.
+D	Général	Monteur	Il assemble les images d’un film.
+F	Général	Producteur	Il finance un film ou un album.
+D	Général	Doubleur	Il prête sa voix aux acteurs étrangers.
+M	Général	Ingénieur du son	Il règle les micros et la table de mixage.
+M	Général	Disc-jockey	Il passe les disques en soirée.
+F	Général	Rappeur	Il pose des rimes sur un beat.
+M	Général	Slameur	Il déclame des poèmes sur scène.
+M	Général	Beatmaker	Il compose les instrumentales du rap.
+M	Général	Pianiste	Il joue sur un clavier noir et blanc.
+M	Général	Guitariste	Il gratte six cordes.
+M	Général	Violoniste	Il joue avec un archet.
+F	Général	Trompettiste	Il souffle dans un cuivre à pistons.
+F	Général	Saxophoniste	Il joue d’un instrument doré du jazz.
+M	Général	Flûtiste	Il souffle dans un instrument traversier.
+M	Général	Harpiste	Il pince les cordes d’un grand instrument triangulaire.
+M	Général	Accordéoniste	Il joue du piano à bretelles.
+M	Général	Bassiste	Il joue des notes graves à quatre cordes.
+D	Général	Choriste	Il chante dans les chœurs derrière le chanteur.
+M	Général	Ténor	Un chanteur d’opéra à la voix aiguë.
+D	Général	Baryton	Une voix d’homme entre ténor et basse.
+M	Général	Typhon	Un cyclone d’Asie.
+M	Général	Foudre	Elle tombe du ciel pendant l’orage.
+D	Général	Crue	Quand la rivière déborde.
+M	Général	Éruption	Quand le volcan crache sa lave.
+M	Général	Forêt tropicale	Une jungle humide et chaude.
+F	Général	Sommet	Le point le plus haut de la montagne.
+F	Général	Versant	Un côté de la montagne.
+D	Général	Chute d’eau	Une rivière qui tombe d’une falaise.
+D	Général	Écluse	Elle fait monter ou descendre les bateaux sur un canal.
+D	Général	Digue	Un mur qui retient la mer.
+D	Général	Jetée	Une avancée de pierre dans la mer, au bout du port.
+M	Général	Planète	La Terre en est une.
+M	Général	Croissant de lune	La lune en forme de virgule.
+M	Général	Combinaison spatiale	Le costume des astronautes.
+D	Général	Apesanteur	Quand on flotte dans l’espace.
+D	Général	Ozone	Sa couche nous protège des rayons du soleil.
+M	Général	Neurone	Une cellule du cerveau.
+M	Général	Bactérie	Un microbe qu’on combat avec des antibiotiques.
+D	Général	Antibiotique	Un médicament contre les infections bactériennes.
+D	Général	Globule	Il peut être rouge ou blanc dans le sang.
+D	Général	Hormone	L’adrénaline en est une.
+M	Général	Vitamine	On en trouve beaucoup dans les fruits, comme la C.
+D	Général	Protéine	On en trouve dans la viande et les œufs, pour les muscles.
+F	Général	Calcium	Il rend les os solides.
+F	Général	Hydrogène	Le H de H2O.
+M	Général	Carbone	L’élément du charbon et du diamant.
+D	Général	Azote	Il compose la plus grande partie de l’air.
+D	Général	Hélium	Le gaz qui fait voler les ballons et change la voix.
+F	Général	Accrocher	Suspendre un tableau au mur.
+F	Général	Accompagner	Aller quelque part avec quelqu’un.
+M	Général	Admirer	Regarder avec émerveillement.
+F	Général	Affronter	Faire face à un adversaire.
+D	Général	Agacer	Énerver un peu.
+D	Général	Agiter	Secouer une bouteille.
+D	Général	Ajouter	Mettre en plus.
+M	Général	Allonger	S’étendre sur le lit.
+M	Général	Améliorer	Rendre meilleur.
+D	Général	Apercevoir	Voir de loin.
+D	Général	Apparaître	Se montrer soudain.
+M	Général	Apporter	Venir avec quelque chose.
+F	Général	Approcher	Venir plus près.
+M	Général	Arracher	Enlever en tirant fort, comme une dent.
+M	Général	Attacher	Boucler sa ceinture.
+M	Général	Attaquer	Passer à l’offensive.
+D	Général	Atteindre	Arriver jusqu’au but.
+M	Général	Augmenter	Faire monter le prix ou le volume.
+M	Général	Avancer	Aller vers l’avant.
+M	Général	Avertir	Prévenir d’un danger.
+M	Général	Baisser	Mettre moins fort le volume.
+F	Général	Balancer	Se bercer d’avant en arrière.
+M	Général	Battre	Vaincre l’adversaire.
+M	Général	Bercer	Endormir un bébé en le balançant.
+F	Général	Blesser	Faire mal.
+F	Général	Bloquer	Empêcher de passer.
+D	Général	Boiter	Marcher en penchant, quand on a mal à la jambe.
+M	Général	Bousculer	Pousser en passant.
+M	Général	Briser	Casser en morceaux.
+M	Général	Brosser	Nettoyer avec une brosse.
+M	Général	Calmer	Apaiser quelqu’un d’énervé.
+F	Général	Capturer	Attraper un animal.
+F	Général	Charger	Remplir le coffre de la voiture.
+M	Général	Chauffer	Rendre plus chaud.
+M	Général	Chausser	Mettre ses chaussures.
+D	Général	Cirer	Faire briller les chaussures.
+F	Général	Classer	Ranger dans l’ordre.
+F	Général	Cligner	Fermer et ouvrir vite les yeux.
+M	Général	Cocher	Mettre une croix dans une case.
+F	Général	Compléter	Remplir ce qui manque.
+F	Général	Composer	Écrire de la musique.
+F	Général	Confier	Laisser à la garde de quelqu’un.
+M	Général	Couronner	Faire roi.
+F	Général	Couvrir	Mettre une couverture dessus.
+F	Général	Craindre	Avoir peur de.
+M	Général	Craquer	Faire un bruit de bois sec, ou céder.
+M	Général	Creuser	Faire un trou dans la terre.
+M	Général	Croiser	Rencontrer quelqu’un par hasard.
+F	Général	Débarrasser	Enlever ce qui encombre.
+M	Général	Déborder	Couler par-dessus le bord.
+M	Général	Se débrouiller	Trouver une solution tout seul.
+F	Général	Décrire	Raconter à quoi ça ressemble.
+F	Général	Défiler	Marcher en rang, comme le 14 Juillet.
+M	Général	Déguiser	Mettre un costume pour carnaval.
+F	Général	Délivrer	Rendre la liberté.
+M	Général	Démêler	Défaire les nœuds des cheveux.
+F	Général	Dénoncer	Révéler la faute de quelqu’un.
+F	Général	Dépasser	Aller plus loin que.
+F	Général	Déplacer	Changer de place.
+F	Général	Déranger	Gêner quelqu’un.
+F	Général	Détacher	Défaire ce qui est attaché.
+M	Général	Dévisser	Faire tourner pour retirer la vis.
+M	Général	Diriger	Être à la tête de.
+F	Général	Disparaître	Ne plus être visible.
+M	Général	Se disputer	Se fâcher l’un contre l’autre.
+F	Général	Dompter	Apprivoiser un fauve.
+M	Général	Durer	Prendre du temps.
+M	Général	S’échapper	S’enfuir de prison.
+M	Général	Éclairer	Donner de la lumière.
+M	Général	S’écrouler	Tomber d’un coup, comme un mur.
+D	Général	Élever	Faire grandir des enfants ou des animaux.
+D	Général	Éloigner	Mettre plus loin.
+M	Général	Embaucher	Engager un salarié.
+M	Général	Emmener	Conduire quelqu’un quelque part.
+M	Général	Empêcher	Ne pas laisser faire.
+M	Général	Emporter	Prendre avec soi en partant.
+M	Général	Encadrer	Mettre une photo sous verre.
+M	Général	S’endormir	Plonger dans le sommeil.
+D	Général	Enfiler	Passer un fil dans le chas d’une aiguille.
+M	Général	Enfoncer	Faire entrer en poussant.
+M	Général	Enlever	Retirer.
+D	Général	Enrouler	Tourner autour.
+M	Général	Entasser	Mettre en tas.
+D	Général	Entourer	Faire un cercle autour.
+M	Général	S’envoler	Partir dans les airs.
+D	Général	Essuyer	Sécher avec un torchon.
+D	Général	Étaler	Répandre le beurre sur la tartine.
+M	Général	Étonner	Surprendre.
+M	Général	Étouffer	Manquer d’air.
+M	Général	Étudier	Apprendre ses cours.
+D	Général	Éviter	Passer à côté pour ne pas toucher.
+D	Général	Exagérer	En faire trop.
+M	Général	Examiner	Regarder en détail.
+M	Général	Exister	Être réel.
+D	Général	Expédier	Envoyer un colis.
+M	Général	Exprimer	Dire ce qu’on ressent.
+D	Général	Se fâcher	Se mettre en colère.
+M	Général	Faucher	Couper l’herbe haute.
+M	Général	Feuilleter	Tourner les pages d’un magazine.
+M	Général	Ficeler	Attacher avec de la ficelle.
+M	Général	Filer	Partir très vite.
+D	Général	Flairer	Sentir avec le nez, comme un chien.
+M	Général	Fleurir	Se couvrir de fleurs au printemps.
+M	Général	Foncer	Aller très vite.
+M	Général	Fouetter	Battre la crème.
+F	Général	Franchir	Passer de l’autre côté.
+M	Général	Froisser	Chiffonner une feuille.
+F	Général	Frotter	Nettoyer en appuyant.
+M	Général	Gâcher	Abîmer, gaspiller.
+M	Général	Garnir	Remplir une tarte.
+M	Général	Gêner	Mettre mal à l’aise.
+M	Général	Grimacer	Tordre son visage.
+M	Général	Guider	Montrer le chemin.
+M	Général	Hisser	Faire monter un drapeau.
+M	Général	Ignorer	Faire comme si l’autre n’existait pas.
+M	Général	Indiquer	Montrer la direction.
+M	Général	Inscrire	Mettre son nom sur une liste.
+F	Général	Installer	Mettre en place.
+F	Général	Interroger	Poser des questions.
+F	Général	Interrompre	Couper la parole.
+M	Général	Jaillir	Sortir avec force, comme une source.
+D	Général	Jaunir	Devenir jaune.
+M	Général	Lacer	Nouer ses chaussures.
+F	Général	Lâcher	Ne plus tenir.
+M	Général	Lever	Mettre en haut.
+D	Général	Lier	Attacher ensemble.
+D	Général	Lisser	Rendre lisse.
+M	Général	Lutter	Se battre.
+D	Général	Se méfier	Ne pas faire confiance.
+M	Général	Menacer	Faire peur en annonçant un mal.
+M	Général	Mériter	Être digne d’une récompense.
+M	Général	Moissonner	Récolter le blé.
+D	Général	Moudre	Réduire le café en poudre.
+D	Général	Mûrir	Devenir bon à manger, pour un fruit.
+M	Général	Noircir	Devenir noir.
+F	Général	Nommer	Donner un nom.
+D	Général	Nouer	Faire un nœud.
+F	Général	Nourrir	Donner à manger.
+M	Général	Observer	Regarder attentivement.
+M	Général	Obtenir	Recevoir ce qu’on voulait.
+M	Général	Organiser	Préparer une fête.
+D	Général	Pagayer	Ramer en canoë.
+M	Général	Paniquer	Perdre son calme.
+M	Général	Parcourir	Traverser de bout en bout.
+D	Général	Patauger	Marcher dans les flaques.
+M	Général	Peigner	Démêler les cheveux.
+F	Général	Pencher	Incliner sur le côté.
+M	Général	Pendre	Accrocher en hauteur.
+M	Général	Pétiller	Faire des bulles.
+M	Général	Picorer	Manger comme une poule.
+D	Général	Piétiner	Marcher sur place.
+M	Général	Piquer	Ce que fait l’abeille.
+F	Général	Plaisanter	Faire des blagues.
+M	Général	Planer	Voler sans battre des ailes.
+M	Général	Pleuvoir	Quand l’eau tombe du ciel.
+D	Général	Polir	Rendre brillant en frottant.
+D	Général	Pondre	Ce que fait la poule.
+F	Général	Posséder	Avoir à soi.
+M	Général	Poster	Mettre une lettre dans la boîte.
+M	Général	Pourrir	Se gâter, pour un fruit.
+F	Général	Préparer	Mettre en ordre avant.
+F	Général	Présenter	Faire connaître quelqu’un.
+F	Général	Presser	Appuyer pour extraire le jus.
+M	Général	Prévenir	Avertir à l’avance.
+M	Général	Prévoir	Penser à l’avance.
+F	Général	Profiter	Tirer avantage, savourer.
+F	Général	Progresser	S’améliorer peu à peu.
+F	Général	Prononcer	Dire un mot à voix haute.
+F	Général	Proposer	Faire une offre.
+M	Général	Prouver	Montrer que c’est vrai.
+F	Général	Publier	Mettre en ligne une photo.
+F	Général	Quitter	Partir, laisser.
+F	Général	Rafraîchir	Rendre plus frais.
+F	Général	Ralentir	Aller moins vite.
+F	Général	Rattraper	Rejoindre quelqu’un qui est devant.
+D	Général	Rayer	Barrer un mot.
+F	Général	Réclamer	Demander avec insistance.
+F	Général	Reconnaître	Retrouver un visage connu.
+F	Général	Reculer	Aller en arrière.
+F	Général	Récupérer	Reprendre ce qu’on avait perdu.
+F	Général	Redresser	Remettre droit.
+D	Général	Réduire	Rendre plus petit.
+M	Général	Refroidir	Devenir froid.
+M	Général	Régler	Ajuster ou payer.
+F	Général	Regretter	Être désolé de ce qu’on a fait.
+F	Général	Rejoindre	Retrouver quelqu’un.
+D	Général	Relier	Mettre en lien.
+F	Général	Remplacer	Mettre à la place.
+F	Général	Rencontrer	Faire connaissance.
+F	Général	Rendre	Redonner ce qu’on a emprunté.
+M	Général	Renifler	Sentir bruyamment.
+F	Général	Renverser	Faire tomber un verre.
+F	Général	Repérer	Trouver des yeux.
+M	Général	Répéter	Dire une deuxième fois.
+F	Général	Résister	Tenir bon.
+M	Général	Résoudre	Trouver la solution.
+F	Général	Respecter	Avoir de la considération.
+F	Général	Retenir	Garder en mémoire.
+F	Général	Retirer	Enlever.
+F	Général	Retrouver	Trouver ce qu’on avait perdu.
+D	Général	Réunir	Rassembler.
+F	Général	Révéler	Dévoiler un secret.
+F	Général	Revenir	Rentrer, retourner.
+M	Général	Rincer	Passer à l’eau claire.
+F	Général	Risquer	S’exposer à un danger.
+D	Général	Rôtir	Cuire au four.
+D	Général	Rouiller	S’abîmer, pour le fer.
+D	Général	Saisir	Prendre vivement.
+D	Général	Salir	Rendre sale.
+M	Général	Sangloter	Pleurer très fort.
+M	Général	Séparer	Mettre à part.
+F	Général	Signaler	Indiquer un problème.
+F	Général	Souffrir	Avoir mal.
+M	Général	Soulager	Calmer la douleur.
+F	Général	Soupçonner	Douter de quelqu’un.
+M	Général	Soutenir	Aider, encourager.
+D	Général	Suivre	Aller derrière.
+F	Général	Supprimer	Effacer définitivement.
+M	Général	Surgir	Apparaître brusquement.
+F	Général	Survivre	Rester en vie.
+F	Général	Suspendre	Accrocher dans le vide.
+D	Général	Tacher	Faire une salissure.
+M	Général	Tarder	Prendre du retard.
+D	Général	Teindre	Changer la couleur des cheveux.
+M	Général	Tenter	Essayer.
+M	Général	Terrifier	Faire très peur.
+M	Général	Tisser	Fabriquer du tissu avec des fils.
+F	Général	Tracer	Dessiner une ligne.
+F	Général	Trahir	Ne pas être fidèle.
+F	Général	Trancher	Couper net.
+F	Général	Transformer	Changer en autre chose.
+F	Général	Transporter	Porter d’un endroit à un autre.
+F	Général	Traverser	Passer de l’autre côté de la route.
+M	Général	Tremper	Plonger dans un liquide.
+F	Général	Tromper	Induire en erreur.
+D	Général	Trouer	Faire un trou.
+D	Général	Unir	Mettre ensemble.
+M	Général	Utiliser	Se servir de.
+M	Général	Vaincre	Gagner la bataille.
+M	Général	Vanter	Dire du bien de.
+M	Général	Veiller	Rester éveillé la nuit.
+D	Général	Se venger	Rendre le mal qu’on a reçu.
+M	Général	Vérifier	Contrôler.
+F	Général	Verrouiller	Fermer à clé.
+M	Général	Vexer	Blesser l’amour-propre.
+M	Général	Zigzaguer	Avancer en faisant des virages.
+F	Général	Mettre les bâtons dans les roues	Gêner volontairement quelqu’un.
+M	Général	Avoir le dos large	Supporter les reproches des autres.
+F	Général	Avoir les oreilles qui sifflent	Sentir qu’on parle de soi.
+F	Général	Avoir le nez dans le guidon	Être trop absorbé pour prendre du recul.
+F	Général	Avoir le cœur qui bat la chamade	Être très ému.
+M	Général	Avoir la main sur le cœur	Être sincère.
+M	Général	Avoir deux mains gauches	Être maladroit.
+M	Général	Avoir un œil au beurre noir	Avoir un bleu autour de l’œil.
+M	Général	Avoir la tête qui tourne	Avoir le vertige.
+M	Général	Avoir le feu au derrière	Être très pressé.
+M	Général	Être dans la panade	Être dans la misère.
+M	Général	Être bête à manger du foin	Être vraiment idiot.
+M	Général	Être pendu au téléphone	Passer des heures à parler au téléphone.
+M	Général	Être à deux doigts de	Être tout près de.
+M	Général	Être né sous une bonne étoile	Avoir toujours de la chance.
+F	Général	Être réglé comme une horloge	Être très ponctuel.
+M	Général	Être trempé jusqu’aux os	Être complètement mouillé.
+M	Général	Être un oiseau de nuit	Aimer veiller tard.
+M	Général	Être une langue de vipère	Dire du mal des autres.
+M	Général	Être sur un petit nuage	Être très heureux.
+M	Général	Être tout feu tout flamme	Être plein d’enthousiasme.
+M	Général	Faire le singe	Faire des pitreries.
+M	Général	Faire le clown	Amuser la galerie.
+M	Général	Faire du cinéma	Faire des manières, exagérer.
+M	Général	Faire un froid de canard	Faire très froid.
+M	Général	Faire une montagne de rien	Exagérer un petit problème.
+D	Général	Faire un tour	Aller se promener.
+D	Général	Faire une pause	S’arrêter un moment.
+M	Général	Faire la course	Essayer d’arriver le premier.
+M	Général	Faire la cuisine	Préparer les repas.
+M	Général	Faire ses valises	Préparer son départ.
+M	Général	Faire des bulles	Souffler dans du savon.
+M	Général	Faire des ricochets	Faire rebondir un galet sur l’eau.
+M	Général	Faire du bruit	Ne pas être discret.
+M	Général	Faire la morale	Donner des leçons.
+M	Général	Faire un pas de géant	Progresser énormément.
+M	Général	Faire ses preuves	Montrer ce qu’on vaut.
+M	Général	Faire sa valise	Ranger ses affaires pour partir.
+M	Général	Partir en fumée	Disparaître sans résultat.
+M	Général	Partir en vacances	Quitter la maison pour se reposer.
+M	Général	Partir à l’aventure	S’en aller sans plan précis.
+M	Général	Passer du coq à l’âne	Changer de sujet sans lien.
+M	Général	Passer à la casserole	Subir une épreuve désagréable.
+M	Général	Passer l’éponge	Pardonner.
+M	Général	Passer la main	Laisser sa place.
+F	Général	Passer une nuit blanche	Ne pas dormir de la nuit.
+F	Général	Passer un mauvais quart d’heure	Vivre un moment pénible.
+M	Général	Poser ses valises	S’installer quelque part.
+F	Général	Pousser comme un champignon	Grandir très vite.
+M	Général	Remuer ciel et terre	Tout faire pour trouver.
+F	Général	Reprendre du poil de la bête	Aller mieux.
+M	Général	Rester bouche bée	Être stupéfait.
+M	Général	Rire à gorge déployée	Rire très fort.
+M	Général	Rouler à tombeau ouvert	Conduire très vite.
+M	Général	Sauter le pas	Se décider.
+M	Général	Se lever aux aurores	Se lever très tôt.
+F	Général	Se mettre le doigt dans l’œil	Se tromper complètement.
+M	Général	Se tenir à carreau	Être prudent, ne pas se faire remarquer.
+M	Général	Sentir le roussi	Mal tourner.
+F	Général	Tirer les marrons du feu	Profiter du travail des autres.
+F	Général	Tomber comme des mouches	Tomber en grand nombre.
+M	Général	Tomber sous le sens	Être évident.
+F	Général	Tourner sept fois sa langue	Réfléchir avant de parler.
+M	Général	Venir les mains vides	Arriver sans cadeau.
+M	Général	Vivre au jour le jour	Ne pas penser au lendemain.
+M	Général	Courir après le temps	Être toujours pressé.
+M	Général	Couper court	Abréger.
+M	Général	Avoir carte blanche	Être libre d’agir comme on veut.
+F	Général	Donner carte blanche	Laisser toute liberté.
+M	Général	Apprendre par cœur	Mémoriser mot à mot.
+F	Général	Montrer patte blanche	Prouver qu’on est autorisé à entrer.
+F	Général	Pleurer à chaudes larmes	Pleurer énormément.
+M	Général	Prêter main-forte	Venir en aide.
+M	Général	Remonter le moral	Redonner le sourire.
+M	Général	Mener la vie dure	Rendre la vie difficile à quelqu’un.
+M	Général	Mener par le bout du nez	Faire faire ce qu’on veut à quelqu’un.
+F	Général	Ménager la chèvre et le chou	Ne fâcher personne.
+M	Général	Ne pas faire un pli	Ne faire aucun doute.
+F	Général	Ne pas lever le petit doigt	Ne rien faire pour aider.
+M	Général	Ne pas manquer d’air	Avoir du culot.
+M	Général	Ne pas fermer l’œil	Ne pas dormir.
+F	Général	Ne rien avoir dans le ventre	Manquer de courage.
+M	Général	Pas un chat	Absolument personne.
+F	Général	Comme un cheveu sur la soupe	Au mauvais moment.
+F	Général	Comme sur des roulettes	Sans aucun problème.
+M	Général	Comme deux gouttes d’eau	Se ressembler parfaitement.
+F	Général	Comme un poisson hors de l’eau	Mal à l’aise.
+M	Général	En un clin d’œil	Très vite.
+M	Général	En chair et en os	En personne.
+F	Général	En deux temps trois mouvements	Très rapidement.
+M	Général	En noir et blanc	Sans couleurs.
+F	Général	Contre vents et marées	Malgré tous les obstacles.
+D	Général	Du tac au tac	Répondre très vite.
+M	Général	Sur la pointe des pieds	Sans faire de bruit.
+M	Général	Sur un plateau d’argent	Sans effort.
+D	Général	Au bout du fil	Au téléphone.
+M	Général	Au doigt et à l’œil	En obéissant parfaitement.
+M	Général	Au compte-gouttes	Petit à petit.
+M	Général	À fond la caisse	À toute vitesse.
+M	Général	À la belle saison	Pendant l’été.
+M	Général	À la dernière minute	Juste avant la fin.
+M	Général	À l’improviste	Sans prévenir.
+M	Général	À tort et à travers	N’importe comment.
+M	Général	À bout de souffle	Complètement épuisé.
+D	Général	À la va-vite	Rapidement et sans soin.
+D	Général	À pas de loup	Sans bruit.
+D	Général	À vol d’oiseau	En ligne droite.
+D	Général	À cœur ouvert	Avec sincérité.
+F	Général	Bras dessus bras dessous	Bras entrelacés, amicalement.
+M	Général	Cœur de pierre	Une personne insensible.
+M	Général	Chaud comme la braise	Très chaud, enthousiaste.
+F	Général	Clair comme de l’eau de roche	Très évident.
+M	Général	Droit comme un i	Très droit.
+M	Général	Gai comme un pinson	Très joyeux.
+M	Général	Laid comme un pou	Très laid.
+F	Général	Lent comme un escargot	Très lent.
+M	Général	Malade comme un chien	Très malade.
+M	Général	Mignon comme un cœur	Très mignon.
+M	Général	Noir comme du charbon	Très noir.
+M	Général	Nu comme un ver	Sans aucun vêtement.
+M	Général	Plat comme une crêpe	Très plat.
+M	Général	Propre comme un sou neuf	Très propre.
+M	Général	Rapide comme une flèche	Très rapide.
+M	Général	Riche comme Crésus	Très riche.
+M	Général	Rouge comme une écrevisse	Très rouge.
+M	Général	Sourd comme un pot	Qui n’entend rien.
+M	Général	Têtu comme une mule	Très entêté.
+M	Général	Blanc comme neige	Innocent.
+M	Général	Léger comme une plume	Qui ne pèse presque rien.
+F	Général	Lourd comme un éléphant	Très lourd.
+M	Général	Fier comme Artaban	Très orgueilleux.
+M	Général	Vieux comme le monde	Très ancien.
+M	Général	Beau comme un camion	Beau, pour un enfant qui admire.
+M	Général	Bon comme le pain	Très gentil.
+M	Général	Changer de crèmerie	Aller ailleurs.
+M	Général	Chacun son tour	Pour dire qu’on passe l’un après l’autre.
+M	Général	Qui vivra verra	L’avenir le dira.
+M	Général	Loin des yeux loin du cœur	L’absence fait oublier.
+F	Général	L’habit ne fait pas le moine	Il ne faut pas juger sur l’apparence.
+M	Général	Tel père tel fils	Les enfants ressemblent aux parents.
+F	Général	Les murs ont des oreilles	Attention, on peut nous écouter.
+F	Général	Petit poisson deviendra grand	Il faut laisser le temps de grandir.
+M	Général	L’union fait la force	Ensemble on est plus forts.
+F	Général	Après la pluie le beau temps	Le bonheur revient après le malheur.
+M	Général	La nuit porte conseil	Il faut dormir avant de décider.
+M	Général	Mieux vaut tard que jamais	Il n’est jamais trop tard.
+F	Général	Rira bien qui rira le dernier	Ne te moque pas trop vite.
+M	Général	Qui ne tente rien n’a rien	Il faut oser.
+F	Général	Chat échaudé craint l’eau froide	Une mauvaise expérience rend prudent.
+F	Général	Pas de nouvelles bonnes nouvelles	Le silence est plutôt rassurant.
+F	Général	Le temps c’est de l’argent	Il ne faut pas perdre son temps.
+F	Général	Paris ne s’est pas fait en un jour	Les grandes choses prennent du temps.
+F	Général	Plus on est de fous plus on rit	Plus il y a de monde, plus c’est drôle.
+M	Général	Il n’y a pas de fumée sans feu	Une rumeur a toujours une part de vérité.
+F	Général	Les chiens ne font pas des chats	Les enfants ressemblent à leurs parents.
+F	Général	Qui sème le vent récolte la tempête	La violence attire la violence.
+F	Général	Œil pour œil dent pour dent	La vengeance à l’identique.
+M	Général	Vouloir c’est pouvoir	Avec la volonté, on réussit.
+F	Général	Comme on fait son lit on se couche	On subit les conséquences de ses actes.
+F	Général	Tout ce qui brille n’est pas or	Les apparences sont trompeuses.
+F	Général	Les bons comptes font les bons amis	Régler ses dettes garde l’amitié.
+M	Objets	Machine à café	Elle prépare un expresso.
+D	Objets	Lave-glace	Le liquide qui nettoie le pare-brise.
+M	Objets	Pare-chocs	Il protège l’avant et l’arrière de la voiture.
+F	Objets	Clignotant	On l’active avant de tourner.
+M	Objets	Capot	Il couvre le moteur de la voiture.
+M	Objets	Pot d’échappement	Les gaz de la voiture en sortent.
+D	Objets	Jante	Le cercle de métal qui porte le pneu.
+D	Objets	Embrayage	La pédale de gauche pour changer de vitesse.
+M	Objets	Boîte de vitesses	Elle permet de passer la première, la seconde.
+M	Objets	Levier de vitesse	On le bouge pour passer les rapports.
+D	Objets	Frein à main	On le tire quand on se gare en pente.
+M	Objets	Compteur	Il affiche la vitesse de la voiture.
+D	Objets	Jauge	Elle indique le niveau d’essence.
+F	Objets	Plaque d’immatriculation	Le numéro de la voiture.
+M	Objets	Carte grise	Le papier officiel de la voiture.
+M	Objets	Radar	Il flashe les voitures trop rapides.
+M	Objets	Bus scolaire	Il emmène les enfants à l’école.
+M	Objets	Train de nuit	On y dort en couchette pendant le voyage.
+D	Objets	Quai de gare	On y attend le train.
+M	Objets	Billet de train	On le présente au contrôleur.
+M	Objets	Valise à roulettes	Un bagage qu’on tire derrière soi.
+M	Objets	Carte d’embarquement	On la montre pour monter dans l’avion.
+M	Objets	Tapis roulant	Il transporte les valises à l’aéroport.
+M	Objets	Escalator	Un escalier qui monte tout seul.
+D	Objets	Jet-ski	Une moto des mers.
+M	Objets	Paddle	On se tient debout sur une planche avec une pagaie.
+M	Objets	Kitesurf	Une planche tirée par un cerf-volant.
+M	Objets	Catamaran	Un bateau à deux coques.
+D	Objets	Remorqueur	Un petit bateau qui tire les gros.
+M	Objets	Porte-avions	Un navire de guerre avec une piste.
+M	Objets	Hoverboard	Une planche électrique à deux roues.
+M	Objets	Tandem	Un vélo pour deux.
+D	Objets	Side-car	Une moto avec un panier à côté.
+D	Objets	Dameuse	Elle lisse les pistes de ski la nuit.
+M	Objets	Remonte-pente	Il tire les skieurs vers le haut.
+M	Objets	Raquette à neige	On la fixe sous les chaussures pour marcher dans la poudreuse.
+M	Objets	Chasse-neige	Il dégage les routes en hiver.
+M	Objets	Patin à glace	Une chaussure à lame.
+M	Objets	Combinaison de ski	La tenue chaude des pistes.
+D	Objets	Après-ski	Une botte chaude pour la station.
+F	Objets	Forfait	Le ticket pour les remontées mécaniques.
+D	Objets	Piste noire	La plus difficile pour skier.
+M	Objets	Tire-fesses	Un remonte-pente avec une perche.
+M	Objets	Refuge	Un abri en haute montagne.
+M	Objets	Station de ski	Un village de vacances d’hiver.

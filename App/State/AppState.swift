@@ -620,8 +620,13 @@ import CNSNNCore
 
     /// Adds a finished game to the personal records (never to the official leaderboard), saves it on
     /// this device and soon in the cloud. Returns the records it beat.
-    @discardableResult func recordMode(_ mode: PlayMode, best: [String: Int], add: [String: Int]) -> Set<String> {
+    /// `seen`: the game's cards (Sprint, Survie), kept with the account so the next games avoid them.
+    @discardableResult func recordMode(_ mode: PlayMode, best: [String: Int], add: [String: Int], seen: [String] = []) -> Set<String> {
         let beaten = progress.recordMode(mode, best: best, add: add, device: ModeRunStore.deviceID)
+        if !seen.isEmpty {
+            progress.seenCards = SeenCards.combine(progress.seenCards ?? [], ModeRunStore.recent(mode), seen)
+            ModeRunStore.remember(seen, mode: mode)
+        }
         persist()
         notePlayed(mode.rawValue)
         return beaten
@@ -631,7 +636,7 @@ import CNSNNCore
         guard let run = ModeRunStore.load(.sprint), var game = run.sprint else { return }
         ModeRunStore.clear(.sprint)
         game.stop()
-        recordMode(.sprint, best: game.records.best, add: game.records.add)
+        recordMode(.sprint, best: game.records.best, add: game.records.add, seen: game.used)
     }
     /// The score of the last Sprint on its way to the ranking. The next game's start waits for it: a
     /// quick « Rejouer » used to move the game's start on the server before the score got there, and

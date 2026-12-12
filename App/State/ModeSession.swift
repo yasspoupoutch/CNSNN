@@ -70,7 +70,8 @@ import CNSNNCore
         }
         resumed = false
         let seed = Self.seed ?? ModeRandom.seed()
-        let recent = ModeRunStore.recent(mode)
+        // Cards: this phone's and the account's (seen on another phone); duos: this phone's.
+        let recent = mode == .duo ? ModeRunStore.recent(mode) : SeenCards.combine(state.progress.seenCards ?? [], ModeRunStore.recent(mode))
         sprint = mode == .sprint ? SprintGame(seed: seed, recent: recent) : nil
         survival = mode == .survival ? SurvivalGame(seed: seed, recent: recent) : nil
         duo = mode == .duo ? DuoGame(seed: seed, recent: recent) : nil
@@ -210,14 +211,12 @@ import CNSNNCore
         switch mode {
         case .sprint:
             guard let sprint else { return }
-            beaten = state.recordMode(.sprint, best: sprint.records.best, add: sprint.records.add)
+            beaten = state.recordMode(.sprint, best: sprint.records.best, add: sprint.records.add, seen: sprint.used)
             if sprint.found > previous.best(ModeStat.words) { SprintGhost.save(foundTimes) }
-            ModeRunStore.remember(sprint.used, mode: .sprint)
             if sprint.found > publishedFound { state.publishSprint(found: sprint.found) }
         case .survival:
             guard let survival else { return }
-            beaten = state.recordMode(.survival, best: survival.records.best, add: survival.records.add)
-            ModeRunStore.remember(survival.used, mode: .survival)
+            beaten = state.recordMode(.survival, best: survival.records.best, add: survival.records.add, seen: survival.used)
         case .duo:
             guard let duo else { return }
             let records = duo.records(elapsed: now)

@@ -30,6 +30,7 @@ import com.poupoutch.cnsnn.core.LeaderboardEntry
 import com.poupoutch.cnsnn.core.ModeCatalogue
 import com.poupoutch.cnsnn.core.NameFilter
 import com.poupoutch.cnsnn.core.PlayMode
+import com.poupoutch.cnsnn.core.SeenCards
 import com.poupoutch.cnsnn.core.Progress
 import com.poupoutch.cnsnn.core.recordingMode
 import com.poupoutch.cnsnn.core.hasPlayedAFirstGame
@@ -538,8 +539,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     // ---- Sprint, Survie, Double sens
 
     /** Adds a finished game to the personal records (synced like the rest; never on a leaderboard). */
-    fun recordMode(mode: PlayMode, best: Map<String, Int>, add: Map<String, Int>): Set<String> {
-        val (next, beaten) = progress.recordingMode(mode, best, add, local.deviceID)
+    /** [seen]: the game's cards (Sprint, Survie), kept with the account so the next games avoid them. */
+    fun recordMode(mode: PlayMode, best: Map<String, Int>, add: Map<String, Int>, seen: List<String> = emptyList()): Set<String> {
+        val (recorded, beaten) = progress.recordingMode(mode, best, add, local.deviceID)
+        val next = if (seen.isEmpty()) recorded else recorded.copy(seenCards = SeenCards.combine(recorded.seenCards.orEmpty(), local.recent(mode), seen))
+        if (seen.isNotEmpty()) local.remember(seen, mode)
         progress = next; persist()
         notePlayed(mode.key)
         return beaten
@@ -549,7 +553,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val game = local.loadRun(PlayMode.SPRINT)?.sprint ?: return
         local.clearRun(PlayMode.SPRINT)
         game.stop()
-        recordMode(PlayMode.SPRINT, game.best, game.add)
+        recordMode(PlayMode.SPRINT, game.best, game.add, game.used)
     }
     /**
      * The score of the last Sprint on its way to the ranking. The next game's start waits for it: a
