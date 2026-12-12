@@ -15,7 +15,19 @@ import com.poupoutch.cnsnn.R
 object DuelSound {
     fun found(context: Context) = play(context, R.raw.duel_found)
     /** 1.7.1: a mode opened or a milestone reached (res/raw/unlock, the iPhone's unlock.m4a; FluidR3, CC BY 3.0). */
-    fun unlock(context: Context) = play(context, R.raw.unlock)
+    /**
+     * The unlock sound, prepared and NOT started: the moment starts it and runs its animation on the player's own
+     * position (Yasin 12 Dec: "faut que ce soit synchro"). Null when the phone is on silent or vibrate.
+     */
+    fun unlockPlayer(context: Context): MediaPlayer? {
+        val audio = context.getSystemService(Context.AUDIO_SERVICE) as? AudioManager ?: return null
+        if (audio.ringerMode != AudioManager.RINGER_MODE_NORMAL) return null
+        return runCatching {
+            val attributes = AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_GAME)
+                .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build()
+            MediaPlayer.create(context, R.raw.unlock, attributes, audio.generateAudioSessionId())
+        }.getOrNull()
+    }
 
     /**
      * The found word's sound (res/raw/word_found1…8, the same files as the iPhone's App/Resources/word-found1…8.m4a):
