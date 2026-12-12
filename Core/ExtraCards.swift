@@ -5795,5 +5795,8 @@ public enum ExtraCards {
         Card(id: "seed-congere", wordFull: "Congère", hint: "Un tas de neige poussé par le vent.", category: .general, difficulty: .medium),
         Card(id: "seed-stalagmite", wordFull: "Stalagmite", hint: "Elle monte du sol de la grotte.", category: .general, difficulty: .medium),
         Card(id: "seed-gresil", wordFull: "Grésil", hint: "De petits grains de glace qui tombent du ciel.", category: .general, difficulty: .medium),
+        Card(id: "seed-coupdefil", wordFull: "Coup de fil", hint: "Un appel téléphonique.", category: .general, difficulty: .medium),
+        Card(id: "seed-bonnenuit", wordFull: "Bonne nuit", hint: "Ce qu’on dit avant d’aller dormir.", category: .general, difficulty: .easy),
+        Card(id: "seed-joyeuxanniversaire", wordFull: "Joyeux anniversaire", hint: "Ce qu’on chante devant le gâteau.", category: .general, difficulty: .easy),
     ]
 }

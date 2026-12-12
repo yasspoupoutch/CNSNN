@@ -5794,5 +5794,8 @@ object ExtraCards {
         Card("seed-congere", "Congère", "Un tas de neige poussé par le vent.", Category.GENERAL, Difficulty.MEDIUM),
         Card("seed-stalagmite", "Stalagmite", "Elle monte du sol de la grotte.", Category.GENERAL, Difficulty.MEDIUM),
         Card("seed-gresil", "Grésil", "De petits grains de glace qui tombent du ciel.", Category.GENERAL, Difficulty.MEDIUM),
+        Card("seed-coupdefil", "Coup de fil", "Un appel téléphonique.", Category.GENERAL, Difficulty.MEDIUM),
+        Card("seed-bonnenuit", "Bonne nuit", "Ce qu’on dit avant d’aller dormir.", Category.GENERAL, Difficulty.EASY),
+        Card("seed-joyeuxanniversaire", "Joyeux anniversaire", "Ce qu’on chante devant le gâteau.", Category.GENERAL, Difficulty.EASY),
     )
 }
