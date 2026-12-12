@@ -139,7 +139,7 @@ object CardPicker {
 
     /** Cards matching the filters, preferring those not seen recently. */
     fun candidates(cards: List<Card>, category: Category?, difficulty: Difficulty?, recent: List<String>): List<Card> {
-        val eligible = cards.filter { it.status == ReviewStatus.APPROVED && (category == null || it.category == category) && (difficulty == null || it.difficulty == difficulty) }
+        val eligible = cards.filter { it.status == ReviewStatus.APPROVED && (category == null || category.includes(it.category)) && (difficulty == null || it.difficulty == difficulty) }
         val seen = recent.toHashSet()
         val fresh = eligible.filter { it.id !in seen }
         if (fresh.isNotEmpty()) return fresh

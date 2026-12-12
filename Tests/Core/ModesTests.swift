@@ -352,4 +352,15 @@ final class ModeRecordsTests: XCTestCase {
         let decoded = try JSONDecoder().decode(Progress.self, from: JSONEncoder().encode(phone))
         XCTAssertEqual(decoded.seenCards, ["x", "y"])
     }
+
+    func testSportsAlsoPlaysFootballAndEveryChoiceHasCards() {
+        let football = Card(id: "f", wordFull: "Penalty", hint: "Un duel à onze mètres.", category: .football, difficulty: .easy)
+        let tennis = Card(id: "t", wordFull: "Tennis", hint: "Un sport de raquette.", category: .sports, difficulty: .easy)
+        XCTAssertEqual(Set(CardPicker.candidates(cards: [football, tennis], category: .sports, difficulty: nil, recent: []).map(\.id)), ["f", "t"])
+        XCTAssertEqual(CardPicker.candidates(cards: [football, tennis], category: .football, difficulty: nil, recent: []).map(\.id), ["f"])
+        XCTAssertFalse(Category.choices.contains(.football))
+        XCTAssertTrue(Category.proposable.allSatisfy { [.general, .football, .cinema, .geography, .animals, .objects].contains($0) })
+        let pool = SeedCards.all + ExtraCards.all
+        for choice in Category.choices { XCTAssertGreaterThanOrEqual(pool.filter { choice.includes($0.category) }.count, 100, choice.rawValue) }
+    }
 }

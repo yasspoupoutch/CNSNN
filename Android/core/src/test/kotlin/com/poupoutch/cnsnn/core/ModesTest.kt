@@ -387,4 +387,15 @@ class ModeRecordsTest {
         assertTrue(phone.toJson().contains("\"seenCards\":[\"x\",\"y\"]"))
         assertEquals(phone, Progress.fromJson(phone.toJson()))
     }
+
+    @Test fun sportsAlsoPlaysFootballAndEveryChoiceHasCards() {
+        val football = Card("f", "Penalty", "Un duel à onze mètres.", Category.FOOTBALL, Difficulty.EASY)
+        val tennis = Card("t", "Tennis", "Un sport de raquette.", Category.SPORTS, Difficulty.EASY)
+        assertEquals(setOf("f", "t"), CardPicker.candidates(listOf(football, tennis), Category.SPORTS, null, emptyList()).map { it.id }.toSet())
+        assertEquals(listOf("f"), CardPicker.candidates(listOf(football, tennis), Category.FOOTBALL, null, emptyList()).map { it.id })
+        assertFalse(Category.FOOTBALL in Category.choices)
+        assertTrue(Category.proposable.none { it in listOf(Category.CUISINE, Category.NATURE, Category.SCIENCE, Category.SPORTS, Category.JOBS, Category.VERBS) })
+        val pool = SeedCards.all + ExtraCards.all
+        for (choice in Category.choices) assertTrue(choice.label, pool.count { choice.includes(it.category) } >= 100)
+    }
 }

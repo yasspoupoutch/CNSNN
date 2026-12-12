@@ -661,7 +661,7 @@ struct HomeView: View {
                 SectionKicker(text: "Catégorie", color: Palette.secondary)
                 FlowLayout(spacing: 8, centred: false) {
                     Chip(title: "Toutes", selected: category == nil) { category = nil }
-                    ForEach(CNSNNCore.Category.allCases) { item in
+                    ForEach(CNSNNCore.Category.choices) { item in
                         Chip(title: item.rawValue, selected: category == item) { category = item }
                     }
                 }

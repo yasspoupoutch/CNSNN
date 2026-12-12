@@ -21,10 +21,24 @@ enum class Category(val label: String) {
     @SerialName("Cinéma") CINEMA("Cinéma"),
     @SerialName("Géographie") GEOGRAPHY("Géographie"),
     @SerialName("Animaux") ANIMALS("Animaux"),
-    @SerialName("Objets") OBJECTS("Objets");
+    @SerialName("Objets") OBJECTS("Objets"),
+    // 1.7.1: themes taken out of Général. Built-in cards only: daily words and proposals keep the six above.
+    @SerialName("Cuisine") CUISINE("Cuisine"),
+    @SerialName("Nature") NATURE("Nature"),
+    @SerialName("Corps et science") SCIENCE("Corps et science"),
+    @SerialName("Sports") SPORTS("Sports"),
+    @SerialName("Métiers") JOBS("Métiers"),
+    @SerialName("Verbes") VERBS("Verbes");
+
+    /** A card of [other] plays when this category is picked (Sports also plays Football). */
+    fun includes(other: Category): Boolean = this == other || (this == SPORTS && other == FOOTBALL)
 
     companion object {
         fun of(label: String?): Category? = entries.firstOrNull { it.label == label }
+        /** What the Classique picker offers, in this order (Football is inside Sports). */
+        val choices = listOf(GENERAL, CUISINE, NATURE, SCIENCE, SPORTS, JOBS, VERBS, ANIMALS, OBJECTS, GEOGRAPHY, CINEMA)
+        /** What a player may propose a word in: the server rules and older apps know only these. */
+        val proposable = listOf(GENERAL, FOOTBALL, CINEMA, GEOGRAPHY, ANIMALS, OBJECTS)
     }
 }
 

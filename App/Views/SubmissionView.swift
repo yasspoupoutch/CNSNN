@@ -34,7 +34,7 @@ struct ProposeView: View {
                         .foregroundStyle((5...160).contains(trimmedHint.count) || trimmedHint.isEmpty ? Palette.tertiary : Palette.red)
                         .padding(.top, 18).padding(.trailing, 16).accessibilityHidden(true)
                 }
-                chips(CNSNNCore.Category.allCases, selection: $category)
+                chips(CNSNNCore.Category.proposable, selection: $category)
                 chips(Difficulty.allCases, selection: $difficulty)
                 Button(busy ? "Envoi…" : wait > 0 ? "Proposition suivante dans \(wait) s" : (state.uid == nil ? "Enregistrer la proposition" : "Envoyer pour validation"), action: send)
                     .buttonStyle(PrimaryPillStyle(height: 54)).disabled(!canSend).padding(.top, 2)

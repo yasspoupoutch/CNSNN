@@ -2,7 +2,15 @@ import Foundation
 
 public enum Category: String, CaseIterable, Codable, Hashable, Sendable, Identifiable {
     case general = "Général", football = "Football", cinema = "Cinéma", geography = "Géographie", animals = "Animaux", objects = "Objets"
+    // 1.7.1: themes taken out of Général. Built-in cards only: daily words and proposals keep the six above.
+    case cuisine = "Cuisine", nature = "Nature", science = "Corps et science", sports = "Sports", jobs = "Métiers", verbs = "Verbes"
     public var id: String { rawValue }
+    /// What the Classique picker offers, in this order (Football is inside Sports).
+    public static let choices: [Category] = [.general, .cuisine, .nature, .science, .sports, .jobs, .verbs, .animals, .objects, .geography, .cinema]
+    /// What a player may propose a word in: the server rules and older apps know only these.
+    public static let proposable: [Category] = [.general, .football, .cinema, .geography, .animals, .objects]
+    /// A card of `other` plays when this category is picked (Sports also plays Football).
+    public func includes(_ other: Category) -> Bool { self == other || (self == .sports && other == .football) }
 }
 public enum Difficulty: String, CaseIterable, Codable, Hashable, Sendable, Identifiable {
     case easy = "Facile", medium = "Moyen", hard = "Difficile"
