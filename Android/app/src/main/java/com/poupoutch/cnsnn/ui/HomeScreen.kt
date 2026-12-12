@@ -609,7 +609,7 @@ private fun ClassicCard(state: AppViewModel, play: (Category?, Difficulty?) -> U
         MilestoneLine(state.wordsFound, Modifier.padding(top = 16.dp))
         // Every choice is shown at once, so players see they can pick a theme or a level.
         Kicker("Catégorie", color = Palette.secondary, modifier = Modifier.padding(top = 22.dp, bottom = 4.dp))
-        ChipRow(listOf<Category?>(null) + Category.entries, category, { it?.label ?: "Toutes" }) { category = it }
+        ChipRow(listOf<Category?>(null) + Category.choices, category, { it?.label ?: "Toutes" }) { category = it }
         Kicker("Difficulté", color = Palette.secondary, modifier = Modifier.padding(top = 14.dp, bottom = 4.dp))
         ChipRow(listOf<Difficulty?>(null) + Difficulty.entries, difficulty, { it?.label ?: "Toutes" }) { difficulty = it }
         PrimaryButton("Lancer une partie", Modifier.padding(top = 20.dp)) { play(category, difficulty) }

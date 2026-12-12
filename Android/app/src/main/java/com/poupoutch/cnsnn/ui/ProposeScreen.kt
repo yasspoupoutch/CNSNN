@@ -91,7 +91,7 @@ fun ProposeScreen(state: AppViewModel, inSheet: Boolean = false) {
         OutlinedTextField(hint, { hint = it.take(200); sent = false }, Modifier.fillMaxWidth(), label = { Text("Votre indice") }, maxLines = 4,
             shape = RoundedCornerShape(18.dp), keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
             supportingText = { Text("${trimmedHint.length}/160", color = if (trimmedHint.isEmpty() || trimmedHint.length in 5..160) Palette.tertiary else Palette.red) })
-        ChipRow(Category.entries, category, { it.label }) { category = it }
+        ChipRow(Category.proposable, category, { it.label }) { category = it }
         ChipRow(Difficulty.entries, difficulty, { it.label }) { difficulty = it }
         PrimaryButton(if (busy) "Envoi…" else if (wait > 0) "Proposition suivante dans $wait s" else "Envoyer pour validation", enabled = canSend) {
             busy = true; sent = false; focus.clearFocus()

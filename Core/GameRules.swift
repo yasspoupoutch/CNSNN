@@ -171,7 +171,7 @@ public enum CardPicker {
     public static let memory = 1000
 
     public static func candidates(cards: [Card], category: Category?, difficulty: Difficulty?, recent: [String]) -> [Card] {
-        let eligible = cards.filter { $0.status == .approved && (category == nil || $0.category == category) && (difficulty == nil || $0.difficulty == difficulty) }
+        let eligible = cards.filter { $0.status == .approved && (category?.includes($0.category) ?? true) && (difficulty == nil || $0.difficulty == difficulty) }
         let seen = Set(recent)
         let fresh = eligible.filter { !seen.contains($0.id) }
         if !fresh.isEmpty { return fresh }
