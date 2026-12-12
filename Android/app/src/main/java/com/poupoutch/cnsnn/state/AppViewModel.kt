@@ -32,6 +32,7 @@ import com.poupoutch.cnsnn.core.NameFilter
 import com.poupoutch.cnsnn.core.PlayMode
 import com.poupoutch.cnsnn.core.Progress
 import com.poupoutch.cnsnn.core.recordingMode
+import com.poupoutch.cnsnn.core.hasPlayedAFirstGame
 import com.poupoutch.cnsnn.core.SecretDaily
 import com.poupoutch.cnsnn.core.SeedCards
 import com.poupoutch.cnsnn.core.Submission
@@ -120,8 +121,40 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         isRestoring = progress.username.isEmpty() && cloud.hasCurrentUser
         com.poupoutch.cnsnn.ui.VowelTheme.chosen = com.poupoutch.cnsnn.core.VowelColor.of(local.vowelColor)
         if (saved != null) finishInterruptedSprint()
+        // 1.7.1 progression: taken once, at the first launch of a version that has it (a phone that had played keeps every mode).
+        if (local.progressionVeteran == null && !com.poupoutch.cnsnn.ui.isTesting()) local.progressionVeteran = progress.hasPlayedAFirstGame
         viewModelScope.launch { connect() }
     }
+
+    // ---- Progression (1.7.1, notes/modes-a-debloquer; iPhone: AppState's Progression extension)
+
+    /** This phone had already played before 1.7.1. Interface tests play as such a player unless [testNewPlayer]. */
+    val veteranHere: Boolean get() = if (com.poupoutch.cnsnn.ui.isTesting()) !testNewPlayer else local.progressionVeteran == true
+    val wordsFound: Int get() = com.poupoutch.cnsnn.core.Progression.wordsFound(progress)
+    fun isOpen(item: com.poupoutch.cnsnn.core.Unlockable): Boolean = com.poupoutch.cnsnn.core.Progression.isOpen(item, progress, veteranHere)
+    fun wordsLeft(item: com.poupoutch.cnsnn.core.Unlockable): Int = com.poupoutch.cnsnn.core.Progression.wordsLeft(item, progress, veteranHere)
+    /** Modes opened during this launch (their card says "NOUVEAU" until played), by Unlockable key. */
+    var freshlyOpened by mutableStateOf(setOf<String>())
+    /** Taken when a game opens (once per trip; the tutorial's words are not saved), compared on the way back. */
+    var progressionBefore: Pair<Set<String>, Int>? = null
+    /** The moments to show on the home page, first one on screen. */
+    var moments by mutableStateOf(listOf<com.poupoutch.cnsnn.core.Progression.Moment>())
+    /** Back on the home page: what opened or was reached during the trip becomes moments. */
+    fun collectMoments() {
+        val before = progressionBefore ?: return
+        progressionBefore = null
+        val found = progressionMoments(before)
+        if (found.isEmpty()) return
+        for (m in found) if (m is com.poupoutch.cnsnn.core.Progression.Moment.Unlocked) {
+            freshlyOpened = freshlyOpened + m.item.key
+            if (m.item == com.poupoutch.cnsnn.core.Unlockable.DUEL) freshlyOpened = freshlyOpened + com.poupoutch.cnsnn.core.Unlockable.TOURNAMENT.key
+        }
+        moments = moments + found
+    }
+    /** What is open and reached now, taken when a game opens: what differs when it closes is celebrated. */
+    fun progressionSnapshot(): Pair<Set<String>, Int> = com.poupoutch.cnsnn.core.Progression.initialSeen(progress, veteranHere)
+    fun progressionMoments(since: Pair<Set<String>, Int>): List<com.poupoutch.cnsnn.core.Progression.Moment> =
+        com.poupoutch.cnsnn.core.Progression.pending(progress, veteranHere, since.first, since.second)
 
     val streak: Int get() = official?.currentStreak() ?: progress.streak()
 
@@ -917,6 +950,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         const val SPRINT_LEADER_KEEP_MS = 900_000L
         /** Interface tests: plays as a player who chose this pseudo instead of "Joueur4821". */
         @androidx.annotation.VisibleForTesting var testPseudo: String? = null
+        /** Interface tests: play as a brand-new player, with the 1.7.1 locked modes. */
+        @androidx.annotation.VisibleForTesting var testNewPlayer = false
         const val REFUSED_NAME = "Ce pseudo n’est pas autorisé. Choisissez-en un autre."
         const val SUSPENDED_TEXT = "Votre compte est suspendu par la modération : le mot du jour classé, les propositions et les signalements ne sont plus disponibles. Contactez le support depuis votre profil."
     }

@@ -60,6 +60,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -174,6 +175,16 @@ private fun AppNavigation(state: AppViewModel) {
         val start = state.liveDuelRequest ?: return@LaunchedEffect
         state.liveDuelRequest = null
         nav.navigate(if (start == "tournament") "tournament" else "live/$start")
+    }
+    // 1.7.1 progression: what is open when a game opens, compared once back on the home page (a Défi chain keeps the first).
+    DisposableEffect(nav) {
+        val listener = androidx.navigation.NavController.OnDestinationChangedListener { _, destination, _ ->
+            val route = destination.route ?: return@OnDestinationChangedListener
+            if (route == "main") state.collectMoments()
+            else if (route != "tutorial" && state.progressionBefore == null) state.progressionBefore = state.progressionSnapshot()
+        }
+        nav.addOnDestinationChangedListener(listener)
+        onDispose { nav.removeOnDestinationChangedListener(listener) }
     }
     NavHost(nav, startDestination = "main",
         enterTransition = { slideInHorizontally { it / 3 } + fadeIn() }, exitTransition = { fadeOut() },
@@ -337,8 +348,8 @@ private fun MainShell(state: AppViewModel, play: (GameMode, Category?, Difficult
     // may the app tell Meta that its ads brought a player? (ads/AdMeasurement.kt; audit 6 Dec, Yasin)
     val context = LocalContext.current
     var askAds by remember { mutableStateOf(false) }
-    LaunchedEffect(state.progress.hasPlayedAFirstGame, pseudoThisVisit) {
-        if (!pseudoThisVisit && state.progress.hasPlayedAFirstGame && com.poupoutch.cnsnn.ads.AdMeasurement.shouldAsk(context)) {
+    LaunchedEffect(state.progress.hasPlayedAFirstGame, pseudoThisVisit, state.moments.isEmpty()) {
+        if (!pseudoThisVisit && state.moments.isEmpty() && state.progress.hasPlayedAFirstGame && com.poupoutch.cnsnn.ads.AdMeasurement.shouldAsk(context)) {
             delay(600); askAds = true
         }
     }
@@ -349,8 +360,33 @@ private fun MainShell(state: AppViewModel, play: (GameMode, Category?, Difficult
             confirmButton = { TextButton({ answer(true) }) { Text("Oui, d’accord") } },
             dismissButton = { TextButton({ answer(false) }, Modifier.testTag("ads.no")) { Text("Non merci") } })
     }
-    ReminderOffer(state, paused = pseudoThisVisit || askAds || com.poupoutch.cnsnn.ads.AdMeasurement.shouldAsk(context))
+    ReminderOffer(state, paused = pseudoThisVisit || askAds || state.moments.isNotEmpty() || com.poupoutch.cnsnn.ads.AdMeasurement.shouldAsk(context))
     ReviewOffer(state)
+    // A new Mot d'or badge (Monday's update of meta/champions): its moment, once (the first value is taken silently).
+    val myBadge = state.champions?.let { c -> state.uid?.let { c.badge(it)?.first ?: 0 } }
+    LaunchedEffect(myBadge) {
+        val badge = myBadge ?: return@LaunchedEffect
+        if (isTesting()) return@LaunchedEffect
+        val seen = state.local.badgeSeen
+        if (seen < 0 || badge < seen) { state.local.badgeSeen = badge; return@LaunchedEffect }
+        if (badge > seen) { state.local.badgeSeen = badge; state.moments = state.moments + com.poupoutch.cnsnn.core.Progression.Moment.Badge(badge) }
+    }
+    // 1.7.1: a mode opened, a milestone or a badge reached (notes/modes-a-debloquer), one at a time.
+    state.moments.firstOrNull()?.let { moment ->
+        val item = (moment as? com.poupoutch.cnsnn.core.Progression.Moment.Unlocked)?.item
+        ProgressionMoment(moment, state.wordsFound,
+            play = item?.let { unlocked -> {
+                state.moments = emptyList()
+                state.freshlyOpened = state.freshlyOpened - unlocked.key
+                when (unlocked) {
+                    com.poupoutch.cnsnn.core.Unlockable.SURVIVAL -> playMode(PlayMode.SURVIVAL)
+                    com.poupoutch.cnsnn.core.Unlockable.SPRINT -> playMode(PlayMode.SPRINT)
+                    com.poupoutch.cnsnn.core.Unlockable.DUEL -> { tab = Tab.PLAY; state.challengeRequest++ }
+                    com.poupoutch.cnsnn.core.Unlockable.TOURNAMENT -> state.liveDuelRequest = "tournament"
+                }
+            } },
+            close = { state.moments = state.moments.drop(1) })
+    }
 }
 
 /**

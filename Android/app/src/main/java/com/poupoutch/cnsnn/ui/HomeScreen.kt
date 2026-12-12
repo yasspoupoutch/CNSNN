@@ -51,6 +51,7 @@ import com.poupoutch.cnsnn.core.records
 import kotlinx.coroutines.launch
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -92,10 +93,11 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.poupoutch.cnsnn.core.Category
-import com.poupoutch.cnsnn.core.ClassicLevel
 import com.poupoutch.cnsnn.core.DailySchedule
 import com.poupoutch.cnsnn.core.Difficulty
 import com.poupoutch.cnsnn.core.Format
+import androidx.compose.ui.draw.alpha
+import com.poupoutch.cnsnn.core.Unlockable
 import com.poupoutch.cnsnn.core.GameMode
 import com.poupoutch.cnsnn.share.Share
 import com.poupoutch.cnsnn.state.AppViewModel
@@ -219,30 +221,49 @@ fun HomeScreen(state: AppViewModel, play: (GameMode, Category?, Difficulty?) -> 
 @Composable
 private fun Modes(state: AppViewModel, openClassic: () -> Unit, playMode: (PlayMode) -> Unit, openChallenges: () -> Unit, playChallenge: (com.poupoutch.cnsnn.core.Challenge) -> Unit) {
     val runs = remember(state.progress) { PlayMode.entries.filter { it != PlayMode.SPRINT && state.local.loadRun(it)?.finished == false }.toSet() }
-    val tiles = listOf(Tile(Picto.CLASSIC, Palette.foreground, "Classique", "Jouez sans limite.", Format.wordsFound(state.progress.correctAnswers), false, open = openClassic)) +
-        PlayMode.entries.map { mode ->
+    // 1.7.1 (notes/modes-a-debloquer): while something is still locked, Classique and the modes come first, Duel and
+    // Tournoi last; once all is open, the usual order.
+    val anyLocked = Unlockable.entries.any { !state.isOpen(it) }
+    val order = if (anyLocked) listOf(PlayMode.SURVIVAL, PlayMode.SPRINT, PlayMode.DUO) else PlayMode.entries
+    val tiles = listOf(Tile(Picto.CLASSIC, Palette.foreground, "Classique", "Jouez sans limite.", Format.wordsFound(state.wordsFound), false, open = openClassic)) +
+        order.map { mode ->
             // The player holds the Sprint record: a gold crown on the card.
             val crowned = mode == PlayMode.SPRINT && state.uid != null && state.sprintLeader?.uid == state.uid
+            val item = Unlockable.entries.firstOrNull { it.mode == mode }
+            val left = item?.let { state.wordsLeft(it) } ?: 0
             Tile(mode.picto, mode.tint, mode.title, mode.tagline, recordLine(state, mode), mode in runs, crowned,
-                holiday = if (mode == PlayMode.SPRINT) Holiday.of(com.poupoutch.cnsnn.core.DailySchedule.key()) else null) { playMode(mode) }
+                holiday = if (mode == PlayMode.SPRINT) Holiday.of(com.poupoutch.cnsnn.core.DailySchedule.key()) else null,
+                lock = if (left > 0 && item != null) left to item.words else null,
+                fresh = item != null && item.key in state.freshlyOpened) {
+                if (item != null) state.freshlyOpened = state.freshlyOpened - item.key
+                playMode(mode)
+            }
         }
+    val duelTournament = @Composable {
+        DuelTournamentCards(state, { state.freshlyOpened = state.freshlyOpened - Unlockable.DUEL.key; openChallenges() },
+            { state.freshlyOpened = state.freshlyOpened - Unlockable.TOURNAMENT.key; state.liveDuelRequest = "tournament" },
+            duelLeft = state.wordsLeft(Unlockable.DUEL), tournamentLeft = state.wordsLeft(Unlockable.TOURNAMENT))
+    }
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Kicker("Jouer aussi", Palette.tertiary, Modifier.padding(start = 4.dp, top = 4.dp))
         // A friend's challenge to play (or mine to finish) stays one tap away; otherwise only the two cards.
         val featured = state.featuredChallenge()
         if (featured != null && featured.second != com.poupoutch.cnsnn.core.Challenge.State.Waiting) ChallengeTile(state, openChallenges, playChallenge)
-        DuelTournamentCards(state, openChallenges) { state.liveDuelRequest = "tournament" }
+        if (!anyLocked) duelTournament()
         val columns = if (LocalDensity.current.fontScale > 1.5f) 1 else 2
         tiles.chunked(columns).forEach { row ->
             Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                row.forEach { t -> ModeTile(t.picto, t.tint, t.title, t.tagline, t.detail, t.inProgress, Modifier.weight(1f).fillMaxHeight(), t.crowned, t.open, t.holiday) }
+                row.forEach { t -> ModeTile(t.picto, t.tint, t.title, t.tagline, t.detail, t.inProgress, Modifier.weight(1f).fillMaxHeight(), t.crowned, t.open, t.holiday, t.lock, t.fresh) }
+                // An odd last row keeps its card at half width.
+                if (row.size < columns) Spacer(Modifier.weight(1f))
             }
         }
+        if (anyLocked) duelTournament()
     }
 }
 
 private class Tile(val picto: Picto, val tint: Color, val title: String, val tagline: String, val detail: String, val inProgress: Boolean,
-                   val crowned: Boolean = false, val holiday: Holiday? = null, val open: () -> Unit)
+                   val crowned: Boolean = false, val holiday: Holiday? = null, val lock: Pair<Int, Int>? = null, val fresh: Boolean = false, val open: () -> Unit)
 
 private fun recordLine(state: AppViewModel, mode: PlayMode): String {
     val records = state.progress.records(mode)
@@ -274,28 +295,41 @@ val PlayMode.tagline: String get() = when (this) {
 
 @Composable
 private fun ModeTile(picto: Picto, tint: Color, title: String, tagline: String, detail: String, inProgress: Boolean, modifier: Modifier,
-                     crowned: Boolean, open: () -> Unit, holiday: Holiday? = null) {
+                     crowned: Boolean, open: () -> Unit, holiday: Holiday? = null, lock: Pair<Int, Int>? = null, fresh: Boolean = false) {
     val haptics = rememberHaptics()
+    val locked = lock != null
+    val dim = if (locked) 0.38f else 1f
     // A holiday (Sprint at Noël): the card's cool wash and its gift in the bottom right corner, drawn only.
-    Surface({ haptics.selection(); open() }, modifier.heightIn(min = 112.dp)
-        .holidayPicture(holiday, Holiday.Spot.GIFT, 52.dp, Alignment.BottomEnd, x = 10.dp, y = 12.dp),
+    Box(modifier) {
+    Surface({ if (locked) haptics.retry() else { haptics.selection(); open() } }, Modifier.fillMaxSize().heightIn(min = 112.dp)
+        .holidayPicture(holiday, Holiday.Spot.GIFT, 52.dp, Alignment.BottomEnd, x = 10.dp, y = 12.dp)
+        .lockedLook(locked),
         shape = RoundedCornerShape(22.dp), color = holiday?.let { lerp(Palette.surface, it.cool, 0.45f).copy(alpha = 0.86f) } ?: Palette.surface.copy(alpha = 0.82f),
-        border = androidx.compose.foundation.BorderStroke(1.dp, Brush.verticalGradient(listOf(Palette.border, Palette.line)))) {
+        border = when {
+            fresh -> androidx.compose.foundation.BorderStroke(2.dp, Palette.accent)
+            locked -> null
+            else -> androidx.compose.foundation.BorderStroke(1.dp, Brush.verticalGradient(listOf(Palette.border, Palette.line)))
+        }) {
         Column(Modifier.padding(horizontal = 14.dp, vertical = 12.dp).semantics(mergeDescendants = true) {
-            contentDescription = "$title. $tagline $detail" + (if (crowned) ". Vous détenez le record" else "") + if (inProgress) ". Partie en cours" else ""
+            contentDescription = if (lock != null) "$title, verrouillé. Encore ${lock.first} mots à trouver pour le débloquer"
+                else "$title. $tagline $detail" + (if (crowned) ". Vous détenez le record" else "") + if (inProgress) ". Partie en cours" else ""
         }) {
             // Pictogram and name on one line; no text is ever cut: the card grows instead.
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+            Row(Modifier.alpha(dim).padding(end = if (locked) 22.dp else 0.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                 PictoIcon(picto, tint, 22.dp)
                 Text(title, fontSize = 16.sp, fontWeight = FontWeight.Bold, lineHeight = 19.sp, modifier = Modifier.weight(1f))
                 if (crowned) Icon(CrownIcon, null, Modifier.size(18.dp), tint = Palette.accent)
                 if (inProgress) Text("En cours", fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = Palette.mint,
                     modifier = Modifier.background(Palette.mint.copy(alpha = 0.12f), RoundedCornerShape(50)).padding(horizontal = 8.dp, vertical = 3.dp))
             }
-            Text(tagline, fontSize = 12.sp, lineHeight = 16.sp, color = Palette.secondary, modifier = Modifier.padding(top = 6.dp))
+            Text(tagline, fontSize = 12.sp, lineHeight = 16.sp, color = Palette.secondary, modifier = Modifier.padding(top = 6.dp).alpha(dim))
             Spacer(Modifier.weight(1f).heightIn(min = 8.dp))
-            Text(detail, fontSize = 12.sp, lineHeight = 15.sp, fontWeight = FontWeight.Medium, color = Palette.tertiary)
+            if (lock != null) LockedFooter(lock.first, lock.second)
+            else Text(detail, fontSize = 12.sp, lineHeight = 15.sp, fontWeight = FontWeight.Medium, color = Palette.tertiary)
         }
+    }
+    if (locked) LockPicto(modifier = Modifier.align(Alignment.TopEnd).padding(12.dp))
+    if (fresh) FreshBadge(Modifier.align(Alignment.TopEnd).offset(x = (-12).dp, y = (-9).dp))
     }
 }
 
@@ -568,19 +602,11 @@ private fun spoken(status: CatchUp.Status): String = when (status) {
 private fun ClassicCard(state: AppViewModel, play: (Category?, Difficulty?) -> Unit) {
     var category by rememberSaveable { mutableStateOf<Category?>(null) }
     var difficulty by rememberSaveable { mutableStateOf<Difficulty?>(null) }
-    val level = state.progress.level; val into = state.progress.levelInto
     Column(Modifier.padding(start = 24.dp, end = 24.dp, bottom = 28.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Kicker("Classique", modifier = Modifier.weight(1f))
-            Text(Format.wordsFound(state.progress.correctAnswers), style = MaterialTheme.typography.bodySmall, color = Palette.tertiary)
-        }
+        Kicker("Classique")
         Text("Jouez sans limite", style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(top = 10.dp))
-        Row(Modifier.padding(top = 16.dp)) {
-            Text("Niveau $level", style = MaterialTheme.typography.bodySmall, color = Palette.secondary, modifier = Modifier.weight(1f))
-            val left = ClassicLevel.WORDS_PER_LEVEL - into
-            Text("$left mot${if (left > 1) "s" else ""} avant le niveau ${level + 1}", style = MaterialTheme.typography.bodySmall, color = Palette.secondary)
-        }
-        LevelBar(into / ClassicLevel.WORDS_PER_LEVEL.toFloat(), Modifier.padding(top = 8.dp))
+        // 1.7.1: the word milestones (every mode) in place of the old Classique levels.
+        MilestoneLine(state.wordsFound, Modifier.padding(top = 16.dp))
         // Every choice is shown at once, so players see they can pick a theme or a level.
         Kicker("Catégorie", color = Palette.secondary, modifier = Modifier.padding(top = 22.dp, bottom = 4.dp))
         ChipRow(listOf<Category?>(null) + Category.entries, category, { it?.label ?: "Toutes" }) { category = it }

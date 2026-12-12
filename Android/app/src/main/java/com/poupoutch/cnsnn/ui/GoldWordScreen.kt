@@ -44,6 +44,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Brush
@@ -124,6 +126,23 @@ fun GoldWeekPanel(state: AppViewModel, today: String) {
     }
     val played = state.progress.attempts.filter { it.mode == GameMode.DAILY && it.onTime }.mapNotNull { it.dailyKey }.toSet()
     val dim = Color(0xFF454752)
+    val newcomer = GoldWord.joinedThisWeek(state.progress, today)
+    // 1.7.1 (Yasin: "des animations plutôt que du texte"): the week fills day by day, then the gift jumps.
+    val reduceMotion = rememberReduceMotion()
+    val animate = !reduceMotion && !isTesting()
+    var reveal by remember { mutableIntStateOf(if (animate) 0 else 7) }
+    val giftJump = remember { androidx.compose.animation.core.Animatable(0f) }
+    LaunchedEffect(Unit) {
+        if (!animate) return@LaunchedEffect
+        kotlinx.coroutines.delay(350)
+        for (i in 1..7) {
+            reveal = i
+            if (status.week.getOrNull(i - 1)?.let { it in played } == true) haptics.selection()
+            kotlinx.coroutines.delay(120)
+        }
+        giftJump.animateTo(1f, androidx.compose.animation.core.spring(dampingRatio = 0.4f, stiffness = 600f))
+        giftJump.animateTo(0f, androidx.compose.animation.core.spring(dampingRatio = 0.5f, stiffness = 300f))
+    }
     Surface(Modifier.fillMaxWidth().testTag("result.gold"), shape = RoundedCornerShape(26.dp), color = Palette.fill1) {
         Column(Modifier.padding(16.dp)) {
             Kicker("VERS LE MOT D’OR", color = Palette.accent)
@@ -131,16 +150,25 @@ fun GoldWeekPanel(state: AppViewModel, today: String) {
                 Box(Modifier.fillMaxWidth().padding(horizontal = 18.dp).height(2.dp).background(dim))
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                     for (i in 0 until 7) {
-                        val isPlayed = status.week.getOrNull(i)?.let { it in played } == true
-                        val isFrozen = status.week.getOrNull(i)?.let { it in status.frozen } == true
+                        val wasPlayed = status.week.getOrNull(i)?.let { it in played } == true
+                        val isPlayed = wasPlayed && i < reveal
+                        val isFrozen = status.week.getOrNull(i)?.let { it in status.frozen } == true && i < reveal
+                        val before = newcomer && i < status.weekday - 1 && !wasPlayed
+                        val pop by androidx.compose.animation.core.animateFloatAsState(if (isPlayed || !wasPlayed) 1f else 0.8f,
+                            androidx.compose.animation.core.spring(dampingRatio = 0.6f, stiffness = 500f), label = "day")
                         Box(Modifier.size(44.dp), contentAlignment = Alignment.Center) {
                             if (i == 6) {
-                                Box(Modifier.size(36.dp).background(Palette.surface, CircleShape).border(2.dp, Palette.accent, CircleShape), contentAlignment = Alignment.Center) {
+                                Box(Modifier.size(36.dp).graphicsLayer {
+                                    val j = giftJump.value; translationY = -10.dp.toPx() * j; scaleX = 1f + 0.15f * j; scaleY = 1f + 0.15f * j
+                                }.background(Palette.surface, CircleShape).border(2.dp, Palette.accent, CircleShape), contentAlignment = Alignment.Center) {
                                     PictoIcon(Picto.GIFT, Palette.foreground, 24.dp)
                                 }
                             } else {
                                 if (i == status.weekday - 1) Box(Modifier.size(44.dp).border(2.dp, Palette.accent, CircleShape))
-                                Box(Modifier.size(36.dp).background(if (isPlayed) Palette.accent else dim, CircleShape), contentAlignment = Alignment.Center) {
+                                // A newcomer's days before their first one: an empty dashed ring, not a missed day.
+                                Box(Modifier.size(36.dp).graphicsLayer { scaleX = pop; scaleY = pop }
+                                    .then(if (before) Modifier.dashedRing(Palette.tertiary) else Modifier.background(if (isPlayed) Palette.accent else dim, CircleShape)),
+                                    contentAlignment = Alignment.Center) {
                                     if (isPlayed) Text("✓", color = Palette.background, fontWeight = FontWeight.Black, fontSize = 16.sp)
                                     else if (isFrozen) Text("❄", color = Palette.foreground, fontWeight = FontWeight.Bold, fontSize = 16.sp)
                                 }
@@ -152,7 +180,7 @@ fun GoldWeekPanel(state: AppViewModel, today: String) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 for (letter in listOf("L", "M", "M", "J", "V", "S", "D")) Text(letter, Modifier.width(44.dp), fontSize = 12.sp, color = Palette.tertiary, textAlign = TextAlign.Center)
             }
-            Text(line(status, found), Modifier.padding(top = 10.dp), fontSize = 15.sp, color = Palette.secondary)
+            Text(line(status, found, newcomer), Modifier.padding(top = 10.dp), fontSize = 15.sp, color = Palette.secondary)
             // Item 1 of the 1.6 retention plan: when the next word comes, the reminder if it is off, the freezes in stock.
             Row(Modifier.fillMaxWidth().padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text("Prochain mot dans ${countdown(now)}", Modifier.weight(1f), fontSize = 13.sp, color = Palette.tertiary)
@@ -176,16 +204,28 @@ fun GoldWeekPanel(state: AppViewModel, today: String) {
     if (playing) GoldWordDialog(state, status.sunday, status.week, onFound = { found = true }, close = { playing = false })
 }
 
+private fun Modifier.dashedRing(color: Color): Modifier = drawBehind {
+    val w = 1.5.dp.toPx()
+    drawCircle(color, radius = size.minDimension / 2 - w / 2,
+        style = androidx.compose.ui.graphics.drawscope.Stroke(w, pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(4.dp.toPx(), 4.dp.toPx()))))
+}
+
 /** "5 h 12" or "12 min" until the next local midnight. */
 internal fun countdown(now: java.time.Instant): String {
     val minutes = maxOf(1L, java.time.Duration.between(now, com.poupoutch.cnsnn.core.DailySchedule.nextDay(now)).toMinutes())
     return if (minutes >= 60) "%d h %02d".format(minutes / 60, minutes % 60) else "$minutes min"
 }
 
-private fun line(s: GoldWord.Status, found: Boolean): androidx.compose.ui.text.AnnotatedString = androidx.compose.ui.text.buildAnnotatedString {
+private fun line(s: GoldWord.Status, found: Boolean, newcomer: Boolean = false): androidx.compose.ui.text.AnnotatedString = androidx.compose.ui.text.buildAnnotatedString {
     when {
         found -> append("Mot d’or trouvé ! Votre badge brillera toute la semaine prochaine ✨")
         s.unlocked -> append("7 jours sur 7 : votre cadeau est là, le Mot d’or.")
+        // Wording to confirm with Yasin (1.7.1): no "jour manqué" for a player who arrived mid-week.
+        newcomer && s.missed -> {
+            append("Votre première semaine complète commence lundi : 7 jours sur 7, et le ")
+            pushStyle(androidx.compose.ui.text.SpanStyle(color = Palette.accent, fontWeight = FontWeight.SemiBold)); append("Mot d’or"); pop()
+            append(" est à vous.")
+        }
         s.missed -> append("Un jour manqué cette semaine : le prochain Mot d’or, c’est dimanche prochain.")
         s.weekday < 7 -> {
             append("Jour ${s.weekday}/7 : revenez demain pour le jour ${s.weekday + 1}. Dimanche, un cadeau vous attend : le ")

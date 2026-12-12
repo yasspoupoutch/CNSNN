@@ -14,6 +14,8 @@ import com.poupoutch.cnsnn.R
  */
 object DuelSound {
     fun found(context: Context) = play(context, R.raw.duel_found)
+    /** 1.7.1: a mode opened or a milestone reached (res/raw/unlock, the iPhone's unlock.m4a; FluidR3, CC BY 3.0). */
+    fun unlock(context: Context) = play(context, R.raw.unlock)
 
     /**
      * The found word's sound (res/raw/word_found1…8, the same files as the iPhone's App/Resources/word-found1…8.m4a):

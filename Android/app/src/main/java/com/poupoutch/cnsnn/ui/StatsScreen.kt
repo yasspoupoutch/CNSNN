@@ -63,7 +63,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.poupoutch.cnsnn.core.ClassicLevel
 import com.poupoutch.cnsnn.core.DailySchedule
 import com.poupoutch.cnsnn.core.DailyScore
 import com.poupoutch.cnsnn.core.DuoGame
@@ -140,16 +139,20 @@ private fun MyStats(state: AppViewModel) {
             }
         }
     }
-    val level = p.level; val into = p.levelInto
+    val words = state.wordsFound
     SectionCard {
-        Text("Mots trouvés, entraînement compris", fontSize = 13.sp, color = Palette.secondary)
-        Text(Format.number(p.correctAnswers), fontSize = 52.sp, fontWeight = FontWeight.Black, letterSpacing = (-1.5).sp)
-        Row(Modifier.padding(top = 10.dp)) {
-            Text("Niveau $level", fontSize = 13.sp, color = Palette.secondary, modifier = Modifier.weight(1f))
-            val left = ClassicLevel.WORDS_PER_LEVEL - into
-            Text("$left mot${if (left > 1) "s" else ""} avant le niveau ${level + 1}", fontSize = 13.sp, color = Palette.secondary)
+        Text("Mots trouvés, tous les modes", fontSize = 13.sp, color = Palette.secondary)
+        Text(Format.number(words), fontSize = 52.sp, fontWeight = FontWeight.Black, letterSpacing = (-1.5).sp)
+        // 1.7.1: the word milestones in place of the old Classique levels.
+        val next = com.poupoutch.cnsnn.core.Progression.nextMilestone(words)
+        if (next != null) {
+            val reached = com.poupoutch.cnsnn.core.Progression.milestone(words)
+            Row(Modifier.padding(top = 10.dp)) {
+                Text(if (reached > 0) "Palier ${Format.number(reached)}" else "Premier palier", fontSize = 13.sp, color = Palette.secondary, modifier = Modifier.weight(1f))
+                Text("Encore ${next - words} avant ${Format.number(next)}", fontSize = 13.sp, color = Palette.secondary)
+            }
+            GoldBar((words - reached) / (next - reached).coerceAtLeast(1).toFloat(), Modifier.padding(top = 8.dp))
         }
-        LevelBar(into / ClassicLevel.WORDS_PER_LEVEL.toFloat(), Modifier.padding(top = 8.dp))
     }
     val tiles = listOf(
         "${p.attempts.size}" to "Cartes jouées", "${(p.successRate * 100).toInt()} %" to "Réussite · ${p.correctAnswers} trouvés",
@@ -405,7 +408,7 @@ private fun RankRow(index: Int, name: String, color: Int, sign: String?, mine: B
                 // The Sprint record holder.
                 if (crown) Icon(CrownIcon, "détient le record", tint = Palette.accent, modifier = Modifier.padding(start = 6.dp).size(15.dp))
                 // The Mot d'or badge (meta/champions.badges).
-                if (badge != null) GoldBadge(badge.first, badge.second, 18.dp, Modifier.padding(start = 6.dp))
+                if (badge != null) TappableBadge(badge.first, badge.second, 18.dp, Modifier.padding(start = 6.dp))
                 if (mine) Text("vous", fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = Palette.secondary, modifier = Modifier.padding(start = 6.dp))
             }
             if (!detail.isNullOrEmpty()) Text(detail, fontSize = 12.sp, color = Palette.tertiary, maxLines = 1)
