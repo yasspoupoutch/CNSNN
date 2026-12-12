@@ -48,6 +48,8 @@ import CNSNNCore
     var leaderboardRequest = 0
     /// Asks the shell to show the Défi tab ("Continuer le défi" on a result).
     var defiRequest = 0
+    /// 1.7.1: modes opened during this launch (their card says "NOUVEAU" until played), by Unlockable raw value.
+    var freshlyOpened: Set<String> = []
     /// Rattrapage on this iPhone, day: found. Outside every ranking, never sent to the server.
     private var local: any ProgressRepository
     private var savingAllowed = true
@@ -60,6 +62,10 @@ import CNSNNCore
         if RuntimeFlags.isTesting, ProcessInfo.processInfo.arguments.contains("--returning-player") { Self.seedReturningPlayer(&progress); champions = Champions.saved }
         isRestoring = !RuntimeFlags.isTesting && progress.username.isEmpty && FirebaseRepository.hasSignedInUser
         AvatarSign.defisDone = DefiProgress.completedDays(progress)
+        // 1.7.1 progression: taken once, at the first launch of a version that has it (a phone that had played keeps every mode).
+        if !RuntimeFlags.isTesting, UserDefaults.standard.object(forKey: Self.veteranKey) == nil {
+            UserDefaults.standard.set(progress.hasPlayedAFirstGame, forKey: Self.veteranKey)
+        }
     }
 
     // MARK: Saving
@@ -888,4 +894,24 @@ struct Champions: Codable, Equatable {
     private static let key = "cnsnn.champions"
     static var saved: Champions? { UserDefaults.standard.data(forKey: key).flatMap { try? JSONDecoder().decode(Champions.self, from: $0) } }
     func save() { if let data = try? JSONEncoder().encode(self) { UserDefaults.standard.set(data, forKey: Self.key) } }
+}
+
+// MARK: - Progression (1.7.1)
+
+extension AppState {
+    static let veteranKey = "cnsnn.progression.veteran"
+    /// This phone had already played before 1.7.1. Interface tests play as such a player, unless
+    /// `--new-player` asks for the locked modes.
+    var veteranHere: Bool {
+        if RuntimeFlags.isTesting { return !ProcessInfo.processInfo.arguments.contains("--new-player") }
+        return UserDefaults.standard.bool(forKey: Self.veteranKey)
+    }
+    var wordsFound: Int { Progression.wordsFound(progress) }
+    func isOpen(_ item: Unlockable) -> Bool { Progression.isOpen(item, progress: progress, veteranHere: veteranHere) }
+    func wordsLeft(_ item: Unlockable) -> Int { Progression.wordsLeft(item, progress: progress, veteranHere: veteranHere) }
+    /// What is open and reached now, taken when a game opens: what differs when it closes is celebrated.
+    func progressionSnapshot() -> (unlocks: Set<String>, milestone: Int) { Progression.initialSeen(progress, veteranHere: veteranHere) }
+    func progressionMoments(since snapshot: (unlocks: Set<String>, milestone: Int)) -> [Progression.Moment] {
+        Progression.pending(progress, veteranHere: veteranHere, seenUnlocks: snapshot.unlocks, seenMilestone: snapshot.milestone)
+    }
 }

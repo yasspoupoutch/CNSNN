@@ -114,7 +114,7 @@ struct LeaderboardView: View {
                     VStack(alignment: .leading, spacing: 1) {
                         HStack(spacing: 6) {
                             Text(row.name).scaledFont(15, mine ? .bold : .medium).lineLimit(1)
-                            if let badge = state.champions?.badge(row.id) { GoldBadge(badge: badge.badge, sparkle: badge.sparkle, size: 20) }
+                            if let badge = state.champions?.badge(row.id) { TappableBadge(badge: badge.badge, sparkle: badge.sparkle, size: 20) }
                             // The Sprint record holder.
                             if row.crown {
                                 Image(systemName: "crown.fill").scaledFont(12).foregroundStyle(Palette.accent).accessibilityLabel("détient le record")
@@ -350,7 +350,7 @@ struct FriendsBoard: View {
                         VStack(alignment: .leading, spacing: 1) {
                             HStack(spacing: 6) {
                                 Text(row.username).scaledFont(15, mine ? .bold : .medium).lineLimit(1)
-                                if let badge = state.champions?.badge(row.uid) { GoldBadge(badge: badge.badge, sparkle: badge.sparkle, size: 20) }
+                                if let badge = state.champions?.badge(row.uid) { TappableBadge(badge: badge.badge, sparkle: badge.sparkle, size: 20) }
                                 if mine { Text("vous").scaledFont(11, .semibold).foregroundStyle(Palette.secondary) }
                             }
                             Text((row.week.map { "semaine " + Format.weekDays($0) + " · " + Format.clock($0.timeMs) } ?? "pas joué cette semaine") + (row.streak > 0 ? " · série \(row.streak)" : "")

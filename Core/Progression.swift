@@ -74,6 +74,8 @@ public enum Progression {
     public enum Moment: Equatable, Sendable {
         case unlocked(Unlockable)
         case milestone(Int)
+        /// A Mot d'or badge reached (1 Bronze … 6 Légende), seen on the home page after Monday's update.
+        case badge(Int)
     }
 
     /// What opened or was reached since the last time the phone celebrated. `seen` holds the unlockables

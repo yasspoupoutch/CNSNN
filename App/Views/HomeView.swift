@@ -42,7 +42,6 @@ struct HomeView: View {
     private var startedDailyCard: Card? {
         state.progress.dailyStarted[todayKey].flatMap { state.card(id: $0) }
     }
-    private var level: (number: Int, into: Int) { (state.progress.level, state.progress.levelInto) }
 
     var body: some View {
         ScrollView {
@@ -609,22 +608,37 @@ struct HomeView: View {
             if let featured = state.featuredChallenge(), featured.state != .waiting {
                 ChallengeTile(open: { showChallenges = true }, play: { play(GameRoute(mode: .classic, challenge: $0)) })
             }
-            DuelTournamentCards(duel: { showChallenges = true }, tournament: { play(GameRoute(mode: .classic, tournament: true)) })
+            // 1.7.1 (notes/modes-a-debloquer): while something is still locked, Classique and the modes come first,
+            // Duel and Tournoi last; once all is open, the usual order.
+            let anyLocked = Unlockable.allCases.contains { !state.isOpen($0) }
+            if !anyLocked { duelTournament }
             LazyVGrid(columns: columns, spacing: 12) {
                 ModeTile(picto: .classic, tint: Palette.foreground, title: "Classique", tagline: "Jouez sans limite.",
-                         detail: Format.wordsFound(state.progress.correctAnswers), inProgress: false) {
+                         detail: Format.wordsFound(state.wordsFound), inProgress: false) {
                     showClassic = true
                 }
-                ForEach(PlayMode.allCases) { mode in
+                ForEach(anyLocked ? [PlayMode.survival, .sprint, .duo] : PlayMode.allCases) { mode in
+                    let item = Unlockable.allCases.first { $0.mode == mode }
+                    let left = item.map { state.wordsLeft($0) } ?? 0
                     ModeTile(picto: mode.picto, tint: mode.tint, title: mode.title, tagline: mode.tagline,
                              detail: recordLine(mode), inProgress: savedRuns.contains(mode),
                              crowned: mode == .sprint && state.uid != nil && state.sprintLeader?.uid == state.uid,
-                             wash: mode == .sprint ? holiday?.cool : nil, gift: mode == .sprint ? holiday : nil) {
+                             wash: mode == .sprint ? holiday?.cool : nil, gift: mode == .sprint ? holiday : nil,
+                             lock: left > 0 ? (left, item?.words ?? 0) : nil,
+                             fresh: item.map { state.freshlyOpened.contains($0.rawValue) } ?? false) {
+                        if let item { state.freshlyOpened.remove(item.rawValue) }
                         play(GameRoute(mode: .classic, play: mode))
                     }
                 }
             }
+            if anyLocked { duelTournament }
         }
+    }
+
+    private var duelTournament: some View {
+        DuelTournamentCards(duel: { state.freshlyOpened.remove(Unlockable.duel.rawValue); showChallenges = true },
+                            tournament: { state.freshlyOpened.remove(Unlockable.tournament.rawValue); play(GameRoute(mode: .classic, tournament: true)) },
+                            duelLeft: state.wordsLeft(.duel), tournamentLeft: state.wordsLeft(.tournament))
     }
 
     private func recordLine(_ mode: PlayMode) -> String {
@@ -638,15 +652,10 @@ struct HomeView: View {
             HStack(alignment: .firstTextBaseline) {
                 SectionKicker(text: "Classique", color: Palette.secondary)
                 Spacer()
-                Text(Format.wordsFound(state.progress.correctAnswers)).scaledFont(13).foregroundStyle(Palette.tertiary)
             }
             Text("Jouez sans limite").scaledFont(24, .bold).tracking(-0.2).padding(.top, 10)
-            HStack {
-                Text("Niveau \(level.number)")
-                Spacer()
-                Text("\(ClassicLevel.wordsPerLevel - level.into) mots avant le niveau \(level.number + 1)")
-            }.scaledFont(13).foregroundStyle(Palette.secondary).padding(.top, 16)
-            ProgressBar(value: Double(level.into) / Double(ClassicLevel.wordsPerLevel), color: Palette.foreground).padding(.top, 8)
+            // 1.7.1: the word milestones (every mode) in place of the old Classique levels.
+            MilestoneLine(words: state.wordsFound).padding(.top, 16)
             // Every choice is shown at once, so players see they can pick a theme or a level.
             VStack(alignment: .leading, spacing: 10) {
                 SectionKicker(text: "Catégorie", color: Palette.secondary)
@@ -702,9 +711,13 @@ struct ModeTile: View {
     /// A holiday: the card's wash, and its gift in the bottom right corner (Sprint at Noël).
     var wash: Color? = nil
     var gift: Holiday? = nil
+    /// 1.7.1: still locked, words left out of the words needed (notes/modes-a-debloquer).
+    var lock: (left: Int, total: Int)? = nil
+    /// Just opened (this launch): a gold edge and "NOUVEAU" until it is played.
+    var fresh = false
     var action: () -> Void
     var body: some View {
-        Button { Haptics.selection(); action() } label: {
+        Button { if lock == nil { Haptics.selection(); action() } else { Haptics.failure() } } label: {
             VStack(alignment: .leading, spacing: 0) {
                 HStack(spacing: 8) {
                     PictoView(picto: picto, tint: tint, size: 24)
@@ -721,21 +734,29 @@ struct ModeTile: View {
                             .background(Capsule().fill(Palette.mint.opacity(0.12)))
                     }
                 }
+                .opacity(lock == nil ? 1 : 0.38).padding(.trailing, lock == nil ? 0 : 24)
                 Text(tagline).scaledFont(13).foregroundStyle(Palette.secondary)
                     .fixedSize(horizontal: false, vertical: true).padding(.top, 8)
+                    .opacity(lock == nil ? 1 : 0.38)
                 Spacer(minLength: 10)
-                Text(detail).scaledFont(12, .medium).foregroundStyle(Palette.tertiary)
-                    .fixedSize(horizontal: false, vertical: true)
+                if let lock {
+                    LockedFooter(left: lock.left, total: lock.total)
+                } else {
+                    Text(detail).scaledFont(12, .medium).foregroundStyle(Palette.tertiary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
             }
             .frame(maxWidth: .infinity, minHeight: 112, alignment: .topLeading)
             .glassPanel(radius: 26, padding: 16)
             .background { if let wash { RoundedRectangle(cornerRadius: 26, style: .continuous).fill(wash.opacity(0.5)) } }
             .overlay(alignment: .bottomTrailing) { if let gift { HolidayPicture(holiday: gift, spot: .gift, width: 54).offset(x: 10, y: 12) } }
+            .modifier(LockedLook(locked: lock != nil))
+            .modifier(FreshLook(fresh: fresh))
             .contentShape(RoundedRectangle(cornerRadius: 26, style: .continuous))
         }
         .buttonStyle(PressStyle())
         .accessibilityElement(children: .combine)
-        .accessibilityLabel("\(title). \(tagline) \(detail)" + (crowned ? ". Vous détenez le record" : "") + (inProgress ? ". Partie en cours" : ""))
+        .accessibilityLabel(lock.map { "\(title), verrouillé. Encore \($0.left) mots à trouver pour le débloquer" } ?? "\(title). \(tagline) \(detail)" + (crowned ? ". Vous détenez le record" : "") + (inProgress ? ". Partie en cours" : ""))
         .accessibilityAddTraits(.isButton)
     }
 }

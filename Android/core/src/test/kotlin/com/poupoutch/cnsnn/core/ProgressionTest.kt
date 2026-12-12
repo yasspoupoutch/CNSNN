@@ -47,3 +47,13 @@ class ProgressionTest {
         assertEquals(listOf(Progression.Moment.Unlocked(Unlockable.DUEL), Progression.Moment.Milestone(10)), all)
     }
 }
+
+class JoinedThisWeekTest {
+    private fun daily(day: String) = Attempt(cardID = "c", mode = GameMode.DAILY, correct = true, timeMs = 1000, date = Instant.EPOCH, dailyKey = day)
+    @Test fun firstWordMidWeek() {
+        assertTrue(GoldWord.joinedThisWeek(Progress().copy(attempts = listOf(daily("2026-12-03"))), "2026-12-03"))
+        assertFalse(GoldWord.joinedThisWeek(Progress().copy(attempts = listOf(daily("2026-11-30"), daily("2026-12-03"))), "2026-12-03"))
+        assertFalse(GoldWord.joinedThisWeek(Progress().copy(attempts = listOf(daily("2026-11-20"))), "2026-12-03"))
+        assertFalse(GoldWord.joinedThisWeek(Progress(), "2026-12-03"))
+    }
+}

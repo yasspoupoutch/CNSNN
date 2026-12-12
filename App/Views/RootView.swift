@@ -93,6 +93,11 @@ struct MainShell: View {
     @State private var showDefiIntro = false
     /// The next step of the Défi, opened once the game that led to it has closed.
     @State private var nextRoute: GameRoute?
+    /// 1.7.1 progression: what was open and reached when the game opened, and the moments to show on the way back.
+    @State private var progressionBefore: (unlocks: Set<String>, milestone: Int)?
+    @State private var moments: [Progression.Moment] = []
+    /// The Mot d'or badge last celebrated on this phone (-1: not yet known, the first value is taken silently).
+    @AppStorage("cnsnn.badge.seen") private var badgeSeen = -1
     var body: some View {
         ZStack(alignment: .bottom) {
             // Every page stays alive so it keeps its state, as with a native tab view.
@@ -106,6 +111,24 @@ struct MainShell: View {
             TabPill(selection: $tab)
                 .padding(.bottom, 8)
                 .ignoresSafeArea(.keyboard)
+        }
+        .overlay {
+            if let moment = moments.first {
+                ProgressionMomentView(moment: moment, wordsFound: state.wordsFound, play: momentPlay(moment), close: nextMoment)
+                    .id(moments.count)
+                    .transition(.opacity)
+            }
+        }
+        .animation(CNSNNTheme.ease, value: moments.count)
+        // A new Mot d'or badge (Monday's update of meta/champions): its moment, once.
+        .onChange(of: myBadge, initial: true) { _, badge in
+            guard let badge, !RuntimeFlags.isTesting else { return }
+            if badgeSeen < 0 || badge < badgeSeen { badgeSeen = badge; return }
+            if badge > badgeSeen { badgeSeen = badge; moments.append(.badge(badge)) }
+        }
+        .onChange(of: game?.id) { _, id in
+            // Taken once per trip (a Défi chain keeps the first one); the tutorial's words are not saved.
+            if id != nil, progressionBefore == nil, game?.tutorial != true { progressionBefore = state.progressionSnapshot() }
         }
         .alert("Aider CNSNN à se faire connaître ?", isPresented: $askAds) {
             Button("Oui, d’accord") { AdMeasurement.set(true) }
@@ -203,6 +226,23 @@ struct MainShell: View {
             Task { try? await Task.sleep(for: .seconds(0.3)); game = GameRoute(mode: .daily) }
             return
         }
+        // 1.7.1: a mode opened or a milestone reached during the trip, celebrated first (notes/modes-a-debloquer).
+        if let before = progressionBefore {
+            progressionBefore = nil
+            let found = state.progressionMoments(since: before)
+            if !found.isEmpty {
+                for case .unlocked(let item) in found {
+                    state.freshlyOpened.insert(item.rawValue)
+                    if item == .duel { state.freshlyOpened.insert(Unlockable.tournament.rawValue) }
+                }
+                Task { try? await Task.sleep(for: .seconds(0.35)); moments += found }
+                return
+            }
+        }
+        afterMoments()
+    }
+    /// After the moments: one question at most (pseudo, ad measurement, reminder or rating).
+    private func afterMoments() {
         // The pseudo was just offered on the result: the reminder waits for the next game (one question at a time).
         if state.pseudoJustOffered { state.pseudoJustOffered = false; return }
         if AdMeasurement.shouldAsk && state.progress.hasPlayedAFirstGame {
@@ -210,6 +250,30 @@ struct MainShell: View {
             return
         }
         if state.reminderPending { offerReminder() } else { askReviewIfPending() }
+    }
+    /// My Mot d'or badge once the champions are read (0: none yet), nil before.
+    private var myBadge: Int? {
+        guard let champions = state.champions, let uid = state.uid else { return nil }
+        return champions.badge(uid)?.badge ?? 0
+    }
+    private func nextMoment() {
+        guard !moments.isEmpty else { return }
+        moments.removeFirst()
+        if moments.isEmpty { afterMoments() }
+    }
+    /// The moment's button: straight into the mode that just opened (the other moments wait for the next trip).
+    private func momentPlay(_ moment: Progression.Moment) -> (() -> Void)? {
+        guard case .unlocked(let item) = moment else { return nil }
+        return {
+            moments = []
+            state.freshlyOpened.remove(item.rawValue)
+            switch item {
+            case .survival: game = GameRoute(mode: .classic, play: .survival)
+            case .sprint: game = GameRoute(mode: .classic, play: .sprint)
+            case .duel: tab = .play; state.challengeRequest += 1
+            case .tournament: game = GameRoute(mode: .classic, tournament: true)
+            }
+        }
     }
     private func offerReminder() {
         state.reminderPending = false

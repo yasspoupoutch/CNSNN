@@ -60,12 +60,17 @@ struct GoldWeekPanel: View {
     @State private var found = false
     @State private var playing = false
     @State private var reminderOn = Reminders.isEnabled
+    /// 1.7.1 (Yasin: "des animations plutôt que du texte"): the week fills day by day, then the gift jumps.
+    @State private var reveal = 7
+    @State private var giftJump = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     private static let letters = ["L", "M", "M", "J", "V", "S", "D"]
 
     var body: some View {
         let lost = state.progress.attempts.contains { $0.mode == .daily && $0.dailyKey == today && $0.onTime && !$0.correct }
         let status = GoldWord.status(state.progress, today: today, frozen: state.official?.frozenDays(today: today, lostToday: lost) ?? [])
         let played = Set(state.progress.attempts.filter { $0.mode == .daily && $0.onTime }.compactMap(\.dailyKey))
+        let newcomer = GoldWord.joinedThisWeek(state.progress, today: today)
         VStack(alignment: .leading, spacing: 12) {
             Text("VERS LE MOT D’OR").font(Typo.kicker).tracking(1.4).foregroundStyle(Palette.accent)
             ZStack {
@@ -74,7 +79,8 @@ struct GoldWeekPanel: View {
                     ForEach(0..<7, id: \.self) { i in
                         if i > 0 { Spacer(minLength: 0) }
                         let key = status.week.indices.contains(i) ? status.week[i] : ""
-                        day(i, played: played.contains(key), frozen: status.frozen.contains(key), today: i == status.weekday - 1)
+                        day(i, played: played.contains(key) && i < reveal, frozen: status.frozen.contains(key) && i < reveal, today: i == status.weekday - 1,
+                            before: newcomer && i < status.weekday - 1 && !played.contains(key))
                     }
                 }
             }
@@ -84,7 +90,7 @@ struct GoldWeekPanel: View {
                     Text(Self.letters[i]).scaledFont(12).foregroundStyle(Palette.tertiary).frame(width: 36)
                 }
             }.accessibilityHidden(true)
-            Text(line(status)).scaledFont(15).foregroundStyle(Palette.secondary).fixedSize(horizontal: false, vertical: true)
+            Text(line(status, newcomer: newcomer)).scaledFont(15).foregroundStyle(Palette.secondary).fixedSize(horizontal: false, vertical: true)
             footer
             if status.unlocked && !found {
                 Button { Haptics.selection(); playing = true } label: { Text("Jouer le Mot d’or") }
@@ -99,6 +105,19 @@ struct GoldWeekPanel: View {
         .overlay(RoundedRectangle(cornerRadius: 26, style: .continuous).strokeBorder(Palette.line, lineWidth: 1))
         .accessibilityElement(children: .contain).accessibilityIdentifier("result.gold")
         .accessibilityLabel("Vers le Mot d’or : \(status.played) jours sur 7")
+        .task {
+            guard !reduceMotion, !RuntimeFlags.isTesting else { return }
+            reveal = 0
+            try? await Task.sleep(for: .seconds(0.35))
+            for i in 1...7 {
+                withAnimation(.spring(response: 0.3, dampingFraction: 0.6)) { reveal = i }
+                if played.contains(status.week.indices.contains(i - 1) ? status.week[i - 1] : "") { Haptics.key() }
+                try? await Task.sleep(for: .seconds(0.12))
+            }
+            withAnimation(.spring(response: 0.3, dampingFraction: 0.4)) { giftJump = true }
+            try? await Task.sleep(for: .seconds(0.35))
+            withAnimation(.spring(response: 0.4, dampingFraction: 0.5)) { giftJump = false }
+        }
         .task(id: status.sunday) {
             guard let cloud = state.cloud, let uid = state.uid, status.unlocked || state.isAdmin else { return }
             found = await cloud.goldFound(uid: uid, sunday: status.sunday)
@@ -141,25 +160,37 @@ struct GoldWeekPanel: View {
         return minutes >= 60 ? String(format: "%d h %02d", minutes / 60, minutes % 60) : "\(minutes) min"
     }
 
-    @ViewBuilder private func day(_ i: Int, played: Bool, frozen: Bool = false, today: Bool) -> some View {
+    @ViewBuilder private func day(_ i: Int, played: Bool, frozen: Bool = false, today: Bool, before: Bool = false) -> some View {
         if i == 6 {
             Circle().fill(Palette.sheetBottom).frame(width: 36, height: 36)
                 .overlay(Circle().strokeBorder(Palette.accent, lineWidth: 2))
                 .overlay(PictoView(picto: .gift, tint: Palette.foreground, size: 24))
+                .scaleEffect(giftJump ? 1.3 : 1).rotationEffect(.degrees(giftJump ? -12 : 0))
+                .shadow(color: Palette.accent.opacity(giftJump ? 0.7 : 0), radius: 10)
+        } else if before {
+            // Before the player's first day: not theirs to play, a quiet dashed ring instead of a grey "missed".
+            Circle().strokeBorder(Color.white.opacity(0.18), style: StrokeStyle(lineWidth: 1.5, dash: [3, 3])).frame(width: 36, height: 36)
         } else {
             ZStack {
                 if today { Circle().strokeBorder(Palette.accent, lineWidth: 2).frame(width: 44, height: 44) }
                 Circle().fill(played ? Palette.accent : Color(white: 0.27)).frame(width: 36, height: 36)
+                    .scaleEffect(played ? 1 : 0.92)
                 if frozen && !played { Image(systemName: "snowflake").font(.system(size: 15, weight: .bold)).foregroundStyle(Palette.foreground) }
                 if played { Image(systemName: "checkmark").font(.system(size: 15, weight: .heavy)).foregroundStyle(Palette.onAccent) }
             }.frame(width: 36, height: 36)
         }
     }
 
-    private func line(_ s: GoldWord.Status) -> AttributedString {
+    private func line(_ s: GoldWord.Status, newcomer: Bool = false) -> AttributedString {
         var text: AttributedString
         if found { text = AttributedString("Mot d’or trouvé ! Votre badge brillera toute la semaine prochaine ✨") }
         else if s.unlocked { text = AttributedString("7 jours sur 7 : votre cadeau est là, le Mot d’or.") }
+        else if newcomer && s.missed {
+            // Wording to confirm with Yasin (1.7.1): no "jour manqué" for a player who arrived mid-week.
+            text = AttributedString("Votre première semaine complète commence lundi : 7 jours sur 7, et le ")
+            var gold = AttributedString("Mot d’or"); gold.foregroundColor = Palette.accent; gold.font = .system(size: 15, weight: .semibold)
+            text += gold + AttributedString(" est à vous.")
+        }
         else if s.missed { text = AttributedString("Un jour manqué cette semaine : le prochain Mot d’or, c’est dimanche prochain.") }
         else if s.weekday < 7 {
             text = AttributedString("Jour \(s.weekday)/7 : revenez demain pour le jour \(s.weekday + 1). Dimanche, un cadeau vous attend : le ")

@@ -31,6 +31,15 @@ object GoldWord {
         val unlocked: Boolean get() = played == 7
         val left: Int get() = 7 - played
     }
+    /**
+     * 1.7.1: the player's first Mot du jour was this week, after its Monday: the days before were never theirs
+     * to play, so the panel says when their first full week starts instead of "un jour manqué".
+     */
+    fun joinedThisWeek(progress: Progress, today: String): Boolean {
+        val first = progress.attempts.filter { it.mode == GameMode.DAILY }.mapNotNull { it.dailyKey }.minOrNull() ?: return false
+        val monday = week(today).firstOrNull() ?: return false
+        return first > monday
+    }
     fun status(progress: Progress, today: String, frozen: Set<String> = emptySet()): Status =
         status(progress.attempts.filter { it.mode == GameMode.DAILY && it.onTime }.mapNotNull { it.dailyKey }.toSet(), today, frozen)
     /** From the days whose Mot du jour was played on its own day. */

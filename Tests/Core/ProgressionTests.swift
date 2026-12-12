@@ -48,3 +48,17 @@ final class ProgressionTests: XCTestCase {
         XCTAssertEqual(Progression.pending(found(30), veteranHere: false, seenUnlocks: ["survival", "sprint"], seenMilestone: 0), [.unlocked(.duel), .milestone(10)])
     }
 }
+
+final class JoinedThisWeekTests: XCTestCase {
+    private func daily(_ day: String) -> Attempt { Attempt(cardID: "c", mode: .daily, correct: true, timeMs: 1000, points: 0, date: Date(), dailyKey: day) }
+    func testFirstWordMidWeek() {
+        var p = CNSNNCore.Progress()
+        p.attempts = [daily("2026-12-03")]
+        XCTAssertTrue(GoldWord.joinedThisWeek(p, today: "2026-12-03"))
+        p.attempts = [daily("2026-11-30"), daily("2026-12-03")]
+        XCTAssertFalse(GoldWord.joinedThisWeek(p, today: "2026-12-03"))
+        p.attempts = [daily("2026-11-20")]
+        XCTAssertFalse(GoldWord.joinedThisWeek(p, today: "2026-12-03"))
+        XCTAssertFalse(GoldWord.joinedThisWeek(CNSNNCore.Progress(), today: "2026-12-03"))
+    }
+}

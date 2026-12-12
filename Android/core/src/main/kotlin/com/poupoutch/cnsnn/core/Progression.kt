@@ -52,6 +52,8 @@ object Progression {
     sealed interface Moment {
         data class Unlocked(val item: Unlockable) : Moment
         data class Milestone(val words: Int) : Moment
+        /** A Mot d'or badge reached (1 Bronze … 6 Légende), seen on the home page after Monday's update. */
+        data class Badge(val badge: Int) : Moment
     }
 
     /** What opened or was reached since the last time the phone celebrated (see Progression.swift). */

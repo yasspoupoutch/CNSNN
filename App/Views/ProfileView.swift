@@ -42,7 +42,7 @@ struct ProfileView: View {
                     AvatarView(name: state.progress.username, colorIndex: avatar, size: 96, sign: sign)
                         .shadow(color: Palette.glassShadow, radius: 20, y: 16)
                     Text(state.progress.username).scaledFont(28, .bold).tracking(-0.5).padding(.top, 16)
-                    Text("Niveau \(state.progress.level) · \(Format.number(state.progress.correctAnswers)) " + (state.progress.correctAnswers > 1 ? "mots trouvés" : "mot trouvé"))
+                    Text(Format.wordsFound(state.wordsFound))
                         .scaledFont(15).foregroundStyle(Palette.secondary).padding(.top, 4)
                     AvatarPicker(selection: $avatar).padding(.top, 18)
                         .onChange(of: avatar) { state.publishAvatar() }
