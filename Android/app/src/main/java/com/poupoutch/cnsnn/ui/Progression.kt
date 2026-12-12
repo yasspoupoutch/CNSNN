@@ -32,6 +32,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
@@ -139,7 +140,9 @@ val Unlockable.tint: Color get() = when (this) {
 
 /** The mockup's timings (seconds from the moment's start), matched by the sound file (as UnlockTiming on the iPhone). */
 private object UnlockTiming {
-    const val SHAKE1 = 1.32f; const val SHAKE2 = 1.56f; const val SHAKE3 = 1.8f
+    val SHAKES = listOf(1.32f, 1.56f, 1.8f)
+    /** The padlock's tilt at each knock, as in the mockup: the swing PEAKS on the knock. */
+    val TILTS = listOf(-12f, 10f, -6f)
     const val OPEN = 2.04f
     const val TEXT = 2.28f
 }
@@ -159,21 +162,30 @@ fun ProgressionMoment(moment: Progression.Moment, wordsFound: Int, play: (() -> 
     val sparks = remember(moment) { Animatable(0f) }
     val text = remember(moment) { Animatable(0f) }
     LaunchedEffect(moment) {
-        if (!isTesting()) DuelSound.unlock(context)
-        if (reduceMotion) { medal.snapTo(1f); opened.snapTo(1f); text.snapTo(1f); sparks.snapTo(1f); haptics.success(); return@LaunchedEffect }
-        launch { medal.animateTo(1f, spring(dampingRatio = 0.6f, stiffness = Spring.StiffnessLow)) }
-        var clock = 0f
-        for (at in listOf(UnlockTiming.SHAKE1, UnlockTiming.SHAKE2, UnlockTiming.SHAKE3)) {
-            delay(((at - clock) * 1000).toLong()); clock = at
-            shake.animateTo(-12f, tween(80)); shake.animateTo(10f, tween(80)); shake.animateTo(0f, tween(60))
-            clock += 0.22f
-        }
-        delay(((UnlockTiming.OPEN - clock).coerceAtLeast(0f) * 1000).toLong())
-        haptics.success()
-        launch { opened.animateTo(1f, spring(dampingRatio = 0.55f, stiffness = Spring.StiffnessMediumLow)) }
-        launch { sparks.animateTo(1f, tween(800)) }
-        delay(((UnlockTiming.TEXT - UnlockTiming.OPEN) * 1000).toLong())
-        text.animateTo(1f, tween(500))
+        val player = if (isTesting()) null else DuelSound.unlockPlayer(context)
+        try {
+            player?.start()
+            if (reduceMotion) { medal.snapTo(1f); opened.snapTo(1f); text.snapTo(1f); sparks.snapTo(1f); haptics.success(); player?.let { while (it.isPlaying) delay(100) }; return@LaunchedEffect }
+            // The animation runs on the SOUND's own position (what is being played, output latency included), so each
+            // move lands on its hit; without sound, on the time since the start. Absolute times: no drift.
+            val began = System.nanoTime()
+            fun clock(): Float = player?.let { runCatching { it.currentPosition / 1000f }.getOrNull() } ?: ((System.nanoTime() - began) / 1e9f)
+            suspend fun at(t: Float) { while (clock() < t) withFrameNanos { } }
+            launch { medal.animateTo(1f, spring(dampingRatio = 0.6f, stiffness = Spring.StiffnessLow)) }
+            for ((t, tilt) in UnlockTiming.SHAKES.zip(UnlockTiming.TILTS)) {
+                at(t - 0.07f)
+                shake.animateTo(tilt, tween(70))
+                at(t + 0.02f)
+                launch { shake.animateTo(0f, tween(120)) }
+            }
+            at(UnlockTiming.OPEN)
+            haptics.success()
+            launch { opened.animateTo(1f, spring(dampingRatio = 0.55f, stiffness = Spring.StiffnessMediumLow)) }
+            launch { sparks.animateTo(1f, tween(800)) }
+            at(UnlockTiming.TEXT)
+            text.animateTo(1f, tween(500))
+            player?.let { while (it.isPlaying) delay(100) }
+        } finally { player?.release() }
     }
     Dialog(onDismissRequest = {}, properties = DialogProperties(usePlatformDefaultWidth = false, dismissOnBackPress = false, dismissOnClickOutside = false)) {
         Box(Modifier.fillMaxSize().background(Color(0xFF08080C).copy(alpha = 0.92f)).testTag("progression.moment"), contentAlignment = Alignment.Center) {

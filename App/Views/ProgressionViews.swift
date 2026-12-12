@@ -113,12 +113,25 @@ extension Unlockable {
 /// small knocks while the padlock shakes, the opening on `UnlockTiming.open`. Ambient, like the word's sound.
 @MainActor enum UnlockSound {
     private static var player: AVAudioPlayer?
-    static func play() {
-        guard !RuntimeFlags.isTesting, let url = Bundle.main.url(forResource: "unlock", withExtension: "m4a") else { return }
+    /// Loads and primes the file ahead, so that starting it costs nothing.
+    static func prepare() {
+        guard player == nil, !RuntimeFlags.isTesting, let url = Bundle.main.url(forResource: "unlock", withExtension: "m4a") else { return }
         try? AVAudioSession.sharedInstance().setCategory(.ambient, options: .mixWithOthers)
-        guard let player = try? AVAudioPlayer(contentsOf: url) else { return }
-        player.play()
-        Self.player = player
+        guard let new = try? AVAudioPlayer(contentsOf: url) else { return }
+        new.prepareToPlay()
+        player = new
+    }
+    /// Starts the sound a fixed moment from now and returns the instant it will be HEARD (output latency included,
+    /// Bluetooth too): the animation runs on that instant, so each move lands on its hit (Yasin 12 Dec: "faut que ce
+    /// soit synchro", the sound came about 1 s after the padlock in the mockup).
+    static func play() -> ContinuousClock.Instant {
+        prepare()
+        guard let player else { return .now }
+        let lead = 0.12
+        player.currentTime = 0
+        player.play(atTime: player.deviceCurrentTime + lead)
+        let latency = AVAudioSession.sharedInstance().outputLatency
+        return .now + .milliseconds(Int((lead + latency) * 1000))
     }
 }
 
@@ -126,6 +139,8 @@ extension Unlockable {
 enum UnlockTiming {
     static let pop = 0.6          // the medal arrives
     static let shakes = [1.32, 1.56, 1.8]
+    /// The padlock's tilt at each knock, as in the mockup: the swing PEAKS on the knock.
+    static let tilts = [-12.0, 10.0, -6.0]
     static let open = 2.04        // the shackle lifts, the mode's pictogram appears, sparks
     static let text = 2.28
 }
@@ -225,27 +240,27 @@ struct ProgressionMomentView: View {
     }
 
     private func run() async {
+        let start = UnlockSound.play()
         if reduceMotion {
             medal = true; opened = true; textIn = true
-            UnlockSound.play(); Haptics.success()
+            Haptics.success()
             return
         }
-        UnlockSound.play()
+        // Every step waits for its time on the SOUND's clock (absolute, never chained: no drift).
+        func at(_ t: Double) async { try? await Task.sleep(until: start + .milliseconds(Int(t * 1000)), clock: .continuous) }
+        await at(0)
         withAnimation(.spring(response: 0.45, dampingFraction: 0.6)) { medal = true }
-        var clock = 0.0
-        for at in UnlockTiming.shakes {
-            try? await Task.sleep(for: .seconds(at - clock)); clock = at
-            withAnimation(.easeInOut(duration: 0.08)) { shake = -12 }
-            try? await Task.sleep(for: .seconds(0.08)); clock += 0.08
-            withAnimation(.easeInOut(duration: 0.08)) { shake = 10 }
-            try? await Task.sleep(for: .seconds(0.08)); clock += 0.08
-            withAnimation(.easeInOut(duration: 0.06)) { shake = 0 }
+        for (t, tilt) in zip(UnlockTiming.shakes, UnlockTiming.tilts) {
+            await at(t - 0.07)
+            withAnimation(.easeIn(duration: 0.07)) { shake = tilt }
+            await at(t + 0.02)
+            withAnimation(.easeOut(duration: 0.12)) { shake = 0 }
         }
-        try? await Task.sleep(for: .seconds(max(0, UnlockTiming.open - clock)))
+        await at(UnlockTiming.open)
         Haptics.success()
         withAnimation(.spring(response: 0.35, dampingFraction: 0.55)) { opened = true }
         withAnimation(.easeOut(duration: 0.8)) { sparks = true }
-        try? await Task.sleep(for: .seconds(UnlockTiming.text - UnlockTiming.open))
+        await at(UnlockTiming.text)
         withAnimation(.easeOut(duration: 0.5)) { textIn = true }
     }
 }
