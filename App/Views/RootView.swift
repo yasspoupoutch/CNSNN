@@ -99,37 +99,8 @@ struct MainShell: View {
     /// The Mot d'or badge last celebrated on this phone (-1: not yet known, the first value is taken silently).
     @AppStorage("cnsnn.badge.seen") private var badgeSeen = -1
     var body: some View {
-        ZStack(alignment: .bottom) {
-            // Every page stays alive so it keeps its state, as with a native tab view.
-            ForEach(AppTab.allCases) { page in
-                content(page)
-                    .opacity(tab == page ? 1 : 0)
-                    .offset(y: tab == page || reduceMotion ? 0 : 14)
-                    .allowsHitTesting(tab == page)
-                    .accessibilityHidden(tab != page)
-            }
-            TabPill(selection: $tab)
-                .padding(.bottom, 8)
-                .ignoresSafeArea(.keyboard)
-        }
-        .overlay {
-            if let moment = moments.first {
-                ProgressionMomentView(moment: moment, wordsFound: state.wordsFound, play: momentPlay(moment), close: nextMoment)
-                    .id(moments.count)
-                    .transition(.opacity)
-            }
-        }
-        .animation(CNSNNTheme.ease, value: moments.count)
-        // A new Mot d'or badge (Monday's update of meta/champions): its moment, once.
-        .onChange(of: myBadge, initial: true) { _, badge in
-            guard let badge, !RuntimeFlags.isTesting else { return }
-            if badgeSeen < 0 || badge < badgeSeen { badgeSeen = badge; return }
-            if badge > badgeSeen { badgeSeen = badge; moments.append(.badge(badge)) }
-        }
-        .onChange(of: game?.id) { _, id in
-            // Taken once per trip (a Défi chain keeps the first one); the tutorial's words are not saved.
-            if id != nil, progressionBefore == nil, game?.tutorial != true { progressionBefore = state.progressionSnapshot() }
-        }
+        // Split in two: as one chain, the compiler gave up type-checking it (13 Dec 2026).
+        shell
         .alert("Aider CNSNN à se faire connaître ?", isPresented: $askAds) {
             Button("Oui, d’accord") { AdMeasurement.set(true) }
             Button("Non merci", role: .cancel) { AdMeasurement.set(false) }
@@ -188,21 +159,57 @@ struct MainShell: View {
             Button("OK", role: .cancel) {}
         }
         .fullScreenCover(isPresented: $goldDemo) { GoldWordView(sunday: "2026-12-06", days: []) {} }
-        .fullScreenCover(item: $game, onDismiss: afterGame) { route in
-            if let challenge = route.challenge { ChallengeGameView(challenge: challenge) }
-            else if let live = route.live { LiveDuelView(start: live) }
-            else if route.tournament { TournamentView() }
-            else if let play = route.play { ModeGameView(mode: play) }
-            else if let defi = route.defi {
-                if defi == .grid { GridGameView(catchUpDay: route.catchUpDay) { nextRoute = $0 } } else { PhraseGameView(catchUpDay: route.catchUpDay) { nextRoute = $0 } }
+        .fullScreenCover(item: $game, onDismiss: afterGame) { gameScreen($0) }
+    }
+    /// The pages, the tab bar and the progression moments above them.
+    private var shell: some View {
+        ZStack(alignment: .bottom) {
+            // Every page stays alive so it keeps its state, as with a native tab view.
+            ForEach(AppTab.allCases) { page in
+                content(page)
+                    .opacity(tab == page ? 1 : 0)
+                    .offset(y: tab == page || reduceMotion ? 0 : 14)
+                    .allowsHitTesting(tab == page)
+                    .accessibilityHidden(tab != page)
             }
-            else if route.tutorial {
-                PlayableTutorialView { play in
-                    tutorialSeen = true; dailyAfterTutorial = play; game = nil
-                }
-            }
-            else { GameView(mode: route.mode, category: route.category, difficulty: route.difficulty, catchUpDay: route.catchUpDay) }
+            TabPill(selection: $tab)
+                .padding(.bottom, 8)
+                .ignoresSafeArea(.keyboard)
         }
+        .overlay {
+            if let moment = moments.first {
+                ProgressionMomentView(moment: moment, wordsFound: state.wordsFound, play: momentPlay(moment), close: nextMoment)
+                    .id(moments.count)
+                    .transition(.opacity)
+            }
+        }
+        .animation(CNSNNTheme.ease, value: moments.count)
+        // A new Mot d'or badge (Monday's update of meta/champions): its moment, once.
+        .onChange(of: myBadge, initial: true) { _, badge in
+            guard let badge, !RuntimeFlags.isTesting else { return }
+            if badgeSeen < 0 || badge < badgeSeen { badgeSeen = badge; return }
+            if badge > badgeSeen { badgeSeen = badge; moments.append(.badge(badge)) }
+        }
+        .onChange(of: game?.id) { _, id in
+            // Taken once per trip (a Défi chain keeps the first one); the tutorial's words are not saved.
+            if id != nil, progressionBefore == nil, game?.tutorial != true { progressionBefore = state.progressionSnapshot() }
+        }
+    }
+    /// The game behind a route, in its own builder: inline, the chain took the compiler too long (13 Dec 2026).
+    @ViewBuilder private func gameScreen(_ route: GameRoute) -> some View {
+        if let challenge = route.challenge { ChallengeGameView(challenge: challenge) }
+        else if let live = route.live { LiveDuelView(start: live) }
+        else if route.tournament { TournamentView() }
+        else if let play = route.play { ModeGameView(mode: play) }
+        else if let defi = route.defi {
+            if defi == .grid { GridGameView(catchUpDay: route.catchUpDay) { nextRoute = $0 } } else { PhraseGameView(catchUpDay: route.catchUpDay) { nextRoute = $0 } }
+        }
+        else if route.tutorial {
+            PlayableTutorialView { play in
+                tutorialSeen = true; dailyAfterTutorial = play; game = nil
+            }
+        }
+        else { GameView(mode: route.mode, category: route.category, difficulty: route.difficulty, catchUpDay: route.catchUpDay) }
     }
     @ViewBuilder private func content(_ page: AppTab) -> some View {
         Group {
