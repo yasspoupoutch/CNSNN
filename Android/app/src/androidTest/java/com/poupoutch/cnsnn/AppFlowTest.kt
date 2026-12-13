@@ -94,7 +94,10 @@ class AppFlowTest {
         rule.waitUntil(5_000) { rule.onAllNodes(hasText("Pas cette fois…")).fetchSemanticsNodes().isNotEmpty() }
         rule.onNodeWithText("Mot suivant").assertIsDisplayed()
         rule.onNodeWithText("Retour à l’accueil").performClick()
-        rule.waitUntil(5_000) { rule.onAllNodes(hasText("1 mot trouvé")).fetchSemanticsNodes().isNotEmpty() || rule.onAllNodes(hasText("0 mot trouvé")).fetchSemanticsNodes().isNotEmpty() }
+        // 1.7.1: words found in every mode (other tests may have played Sprint or Survie on this emulator).
+        rule.waitUntil(5_000) { rule.onAllNodes(hasText(" trouvé", substring = true)).fetchSemanticsNodes().isNotEmpty() }
+        // A milestone reached on the way back has its moment first.
+        if (rule.onAllNodes(hasText("Continuer")).fetchSemanticsNodes().isNotEmpty()) rule.onNodeWithText("Continuer").performClick()
         // Profil > Proposer un mot opens the form full screen.
         rule.onNodeWithText("Profil").performClick()
         rule.onNodeWithTag("profile.propose").performScrollTo().performClick()

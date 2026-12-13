@@ -117,8 +117,10 @@ fun PlayableTutorialScreen(state: AppViewModel, finish: (Boolean) -> Unit) {
         delay(PlayableTutorial.STUCK_AFTER_MS)
         if (foundMs == null && hints == 0) stuck = true
     }
-    // Signed in to an existing account: that player already knows the game.
-    LaunchedEffect(state.isAnonymous) { if (!state.isAnonymous) finish(false) }
+    // Signed in to an existing account from here: that player already knows the game. Only a change counts, since
+    // a signed-in player can open the tutorial again from Profil.
+    val wasAnonymous = rememberSaveable { state.isAnonymous }
+    LaunchedEffect(state.isAnonymous) { if (wasAnonymous && !state.isAnonymous) finish(false) }
     BackHandler { finish(false) }
 
     Box(Modifier.fillMaxSize().testTag("tutorial")) {
