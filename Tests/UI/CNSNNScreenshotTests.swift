@@ -377,6 +377,38 @@ final class CNSNNScreenshotTests: XCTestCase {
         open.tap()
     }
 
+    /// The real screens the reward mockups are drawn on (thread "Rendre les récompenses compréhensibles",
+    /// 13 Dec 2026): home, a Classique word being typed, the word found, then Profil.
+    @MainActor func testRewardScreens() {
+        continueAfterFailure = true
+        let app = XCUIApplication()
+        app.launchArguments = ["--uitesting", "--screenshots", "--mode-seed=7", "--pseudo", "Camille"]
+        app.launch()
+        XCTAssertTrue(app.buttons["Classement"].waitForExistence(timeout: 10))
+        capture("40-accueil")
+        let classic = tile(app, "Classique")
+        XCTAssertTrue(classic.waitForExistence(timeout: 10))
+        classic.tap()
+        capture("41-classique-choix")
+        let launch = app.buttons["Lancer une partie"]
+        XCTAssertTrue(launch.waitForExistence(timeout: 5))
+        launch.tap()
+        XCTAssertTrue(app.buttons["Valider"].waitForExistence(timeout: 10))
+        capture("42-classique-vide")
+        for letter in ["P", "A", "P", "I", "L"] { app.buttons[letter].firstMatch.tap() }
+        capture("43-classique-tape")
+        for letter in ["L", "O", "N"] { app.buttons[letter].firstMatch.tap() }
+        app.buttons["Valider"].tap()
+        capture("44-classique-trouve", settle: 0.6)
+        capture("45-classique-trouve-fin", settle: 2.5)
+        for name in ["Fermer", "Accueil", "Terminer"] where app.buttons[name].firstMatch.exists {
+            app.buttons[name].firstMatch.tap(); Thread.sleep(forTimeInterval: 1)
+        }
+        let profile = app.buttons["Profil"]
+        if profile.waitForExistence(timeout: 10) { profile.tap(); capture("46-profil") }
+        app.swipeUp(); capture("47-profil-bas")
+    }
+
     @MainActor private func playClassic(_ app: XCUIApplication, name: String) {
         let classic = tile(app, "Classique")
         XCTAssertTrue(classic.waitForExistence(timeout: 10))
