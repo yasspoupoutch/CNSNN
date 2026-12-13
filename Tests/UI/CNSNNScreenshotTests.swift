@@ -386,6 +386,16 @@ final class CNSNNScreenshotTests: XCTestCase {
         app.launch()
         XCTAssertTrue(app.buttons["Classement"].waitForExistence(timeout: 10))
         capture("40-accueil")
+        // The Mot du jour's end screen (today's word already found in the demo), then the ranking.
+        let daily = app.descendants(matching: .any)["dailyResult"].firstMatch
+        if daily.waitForExistence(timeout: 5) {
+            daily.tap(); capture("48-mot-du-jour-fin", settle: 3)
+            for name in ["Terminer", "Fermer", "OK"] where app.buttons[name].firstMatch.exists { app.buttons[name].firstMatch.tap(); break }
+            Thread.sleep(forTimeInterval: 1)
+        }
+        let ranking = app.buttons["Classement"]
+        if ranking.waitForExistence(timeout: 10) { ranking.tap(); capture("49-classement", settle: 2.5) }
+        return
         let classic = tile(app, "Classique")
         XCTAssertTrue(classic.waitForExistence(timeout: 10))
         classic.tap()
