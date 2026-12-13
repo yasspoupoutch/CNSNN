@@ -1,7 +1,10 @@
-// Monday report (read-only key CNSNN_SA_JSON). Prints a short French report for Yasin: quota estimate,
-// active players, modes played this week vs last, cheat suspects on the daily word, new pseudos to check.
-// Cost: about 1 read per daily result of the last 14 days + new users of the week + 14 stats days (~2-3k).
-// Exit 3 = postponed (today already looks heavy). Never prints emails or keys.
+// Monday report (read-only key CNSNN_SA_JSON), as a visual HTML page for Yasin plus a short text.
+//   node tools/lundi.mjs [out.html]   (default out: rapport-lundi.html in the current folder)
+// Page: unique players per week since the start, active players and new accounts per day, then quota
+// estimate, modes this week vs last, possible cheating on the daily word, new pseudos to check.
+// Cost: ~1 read per user + per progress doc + per daily/grid/phrase result (about 7-8k at 1 000 accounts).
+// Exit 3 = postponed (today already looks heavy; reads reset at 9h Paris). Never prints emails or keys.
+import { writeFileSync } from 'node:fs';
 import { initializeApp, cert } from 'firebase-admin/app';
 import { getFirestore } from 'firebase-admin/firestore';
 import { suspect, simplified } from './name-filter.mjs';
@@ -10,57 +13,146 @@ const sa = JSON.parse(process.env.CNSNN_SA_JSON ?? 'null');
 if (!sa?.client_email) { console.error('CNSNN_SA_JSON absente ou illisible'); process.exit(2); }
 initializeApp({ credential: cert(sa), projectId: sa.project_id });
 const db = getFirestore();
+const out = process.argv[2] ?? 'rapport-lundi.html';
 const paris = (d) => d.toLocaleDateString('sv-SE', { timeZone: 'Europe/Paris' });
 const shift = (day, n) => { const d = new Date(day + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
+const monday = (day) => shift(day, -((new Date(day + 'T12:00:00Z').getUTCDay() + 6) % 7));
 const today = paris(new Date());
 const READS_PER_PLAYER = 165; // calibrated on the Firebase console, 27 Nov 2026
 const count = async (q) => (await q.count().get()).data().count;
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+const fr = (day) => new Date(day + 'T12:00:00Z').toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', timeZone: 'UTC' });
 
-// 1. Quota (estimated: the exact counter needs billing). Reads restart at 9h Paris.
+// 1. Quota (estimated: the exact counter needs billing).
 const todayPlayers = await count(db.collection('dailyResults').where('day', '==', today));
 if (todayPlayers * READS_PER_PLAYER > 40000) { console.log(`REPORTÉ : déjà ~${todayPlayers * READS_PER_PLAYER} lectures estimées aujourd'hui.`); process.exit(3); }
-const stats = new Map((await db.collection('stats').where('__name__', '>=', shift(today, -14)).get()).docs.map((d) => [d.id, d.data()]));
-const lastWeek = [...Array(7).keys()].map((i) => shift(today, -7 + i)); // previous Monday -> Sunday
-const weekBefore = lastWeek.map((d) => shift(d, -7));
-const sum = (days, k) => days.reduce((a, d) => a + (stats.get(d)?.[k] ?? 0), 0);
-const peak = Math.max(...lastWeek.map((d) => stats.get(d)?.players ?? 0));
-const lines = [];
-lines.push(`QUOTA : pic ${peak} joueurs/jour la semaine dernière ≈ ${Math.round((peak * READS_PER_PLAYER) / 500)} % des lectures gratuites (estimation, alerte à 80 %).`);
-if (peak * READS_PER_PLAYER > 40000) lines.push('⚠️ ALERTE QUOTA : on a dépassé 80 % un jour cette semaine.');
 
-// 2. Activity and modes, last week vs the week before.
-lines.push(`JOUEURS : ${sum(lastWeek, 'newPlayers')} nouveaux (semaine d'avant ${sum(weekBefore, 'newPlayers')}), ouvertures iPhone ${sum(lastWeek, 'opensIos')} / Android ${sum(lastWeek, 'opensAndroid')}.`);
-const modes = [['daily', 'Mot du jour'], ['classic', 'Classique'], ['sprint', 'Sprint'], ['survival', 'Survie'], ['duo', 'Double sens'], ['challenge', 'Défis']];
+// 2. Activity since the start: a day of play = a daily word, a Classique word, a Grille or a Phrase.
+const users = (await db.collection('users').select('createdAt', 'username').get()).docs;
+const created = new Map(users.map((u) => [u.id, paris(u.get('createdAt')?.toDate?.() ?? u.createTime.toDate())]));
+const active = new Map(); // day -> Set(uid)
+const mark = (uid, day) => { if (!uid || !day || day > today) return; if (!active.has(day)) active.set(day, new Set()); active.get(day).add(uid); };
+const dailies = (await db.collection('dailyResults').select('userId', 'username', 'day', 'correct', 'revealed', 'catchUp', 'timeMs', 'finishedAt', 'suspended').get()).docs.map((d) => d.data());
+for (const r of dailies) mark(r.userId, r.finishedAt?.toDate ? paris(r.finishedAt.toDate()) : r.day);
+for (const [c, f] of [['gridResults', 'uid'], ['phraseResults', 'uid']]) for (const d of (await db.collection(c).select(f, 'day').get()).docs) mark(d.get(f), d.get('day'));
+for (let i = 0; i < users.length; i += 300) {
+  const docs = await db.getAll(...users.slice(i, i + 300).map((u) => db.doc(`users/${u.id}/private/progress`)), { fieldMask: ['json'] });
+  docs.forEach((d, k) => { let j = {}; try { j = JSON.parse(d.get('json') ?? '{}'); } catch { /* unreadable */ }
+    for (const a of j.attempts ?? []) if (typeof a.date === 'number') mark(users[i + k].id, paris(new Date((a.date + 978307200) * 1000))); });
+}
+const first = [...created.values()].sort()[0];
+const days = []; for (let d = first; d <= today; d = shift(d, 1)) days.push(d);
+const newPer = new Map(); for (const c of created.values()) newPer.set(c, (newPer.get(c) ?? 0) + 1);
+const perDay = days.map((d) => ({ d, a: active.get(d)?.size ?? 0, n: newPer.get(d) ?? 0 }));
+const weeks = [...new Set(days.map(monday))].map((w) => {
+  const set = new Set(); for (let k = 0; k < 7; k++) for (const u of active.get(shift(w, k)) ?? []) set.add(u);
+  return { w, a: set.size, n: days.filter((d) => monday(d) === w).reduce((s, d) => s + (newPer.get(d) ?? 0), 0), cur: w === monday(today) };
+});
+const done = weeks.filter((w) => !w.cur), last = done.at(-1), prev = done.at(-2);
+
+// 3. Last week (Monday -> Sunday) vs the week before, from the anonymous counters.
+const lastWeek = [...Array(7).keys()].map((k) => shift(last.w, k));
+const weekBefore = lastWeek.map((d) => shift(d, -7));
+const stats = new Map((await db.collection('stats').where('__name__', '>=', weekBefore[0]).get()).docs.map((d) => [d.id, d.data()]));
+const sum = (ds, k) => ds.reduce((a, d) => a + (stats.get(d)?.[k] ?? 0), 0);
+const peak = Math.max(...lastWeek.map((d) => active.get(d)?.size ?? 0));
+const quotaPct = Math.round((peak * READS_PER_PLAYER) / 500);
 const grid = await count(db.collection('gridResults').where('day', '>=', lastWeek[0]).where('day', '<=', lastWeek[6]));
 const phrase = await count(db.collection('phraseResults').where('day', '>=', lastWeek[0]).where('day', '<=', lastWeek[6]));
-lines.push('MODES (parties, semaine dernière vs d\'avant) : ' + modes.map(([k, n]) => {
-  const a = sum(lastWeek, k), b = sum(weekBefore, k); const ch = b ? Math.round((100 * (a - b)) / b) : 0;
-  return `${n} ${a} (${ch >= 0 ? '+' : ''}${ch} %)`;
-}).join(', ') + `, Grille ${grid}, Phrase ${phrase}.`);
+const modes = [['daily', 'Mot du jour', 'parties'], ['classic', 'Classique', 'mots joués'], ['sprint', 'Sprint', 'parties'], ['survival', 'Survie', 'parties'], ['duo', 'Double sens', 'parties']]
+  .map(([k, n, u]) => ({ n, u, a: sum(lastWeek, k), b: sum(weekBefore, k) }));
 
-// 3. Cheat suspects on the daily word, last 7 days.
-const res = (await db.collection('dailyResults').where('day', '>=', lastWeek[0]).where('day', '<=', lastWeek[6])
-  .select('userId', 'username', 'day', 'correct', 'revealed', 'catchUp', 'timeMs', 'usedHint', 'wrongAnswers', 'finishedAt', 'suspended').get()).docs.map((d) => d.data())
-  .filter((r) => !r.catchUp && !r.suspended && r.finishedAt?.toDate);
-const fast = res.filter((r) => r.correct && !r.revealed && r.timeMs < 2000);
-const byFast = new Map(); for (const r of fast) byFast.set(r.username, (byFast.get(r.username) ?? 0) + 1);
-const after = new Map(); // "A>B" -> days where B finished within 10 min after A, faster than A
+// 4. Possible cheating on the daily word, last week.
+const res = dailies.filter((r) => r.day >= lastWeek[0] && r.day <= lastWeek[6] && !r.catchUp && !r.suspended && r.finishedAt?.toDate);
+const byFast = new Map(); for (const r of res) if (r.correct && !r.revealed && r.timeMs < 2000) byFast.set(r.username, (byFast.get(r.username) ?? 0) + 1);
+const after = new Map();
 for (const day of lastWeek) {
   const list = res.filter((r) => r.day === day && r.correct && !r.revealed).sort((x, y) => x.finishedAt.toMillis() - y.finishedAt.toMillis());
   for (let i = 1; i < list.length; i++) {
     const a = list[i - 1], b = list[i];
     if (b.finishedAt.toMillis() - a.finishedAt.toMillis() < 600000 && b.timeMs < a.timeMs / 2 && b.userId !== a.userId) {
-      const k = `${b.username} juste après ${a.username}`; after.set(k, (after.get(k) ?? 0) + 1);
+      const k = `${b.username} finit juste après ${a.username}, 2 fois plus vite`; after.set(k, (after.get(k) ?? 0) + 1);
     }
   }
 }
-const sus = [...[...byFast].filter(([, n]) => n >= 2).map(([u, n]) => `${u} : ${n} mots trouvés en moins de 2 s`),
-  ...[...after].filter(([, n]) => n >= 3).map(([k, n]) => `${k}, ${n} jours, 2 fois plus rapide`)];
-lines.push('TRICHE POSSIBLE : ' + (sus.length ? sus.join(' ; ') : 'rien de suspect.'));
+const cheats = [...[...byFast].filter(([, n]) => n >= 2).map(([u, n]) => `${u} : ${n} mots du jour trouvés en moins de 2 s`),
+  ...[...after].filter(([, n]) => n >= 3).map(([k, n]) => `${k} (${n} jours)`)];
 
-// 4. New pseudos of the week, flagged ones first.
-const users = (await db.collection('users').where('createdAt', '>=', new Date(Date.parse(lastWeek[0] + 'T00:00:00+01:00'))).select('username').get()).docs.map((d) => d.get('username')).filter(Boolean);
-const named = users.filter((u) => !/^Joueur[0-9]{4,5}$/.test(u));
+// 5. New pseudos of last week, flagged ones (possible false positives).
+const newUsers = users.filter((u) => created.get(u.id) >= lastWeek[0] && created.get(u.id) <= lastWeek[6]).map((u) => u.get('username')).filter(Boolean);
+const named = newUsers.filter((u) => !/^Joueur[0-9]{4,5}$/.test(u));
 const flagged = named.filter((u) => suspect.some((w) => simplified(u).includes(w)));
-lines.push(`PSEUDOS : ${users.length} nouveaux comptes, ${named.length} pseudos choisis. À vérifier : ${flagged.length ? flagged.join(', ') : 'aucun'}.`);
-console.log(lines.join('\n'));
+
+// ---- Charts: static SVG, one measure each, hover tooltips through <title>.
+function bars(rows, key, label, color, { h = 220, labelEvery = 1, highlight } = {}) {
+  const W = 760, top = 26, bottom = 30, left = 8, n = rows.length, max = Math.max(...rows.map((r) => r[key]), 1);
+  const bw = (W - left) / n, inner = Math.max(2, bw - 3);
+  const y = (v) => top + (h - top - bottom) * (1 - v / max);
+  let s = `<svg viewBox="0 0 ${W} ${h}" role="img" aria-label="${esc(label)}">`;
+  s += `<line x1="0" x2="${W}" y1="${h - bottom}" y2="${h - bottom}" class="ax"/>`;
+  rows.forEach((r, i) => {
+    const x = left + i * bw, v = r[key], yy = y(v), hh = h - bottom - yy;
+    const op = highlight && !highlight(r) ? ' style="opacity:.45"' : '';
+    s += `<g><rect x="${x.toFixed(1)}" y="${yy.toFixed(1)}" width="${inner.toFixed(1)}" height="${Math.max(hh, v ? 2 : 0).toFixed(1)}" rx="${Math.min(4, inner / 2).toFixed(1)}" fill="${color}"${op}/><title>${esc(r.t)} : ${v}</title></g>`;
+    if (r.short && (i % labelEvery === 0 || i === n - 1)) s += `<text x="${(x + inner / 2).toFixed(1)}" y="${h - 10}" class="tk">${esc(r.short)}</text>`;
+  });
+  const mi = rows.reduce((b, r, i) => (r[key] > rows[b][key] ? i : b), 0);
+  s += `<text x="${(left + mi * bw + inner / 2).toFixed(1)}" y="${(y(rows[mi][key]) - 7).toFixed(1)}" class="vl">${rows[mi][key]}</text>`;
+  const li = n - 1; if (li !== mi) s += `<text x="${(left + li * bw + inner / 2).toFixed(1)}" y="${(y(rows[li][key]) - 7).toFixed(1)}" class="vl">${rows[li][key]}</text>`;
+  return s + '</svg>';
+}
+const wRows = weeks.map((w) => ({ ...w, t: `Semaine du ${fr(w.w)}${w.cur ? ' (en cours)' : ''}`, short: fr(w.w) }));
+const dRows = perDay.map((r) => ({ ...r, t: fr(r.d), short: r.d.endsWith('-01') || r.d === first ? fr(r.d) : '' }));
+const every = Math.ceil(wRows.length / 8);
+const change = (a, b) => (b ? `${a >= b ? '+' : ''}${Math.round((100 * (a - b)) / b)} %` : '');
+const trend = last.a > prev.a * 1.1 ? 'ça monte' : last.a < prev.a * 0.9 ? 'ça baisse' : 'c’est stable';
+const alerts = [quotaPct >= 80 && `Quota : un jour à ${quotaPct} % des lectures gratuites.`, cheats.length && 'Triche possible à regarder (en bas).', flagged.length && `${flagged.length} pseudo(s) à vérifier.`].filter(Boolean);
+
+const html = `<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Rapport CNSNN du lundi</title>
+<meta name="claude:search" content="Rapport hebdomadaire d'une appli de jeu de mots : joueurs uniques par semaine et par jour depuis le lancement, nouveaux comptes, quota, modes joués, triche possible et pseudos à vérifier. Tableau de bord sombre et doré en graphiques à barres.">
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif&family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#0b0b10;--card:#15141c;--ink:#f4f1ea;--sec:#a6a3b8;--gold:#FFC65B;--aqua:#59E6C6;--red:#ff6b6b}
+*{box-sizing:border-box;min-width:0}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,sans-serif}
+main{max-width:860px;margin:auto;padding:24px 16px 48px}
+h1{font:400 42px/1.05 "Instrument Serif",serif;margin:0 0 6px}h2{font:400 28px/1.1 "Instrument Serif",serif;margin:34px 0 4px}
+.sub{color:var(--sec);margin:0 0 18px}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px}
+.tile{background:var(--card);border-radius:18px;padding:14px 16px}.tile b{display:block;font:400 40px/1 "Instrument Serif",serif;color:var(--gold)}.tile span{color:var(--sec);font-size:14px}
+.card{background:var(--card);border-radius:18px;padding:14px 12px 6px;margin-top:10px}
+svg{width:100%;height:auto;display:block}.ax{stroke:#3a3846;stroke-width:1}.tk{fill:var(--sec);font-size:12px;text-anchor:middle}.vl{fill:var(--ink);font-size:13px;font-weight:700;text-anchor:middle}
+rect:hover{opacity:1!important;filter:brightness(1.25)}
+.alert{background:rgba(255,107,107,.12);border:1px solid var(--red);border-radius:14px;padding:10px 14px;margin:14px 0 0}
+table{width:100%;border-collapse:collapse;font-size:15px}td,th{padding:8px 6px;border-bottom:1px solid #26242f;text-align:left}th{color:var(--sec);font-weight:600}.n{text-align:right;font-variant-numeric:tabular-nums}
+.up{color:var(--aqua)}.down{color:var(--red)}ul{padding-left:20px}li{margin:4px 0}.note{color:var(--sec);font-size:13px}
+</style></head><body><main>
+<h1>Semaine du ${fr(last.w)} : ${trend}</h1>
+<p class="sub">${last.a} joueurs différents, contre ${prev.a} la semaine d’avant (${change(last.a, prev.a)}). Rapport du ${fr(today)}</p>
+${alerts.length ? `<div class="alert"><b>À regarder :</b> ${alerts.map(esc).join(' ')}</div>` : ''}
+<div class="tiles" style="margin-top:14px">
+ <div class="tile"><b>${last.a}</b><span>joueurs différents la semaine dernière</span></div>
+ <div class="tile"><b>${last.n}</b><span>nouveaux comptes (semaine d’avant ${prev.n})</span></div>
+ <div class="tile"><b>${peak}</b><span>joueurs le meilleur jour</span></div>
+ <div class="tile"><b>${quotaPct} %</b><span>du quota gratuit ce jour-là (estimé)</span></div>
+</div>
+<h2>Joueurs différents par semaine</h2><p class="sub">Depuis le lancement. La dernière barre, plus pâle, est la semaine en cours.</p>
+<div class="card">${bars(wRows, 'a', 'Joueurs différents par semaine', 'var(--gold)', { labelEvery: every, highlight: (r) => !r.cur })}</div>
+<h2>Joueurs par jour</h2><p class="sub">Un joueur = au moins un mot du jour, un mot Classique, une Grille ou une Phrase ce jour-là.</p>
+<div class="card">${bars(dRows, 'a', 'Joueurs par jour', 'var(--gold)')}</div>
+<h2>Nouveaux comptes par jour</h2><p class="sub">Les pics viennent des lives TikTok et des pubs.</p>
+<div class="card">${bars(dRows, 'n', 'Nouveaux comptes par jour', 'var(--aqua)', { h: 170 })}</div>
+<h2>Modes</h2><p class="sub">Semaine dernière contre la semaine d’avant. Classique compte chaque mot, les autres chaque partie finie.</p>
+<div class="card"><table><tr><th>Mode</th><th class="n">Semaine dernière</th><th class="n">Évolution</th></tr>
+${modes.map((m) => `<tr><td>${m.n} <span class="note">(${m.u})</span></td><td class="n">${m.a}</td><td class="n ${m.a >= m.b ? 'up' : 'down'}">${change(m.a, m.b)}</td></tr>`).join('')}
+<tr><td>Grille du jour</td><td class="n">${grid}</td><td class="n"></td></tr><tr><td>Phrase du jour</td><td class="n">${phrase}</td><td class="n"></td></tr></table></div>
+<h2>Triche possible</h2><p class="sub">Ce n’est jamais une preuve : c’est toi qui décides.</p>
+<div class="card" style="padding:12px 16px">${cheats.length ? `<ul>${cheats.map((c) => `<li>${esc(c)}</li>`).join('')}</ul>` : 'Rien de suspect cette semaine.'}</div>
+<h2>Pseudos</h2>
+<div class="card" style="padding:12px 16px">${newUsers.length} nouveaux comptes, ${named.length} pseudos choisis. À vérifier : ${flagged.length ? flagged.map(esc).join(', ') : 'aucun'}.<p class="note">Le filtre signale aussi des faux positifs. Ne renomme rien sans ton accord.</p></div>
+<p class="note">Quota estimé à ${READS_PER_PLAYER} lectures par joueur : Google ne donne le chiffre exact qu’aux comptes payants.</p>
+</main></body></html>`;
+writeFileSync(out, html);
+console.log(`Semaine du ${last.w} : ${last.a} joueurs (avant ${prev.a}), ${last.n} nouveaux comptes, pic ${peak}/jour, quota ~${quotaPct} %.`);
+console.log('Alertes : ' + (alerts.length ? alerts.join(' ') : 'aucune'));
+console.log('Page : ' + out);
