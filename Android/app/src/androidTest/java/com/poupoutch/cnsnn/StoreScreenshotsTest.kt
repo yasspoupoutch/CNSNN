@@ -78,7 +78,7 @@ class StoreScreenshotsTest {
         if (android.os.Build.VERSION.SDK_INT >= 33) InstrumentationRegistry.getInstrumentation().uiAutomation
             .grantRuntimePermission(context.packageName, android.Manifest.permission.POST_NOTIFICATIONS)
 
-        ActivityScenario.launch(MainActivity::class.java)
+        val scenario = ActivityScenario.launch(MainActivity::class.java)
         AppViewModel.testPseudo = "Alex"
         rule.skipTutorial()
         waitFor("Bonjour,")
@@ -100,7 +100,7 @@ class StoreScreenshotsTest {
         shot("03-resultat")
         rule.onNodeWithText("Jouer la Phrase").performClick()
         Thread.sleep(1_500)
-        rule.activityRule.scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
+        scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
         waitFor("Classement")
         rule.onNodeWithText("Classement").performClick()
         waitFor("Lina")
