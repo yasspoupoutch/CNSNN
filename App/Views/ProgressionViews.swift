@@ -742,6 +742,9 @@ struct GoldGiftWeek<Content: View>: View {
     @AppStorage("cnsnn.reminder.reoffered") private var reoffered = false
     @State private var sundayFound = true
     @State private var playing = false
+    /// The gift that was opened, kept while its screen is up: once the welcome word is found `welcome` turns nil,
+    /// and the screen must not switch to the Sunday word (Yasin 14 Dec, build 58: several Mots d'or in a row).
+    @State private var opened: Card?
     @State private var drop: CGFloat = 1
     @State private var glow = 0.0
     @State private var sway = 0.0
@@ -761,13 +764,13 @@ struct GoldGiftWeek<Content: View>: View {
         let welcome = welcome
         let sunday = welcome == nil && status.unlocked && !sundayFound
         let slot: GiftSlot? = (welcome != nil || sunday)
-            ? GiftSlot(welcome: welcome != nil, open: { Haptics.selection(); playing = true }, cell: AnyView(giftCell))
+            ? GiftSlot(welcome: welcome != nil, open: { Haptics.selection(); opened = welcome; playing = true }, cell: AnyView(giftCell))
             : nil
         content(slot)
             .task(id: slot == nil ? "none" : (welcome?.id ?? "sunday")) { if slot != nil { await animate() } }
             .fullScreenCover(isPresented: $playing) {
-                if let welcome {
-                    GoldWordView(sunday: "welcome", days: [], welcome: welcome) { welcomeFound() }
+                if let opened {
+                    GoldWordView(sunday: "welcome", days: [], welcome: opened) { welcomeFound() }
                 } else {
                     GoldWordView(sunday: status.sunday, days: status.week) { sundayFound = true }
                 }
