@@ -395,8 +395,9 @@ struct HomeView: View {
             if state.cloud != nil || ScreenshotDemo.isActive {
                 Rectangle().fill(Palette.line).frame(height: 1).padding(.top, 16).padding(.bottom, 12)
                 weekRow
+            } else {
+                GoldGiftRow(today: todayKey)
             }
-            GoldGiftRow(today: todayKey)
         }.glassCard(radius: 32, padding: 20)
         .overlay {
             // Last week's number 1: a gold edge on their own card.
@@ -466,24 +467,30 @@ struct HomeView: View {
     private var weekRow: some View {
         let days = state.dailyWeek().map { day in playedElsewhere[day.key].map { CatchUp.Day(key: day.key, status: .played(found: $0)) } ?? day }
         let letters = ["L", "M", "M", "J", "V", "S", "D"]
-        return VStack(alignment: .leading, spacing: 8) {
-            HStack {
-                ForEach(Array(days.enumerated()), id: \.element.id) { index, day in
-                    Button { tap(day) } label: {
-                        VStack(spacing: 4) {
-                            weekCell(day.status)
-                            Text(letters[index]).scaledFont(11, day.status == .today ? .bold : .regular)
-                                .foregroundStyle(day.status == .today ? Palette.foreground : Palette.tertiary)
-                        }.frame(maxWidth: .infinity).contentShape(Rectangle())
+        // The Mot d'or's gift sits on the day it was earned: the last day found this week (else today).
+        let giftIndex = days.lastIndex { $0.status == .played(found: true) } ?? days.firstIndex { $0.status == .today } ?? 0
+        return GoldGiftWeek(today: todayKey) { gift in
+            VStack(alignment: .leading, spacing: 8) {
+                HStack {
+                    ForEach(Array(days.enumerated()), id: \.element.id) { index, day in
+                        let hasGift = gift != nil && index == giftIndex
+                        Button { if let gift, hasGift { gift.open() } else { tap(day) } } label: {
+                            VStack(spacing: 4) {
+                                if let gift, hasGift { gift.cell } else { weekCell(day.status) }
+                                Text(letters[index]).scaledFont(11, day.status == .today ? .bold : .regular)
+                                    .foregroundStyle(day.status == .today ? Palette.foreground : Palette.tertiary)
+                            }.frame(maxWidth: .infinity).contentShape(Rectangle())
+                        }
+                        .buttonStyle(PressStyle(scale: 0.92))
+                        .allowsHitTesting(hasGift || playable(day.status))
+                        .accessibilityLabel(hasGift ? (gift?.welcome == true ? "Mot d’or de bienvenue, à ouvrir" : "Mot d’or du dimanche, à ouvrir")
+                                            : Format.day(day.key) + " : " + spoken(day.status))
+                        .accessibilityIdentifier(hasGift ? "gold.gift" : "week.\(day.key)")
                     }
-                    .buttonStyle(PressStyle(scale: 0.92))
-                    .allowsHitTesting(playable(day.status))
-                    .accessibilityLabel(Format.day(day.key) + " : " + spoken(day.status))
-                    .accessibilityIdentifier("week.\(day.key)")
                 }
+                (gift?.caption ?? weekLine(days)).scaledFont(12).foregroundStyle(Palette.tertiary).lineLimit(2)
+                    .frame(maxWidth: .infinity, alignment: .center)
             }
-            weekLine(days).scaledFont(12).foregroundStyle(Palette.tertiary).lineLimit(2)
-                .frame(maxWidth: .infinity, alignment: .center)
         }
     }
 

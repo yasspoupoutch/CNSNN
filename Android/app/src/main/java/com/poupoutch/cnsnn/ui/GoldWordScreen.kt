@@ -1,5 +1,9 @@
 package com.poupoutch.cnsnn.ui
 
+import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
@@ -391,12 +395,21 @@ internal fun GoldWordDialog(state: AppViewModel, sunday: String, days: List<Stri
 }
 
 /**
- * 1.7.1 (Yasin 13 Dec): the Mot d'or now waits on the home page, in a gift, under the Mot du jour: the welcome one from
- * the 3rd Mot du jour found (WelcomeGold, the player's own word), the Sunday one after a full week. The gift drops in
- * with a gold glow the first time, then sways now and then until it is opened. iPhone: GoldGiftRow.
+ * 1.7.1 (Yasin 13 Dec): the Mot d'or waits on the home page, in a gift: the welcome one from the 3rd Mot du jour found
+ * (WelcomeGold, the player's own word), the Sunday one after a full week. Yasin 14 Dec (build 57): no block of its own
+ * under the week (the card grew too much): the gift takes the place of a day of the week row, the day it was earned,
+ * and the line under the row says to touch it. The gift drops in with a gold glow the first time, then sways now and
+ * then until it is opened. iPhone: GoldGiftWeek.
  */
+class GiftSlot(val welcome: Boolean, val open: () -> Unit, val cell: @Composable () -> Unit) {
+    val caption: AnnotatedString get() = buildAnnotatedString {
+        append("Touchez le cadeau : ")
+        withStyle(SpanStyle(color = Palette.accent, fontWeight = FontWeight.Bold)) { append(if (welcome) "Mot d’or de bienvenue" else "Mot d’or du dimanche") }
+    }
+}
+
 @Composable
-fun GoldGiftRow(state: AppViewModel, today: String) {
+fun GoldGiftWeek(state: AppViewModel, today: String, content: @Composable (GiftSlot?) -> Unit) {
     val haptics = rememberHaptics()
     val reduceMotion = rememberReduceMotion()
     var welcomeDone by remember { mutableStateOf(state.local.welcomeGoldDone) }
@@ -413,12 +426,12 @@ fun GoldGiftRow(state: AppViewModel, today: String) {
     }
     var playing by remember { mutableStateOf(false) }
     val sunday = welcome == null && status.unlocked && !sundayFound
-    if (welcome == null && !sunday) return
     val drop = remember { Animatable(0f) }
     val glow = remember { Animatable(0f) }
     val sway = remember { Animatable(0f) }
-    LaunchedEffect(welcome?.id ?: "sunday") {
-        if (reduceMotion || isTesting()) return@LaunchedEffect
+    val shown = welcome != null || sunday
+    LaunchedEffect(if (shown) welcome?.id ?: "sunday" else "none") {
+        if (!shown || reduceMotion || isTesting()) return@LaunchedEffect
         if (!state.local.welcomeGoldAnnounced) {
             state.local.welcomeGoldAnnounced = true
             drop.snapTo(1f); delay(400)
@@ -431,20 +444,15 @@ fun GoldGiftRow(state: AppViewModel, today: String) {
             for (angle in listOf(-12f, 10f, -6f, 0f)) sway.animateTo(angle, tween(120))
         }
     }
-    Row(Modifier.fillMaxWidth().padding(top = 14.dp).clickable { haptics.selection(); playing = true }.testTag("gold.gift"),
-        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-        Box(Modifier.size(52.dp).background(Palette.accent.copy(alpha = 0.14f + 0.3f * glow.value), CircleShape), contentAlignment = Alignment.Center) {
-            PictoIcon(Picto.GIFT, Palette.accent, 30.dp, Modifier.graphicsLayer { rotationZ = sway.value; translationY = -40.dp.toPx() * drop.value })
-        }
-        Column(Modifier.weight(1f)) {
-            // Wording to confirm with Yasin (1.7.1).
-            Text(if (welcome != null) "Mot d’or de bienvenue" else "Mot d’or du dimanche", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Palette.accent)
-            Text(if (welcome != null) "Un mot difficile, rien qu’à vous." else "Votre semaine complète l’a ouvert.", fontSize = 13.sp, color = Palette.secondary)
-        }
-        Box(Modifier.heightIn(min = 40.dp).background(Palette.accent, RoundedCornerShape(50)).padding(horizontal = 16.dp), contentAlignment = Alignment.Center) {
-            Text("Ouvrir", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Palette.onAccent)
+    val slot = if (!shown) null else GiftSlot(welcome != null, open = { haptics.selection(); playing = true }) {
+        // The day's tile in gold with the app's gift picto, the size of the week's other days.
+        Box(Modifier.size(30.dp).graphicsLayer { rotationZ = sway.value; translationY = -30.dp.toPx() * drop.value }
+            .shadow((6 + 10 * glow.value).dp, RoundedCornerShape(10.dp), ambientColor = Palette.accent, spotColor = Palette.accent)
+            .background(Palette.accent, RoundedCornerShape(10.dp)).testTag("gold.gift"), contentAlignment = Alignment.Center) {
+            PictoIcon(Picto.GIFT, Palette.onAccent, 20.dp)
         }
     }
+    content(slot)
     if (playing) {
         if (welcome != null) GoldWordDialog(state, "welcome", emptyList(), welcome = welcome, onFound = {
             // Found: the gift goes away for good; a player whose reminder is off is offered it once more (Yasin 13 Dec).
@@ -452,5 +460,17 @@ fun GoldGiftRow(state: AppViewModel, today: String) {
             if (!state.local.remindersEnabled && !state.local.reminderReoffered) { state.local.reminderReoffered = true; state.reminderPending = true }
         }, close = { playing = false; welcomeDone = state.local.welcomeGoldDone })
         else GoldWordDialog(state, status.sunday, status.week, onFound = { sundayFound = true }, close = { playing = false })
+    }
+}
+
+/** The gift on its own line, for a card without the week row (no account yet). */
+@Composable
+fun GoldGiftRow(state: AppViewModel, today: String) {
+    GoldGiftWeek(state, today) { gift ->
+        if (gift != null) Row(Modifier.fillMaxWidth().padding(top = 14.dp).clickable(onClick = gift.open),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+            gift.cell()
+            Text(gift.caption, fontSize = 13.sp, color = Palette.secondary, modifier = Modifier.weight(1f))
+        }
     }
 }

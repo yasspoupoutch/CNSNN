@@ -752,12 +752,24 @@ struct MyBadgesSection: View {
     }
 }
 
-/// 1.7.1 (Yasin 13 Dec): the Mot d'or now waits on the home page, in a gift, under the Mot du jour. The welcome one
-/// from the 3rd Mot du jour found (WelcomeGold, the player's own word), the Sunday one after a full week. The gift
-/// drops in with a gold glow the first time, then sways now and then until it is opened. Android: GoldGiftRow.
-struct GoldGiftRow: View {
+/// 1.7.1 (Yasin 13 Dec): the Mot d'or waits on the home page, in a gift. The welcome one from the 3rd Mot du jour
+/// found (WelcomeGold, the player's own word), the Sunday one after a full week. Yasin 14 Dec (build 57): no block of
+/// its own under the week (the card grew too much): the gift takes the place of a day of the week row, the day it was
+/// earned, and the line under the row says to touch it. The gift drops in with a gold glow the first time, then sways
+/// now and then until it is opened. Android: GoldGiftWeek.
+struct GiftSlot {
+    let welcome: Bool
+    let open: () -> Void
+    let cell: AnyView
+    var caption: Text {
+        Text("Touchez le cadeau : ") + Text(welcome ? "Mot d’or de bienvenue" : "Mot d’or du dimanche").foregroundColor(Palette.accent).bold()
+    }
+}
+
+struct GoldGiftWeek<Content: View>: View {
     @Environment(AppState.self) private var state
     let today: String
+    @ViewBuilder let content: (GiftSlot?) -> Content
     @AppStorage("cnsnn.welcomeGold.done") private var welcomeDone = false
     @AppStorage("cnsnn.welcomeGold.announced") private var announced = false
     @AppStorage("cnsnn.reminder.reoffered") private var reoffered = false
@@ -780,42 +792,31 @@ struct GoldGiftRow: View {
     var body: some View {
         let welcome = welcome
         let sunday = welcome == nil && status.unlocked && !sundayFound
-        Group {
-            if welcome != nil || sunday {
-                Button { Haptics.selection(); playing = true } label: {
-                    HStack(spacing: 14) {
-                        PictoView(picto: .gift, tint: Palette.accent, size: 30)
-                            .rotationEffect(.degrees(sway)).offset(y: -40 * drop)
-                            .frame(width: 52, height: 52)
-                            .background(Circle().fill(Palette.accent.opacity(0.14 + 0.3 * glow)))
-                            .shadow(color: Palette.accent.opacity(0.7 * glow), radius: 18)
-                        VStack(alignment: .leading, spacing: 2) {
-                            // Wording to confirm with Yasin (1.7.1).
-                            Text(welcome != nil ? "Mot d’or de bienvenue" : "Mot d’or du dimanche").scaledFont(16, .bold).foregroundStyle(Palette.accent)
-                            Text(welcome != nil ? "Un mot difficile, rien qu’à vous." : "Votre semaine complète l’a ouvert.")
-                                .scaledFont(13).foregroundStyle(Palette.secondary)
-                        }
-                        Spacer(minLength: 4)
-                        Text("Ouvrir").scaledFont(14, .bold).foregroundStyle(Palette.onAccent)
-                            .padding(.horizontal, 16).frame(minHeight: 40).background(Capsule().fill(Palette.accent))
-                    }
-                    .padding(.top, 14)
-                }
-                .buttonStyle(PressStyle()).accessibilityIdentifier("gold.gift")
-                .task(id: welcome?.id ?? "sunday") { await animate() }
-                .fullScreenCover(isPresented: $playing) {
-                    if let welcome {
-                        GoldWordView(sunday: "welcome", days: [], welcome: welcome) { welcomeFound() }
-                    } else {
-                        GoldWordView(sunday: status.sunday, days: status.week) { sundayFound = true }
-                    }
+        let slot: GiftSlot? = (welcome != nil || sunday)
+            ? GiftSlot(welcome: welcome != nil, open: { Haptics.selection(); playing = true }, cell: AnyView(giftCell))
+            : nil
+        content(slot)
+            .task(id: slot == nil ? "none" : (welcome?.id ?? "sunday")) { if slot != nil { await animate() } }
+            .fullScreenCover(isPresented: $playing) {
+                if let welcome {
+                    GoldWordView(sunday: "welcome", days: [], welcome: welcome) { welcomeFound() }
+                } else {
+                    GoldWordView(sunday: status.sunday, days: status.week) { sundayFound = true }
                 }
             }
-        }
-        .task(id: status.sunday) {
-            guard status.unlocked, let cloud = state.cloud, let uid = state.uid else { return }
-            sundayFound = await cloud.goldFound(uid: uid, sunday: status.sunday)
-        }
+            .task(id: status.sunday) {
+                guard status.unlocked, let cloud = state.cloud, let uid = state.uid else { return }
+                sundayFound = await cloud.goldFound(uid: uid, sunday: status.sunday)
+            }
+    }
+
+    /// The day's tile in gold with the app's gift picto, the size of the week's other days.
+    private var giftCell: some View {
+        RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Palette.accent).frame(width: 30, height: 30)
+            .overlay { PictoView(picto: .gift, tint: Palette.onAccent, size: 20) }
+            .shadow(color: Palette.accent.opacity(0.35 + 0.5 * glow), radius: 6 + 10 * glow)
+            .rotationEffect(.degrees(sway)).offset(y: -30 * drop)
+            .accessibilityIdentifier("gold.gift")
     }
 
     /// The first time: the gift drops in, a gold glow and the badge sound's hit. Then a short sway every few seconds.
@@ -845,5 +846,23 @@ struct GoldGiftRow: View {
     private func welcomeFound() {
         welcomeDone = true
         if !Reminders.isEnabled && !reoffered { reoffered = true; state.reminderPending = true }
+    }
+}
+
+/// The gift on its own line, for a card without the week row (no account yet).
+struct GoldGiftRow: View {
+    let today: String
+    var body: some View {
+        GoldGiftWeek(today: today) { gift in
+            if let gift {
+                Button(action: gift.open) {
+                    HStack(spacing: 14) {
+                        gift.cell.frame(width: 52, height: 52)
+                        gift.caption.scaledFont(13).foregroundStyle(Palette.secondary).multilineTextAlignment(.leading)
+                        Spacer(minLength: 0)
+                    }.padding(.top, 14)
+                }.buttonStyle(PressStyle())
+            }
+        }
     }
 }

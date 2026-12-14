@@ -410,8 +410,7 @@ private fun DailyCard(state: AppViewModel, today: String, play: () -> Unit, catc
         if (state.uid != null) {
             Box(Modifier.padding(top = 16.dp, bottom = 12.dp).fillMaxWidth().height(1.dp).background(Palette.border))
             WeekRow(state, today, playToday = play, catchUp = catchUp)
-        }
-        GoldGiftRow(state, today)
+        } else GoldGiftRow(state, today)
     }
 }
 
@@ -529,19 +528,28 @@ private fun WeekRow(state: AppViewModel, today: String, playToday: () -> Unit, c
         state.dailyWeek().map { day -> playedElsewhere[day.key]?.let { day.copy(status = CatchUp.Status.Played(it)) } ?: day }
     }
     val letters = listOf("L", "M", "M", "J", "V", "S", "D")
+    // The Mot d'or's gift sits on the day it was earned: the last day found this week (else today).
+    val giftIndex = days.indexOfLast { (it.status as? CatchUp.Status.Played)?.found == true }.takeIf { it >= 0 }
+        ?: days.indexOfFirst { it.status == CatchUp.Status.Today }.coerceAtLeast(0)
+    GoldGiftWeek(state, today) { gift ->
     Column {
         Row {
             days.forEachIndexed { index, day ->
                 val status = day.status
-                val action: (() -> Unit)? = when (status) {
+                val hasGift = gift != null && index == giftIndex
+                val action: (() -> Unit)? = if (hasGift) gift!!.open else when (status) {
                     CatchUp.Status.Open -> { { catchUp(day.key) } }
                     CatchUp.Status.Today -> playToday
                     else -> null
                 }
-                Column(Modifier.weight(1f).then(if (action != null) Modifier.clickable(onClickLabel = "Jouer", onClick = action) else Modifier)
-                    .testTag("week.${day.key}").semantics(mergeDescendants = true) { contentDescription = Format.day(day.key) + " : " + spoken(status) },
+                Column(Modifier.weight(1f).then(if (action != null) Modifier.clickable(onClickLabel = if (hasGift) "Ouvrir" else "Jouer", onClick = action) else Modifier)
+                    .testTag("week.${day.key}").semantics(mergeDescendants = true) {
+                        contentDescription = if (hasGift) (if (gift!!.welcome) "Mot d’or de bienvenue, à ouvrir" else "Mot d’or du dimanche, à ouvrir")
+                            else Format.day(day.key) + " : " + spoken(status)
+                    },
                     horizontalAlignment = Alignment.CenterHorizontally) {
                     val isToday = status == CatchUp.Status.Today
+                    if (hasGift) gift!!.cell() else {
                     // The days to come are dashed and empty: the days played stand out.
                     val coming = status == CatchUp.Status.Coming
                     Box(Modifier.size(30.dp)
@@ -559,12 +567,14 @@ private fun WeekRow(state: AppViewModel, today: String, playToday: () -> Unit, c
                             else -> {}
                         }
                     }
+                    }
                     Text(letters[index], fontSize = 11.sp, fontWeight = if (isToday) FontWeight.Bold else FontWeight.Normal,
                         color = if (isToday) Palette.foreground else Palette.tertiary, modifier = Modifier.padding(top = 4.dp))
                 }
             }
         }
-        Text(weekLine(days), fontSize = 12.sp, color = Palette.tertiary, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(top = 8.dp))
+        Text(gift?.caption ?: weekLine(days), fontSize = 12.sp, color = Palette.tertiary, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(top = 8.dp))
+    }
     }
 }
 

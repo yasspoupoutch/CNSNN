@@ -654,6 +654,10 @@ struct WeeklyResultView: View {
     @State private var ring = false
     @State private var card = false
     @State private var counted = 0
+    @State private var lit = 0
+    @State private var showBurst = false
+    @State private var burst: CGFloat = 0
+    @State private var pulse = false
 
     var body: some View {
         ZStack {
@@ -663,7 +667,17 @@ struct WeeklyResultView: View {
                 Text(result.title).scaledFont(12, .bold).tracking(1.4).foregroundStyle(Palette.secondary).padding(.top, 40)
                 ZStack {
                     Circle().fill(Palette.accent.opacity(0.12)).frame(width: 220, height: 220).scaleEffect(ring ? 1 : 0.3).opacity(ring ? 1 : 0)
+                    // Gold sparks thrown out when the crown lands, on the sound's hit (Yasin 14 Dec: "plus animé").
+                    ForEach(0..<14, id: \.self) { index in
+                        let angle = Double(index) / 14 * 2 * .pi
+                        let reach: CGFloat = index.isMultiple(of: 2) ? 120 : 90
+                        Circle().fill(index.isMultiple(of: 3) ? Color.white : Palette.accent)
+                            .frame(width: index.isMultiple(of: 2) ? 7 : 5, height: index.isMultiple(of: 2) ? 7 : 5)
+                            .offset(x: cos(angle) * reach * burst, y: sin(angle) * reach * burst - 10)
+                            .opacity(showBurst ? Double(1 - burst) : 0)
+                    }
                     CrownPicto(size: 76)
+                        .scaleEffect(pulse ? 1.12 : 1)
                         .offset(y: crown ? -10 : -260)
                         .shadow(color: Palette.accent.opacity(0.5), radius: 12)
                 }
@@ -717,10 +731,16 @@ struct WeeklyResultView: View {
             HStack(spacing: 8) {
                 ForEach(Array(["L", "M", "M", "J", "V", "S", "D"].enumerated()), id: \.offset) { index, letter in
                     VStack(spacing: 6) {
+                        let on = result.days[index] && index < lit
                         RoundedRectangle(cornerRadius: 9, style: .continuous)
-                            .fill(result.days[index] && card ? Palette.mint : Color.white.opacity(0.1))
+                            .fill(on ? Palette.mint : Color.white.opacity(0.1))
                             .frame(width: 32, height: 32)
-                            .animation(.easeOut(duration: 0.3).delay(0.6 + Double(index) * 0.08), value: card)
+                            .overlay {
+                                Image(systemName: "checkmark").font(.system(size: 15, weight: .heavy))
+                                    .foregroundStyle(Palette.ink).opacity(on ? 1 : 0).scaleEffect(on ? 1 : 0.3)
+                            }
+                            .scaleEffect(on ? 1 : (result.days[index] ? 0.7 : 1))
+                            .animation(.spring(response: 0.32, dampingFraction: 0.5), value: on)
                         Text(letter).scaledFont(11).foregroundStyle(Palette.tertiary)
                     }
                 }
@@ -739,14 +759,29 @@ struct WeeklyResultView: View {
     }
 
     private func run() async {
-        if reduceMotion { crown = true; ring = true; card = true; counted = target; return }
-        try? await Task.sleep(for: .seconds(0.8))
-        withAnimation(.spring(response: 0.5, dampingFraction: 0.55)) { crown = true }
-        try? await Task.sleep(for: .seconds(0.5))
-        Haptics.success()
+        if reduceMotion { crown = true; ring = true; card = true; lit = 7; counted = target; return }
+        // The badge sound (a whoosh, then a hit at DailyBadgeRevealView.hit s): the crown falls with the whoosh and
+        // lands on the hit (Yasin 14 Dec: "il faut un son").
+        let heard = BadgeSound.play()
+        try? await Task.sleep(until: heard + .milliseconds(Int((DailyBadgeRevealView.hit - 0.45) * 1000)), clock: .continuous)
+        withAnimation(.spring(response: 0.45, dampingFraction: 0.55)) { crown = true }
+        try? await Task.sleep(until: heard + .milliseconds(Int(DailyBadgeRevealView.hit * 1000)), clock: .continuous)
+        Haptics.burst()
+        showBurst = true
+        withAnimation(.easeOut(duration: 0.9)) { burst = 1 }
         withAnimation(.easeOut(duration: 0.6)) { ring = true }
-        try? await Task.sleep(for: .seconds(1.9))
+        withAnimation(.spring(response: 0.25, dampingFraction: 0.4)) { pulse = true }
+        try? await Task.sleep(for: .milliseconds(220))
+        withAnimation(.spring(response: 0.35, dampingFraction: 0.6)) { pulse = false }
+        try? await Task.sleep(for: .seconds(1.1))
         withAnimation(.easeOut(duration: 0.45)) { card = true }
+        // The week's days light up one by one, a check in each day played.
+        try? await Task.sleep(for: .milliseconds(450))
+        for index in 0..<7 {
+            lit = index + 1
+            if result.days[index] { Haptics.key() }
+            try? await Task.sleep(for: .milliseconds(110))
+        }
         // The place counts down to the player's (or the share up), slowing at the end.
         let goal = target
         guard goal > 0 else { return }

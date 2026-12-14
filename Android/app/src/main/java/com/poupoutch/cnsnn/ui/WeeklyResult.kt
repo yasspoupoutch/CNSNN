@@ -1,6 +1,9 @@
 package com.poupoutch.cnsnn.ui
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
@@ -143,17 +146,41 @@ private fun WeeklyResultScreen(result: WeeklyResult, play: () -> Unit, close: ()
     val crownY = remember { Animatable(if (reduce) 0f else -260f) }
     val ring = remember { Animatable(if (reduce) 1f else 0f) }
     val card = remember { Animatable(if (reduce) 1f else 0f) }
+    val burst = remember { Animatable(0f) }
+    val pulse = remember { Animatable(1f) }
+    var showBurst by remember { mutableStateOf(false) }
+    var lit by remember { mutableIntStateOf(if (reduce) 7 else 0) }
+    val context = LocalContext.current
     var counted by remember { mutableIntStateOf(0) }
     val shown = result.shown
     val target = when (shown) { is WeeklyResult.Shown.Place -> shown.rank; is WeeklyResult.Shown.Beaten -> shown.percent; is WeeklyResult.Shown.Days -> 0 }
     LaunchedEffect(Unit) {
         if (reduce) { counted = target; return@LaunchedEffect }
-        delay(800)
-        launch { crownY.animateTo(0f, spring(dampingRatio = 0.5f, stiffness = Spring.StiffnessLow)) }
-        delay(500); haptics.success()
+        // The badge sound (a whoosh, then a hit at DAILY_BADGE_HIT s): the crown falls with the whoosh and lands on
+        // the hit, sparks fly out (Yasin 14 Dec: "il faut un son", "un peu plus animé"). As the iPhone.
+        val player = if (isTesting()) null else DuelSound.badgePlayer(context)
+        try {
+            player?.start()
+            val began = System.nanoTime()
+            fun clock(): Float = player?.let { runCatching { it.currentPosition / 1000f }.getOrNull() } ?: ((System.nanoTime() - began) / 1e9f)
+            while (clock() < DuelSound.DAILY_BADGE_HIT - 0.45f) withFrameNanos { }
+            launch { crownY.animateTo(0f, spring(dampingRatio = 0.55f, stiffness = 260f)) }
+            while (clock() < DuelSound.DAILY_BADGE_HIT) withFrameNanos { }
+        } finally { launch { delay(3000); player?.release() } }
+        haptics.burst()
+        showBurst = true
+        launch { burst.animateTo(1f, tween(900)) }
         launch { ring.animateTo(1f, tween(600)) }
-        delay(1900)
+        launch { pulse.animateTo(1.12f, tween(120)); pulse.animateTo(1f, spring(dampingRatio = 0.45f)) }
+        delay(1100)
         launch { card.animateTo(1f, tween(450)) }
+        // The week's days light up one by one, a check in each day played.
+        delay(450)
+        for (index in 0 until 7) {
+            lit = index + 1
+            if (result.days[index]) haptics.key()
+            delay(110)
+        }
         if (target > 0) {
             val start = if (shown is WeeklyResult.Shown.Place) shown.players else 0
             val steps = 24
@@ -175,7 +202,17 @@ private fun WeeklyResultScreen(result: WeeklyResult, play: () -> Unit, close: ()
             Text(result.title, style = Type.kicker, color = Palette.secondary, modifier = Modifier.padding(top = 40.dp))
             Box(Modifier.height(120.dp).fillMaxWidth(), contentAlignment = Alignment.Center) {
                 Box(Modifier.size(220.dp).scale(0.3f + 0.7f * ring.value).alpha(ring.value).background(Palette.accent.copy(alpha = 0.12f), CircleShape))
-                CrownPicto(76.dp, Modifier.offset(y = (crownY.value - 10f).dp))
+                if (showBurst) Canvas(Modifier.size(260.dp)) {
+                    val k = burst.value
+                    for (index in 0 until 14) {
+                        val angle = index / 14.0 * 2 * Math.PI
+                        val reach = (if (index % 2 == 0) 120f else 90f).dp.toPx() * k
+                        val color = if (index % 3 == 0) Color.White else Palette.accent
+                        drawCircle(color.copy(alpha = 1f - k), radius = (if (index % 2 == 0) 3.5f else 2.5f).dp.toPx(),
+                            center = center + Offset((Math.cos(angle) * reach).toFloat(), (Math.sin(angle) * reach).toFloat() - 10.dp.toPx()))
+                    }
+                }
+                CrownPicto(76.dp, Modifier.offset(y = (crownY.value - 10f).dp).scale(pulse.value))
             }
             Text("CHAMPION DE LA SEMAINE", style = Type.kicker, color = Palette.accent)
             // The app's word style (the Mot du jour card): serif, only the vowels in gold (Yasin 14 Dec).
@@ -209,10 +246,14 @@ private fun WeeklyResultScreen(result: WeeklyResult, play: () -> Unit, close: ()
                 Row(Modifier.padding(top = 12.dp).semantics { contentDescription = "${result.days.count { it }} jours joués sur 7" },
                     horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     listOf("L", "M", "M", "J", "V", "S", "D").forEachIndexed { index, letter ->
-                        val lit by animateColorAsState(if (result.days[index] && card.value >= 1f) Palette.mint else Color.White.copy(alpha = 0.1f),
-                            tween(300, delayMillis = 600 + index * 80), label = "day")
+                        val on = result.days[index] && index < lit
+                        val fill by animateColorAsState(if (on) Palette.mint else Color.White.copy(alpha = 0.1f), tween(200), label = "day")
+                        val grow by animateFloatAsState(if (on || !result.days[index]) 1f else 0.7f,
+                            spring(dampingRatio = 0.5f, stiffness = 500f), label = "dayScale")
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            Box(Modifier.size(32.dp).background(lit, RoundedCornerShape(9.dp)))
+                            Box(Modifier.size(32.dp).scale(grow).background(fill, RoundedCornerShape(9.dp)), contentAlignment = Alignment.Center) {
+                                if (on) Text("✓", color = Palette.ink, fontSize = 17.sp, fontWeight = FontWeight.Black)
+                            }
                             Text(letter, fontSize = 11.sp, color = Palette.tertiary, modifier = Modifier.padding(top = 6.dp))
                         }
                     }
