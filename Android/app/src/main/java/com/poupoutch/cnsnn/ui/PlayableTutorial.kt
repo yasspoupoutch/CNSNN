@@ -13,6 +13,7 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -44,7 +45,6 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.poupoutch.cnsnn.core.Format
@@ -188,8 +188,8 @@ fun PlayableTutorialScreen(state: AppViewModel, finish: (Boolean) -> Unit) {
 private fun TopBar(index: Int, found: Boolean, ended: Boolean, startedAt: Long, existing: () -> Unit, skip: () -> Unit) {
     Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
-            if (index == 0 && !found && !ended) TextButton(existing, Modifier.testTag("existing-account")) {
-                Text("J’ai déjà un compte", color = Palette.secondary, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (index == 0 && !found && !ended) TextButton(existing, Modifier.testTag("existing-account"), contentPadding = PaddingValues(horizontal = 2.dp, vertical = 4.dp)) {
+                Text("J’ai déjà un compte", color = Palette.secondary, fontSize = 13.sp, lineHeight = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 2)
             }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.semantics { contentDescription = "Mot ${index + 1} sur ${PlayableTutorial.words.size}" }) {
