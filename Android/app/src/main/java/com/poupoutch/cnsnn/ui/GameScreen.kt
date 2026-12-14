@@ -630,6 +630,7 @@ private fun ResultSheet(state: AppViewModel, result: Attempt, card: Card?, mode:
             if (card != null) {
                 VowelReveal(card.wordFull.uppercase(), result.correct, Modifier.padding(top = 10.dp))
                 Text("« ${card.hint} »", color = Palette.secondary, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 6.dp))
+                if (mode == GameMode.CLASSIC && result.correct && !revealedWord) CategoryStarLine(state.progress, card.id, card.category)
             }
             Row(Modifier.padding(top = 18.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 if (catchUp) {

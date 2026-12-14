@@ -751,3 +751,99 @@ struct MyBadgesSection: View {
         }
     }
 }
+
+/// 1.7.1 (Yasin 13 Dec): the Mot d'or now waits on the home page, in a gift, under the Mot du jour. The welcome one
+/// from the 3rd Mot du jour found (WelcomeGold, the player's own word), the Sunday one after a full week. The gift
+/// drops in with a gold glow the first time, then sways now and then until it is opened. Android: GoldGiftRow.
+struct GoldGiftRow: View {
+    @Environment(AppState.self) private var state
+    let today: String
+    @AppStorage("cnsnn.welcomeGold.done") private var welcomeDone = false
+    @AppStorage("cnsnn.welcomeGold.announced") private var announced = false
+    @AppStorage("cnsnn.reminder.reoffered") private var reoffered = false
+    @State private var sundayFound = true
+    @State private var playing = false
+    @State private var drop: CGFloat = 1
+    @State private var glow = 0.0
+    @State private var sway = 0.0
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    private var welcome: Card? {
+        guard WelcomeGold.isOpen(found: state.progress.dailyWins, done: welcomeDone) else { return nil }
+        return WelcomeGold.card(seed: state.uid ?? state.progress.username)
+    }
+    private var status: GoldWord.Status {
+        let lost = state.progress.attempts.contains { $0.mode == .daily && $0.dailyKey == today && $0.onTime && !$0.correct }
+        return GoldWord.status(state.progress, today: today, frozen: state.official?.frozenDays(today: today, lostToday: lost) ?? [])
+    }
+
+    var body: some View {
+        let welcome = welcome
+        let sunday = welcome == nil && status.unlocked && !sundayFound
+        Group {
+            if welcome != nil || sunday {
+                Button { Haptics.selection(); playing = true } label: {
+                    HStack(spacing: 14) {
+                        PictoView(picto: .gift, tint: Palette.accent, size: 30)
+                            .rotationEffect(.degrees(sway)).offset(y: -40 * drop)
+                            .frame(width: 52, height: 52)
+                            .background(Circle().fill(Palette.accent.opacity(0.14 + 0.3 * glow)))
+                            .shadow(color: Palette.accent.opacity(0.7 * glow), radius: 18)
+                        VStack(alignment: .leading, spacing: 2) {
+                            // Wording to confirm with Yasin (1.7.1).
+                            Text(welcome != nil ? "Mot d’or de bienvenue" : "Mot d’or du dimanche").scaledFont(16, .bold).foregroundStyle(Palette.accent)
+                            Text(welcome != nil ? "Un mot difficile, rien qu’à vous." : "Votre semaine complète l’a ouvert.")
+                                .scaledFont(13).foregroundStyle(Palette.secondary)
+                        }
+                        Spacer(minLength: 4)
+                        Text("Ouvrir").scaledFont(14, .bold).foregroundStyle(Palette.onAccent)
+                            .padding(.horizontal, 16).frame(minHeight: 40).background(Capsule().fill(Palette.accent))
+                    }
+                    .padding(.top, 14)
+                }
+                .buttonStyle(PressStyle()).accessibilityIdentifier("gold.gift")
+                .task(id: welcome?.id ?? "sunday") { await animate() }
+                .fullScreenCover(isPresented: $playing) {
+                    if let welcome {
+                        GoldWordView(sunday: "welcome", days: [], welcome: welcome) { welcomeFound() }
+                    } else {
+                        GoldWordView(sunday: status.sunday, days: status.week) { sundayFound = true }
+                    }
+                }
+            }
+        }
+        .task(id: status.sunday) {
+            guard status.unlocked, let cloud = state.cloud, let uid = state.uid else { return }
+            sundayFound = await cloud.goldFound(uid: uid, sunday: status.sunday)
+        }
+    }
+
+    /// The first time: the gift drops in, a gold glow and the badge sound's hit. Then a short sway every few seconds.
+    private func animate() async {
+        guard !reduceMotion, !RuntimeFlags.isTesting else { drop = 0; return }
+        if !announced {
+            announced = true
+            drop = 1
+            try? await Task.sleep(for: .seconds(0.4))
+            withAnimation(.spring(response: 0.45, dampingFraction: 0.5)) { drop = 0 }
+            Haptics.success()
+            withAnimation(.easeOut(duration: 0.3)) { glow = 1 }
+            try? await Task.sleep(for: .seconds(0.5))
+            withAnimation(.easeInOut(duration: 1.2)) { glow = 0 }
+        } else { drop = 0 }
+        while !Task.isCancelled {
+            try? await Task.sleep(for: .seconds(4))
+            for angle in [-12.0, 10, -6, 0] {
+                withAnimation(.spring(response: 0.18, dampingFraction: 0.5)) { sway = angle }
+                try? await Task.sleep(for: .seconds(0.12))
+            }
+        }
+    }
+
+    /// Found: the gift goes away for good, and a player whose reminder is off is offered it once more at the
+    /// next home return (Yasin 13 Dec: re-offer once, at the welcome Mot d'or).
+    private func welcomeFound() {
+        welcomeDone = true
+        if !Reminders.isEnabled && !reoffered { reoffered = true; state.reminderPending = true }
+    }
+}

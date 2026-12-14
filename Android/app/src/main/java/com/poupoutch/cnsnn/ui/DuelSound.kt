@@ -19,6 +19,18 @@ object DuelSound {
      * The unlock sound, prepared and NOT started: the moment starts it and runs its animation on the player's own
      * position (Yasin 12 Dec: "faut que ce soit synchro"). Null when the phone is on silent or vibrate.
      */
+    /** 1.7.1: the badge sound (res/raw/badge.m4a, as the iPhone's): the spin's whoosh, the hit at [DAILY_BADGE_HIT] s. */
+    fun badgePlayer(context: Context): MediaPlayer? {
+        val audio = context.getSystemService(Context.AUDIO_SERVICE) as? AudioManager ?: return null
+        if (audio.ringerMode != AudioManager.RINGER_MODE_NORMAL) return null
+        return runCatching {
+            val attributes = AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_GAME)
+                .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build()
+            MediaPlayer.create(context, R.raw.badge, attributes, audio.generateAudioSessionId())
+        }.getOrNull()
+    }
+    const val DAILY_BADGE_HIT = 2.2f
+
     fun unlockPlayer(context: Context): MediaPlayer? {
         val audio = context.getSystemService(Context.AUDIO_SERVICE) as? AudioManager ?: return null
         if (audio.ringerMode != AudioManager.RINGER_MODE_NORMAL) return null

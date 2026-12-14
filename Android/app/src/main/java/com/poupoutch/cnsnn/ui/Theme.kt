@@ -22,7 +22,9 @@ object Palette {
     val background = Color(0xFF06070C)
     val backgroundTop = Color(0xFF121426)
     val surface = Color(0xFF17181F)
-    val surfaceHigh = Color(0xFF20222B)
+    // 1.7.1 (Yasin 13 Dec: "les fenêtres grises ne sont pas belles"): sheets, dialogs and results in the app's
+    // night violet (notes/modes-a-debloquer/maquette-collection-profil.png), no more grey.
+    val surfaceHigh = Color(0xFF221D4A)
     val foreground = Color(0xFFF4F5F8)
     val secondary = foreground.copy(alpha = 0.64f)
     val tertiary = foreground.copy(alpha = 0.56f)
@@ -66,7 +68,7 @@ private val scheme = darkColorScheme(
     primary = Palette.accent, onPrimary = Palette.onAccent,
     primaryContainer = Color(0xFF3A2F14), onPrimaryContainer = Palette.accentTop,
     secondary = Palette.mint, onSecondary = Palette.ink,
-    secondaryContainer = Palette.surfaceHigh, onSecondaryContainer = Palette.foreground,
+    secondaryContainer = Color(0xFF363063), onSecondaryContainer = Palette.foreground,
     tertiary = Palette.mint,
     background = Palette.background, onBackground = Palette.foreground,
     surface = Palette.background, onSurface = Palette.foreground,

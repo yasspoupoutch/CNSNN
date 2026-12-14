@@ -54,6 +54,8 @@ object Progression {
         data class Milestone(val words: Int) : Moment
         /** A Mot d'or badge reached (1 Bronze … 6 Légende), seen on the home page after Monday's update. */
         data class Badge(val badge: Int) : Moment
+        /** 1.7.1: a badge of the Mots du jour found reached (1 Bronze I … 18 Légende III), full screen. */
+        data class DailyBadge(val level: Int) : Moment
     }
 
     /** What opened or was reached since the last time the phone celebrated (see Progression.swift). */
@@ -117,6 +119,23 @@ object WelcomeGold {
     const val WORDS_NEEDED = 3
     /** The first days: the end of the Mot du jour shows the way to it, after that the next badge. */
     fun showsWay(found: Int): Boolean = found <= WORDS_NEEDED
+    /** Open from the 3rd Mot du jour found until it is found, whatever day the player started. */
+    fun isOpen(found: Int, done: Boolean): Boolean = found >= WORDS_NEEDED && !done
+    private val pool: List<Card> by lazy {
+        (SeedCards.all + ExtraCards.all).filter { card ->
+            val word = WordEngine.normalize(card.wordFull)
+            card.difficulty == Difficulty.HARD && card.wordFull.all { it.isLetter() } && word.length in 6..10 &&
+                WordEngine.consonants(card.wordFull).length >= 3
+        }.sortedBy { it.id }
+    }
+    /** The player's own hard word, the same for a seed (uid, else pseudo) on every phone. iPhone: WelcomeGold.card. */
+    fun card(seed: String): Card? = if (pool.isEmpty()) null else pool[(fnv1a(seed) % pool.size.toUInt()).toInt()]
+    /** FNV-1a 32 bits over the UTF-8 bytes: the same index on iPhone and Android. */
+    fun fnv1a(text: String): UInt {
+        var hash = 2_166_136_261u
+        for (byte in text.encodeToByteArray()) hash = (hash xor (byte.toUByte().toUInt())) * 16_777_619u
+        return hash
+    }
 }
 
 /**

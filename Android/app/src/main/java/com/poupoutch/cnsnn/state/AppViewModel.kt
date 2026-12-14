@@ -144,6 +144,13 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     var moments by mutableStateOf(listOf<com.poupoutch.cnsnn.core.Progression.Moment>())
     /** Back on the home page: what opened or was reached during the trip becomes moments. */
     fun collectMoments() {
+        // A new badge of the Mots du jour found (Bronze I on the first one): full screen, before the rest.
+        val level = com.poupoutch.cnsnn.core.DailyBadge.level(progress.dailyWins)
+        val seen = local.dailyBadgeSeen
+        if (seen >= 0 && level > seen) {
+            local.dailyBadgeSeen = level
+            if (!com.poupoutch.cnsnn.ui.isTesting()) moments = moments + com.poupoutch.cnsnn.core.Progression.Moment.DailyBadge(level)
+        }
         val before = progressionBefore ?: return
         progressionBefore = null
         val found = progressionMoments(before)

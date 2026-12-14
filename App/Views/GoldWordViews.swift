@@ -213,6 +213,8 @@ struct GoldWordView: View {
     @Environment(\.dismiss) private var dismiss
     let sunday: String
     let days: [String]
+    /// 1.7.1: the welcome Mot d'or (WelcomeGold): the player's own built-in hard word, played on the phone, unranked.
+    var welcome: Card? = nil
     var onFound: () -> Void
     @State private var puzzle: GoldPuzzle?
     @State private var loading = true
@@ -243,7 +245,7 @@ struct GoldWordView: View {
                 .overlay {
                     VStack(spacing: 1) {
                         Text("Mot d’or").scaledFont(16, .semibold).foregroundStyle(Palette.accent)
-                        Text("Dimanche · essais illimités").scaledFont(12).foregroundStyle(Palette.tertiary)
+                        Text(welcome != nil ? "De bienvenue · essais illimités" : "Dimanche · essais illimités").scaledFont(12).foregroundStyle(Palette.tertiary)
                     }.lineLimit(1).accessibilityElement(children: .combine).accessibilityAddTraits(.isHeader)
                 }
                 .frame(minHeight: 48).padding(.horizontal, 16)
@@ -263,8 +265,13 @@ struct GoldWordView: View {
                     if let message { Text(message).scaledFont(12).foregroundStyle(found ? Palette.accent : Palette.secondary).multilineTextAlignment(.center).padding(.top, 6).padding(.horizontal, 24) }
                     Spacer(minLength: 12)
                     if found {
+                        if let welcome {
+                            HighlightedWord(word: welcome.wordFull.uppercased(), font: Typo.serif(40)).padding(.bottom, 10)
+                        }
                         Text("Bravo, vous avez trouvé le Mot d’or !").font(Typo.serifItalic(26)).foregroundStyle(Palette.accent).multilineTextAlignment(.center)
-                        Text("Votre badge brillera d’une étincelle ✨ toute la semaine prochaine.").scaledFont(15).foregroundStyle(Palette.secondary)
+                        // Wording to confirm with Yasin (1.7.1).
+                        Text(welcome != nil ? "Le prochain vous attend le dimanche, après une semaine complète de mots du jour."
+                             : "Votre badge brillera d’une étincelle ✨ toute la semaine prochaine.").scaledFont(15).foregroundStyle(Palette.secondary)
                             .multilineTextAlignment(.center).padding(.top, 8).padding(.horizontal, 24)
                         Spacer(minLength: 12)
                         Button("Terminer") { dismiss() }.buttonStyle(PrimaryPillStyle()).padding(.horizontal, 24).padding(.bottom, 24)
@@ -296,7 +303,9 @@ struct GoldWordView: View {
             }
         }
         .task {
-            if let demo = GoldWordView.demo { puzzle = demo } else { puzzle = try? await state.cloud?.goldPuzzle(sunday: sunday) }
+            if let welcome {
+                puzzle = GoldPuzzle(consonants: WordEngine.consonants(welcome.wordFull), category: welcome.category.rawValue, hint: welcome.hint)
+            } else if let demo = GoldWordView.demo { puzzle = demo } else { puzzle = try? await state.cloud?.goldPuzzle(sunday: sunday) }
             loading = false
             await restoreHints()
         }
@@ -307,7 +316,7 @@ struct GoldWordView: View {
         ProcessInfo.processInfo.arguments.contains("--gold-screen") ? GoldPuzzle(consonants: "SLDT", category: "Métiers", hint: "Il monte la garde.") : nil
     }
 
-    private var hintsKey: String { "cnsnn.goldHints.\(sunday)" }
+    private var hintsKey: String { welcome != nil ? "cnsnn.goldHints.welcome" : "cnsnn.goldHints.\(sunday)" }
     private var hintAvailable: Bool { hints < 2 || hints - 2 < letterSteps }
     /// "Indice", "Indice 2", then "Lettre" for each vowel placed; "Indices" once all are out.
     private var hintTitle: String { !hintAvailable ? "Indices" : hints == 0 ? "Indice" : hints == 1 ? "Indice 2" : "Lettre" }
@@ -328,6 +337,13 @@ struct GoldWordView: View {
     /// Takes hint number `n` (1 vowels, 2 sentence, 3… a placed step). A Sunday without published vowels
     /// goes straight to the sentence.
     private func take(_ n: Int) async throws {
+        if let welcome {
+            let placed = WordEngine.placedVowels(welcome.wordFull)
+            if n == 1 { vowels = WordEngine.vowels(welcome.wordFull); letterSteps = placed.steps.count }
+            else if n >= 3, placed.steps.indices.contains(n - 3) { withAnimation(CNSNNTheme.ease) { shown = placed.steps[n - 3] } }
+            withAnimation(CNSNNTheme.ease) { hints = n }
+            return
+        }
         if n == 1 {
             if GoldWordView.demo != nil { vowels = "AO"; letterSteps = 1 }
             else if let v = try await state.cloud?.goldVowels(sunday: sunday) { vowels = v.vowels; letterSteps = v.letters }
@@ -345,7 +361,7 @@ struct GoldWordView: View {
     /// The hints taken before leaving the screen come back (kept per Sunday on this phone).
     private func restoreHints() async {
         let saved = UserDefaults.standard.integer(forKey: hintsKey)
-        guard saved > 0, puzzle != nil, GoldWordView.demo == nil else { return }
+        guard saved > 0, puzzle != nil, GoldWordView.demo == nil || welcome != nil else { return }
         try? await take(1)
         if saved >= 2 && hints < 2 { hints = 2 }
         if saved >= 3 { try? await take(saved) }
@@ -374,6 +390,16 @@ struct GoldWordView: View {
     }
 
     private func submit() async {
+        if let welcome {
+            guard !busy, WordEngine.normalize(answer).count >= 3 else { return }
+            if WordEngine.normalize(answer) == WordEngine.normalize(welcome.wordFull) {
+                Haptics.success(); found = true; message = nil; onFound()
+            } else {
+                Haptics.failure(); message = "Ce n’est pas le mot. Essayez encore !"
+                withAnimation(.linear(duration: 0.4)) { shakes += 1 }
+            }
+            return
+        }
         guard !busy, let cloud = state.cloud, let uid = state.uid, WordEngine.normalize(answer).count >= 3 else { return }
         busy = true
         defer { busy = false }

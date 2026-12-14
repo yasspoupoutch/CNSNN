@@ -203,6 +203,7 @@ fun ProgressionMoment(moment: Progression.Moment, wordsFound: Int, play: (() -> 
                             is Progression.Moment.Unlocked -> PictoIcon(moment.item.picto, moment.item.tint, 64.dp)
                             is Progression.Moment.Milestone -> Text(Format.number(moment.words), style = Type.serif(if (moment.words >= 1000) 38 else 48), color = Palette.accent, maxLines = 1)
                             is Progression.Moment.Badge -> GoldBadge(moment.badge, size = 70.dp)
+                            is Progression.Moment.DailyBadge -> DailyBadgeImage(moment.level, 80.dp)
                         }
                     }
                     LockPicto(Palette.accent, 64.dp, open = opened.value, modifier = Modifier
@@ -243,12 +244,14 @@ private fun momentTitle(moment: Progression.Moment): String = when (moment) {
     }
     is Progression.Moment.Milestone -> "${Format.number(moment.words)} mots trouvés"
     is Progression.Moment.Badge -> "Badge " + GoldWord.badgeNames[moment.badge.coerceIn(1, 6) - 1]
+    is Progression.Moment.DailyBadge -> "Badge " + com.poupoutch.cnsnn.core.DailyBadge.name(moment.level)
 }
 private fun momentSubtitle(moment: Progression.Moment, wordsFound: Int): String = when (moment) {
     is Progression.Moment.Unlocked -> "${Format.number(wordsFound)} mots trouvés"
     is Progression.Moment.Milestone -> Progression.nextMilestone(moment.words)?.let { "Prochain palier : ${Format.number(it)} mots" } ?: "Le dernier palier !"
     is Progression.Moment.Badge -> if (moment.badge >= 6) "Le plus haut badge du Mot d’or"
         else "Prochain : " + GoldWord.badgeNames[moment.badge] + " à ${GoldWord.badgeWeeks[moment.badge]} semaines complètes"
+    is Progression.Moment.DailyBadge -> dailyBadgeNext(moment.level)
 }
 private fun momentPlayLabel(moment: Progression.Moment): String = when (moment) {
     is Progression.Moment.Unlocked -> when (moment.item) {
@@ -421,5 +424,214 @@ fun StreakPill(state: com.poupoutch.cnsnn.state.AppViewModel) {
                     color = if (pop.value > 0.1f) Palette.accent else Palette.foreground, modifier = Modifier.padding(start = 6.dp))
             }
         }
+    }
+}
+
+/** "Prochain : Bronze II à 3 mots du jour". */
+fun dailyBadgeNext(level: Int): String {
+    val tiers = com.poupoutch.cnsnn.core.DailyBadge.tiers
+    if (level >= tiers.size) return "Le plus haut badge !"
+    return "Prochain : " + com.poupoutch.cnsnn.core.DailyBadge.name(level + 1) + " à ${tiers[level]} mots du jour"
+}
+private fun dailyBadgeNeed(level: Int): String = com.poupoutch.cnsnn.core.DailyBadge.tiers[level - 1].let { if (it == 1) "1 mot du jour trouvé" else "$it mots du jour trouvés" }
+private val dailyBadgeImages = intArrayOf(
+    com.poupoutch.cnsnn.R.drawable.badge_01, com.poupoutch.cnsnn.R.drawable.badge_02, com.poupoutch.cnsnn.R.drawable.badge_03,
+    com.poupoutch.cnsnn.R.drawable.badge_04, com.poupoutch.cnsnn.R.drawable.badge_05, com.poupoutch.cnsnn.R.drawable.badge_06,
+    com.poupoutch.cnsnn.R.drawable.badge_07, com.poupoutch.cnsnn.R.drawable.badge_08, com.poupoutch.cnsnn.R.drawable.badge_09,
+    com.poupoutch.cnsnn.R.drawable.badge_10, com.poupoutch.cnsnn.R.drawable.badge_11, com.poupoutch.cnsnn.R.drawable.badge_12,
+    com.poupoutch.cnsnn.R.drawable.badge_13, com.poupoutch.cnsnn.R.drawable.badge_14, com.poupoutch.cnsnn.R.drawable.badge_15,
+    com.poupoutch.cnsnn.R.drawable.badge_16, com.poupoutch.cnsnn.R.drawable.badge_17, com.poupoutch.cnsnn.R.drawable.badge_18)
+
+/** One of the 18 badges of the Mots du jour (Yasin's round C_ medals, res/drawable-nodpi/badge_01…18). Locked: darkened + padlock. */
+@Composable
+fun DailyBadgeImage(level: Int, size: Dp, locked: Boolean = false, modifier: Modifier = Modifier) {
+    val l = level.coerceIn(1, dailyBadgeImages.size)
+    Box(modifier.size(size).semantics { contentDescription = "Badge " + com.poupoutch.cnsnn.core.DailyBadge.name(l) + if (locked) ", à gagner" else "" },
+        contentAlignment = Alignment.Center) {
+        androidx.compose.foundation.Image(androidx.compose.ui.res.painterResource(dailyBadgeImages[l - 1]), null, Modifier.size(size),
+            colorFilter = if (locked) androidx.compose.ui.graphics.ColorFilter.tint(Color.Black.copy(alpha = 0.62f), androidx.compose.ui.graphics.BlendMode.SrcAtop) else null)
+        if (locked) LockPicto(Palette.secondary, size * 0.34f)
+    }
+}
+
+/**
+ * 1.7.1 (Yasin 13 Dec, notes/modes-a-debloquer/bronze-complet.html): a badge of the Mots du jour reached, full screen.
+ * The medal spins in, slowing down, and faces front on the sound's hit with a gold flash; then its name, what it took
+ * and the next one. iPhone: DailyBadgeRevealView.
+ */
+@Composable
+fun DailyBadgeReveal(level: Int, close: () -> Unit) {
+    val context = LocalContext.current
+    val haptics = rememberHaptics()
+    val reduceMotion = rememberReduceMotion()
+    val spin = remember(level) { Animatable(0f) }
+    val shown = remember(level) { Animatable(0f) }
+    val flash = remember(level) { Animatable(0f) }
+    val text = remember(level) { Animatable(0f) }
+    var ladder by remember { androidx.compose.runtime.mutableStateOf(false) }
+    LaunchedEffect(level) {
+        val player = if (isTesting()) null else DuelSound.badgePlayer(context)
+        try {
+            if (reduceMotion) { shown.snapTo(1f); text.snapTo(1f); return@LaunchedEffect }
+            player?.start()
+            val began = System.nanoTime()
+            fun clock(): Float = player?.let { runCatching { it.currentPosition / 1000f }.getOrNull() } ?: ((System.nanoTime() - began) / 1e9f)
+            launch { shown.animateTo(1f, tween(250)) }
+            // Three and a half turns that slow down and stop facing front on the hit.
+            launch { spin.animateTo(1260f, tween((DuelSound.DAILY_BADGE_HIT * 1000).toInt(), easing = androidx.compose.animation.core.CubicBezierEasing(0.15f, 0.6f, 0.3f, 1f))) }
+            while (clock() < DuelSound.DAILY_BADGE_HIT) withFrameNanos { }
+            haptics.success()
+            flash.animateTo(1f, tween(180))
+            launch { flash.animateTo(0f, tween(800)) }
+            text.animateTo(1f, tween(500))
+            player?.let { while (it.isPlaying) delay(100) }
+        } finally { player?.release() }
+    }
+    Dialog(onDismissRequest = {}, properties = DialogProperties(usePlatformDefaultWidth = false, dismissOnBackPress = false, dismissOnClickOutside = false)) {
+        Box(Modifier.fillMaxSize().background(Color(0xFF08080F).copy(alpha = 0.94f)).testTag("badge.moment"), contentAlignment = Alignment.Center) {
+            Box(Modifier.size(420.dp).alpha(0.12f + 0.33f * flash.value).background(Brush.radialGradient(listOf(Palette.accent, Color.Transparent))))
+            Column(Modifier.padding(24.dp).verticalScroll(rememberScrollState()), horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                DailyBadgeImage(level, 190.dp, modifier = Modifier.graphicsLayer {
+                    rotationY = spin.value; cameraDistance = 12f * density
+                    val k = (0.3f + 0.7f * shown.value) * (1f + 0.08f * flash.value); scaleX = k; scaleY = k; alpha = shown.value
+                })
+                Spacer(Modifier.height(10.dp))
+                Column(Modifier.alpha(text.value).offset(y = (12 * (1f - text.value)).dp), horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(if (level == 1) "Votre premier badge" else "Nouveau badge", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = Palette.secondary)
+                    Text(com.poupoutch.cnsnn.core.DailyBadge.name(level).uppercase(), style = Type.serif(34), color = Palette.accent, letterSpacing = 6.sp, textAlign = TextAlign.Center)
+                    Text(dailyBadgeNeed(level), fontSize = 14.sp, textAlign = TextAlign.Center)
+                    Text(dailyBadgeNext(level), fontSize = 13.sp, color = Palette.tertiary, textAlign = TextAlign.Center)
+                    Spacer(Modifier.height(10.dp))
+                    PrimaryButton("Continuer", Modifier.widthIn(max = 280.dp).testTag("badge.close")) { haptics.selection(); close() }
+                    TextButton({ ladder = true }, Modifier.heightIn(min = 44.dp)) { Text("Voir tous les badges", color = Palette.secondary) }
+                }
+            }
+        }
+        if (ladder) DailyBadgeLadder(highlight = level) { ladder = false }
+    }
+}
+
+/** 1.7.1: the 18 badges of the Mots du jour, reached ones in colour, others darkened with the padlock, each with what it takes. */
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+@Composable
+fun DailyBadgeLadder(found: Int? = null, highlight: Int? = null, close: () -> Unit) {
+    // From the reveal: everything up to the badge just won is reached; from Profil: what the player has found.
+    val reached = if (found != null) com.poupoutch.cnsnn.core.DailyBadge.level(found) else (highlight ?: 0)
+    androidx.compose.material3.ModalBottomSheet(close, sheetState = androidx.compose.material3.rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        containerColor = Palette.surfaceHigh) {
+        Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 22.dp).padding(bottom = 28.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text("Vos badges", fontSize = 24.sp, fontWeight = FontWeight.Bold)
+            Text("Chaque Mot du jour trouvé compte, même sans série. Les premiers viennent vite, les suivants demandent de la constance.",
+                fontSize = 14.sp, color = Palette.secondary, modifier = Modifier.padding(bottom = 6.dp))
+            for (level in 1..com.poupoutch.cnsnn.core.DailyBadge.tiers.size) {
+                Row(Modifier.fillMaxWidth().background(if (level == highlight) Palette.accent.copy(alpha = 0.12f) else Palette.fill1, RoundedCornerShape(16.dp)).padding(10.dp),
+                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                    DailyBadgeImage(level, 56.dp, locked = level > reached)
+                    Column(Modifier.weight(1f)) {
+                        Text(com.poupoutch.cnsnn.core.DailyBadge.name(level), fontSize = 16.sp, fontWeight = FontWeight.Bold,
+                            color = if (level == highlight) Palette.accent else if (level > reached) Palette.secondary else Palette.foreground)
+                        Text(dailyBadgeNeed(level), fontSize = 13.sp, color = Palette.tertiary)
+                    }
+                    if (level <= reached) Text("✓", color = Palette.accent, fontWeight = FontWeight.Bold)
+                }
+            }
+        }
+    }
+}
+
+/** 1.7.1: in Profil, my badge of the Mots du jour, the way to the next one; a tap opens the whole ladder. */
+@Composable
+fun MyBadgesSection(found: Int) {
+    var open by remember { androidx.compose.runtime.mutableStateOf(false) }
+    val haptics = rememberHaptics()
+    val level = com.poupoutch.cnsnn.core.DailyBadge.level(found)
+    val next = com.poupoutch.cnsnn.core.DailyBadge.next(found)
+    SectionCard(Modifier.clickable { haptics.selection(); open = true }.testTag("profile.badges"), padding = 16.dp, radius = 24.dp) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+            DailyBadgeImage(level.coerceAtLeast(1), 64.dp, locked = level == 0)
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(if (level == 0) "Mes badges" else com.poupoutch.cnsnn.core.DailyBadge.name(level), fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                if (next != null) {
+                    Text(if (level == 0) "Trouvez un Mot du jour pour gagner Bronze I" else "Prochain : " + com.poupoutch.cnsnn.core.DailyBadge.name(next.first) + " à ${next.second} mots du jour",
+                        fontSize = 13.sp, color = Palette.secondary)
+                    Box(Modifier.fillMaxWidth().height(6.dp).background(Palette.fill1, CircleShape)) {
+                        Box(Modifier.fillMaxWidth(((found - next.third).toFloat() / (next.second - next.third).coerceAtLeast(1)).coerceIn(0f, 1f)).height(6.dp).background(Palette.accent, CircleShape))
+                    }
+                } else Text("Tous les badges sont à vous.", fontSize = 13.sp, color = Palette.secondary)
+            }
+            Text("›", fontSize = 22.sp, color = Palette.tertiary)
+        }
+    }
+    if (open) DailyBadgeLadder(found = found) { open = false }
+}
+
+/** Three stars, the earned ones in gold. */
+@Composable
+fun StarsRow(stars: Int, size: Dp = 14.dp) {
+    Row(horizontalArrangement = Arrangement.spacedBy(size * 0.2f), modifier = Modifier.semantics { contentDescription = "$stars étoile${if (stars > 1) "s" else ""} sur 3" }) {
+        repeat(3) { i -> Text(if (i < stars) "★" else "☆", fontSize = (size.value * 1.15f).sp, color = if (i < stars) Palette.accent else Palette.tertiary.copy(alpha = 0.6f)) }
+    }
+}
+
+/**
+ * 1.7.1 (Yasin 13 Dec, notes/modes-a-debloquer/maquette-collection-profil.png): "Ma collection" in Profil. The stars
+ * explained in three lines, then the 11 Classique categories with their stars and a gauge (never a number); a full
+ * category turns gold. iPhone: CollectionSection.
+ */
+@Composable
+fun CollectionSection(progress: com.poupoutch.cnsnn.core.Progress) {
+    val found = remember(progress) { com.poupoutch.cnsnn.core.CategoryCollection.found(progress) }
+    SectionCard(padding = 18.dp, radius = 24.dp) {
+        Text("Ma collection", fontSize = 20.sp, fontWeight = FontWeight.Bold)
+        Spacer(Modifier.height(8.dp))
+        for ((stars, line) in listOf(1 to "un quart des mots de la catégorie trouvés", 2 to "la moitié", 3 to "tous : la catégorie devient dorée")) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                StarsRow(stars, 11.dp); Text(line, fontSize = 13.sp, color = Palette.secondary)
+            }
+        }
+        Spacer(Modifier.height(10.dp))
+        com.poupoutch.cnsnn.core.Category.choices.chunked(2).forEach { pair ->
+            Row(Modifier.fillMaxWidth().padding(bottom = 10.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                pair.forEach { category ->
+                    val total = com.poupoutch.cnsnn.core.CategoryCollection.totals[category] ?: 0
+                    val have = found[category] ?: 0
+                    val stars = com.poupoutch.cnsnn.core.CategoryCollection.stars(have, total)
+                    val full = stars == 3
+                    Column(Modifier.weight(1f)
+                        .background(if (full) Brush.verticalGradient(listOf(Palette.accentTop, Palette.accent)) else Brush.verticalGradient(listOf(Palette.fill1, Palette.fill1)), RoundedCornerShape(16.dp))
+                        .padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(category.label, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, color = if (full) Palette.onAccent else Palette.foreground)
+                        StarsRow(stars, 13.dp)
+                        Box(Modifier.fillMaxWidth().height(6.dp).background(Palette.fill1, CircleShape)) {
+                            Box(Modifier.fillMaxWidth(com.poupoutch.cnsnn.core.CategoryCollection.share(have, total)).height(6.dp).background(if (full) Palette.onAccent else Palette.accent, CircleShape))
+                        }
+                    }
+                }
+                if (pair.size == 1) Spacer(Modifier.weight(1f))
+            }
+        }
+    }
+}
+
+/** 1.7.1: on the Classique result, the found word's category and its stars; a star just earned pops in gold. */
+@Composable
+fun CategoryStarLine(progress: com.poupoutch.cnsnn.core.Progress, cardID: String, category: com.poupoutch.cnsnn.core.Category?, modifier: Modifier = Modifier) {
+    val earned = remember(progress, cardID) { com.poupoutch.cnsnn.core.CategoryCollection.starJustEarned(progress, cardID) }
+    val choice = earned?.first ?: category?.let { c -> com.poupoutch.cnsnn.core.Category.choices.firstOrNull { it.includes(c) } } ?: return
+    val total = com.poupoutch.cnsnn.core.CategoryCollection.totals[choice] ?: return
+    val stars = earned?.second ?: com.poupoutch.cnsnn.core.CategoryCollection.stars(com.poupoutch.cnsnn.core.CategoryCollection.found(progress)[choice] ?: 0, total)
+    val pop = remember(cardID) { Animatable(0f) }
+    val haptics = rememberHaptics()
+    LaunchedEffect(cardID) {
+        if (earned == null) return@LaunchedEffect
+        delay(1000); haptics.success()
+        pop.animateTo(1f, spring(dampingRatio = 0.45f, stiffness = Spring.StiffnessMedium)); delay(400); pop.animateTo(0f, tween(400))
+    }
+    Row(modifier.padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Text(choice.label, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = Palette.secondary)
+        Box(Modifier.graphicsLayer { val k = 1f + 0.35f * pop.value; scaleX = k; scaleY = k }) { StarsRow(stars, 15.dp) }
+        if (earned != null) Text(if (stars == 3) "Catégorie complète !" else "Nouvelle étoile !", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Palette.accent)
     }
 }

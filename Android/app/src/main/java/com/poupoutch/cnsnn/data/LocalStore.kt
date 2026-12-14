@@ -42,7 +42,21 @@ class LocalStore(context: Context) {
     var badgeSeen: Int
         get() = prefs.getInt("badge.seen", -1)
         set(value) { prefs.edit().putInt("badge.seen", value).apply() }
+    /** 1.7.1: the Mots du jour badge (DailyBadge level) last celebrated on this phone (-1: not yet known). */
+    var dailyBadgeSeen: Int
+        get() = prefs.getInt("dailyBadge.seen", -1)
+        set(value) { prefs.edit().putInt("dailyBadge.seen", value).apply() }
     /** 1.7.1: the streak last shown on the home page (-1: not yet), so a +1 is celebrated once. */
+    /** 1.7.1: the welcome Mot d'or was found (the gift leaves the home page), its gift already dropped in, the reminder re-offered. */
+    var welcomeGoldDone: Boolean
+        get() = prefs.getBoolean("welcomeGold.done", false)
+        set(value) { prefs.edit().putBoolean("welcomeGold.done", value).apply() }
+    var welcomeGoldAnnounced: Boolean
+        get() = prefs.getBoolean("welcomeGold.announced", false)
+        set(value) { prefs.edit().putBoolean("welcomeGold.announced", value).apply() }
+    var reminderReoffered: Boolean
+        get() = prefs.getBoolean("reminders.reoffered", false)
+        set(value) { prefs.edit().putBoolean("reminders.reoffered", value).apply() }
     var streakShown: Int
         get() = prefs.getInt("streak.shown", -1)
         set(value) { prefs.edit().putInt("streak.shown", value).apply() }
