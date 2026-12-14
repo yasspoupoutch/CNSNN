@@ -47,9 +47,9 @@ import CNSNNCore
         schedule(glance: glance)
     }
 
-    private static var identifiers: [String] { (0..<8).map { prefix + String($0) } + [prefix + "evening"] }
+    private static var identifiers: [String] { (0..<15).map { prefix + String($0) } + [prefix + "evening"] }
 
-    /// The next seven mornings at the chosen time, skipping today once played, plus an evening
+    /// The next fourteen days at the chosen time, skipping today once played, plus an evening
     /// warning when today's game would keep a streak alive.
     private static func schedule(glance: Glance) {
         let center = UNUserNotificationCenter.current()
@@ -59,7 +59,8 @@ import CNSNNCore
         let calendar = Calendar.current
         let playedToday = glance.playedToday(now)
         let streak = glance.currentStreak(now)
-        for offset in 0..<7 {
+        // 14 days ahead (1.7.1): a player who does not open the app for a week still gets the second week.
+        for offset in 0..<14 {
             guard let day = calendar.date(byAdding: .day, value: offset, to: now),
                   let fire = calendar.date(bySettingHour: minutes / 60, minute: minutes % 60, second: 0, of: day),
                   fire > now, !(offset == 0 && playedToday) else { continue }

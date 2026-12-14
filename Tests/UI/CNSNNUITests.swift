@@ -72,15 +72,13 @@ final class CNSNNUITests: XCTestCase {
         XCTAssertFalse(app.buttons["home.choose-pseudo"].exists)
     }
 
-    /// Back from a first game (a Double sens with no pair found), the automatic pseudo is offered once:
-    /// keeping it needs nothing; changing it asks to accept the community rules first.
-    @MainActor func testPseudoOfferedAfterFirstGame() {
+    /// 1.7.1 (Yasin 13 Dec): no pseudo window after a first game any more; the name changes from the home header.
+    @MainActor func testNoPseudoWindowAfterFirstGame() {
         let app = XCUIApplication()
         app.launchArguments = ["--uitesting", "--mode-seed=42"]
         app.launch()
         let duo = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Double sens.")).firstMatch
         XCTAssertTrue(duo.waitForExistence(timeout: 5))
-        XCTAssertFalse(app.staticTexts["Votre pseudo"].exists, "Nothing asked before a first game")
         duo.tap()
         for round in 1...5 {
             let skipRound = app.buttons["Passer la manche et voir les mots"]
@@ -91,28 +89,11 @@ final class CNSNNUITests: XCTestCase {
             go.tap()
         }
         XCTAssertTrue(app.staticTexts["Partie terminée"].waitForExistence(timeout: 5))
-        // Right over the result, not back on the home page.
-        XCTAssertTrue(app.staticTexts["Votre pseudo"].waitForExistence(timeout: 5))
-        let save = app.buttons["pseudo-offer.save"]
-        XCTAssertEqual(save.label, "Garder ce pseudo")
-        XCTAssertFalse(app.buttons["pseudo-offer.accept"].exists, "No box to tick while the pseudo is kept")
-        let field = app.textFields["pseudo-offer.field"]
-        field.tap()
-        field.press(forDuration: 1.2)
-        if app.menuItems["Select All"].waitForExistence(timeout: 2) { app.menuItems["Select All"].tap() }
-        else if app.menuItems["Tout sélectionner"].exists { app.menuItems["Tout sélectionner"].tap() }
-        field.typeText(XCUIKeyboardKey.delete.rawValue)
-        field.typeText("Camille")
-        XCTAssertTrue(app.buttons["pseudo-offer.accept"].waitForExistence(timeout: 3), "Changing the pseudo asks to accept the rules")
-        XCTAssertFalse(save.isEnabled)
-        app.buttons["pseudo-offer.accept"].tap()
-        XCTAssertEqual(save.label, "Enregistrer")
-        save.tap()
-        XCTAssertFalse(app.staticTexts["Votre pseudo"].waitForExistence(timeout: 3))
+        XCTAssertFalse(app.staticTexts["Votre pseudo"].waitForExistence(timeout: 3), "No pseudo window over the result")
         let home = app.buttons["Accueil"]
         XCTAssertTrue(home.waitForExistence(timeout: 5))
         home.tap()
-        XCTAssertTrue(app.staticTexts["Camille"].firstMatch.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["home.choose-pseudo"].waitForExistence(timeout: 5), "The name still changes from home")
     }
 
     /// New install: nothing asked at launch; the ads measurement question once, back on the home page after a
