@@ -449,7 +449,7 @@ fun GoldGiftWeek(state: AppViewModel, today: String, content: @Composable (GiftS
         Box(Modifier.size(30.dp).graphicsLayer { rotationZ = sway.value; translationY = -30.dp.toPx() * drop.value }
             .shadow((6 + 10 * glow.value).dp, RoundedCornerShape(10.dp), ambientColor = Palette.accent, spotColor = Palette.accent)
             .background(Palette.accent, RoundedCornerShape(10.dp)).testTag("gold.gift"), contentAlignment = Alignment.Center) {
-            PictoIcon(Picto.GIFT, Palette.onAccent, 20.dp)
+            PictoIcon(Picto.GIFT, Palette.onAccent, 22.dp, gold = Palette.onAccent)
         }
     }
     content(slot)

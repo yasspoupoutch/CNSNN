@@ -813,7 +813,7 @@ struct GoldGiftWeek<Content: View>: View {
     /// The day's tile in gold with the app's gift picto, the size of the week's other days.
     private var giftCell: some View {
         RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Palette.accent).frame(width: 30, height: 30)
-            .overlay { PictoView(picto: .gift, tint: Palette.onAccent, size: 20) }
+            .overlay { PictoView(picto: .gift, tint: Palette.onAccent, size: 22, gold: Palette.onAccent) }
             .shadow(color: Palette.accent.opacity(0.35 + 0.5 * glow), radius: 6 + 10 * glow)
             .rotationEffect(.degrees(sway)).offset(y: -30 * drop)
             .accessibilityIdentifier("gold.gift")
