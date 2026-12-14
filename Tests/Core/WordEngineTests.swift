@@ -37,7 +37,8 @@ final class WordEngineTests: XCTestCase {
  func testCatalogueInvariants() {
   XCTAssertEqual(Set(SeedCards.all.map(\.id)).count,SeedCards.all.count)
   XCTAssertTrue(SeedCards.all.allSatisfy { WordEngine.validWord($0.wordFull) && !$0.hint.isEmpty })
-  XCTAssertEqual(Set(SeedCards.all.map(\.category)),Set(Category.allCases))
+  // The first cards keep the six first categories; the cards added since (1.7.1) fill the new ones.
+  XCTAssertEqual(Set((SeedCards.all + ExtraCards.all).map(\.category)),Set(Category.allCases))
  }
 
     func testTypedAnswerCaret() {

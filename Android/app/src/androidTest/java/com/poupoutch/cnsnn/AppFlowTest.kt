@@ -101,6 +101,10 @@ class AppFlowTest {
         // Profil > Proposer un mot opens the form full screen.
         rule.onNodeWithText("Profil").performClick()
         rule.onNodeWithTag("profile.propose").performScrollTo().performClick()
+        // A player under the automatic pseudo accepts the community rules first (1.7.1: the pseudo is given at launch,
+        // sometimes before the test sets its own).
+        rule.waitUntil(5_000) { rule.onAllNodes(hasText("Les mots validés par l’équipe rejoignent le jeu.")).fetchSemanticsNodes().isNotEmpty() || rule.onAllNodes(hasText("J’accepte")).fetchSemanticsNodes().isNotEmpty() }
+        if (rule.onAllNodes(hasText("J’accepte")).fetchSemanticsNodes().isNotEmpty()) rule.onNodeWithText("J’accepte").performClick()
         rule.waitUntil(5_000) { rule.onAllNodes(hasText("Les mots validés par l’équipe rejoignent le jeu.")).fetchSemanticsNodes().isNotEmpty() }
         rule.onNodeWithContentDescription("Fermer").performClick()
         // Profil > Mes amis (1.7): the player's own code shows up, ready to share, with the field for a friend's.
