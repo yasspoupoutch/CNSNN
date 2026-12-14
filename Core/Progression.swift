@@ -114,3 +114,34 @@ public enum ReminderTime {
         return m == 0 ? "\(minutes / 60) h" : "\(minutes / 60) h \(String(format: "%02d", m))"
     }
 }
+
+/// 1.7.1 badges (Yasin 13 Dec): they count the Mots du jour found in total (no streak needed; Grille and
+/// Phrase do not count), easy first, then harder. 18 steps: Bronze I…III to Légende I…III.
+/// Android: DailyBadge in core/Progression.kt.
+public enum DailyBadge {
+    public static let tiers = [1, 3, 7, 15, 30, 50, 75, 100, 150, 200, 250, 300, 365, 450, 550, 700, 850, 1000]
+    public static let metals = ["Bronze", "Argent", "Or", "Platine", "Diamant", "Légende"]
+    /// Steps reached with `found` daily words (0 before the first).
+    public static func level(found: Int) -> Int { tiers.filter { found >= $0 }.count }
+    /// The metal (1 Bronze … 6 Légende) of a step (1…18).
+    public static func metal(_ level: Int) -> Int { (max(1, min(level, tiers.count)) - 1) / 3 + 1 }
+    /// "Bronze II".
+    public static func name(_ level: Int) -> String {
+        let l = max(1, min(level, tiers.count))
+        return metals[(l - 1) / 3] + " " + ["I", "II", "III"][(l - 1) % 3]
+    }
+    /// The next step to reach: its level, the daily words it needs and those of the step before (nil at the top).
+    public static func next(found: Int) -> (level: Int, need: Int, from: Int)? {
+        let l = level(found: found)
+        guard l < tiers.count else { return nil }
+        return (l + 1, tiers[l], l == 0 ? 0 : tiers[l - 1])
+    }
+}
+
+/// 1.7.1 (Yasin 13 Dec): a welcome Mot d'or for every player at the 3rd Mot du jour found, whatever the
+/// day he started (his own hard word, not the Sunday one), then the Sunday Mot d'or after a full week.
+public enum WelcomeGold {
+    public static let wordsNeeded = 3
+    /// The first days: the end of the Mot du jour shows the way to it, after that the next badge.
+    public static func showsWay(found: Int) -> Bool { found <= wordsNeeded }
+}

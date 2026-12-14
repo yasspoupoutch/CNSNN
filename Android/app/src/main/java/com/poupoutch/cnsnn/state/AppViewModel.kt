@@ -716,6 +716,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     /** "Continuer le défi" at the end of the Mot du jour: the shell opens the Défi tab. */
     var defiRequest by mutableStateOf(0)
+    /** 1.7.1: the Défi game the daily word's result leads into, opened once back on the main screen. */
+    var defiAfterDaily by mutableStateOf<com.poupoutch.cnsnn.core.DefiKind?>(null)
     /** The Grille and Phrase top 25, by "grille-2026-12-07", and the player's place by the same key. */
     var defiTop by mutableStateOf<Map<String, List<com.poupoutch.cnsnn.data.DefiRank>>>(emptyMap()); private set
     var defiPlaces by mutableStateOf<Map<String, Pair<Int, Int>>>(emptyMap()); private set

@@ -353,3 +353,93 @@ struct BadgeLadderSheet: View {
         }
     }
 }
+
+/// 1.7.1 (Yasin 13 Dec, notes/modes-a-debloquer/fin-mot-du-jour-options.png): at the end of the Mot du jour,
+/// in place of the Mot d'or week, what makes the player come back tomorrow. The first days (A): the way to
+/// the welcome Mot d'or, 3 segments, today's one filling. After (B): the gauge to the next badge. Then the
+/// countdown to the next word. Nothing about tomorrow's word. Android: NextGoalPanel in ui/Progression.kt.
+struct NextGoalPanel: View {
+    /// Mots du jour found, today's included.
+    let found: Int
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var filled = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            if WelcomeGold.showsWay(found: found) { welcomeWay } else { nextBadge }
+            TimelineView(.periodic(from: .now, by: 1)) { context in
+                Text("Prochain mot dans ") + Text(Self.countdown(to: Self.midnight(after: context.date), from: context.date)).monospacedDigit().foregroundColor(Palette.foreground).bold()
+            }
+            .scaledFont(13).foregroundStyle(Palette.secondary).frame(maxWidth: .infinity)
+        }
+        .padding(14)
+        .background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(Palette.accent.opacity(0.07)))
+        .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).strokeBorder(Palette.accent.opacity(0.28), lineWidth: 1))
+        .task {
+            try? await Task.sleep(for: .seconds(reduceMotion ? 0 : 1.2))
+            withAnimation(.easeOut(duration: 0.7)) { filled = true }
+        }
+        .accessibilityElement(children: .combine)
+    }
+
+    private var welcomeWay: some View {
+        let left = max(0, WelcomeGold.wordsNeeded - found)
+        return VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 12) {
+                PictoView(picto: .gift, tint: Palette.accent, size: 34)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Mot d’or de bienvenue").scaledFont(15, .bold)
+                    Text(left == 0 ? "Il vous attend sur l’accueil" : "Encore \(left) mot\(left > 1 ? "s" : "") du jour pour l’ouvrir")
+                        .scaledFont(13).foregroundStyle(Palette.secondary)
+                }
+                Spacer(minLength: 0)
+            }
+            HStack(spacing: 6) {
+                ForEach(0..<WelcomeGold.wordsNeeded, id: \.self) { i in
+                    // Today's segment fills on screen, the ones before are already full.
+                    let full = i < found - 1 || (i == found - 1 && filled)
+                    Capsule().fill(Palette.fill1).frame(height: 8)
+                        .overlay(alignment: .leading) {
+                            GeometryReader { geo in
+                                Capsule().fill(Palette.accent).frame(width: full ? geo.size.width : 0)
+                                    .shadow(color: Palette.accent.opacity(0.6), radius: 5)
+                            }
+                        }
+                }
+            }
+        }
+    }
+
+    @ViewBuilder private var nextBadge: some View {
+        if let next = DailyBadge.next(found: found) {
+            let before = Double(max(0, found - 1 - next.from)), now = Double(found - next.from), span = Double(max(1, next.need - next.from))
+            VStack(alignment: .leading, spacing: 10) {
+                HStack(spacing: 12) {
+                    GoldBadge(badge: DailyBadge.metal(next.level), size: 34).saturation(0.6).brightness(-0.15)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(DailyBadge.name(next.level)).scaledFont(15, .bold)
+                        Text("\(found) mots du jour sur \(next.need)").scaledFont(13).foregroundStyle(Palette.secondary)
+                    }
+                    Spacer(minLength: 0)
+                }
+                ProgressBar(value: (filled ? now : before) / span, color: Palette.accent)
+            }
+        } else {
+            HStack(spacing: 12) {
+                GoldBadge(badge: 6, size: 34)
+                Text("Tous les badges sont à vous.").scaledFont(15, .bold)
+            }
+        }
+    }
+
+    /// The next word comes at midnight, Paris time (DailySchedule.calendar), as on the home card.
+    static func midnight(after date: Date) -> Date {
+        let calendar = DailySchedule.calendar
+        return calendar.date(byAdding: .day, value: 1, to: calendar.startOfDay(for: date)) ?? date
+    }
+    /// "4:59:12".
+    static func countdown(to date: Date, from now: Date) -> String {
+        let s = max(0, Int(date.timeIntervalSince(now)))
+        return "\(s / 3600):" + String(format: "%02d:%02d", s / 60 % 60, s % 60)
+    }
+}

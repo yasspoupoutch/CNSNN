@@ -186,6 +186,15 @@ private fun AppNavigation(state: AppViewModel) {
         nav.addOnDestinationChangedListener(listener)
         onDispose { nav.removeOnDestinationChangedListener(listener) }
     }
+    // 1.7.1: "Jouer la Phrase" / "Jouer la Grille" on the daily word's result, once the game has closed.
+    val current by androidx.navigation.compose.currentBackStackEntryAsState(nav)
+    LaunchedEffect(current?.destination?.route, state.defiAfterDaily) {
+        val kind = state.defiAfterDaily ?: return@LaunchedEffect
+        if (current?.destination?.route != "main") return@LaunchedEffect
+        state.defiAfterDaily = null
+        delay(350)
+        nav.navigate("defi/${kind.key}")
+    }
     NavHost(nav, startDestination = "main",
         enterTransition = { slideInHorizontally { it / 3 } + fadeIn() }, exitTransition = { fadeOut() },
         popEnterTransition = { fadeIn() }, popExitTransition = { slideOutHorizontally { it / 3 } + fadeOut() }) {

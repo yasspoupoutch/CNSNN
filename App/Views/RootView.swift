@@ -224,6 +224,11 @@ struct MainShell: View {
     }
     /// Back on the home page after a found daily word: the reminder first (once), else the rating prompt.
     private func afterGame() {
+        if let kind = state.defiAfterDaily {
+            state.defiAfterDaily = nil
+            Task { try? await Task.sleep(for: .seconds(0.35)); game = GameRoute(mode: .classic, defi: kind) }
+            return
+        }
         if let route = nextRoute {
             nextRoute = nil
             Task { try? await Task.sleep(for: .seconds(0.35)); game = route }

@@ -87,3 +87,34 @@ object ReminderTime {
     /** "12 h", "18 h 30". */
     fun label(minutes: Int): String = if (minutes % 60 == 0) "${minutes / 60} h" else "${minutes / 60} h %02d".format(minutes % 60)
 }
+
+/**
+ * 1.7.1 badges (Yasin 13 Dec): they count the Mots du jour found in total (no streak needed; Grille and Phrase
+ * do not count), easy first, then harder. 18 steps: Bronze I…III to Légende I…III. iPhone: DailyBadge.
+ */
+object DailyBadge {
+    val tiers = listOf(1, 3, 7, 15, 30, 50, 75, 100, 150, 200, 250, 300, 365, 450, 550, 700, 850, 1000)
+    val metals = listOf("Bronze", "Argent", "Or", "Platine", "Diamant", "Légende")
+    /** Steps reached with [found] daily words (0 before the first). */
+    fun level(found: Int): Int = tiers.count { found >= it }
+    /** The metal (1 Bronze … 6 Légende) of a step (1…18). */
+    fun metal(level: Int): Int = (level.coerceIn(1, tiers.size) - 1) / 3 + 1
+    /** "Bronze II". */
+    fun name(level: Int): String = level.coerceIn(1, tiers.size).let { metals[(it - 1) / 3] + " " + listOf("I", "II", "III")[(it - 1) % 3] }
+    /** The next step: its level, the daily words it needs and those of the step before (null at the top). */
+    fun next(found: Int): Triple<Int, Int, Int>? {
+        val l = level(found)
+        if (l >= tiers.size) return null
+        return Triple(l + 1, tiers[l], if (l == 0) 0 else tiers[l - 1])
+    }
+}
+
+/**
+ * 1.7.1 (Yasin 13 Dec): a welcome Mot d'or for every player at the 3rd Mot du jour found, whatever the day he
+ * started (his own hard word, not the Sunday one), then the Sunday Mot d'or after a full week. iPhone: WelcomeGold.
+ */
+object WelcomeGold {
+    const val WORDS_NEEDED = 3
+    /** The first days: the end of the Mot du jour shows the way to it, after that the next badge. */
+    fun showsWay(found: Int): Boolean = found <= WORDS_NEEDED
+}
