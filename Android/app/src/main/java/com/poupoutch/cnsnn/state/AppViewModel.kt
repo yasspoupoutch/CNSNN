@@ -633,6 +633,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         /** The Sprint record holder alone, for the home page when the ranking was not read. */
         val sprintLeader: com.poupoutch.cnsnn.data.SprintRecord? = null,
         val myRank: Pair<Int, Int>? = null,
+        /** 1.7.1: outside the week's top 25, the 3 players just ahead and the 5 just behind (null inside it). */
+        val weekAround: Pair<List<LeaderboardEntry>, List<LeaderboardEntry>>? = null,
         /** Today's place among the players of the day's ranking: null before today's word, a null place when it was lost. */
         val dayRank: Pair<Int?, Int>? = null,
         /** The day [dayRank] was read for: yesterday's rank never shows on today's card. */

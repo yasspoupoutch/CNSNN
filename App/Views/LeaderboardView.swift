@@ -50,6 +50,7 @@ struct LeaderboardView: View {
                 Text(caption).scaledFont(13).foregroundStyle(Palette.secondary).padding(.horizontal, 4)
                 list
                 if board == .sprint { sprintPlace }
+                if board == .week { weekExcerpt }
                 if !hidden.isEmpty {
                     Button((hidden.count == 1 ? "1 joueur masqué" : "\(hidden.count) joueurs masqués") + " · Tout afficher") { hiddenPlayers = "" }
                         .scaledFont(13, .semibold).foregroundStyle(Palette.secondary).hitTarget().padding(.horizontal, 4)
@@ -104,49 +105,70 @@ struct LeaderboardView: View {
                 }.frame(maxWidth: .infinity, alignment: .leading).padding(16)
             }
             ForEach(Array(rows.enumerated()), id: \.element.id) { index, row in
-                let mine = row.id == state.uid
                 if index > 0 { Rectangle().fill(Palette.line).frame(height: 1) }
-                HStack(spacing: 12) {
-                    Text(Format.ordinal(index + 1)).scaledFont(14, .bold).monospacedDigit()
-                        .foregroundStyle(index < 3 ? Palette.foreground : Palette.tertiary).frame(minWidth: 34, alignment: .leading)
-                    AvatarView(name: row.name, colorIndex: mine ? myAvatar : state.avatar(of: row.id, published: row.avatar), size: 32,
-                               sign: mine ? AvatarSign.valid(mySign) : state.sign(of: row.id, color: row.avatar, published: row.sign))
-                    VStack(alignment: .leading, spacing: 1) {
-                        HStack(spacing: 6) {
-                            Text(row.name).scaledFont(15, mine ? .bold : .medium).lineLimit(1)
-                            if let badge = state.champions?.badge(row.id) { TappableBadge(badge: badge.badge, sparkle: badge.sparkle, size: 20) }
-                            // The Sprint record holder.
-                            if row.crown {
-                                Image(systemName: "crown.fill").scaledFont(12).foregroundStyle(Palette.accent).accessibilityLabel("détient le record")
-                            }
-                            if mine { Text("vous").scaledFont(11, .semibold).foregroundStyle(Palette.secondary) }
-                        }
-                        if let detail = row.detail {
-                            Text(detail).scaledFont(12).foregroundStyle(Palette.tertiary).lineLimit(1)
-                        }
-                    }
-                    Spacer(minLength: 8)
-                    Text(row.value).scaledFont(15, .semibold).monospacedDigit()
-                }
-                .padding(.horizontal, 16).frame(minHeight: 52)
-                .background(mine ? Palette.fill1 : .clear)
-                .contentShape(Rectangle())
-                .contextMenu {
-                    if !mine {
-                        Button { report(row) } label: { Label("Signaler ce pseudo", systemImage: "flag") }
-                        Button { hiddenPlayers = (hidden.union([row.id])).sorted().joined(separator: ",") } label: { Label("Masquer ce joueur", systemImage: "eye.slash") }
-                        if state.isAdmin {
-                            Button(role: .destructive) { suspending = row } label: { Label("Suspendre ce joueur", systemImage: "hand.raised") }
-                        }
-                    }
-                }
-                .accessibilityElement(children: .combine)
+                line(row, rank: index + 1)
             }
         }
         // The highlighted "vous" row follows the panel's rounded corners.
         .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous)).glassPanel(radius: 24, padding: 0)
     }
 
+    /// One line of a ranking: place, avatar, pseudo (badge, crown, "vous"), detail and value.
+    private func line(_ row: Row, rank: Int) -> some View {
+        let mine = row.id == state.uid
+        return HStack(spacing: 12) {
+            Text(Format.ordinal(rank)).scaledFont(14, .bold).monospacedDigit()
+                .foregroundStyle(rank <= 3 ? Palette.foreground : Palette.tertiary).frame(minWidth: 34, alignment: .leading)
+            AvatarView(name: row.name, colorIndex: mine ? myAvatar : state.avatar(of: row.id, published: row.avatar), size: 32,
+                       sign: mine ? AvatarSign.valid(mySign) : state.sign(of: row.id, color: row.avatar, published: row.sign))
+            VStack(alignment: .leading, spacing: 1) {
+                HStack(spacing: 6) {
+                    Text(row.name).scaledFont(15, mine ? .bold : .medium).lineLimit(1)
+                    if let badge = state.champions?.badge(row.id) { TappableBadge(badge: badge.badge, sparkle: badge.sparkle, size: 20) }
+                    // The Sprint record holder.
+                    if row.crown {
+                        Image(systemName: "crown.fill").scaledFont(12).foregroundStyle(Palette.accent).accessibilityLabel("détient le record")
+                    }
+                    if mine { Text("vous").scaledFont(11, .semibold).foregroundStyle(Palette.secondary) }
+                }
+                if let detail = row.detail {
+                    Text(detail).scaledFont(12).foregroundStyle(Palette.tertiary).lineLimit(1)
+                }
+            }
+            Spacer(minLength: 8)
+            Text(row.value).scaledFont(15, .semibold).monospacedDigit()
+        }
+        .padding(.horizontal, 16).frame(minHeight: 52)
+        .background(mine ? Palette.fill1 : .clear)
+        .contentShape(Rectangle())
+        .contextMenu {
+            if !mine {
+                Button { report(row) } label: { Label("Signaler ce pseudo", systemImage: "flag") }
+                Button { hiddenPlayers = (hidden.union([row.id])).sorted().joined(separator: ",") } label: { Label("Masquer ce joueur", systemImage: "eye.slash") }
+                if state.isAdmin {
+                    Button(role: .destructive) { suspending = row } label: { Label("Suspendre ce joueur", systemImage: "hand.raised") }
+                }
+            }
+        }
+        .accessibilityElement(children: .combine)
+    }
+
+    /// 1.7.1 (Yasin 13 Dec): outside the week's top 25, "• • •" then my line with the 3 players just ahead
+    /// and the 5 just behind, so the next places to win are in sight.
+    @ViewBuilder private var weekExcerpt: some View {
+        if let around = state.rankings.weekAround, let me = state.official, let place = myRank?.rank, place > 25 {
+            let lines = around.ahead.map { weekRow($0) } + [weekRow(me)] + around.behind.map { weekRow($0) }
+            let first = place - around.ahead.count
+            Text("• • •").scaledFont(13, .semibold).foregroundStyle(Palette.tertiary).frame(maxWidth: .infinity).padding(.vertical, 2)
+            VStack(spacing: 0) {
+                ForEach(Array(lines.enumerated()), id: \.element.id) { index, row in
+                    if index > 0 { Rectangle().fill(Palette.line).frame(height: 1) }
+                    line(row, rank: first + index)
+                }
+            }
+            .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous)).glassPanel(radius: 24, padding: 0)
+        }
+    }
     /// The player's own Sprint record and place, when the top 10 does not show it.
     @ViewBuilder private var sprintPlace: some View {
         if let mine = state.rankings.sprintMine, !rows.contains(where: { $0.id == mine.record.uid }) {
@@ -173,7 +195,7 @@ struct LeaderboardView: View {
         case .today: "Top 25 des plus rapides du jour"
         case .grid: "Top 25 de la Grille du jour (indices compris)"
         case .phrase: "Top 25 de la Phrase du jour (indices compris)"
-        case .week: "Top 50 de la semaine"
+        case .week: "Top 25 de la semaine"
         case .sprint: "Top 10 du Sprint : le plus de mots en 90 secondes"
         }
     }
@@ -198,6 +220,10 @@ struct LeaderboardView: View {
         var avatar: Int? = nil
         var sign: String? = nil
     }
+    private func weekRow(_ p: LeaderboardEntry) -> Row {
+        let week = p.thisWeek() ?? .none
+        return Row(id: p.uid, name: p.username, value: Format.clock(week.timeMs), detail: Format.weekDays(week) + " trouvés", avatar: p.avatar, sign: p.sign)
+    }
     private var rows: [Row] { allRows.filter { !hidden.contains($0.id) } }
     /// Current pseudos, for the rankings of the day (Mot, Grille, Phrase), whose lines keep the pseudo of when
     /// they were played (see AppState.currentNames): a player renamed after playing shows the new one.
@@ -213,10 +239,7 @@ struct LeaderboardView: View {
             (state.rankings.defiTop[defiKey] ?? []).map { Row(id: $0.uid, name: names[$0.uid] ?? $0.username, value: Format.clock($0.timeMs),
                                                              detail: $0.hints > 0 ? ($0.hints > 1 ? "\($0.hints) indices" : "1 indice") : nil,
                                                              avatar: $0.avatar, sign: $0.sign) }
-        case .week: players.map { p in
-            let week = p.thisWeek() ?? .none
-            return Row(id: p.uid, name: p.username, value: Format.clock(week.timeMs), detail: Format.weekDays(week) + " trouvés", avatar: p.avatar, sign: p.sign)
-        }
+        case .week: players.map(weekRow)
         case .sprint: state.rankings.sprint.enumerated().map { index, record in
             Row(id: record.uid, name: record.username, value: Self.words(record.best), crown: index == 0, avatar: record.avatar, sign: record.sign)
         }
@@ -266,7 +289,13 @@ struct LeaderboardView: View {
             case .today: state.rankings.today = try await cloud.dailyRanking(day: day)
             case .grid: state.rankings.defiTop[defiKey] = try await cloud.defiRanking(.grid, day: day)
             case .phrase: state.rankings.defiTop[defiKey] = try await cloud.defiRanking(.phrase, day: day)
-            case .week: state.rankings.players = try await cloud.weekPlayers(day: day)
+            case .week:
+                let top = try await cloud.weekPlayers(day: day)
+                state.rankings.players = top
+                // Outside the top 25: the lines around mine, under it (about 10 reads more, only for them).
+                if let entry = state.official, let uid = state.uid, !top.contains(where: { $0.uid == uid }), top.count >= 25 {
+                    state.rankings.weekAround = try await cloud.weekAround(entry, day: day)
+                } else { state.rankings.weekAround = nil }
             case .sprint:
                 let top = try await cloud.sprintTop()
                 state.rankings.sprint = top

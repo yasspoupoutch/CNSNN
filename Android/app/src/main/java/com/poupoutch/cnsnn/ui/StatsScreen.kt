@@ -65,6 +65,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.poupoutch.cnsnn.core.DailySchedule
 import com.poupoutch.cnsnn.core.DailyScore
+import com.poupoutch.cnsnn.core.LeaderboardEntry
 import com.poupoutch.cnsnn.core.DuoGame
 import com.poupoutch.cnsnn.core.DuoRecord
 import com.poupoutch.cnsnn.core.Format
@@ -232,6 +233,11 @@ private enum class Board(val label: String) { TODAY("Aujourd’hui"), WEEK("Sema
 private fun weekDays(week: DailyScore.Week, day: String = DailySchedule.key()): String =
     "${week.found}/${DailyScore.dayOfWeek(day)} " + if (week.found > 1) "jours" else "jour"
 private data class Line(val id: String, val name: String, val value: String, val detail: String? = null, val crown: Boolean = false, val avatar: Int? = null, val sign: String? = null)
+/** A line of the week's ranking: days found, total time. */
+private fun weekLine(p: LeaderboardEntry): Line {
+    val week = p.thisWeek() ?: DailyScore.Week()
+    return Line(p.uid, p.username, Format.clock(week.timeMs), weekDays(week) + " trouvés", avatar = p.avatar, sign = p.sign)
+}
 private fun words(count: Int): String = if (count == 1) "1 mot" else "$count mots"
 
 @Composable
@@ -281,7 +287,13 @@ private fun Leaderboard(state: AppViewModel, refreshToken: Int) {
                     Board.TODAY -> { val rows = state.cloud.dailyRanking(day); state.rankings = state.rankings.copy(today = rows) }
                     Board.GRID -> state.refreshDefiRanking(com.poupoutch.cnsnn.core.DefiKind.GRID, force = true)
                     Board.PHRASE -> state.refreshDefiRanking(com.poupoutch.cnsnn.core.DefiKind.PHRASE, force = true)
-                    Board.WEEK -> { val rows = state.cloud.weekPlayers(day); state.rankings = state.rankings.copy(players = rows) }
+                    Board.WEEK -> {
+                        val rows = state.cloud.weekPlayers(day)
+                        // Outside the top 25: the lines around mine, under it (about 10 reads more, only for them).
+                        val me = state.uid; val entry = state.official
+                        val around = if (me != null && entry != null && rows.size >= 25 && rows.none { it.uid == me }) state.cloud.weekAround(entry, day) else null
+                        state.rankings = state.rankings.copy(players = rows, weekAround = around)
+                    }
                     Board.SPRINT -> {
                         val top = state.cloud.sprintTop()
                         // My own line only when the top 10 does not hold it (one read and one count).
@@ -318,7 +330,7 @@ private fun Leaderboard(state: AppViewModel, refreshToken: Int) {
     message?.let { Text(it, fontSize = 13.sp, color = Palette.secondary) }
     // The rankings show only their first lines: says how many, so nobody looks for a missing name.
     Text(when (board) { Board.TODAY -> "Top 25 des plus rapides du jour"; Board.GRID -> "Top 25 de la Grille du jour (indices compris)"
-        Board.PHRASE -> "Top 25 de la Phrase du jour (indices compris)"; Board.WEEK -> "Top 50 de la semaine"; Board.SPRINT -> "Top 10 du Sprint : le plus de mots en 90 secondes" },
+        Board.PHRASE -> "Top 25 de la Phrase du jour (indices compris)"; Board.WEEK -> "Top 25 de la semaine"; Board.SPRINT -> "Top 10 du Sprint : le plus de mots en 90 secondes" },
         fontSize = 13.sp, color = Palette.secondary, modifier = Modifier.padding(horizontal = 4.dp))
     val hidden = state.hiddenPlayers
     val rows = when (board) {
@@ -330,7 +342,7 @@ private fun Leaderboard(state: AppViewModel, refreshToken: Int) {
         // The most words found this week first, then the lowest total time.
         Board.GRID, Board.PHRASE -> (state.defiTop[(if (board == Board.GRID) "grille-" else "phrase-") + DailySchedule.key()] ?: emptyList()).let { top -> val names = state.currentNames; top.map {
             Line(it.uid, names[it.uid] ?: it.username, Format.clock(it.timeMs), if (it.hints > 1) "${it.hints} indices" else if (it.hints == 1) "1 indice" else null, avatar = it.avatar, sign = it.sign) } }
-        Board.WEEK -> players.map { p -> val week = p.thisWeek() ?: DailyScore.Week(); Line(p.uid, p.username, Format.clock(week.timeMs), weekDays(week) + " trouvés", avatar = p.avatar, sign = p.sign) }
+        Board.WEEK -> players.map(::weekLine)
         Board.SPRINT -> state.rankings.sprint.mapIndexed { index, it -> Line(it.uid, it.username, words(it.best), crown = index == 0, avatar = it.avatar, sign = it.sign) }
     }.filter { it.id !in hidden }
     SectionCard(padding = 0.dp, radius = 24.dp) {
@@ -355,6 +367,23 @@ private fun Leaderboard(state: AppViewModel, refreshToken: Int) {
                     DropdownMenuItem({ Text("Masquer ce joueur") }, { menu = false; state.hide(row.id) })
                     if (state.isAdmin) DropdownMenuItem({ Text("Suspendre ce joueur", color = Palette.red) }, { menu = false; suspending = row })
                 }
+            }
+        }
+    }
+    // 1.7.1 (Yasin 13 Dec): outside the week's top 25, "• • •" then my line with the 3 players just ahead and
+    // the 5 just behind, so the next places to win are in sight.
+    val around = state.rankings.weekAround
+    val place = state.rankings.myRank?.first
+    val me = state.official
+    if (board == Board.WEEK && around != null && me != null && place != null && place > 25) {
+        Text("• • •", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = Palette.tertiary, textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.fillMaxWidth())
+        val lines = around.first.map(::weekLine) + weekLine(me) + around.second.map(::weekLine)
+        val first = place - around.first.size
+        SectionCard(padding = 0.dp, radius = 24.dp) {
+            lines.forEachIndexed { index, row ->
+                if (index > 0) Divider()
+                RankRow(first + index - 1, row.name, state.avatarOf(row.id, row.avatar), state.signOf(row.id, row.avatar, row.sign), row.id == state.uid, row.detail, row.value,
+                    badge = state.champions?.badge(row.id), onLongPress = {})
             }
         }
     }
