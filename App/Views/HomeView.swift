@@ -488,7 +488,8 @@ struct HomeView: View {
                         .accessibilityIdentifier(hasGift ? "gold.gift" : "week.\(day.key)")
                     }
                 }
-                (gift?.caption ?? weekLine(days)).scaledFont(12).foregroundStyle(Palette.tertiary).lineLimit(2)
+                // "Touchez le cadeau" only the day it was won; the days after, the week's usual line (Yasin 14 Dec).
+                ((days.indices.contains(giftIndex) && days[giftIndex].key == todayKey ? gift?.caption : nil) ?? weekLine(days)).scaledFont(12).foregroundStyle(Palette.tertiary).lineLimit(2)
                     .frame(maxWidth: .infinity, alignment: .center)
             }
         }

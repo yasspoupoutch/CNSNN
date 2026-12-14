@@ -573,7 +573,8 @@ private fun WeekRow(state: AppViewModel, today: String, playToday: () -> Unit, c
                 }
             }
         }
-        Text(gift?.caption ?: weekLine(days), fontSize = 12.sp, color = Palette.tertiary, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(top = 8.dp))
+        // "Touchez le cadeau" only the day it was won; the days after, the week's usual line (Yasin 14 Dec).
+        Text((if (days.getOrNull(giftIndex)?.key == today) gift?.caption else null) ?: weekLine(days), fontSize = 12.sp, color = Palette.tertiary, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(top = 8.dp))
     }
     }
 }
