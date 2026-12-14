@@ -433,7 +433,9 @@ private fun RankRow(index: Int, name: String, color: Int, sign: String?, mine: B
         Avatar(name, color, 32.dp, sign = sign)
         Column(Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(name, fontWeight = if (mine) FontWeight.Bold else FontWeight.Medium, maxLines = 1)
+                // The name takes the room it needs, the badge, crown and "vous" stay whole after it (Yasin 7 Dec: "Antoi…").
+                Text(name, fontWeight = if (mine) FontWeight.Bold else FontWeight.Medium, maxLines = 1,
+                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
                 // The Sprint record holder.
                 if (crown) Icon(CrownIcon, "détient le record", tint = Palette.accent, modifier = Modifier.padding(start = 6.dp).size(15.dp))
                 // The Mot d'or badge (meta/champions.badges).

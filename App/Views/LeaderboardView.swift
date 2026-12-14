@@ -123,18 +123,20 @@ struct LeaderboardView: View {
                        sign: mine ? AvatarSign.valid(mySign) : state.sign(of: row.id, color: row.avatar, published: row.sign))
             VStack(alignment: .leading, spacing: 1) {
                 HStack(spacing: 6) {
-                    Text(row.name).scaledFont(15, mine ? .bold : .medium).lineLimit(1)
-                    if let badge = state.champions?.badge(row.id) { TappableBadge(badge: badge.badge, sparkle: badge.sparkle, size: 20) }
+                    // The name takes the room first: with a badge and a crown, "Antoine" was cut to "Antoi…" (Yasin 7 Dec).
+                    Text(row.name).scaledFont(15, mine ? .bold : .medium).lineLimit(1).layoutPriority(1)
+                    if let badge = state.champions?.badge(row.id) { TappableBadge(badge: badge.badge, sparkle: badge.sparkle, size: 20).fixedSize() }
                     // The Sprint record holder.
                     if row.crown {
-                        Image(systemName: "crown.fill").scaledFont(12).foregroundStyle(Palette.accent).accessibilityLabel("détient le record")
+                        Image(systemName: "crown.fill").scaledFont(12).foregroundStyle(Palette.accent).fixedSize().accessibilityLabel("détient le record")
                     }
-                    if mine { Text("vous").scaledFont(11, .semibold).foregroundStyle(Palette.secondary) }
+                    if mine { Text("vous").scaledFont(11, .semibold).foregroundStyle(Palette.secondary).fixedSize() }
                 }
                 if let detail = row.detail {
                     Text(detail).scaledFont(12).foregroundStyle(Palette.tertiary).lineLimit(1)
                 }
             }
+            .layoutPriority(1)
             Spacer(minLength: 8)
             Text(row.value).scaledFont(15, .semibold).monospacedDigit()
         }
