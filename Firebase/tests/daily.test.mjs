@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { generateKeyPairSync } from 'node:crypto';
-import { normalize, consonants, vowels, placedVowels, difficultyOf, schedule, encrypt, decrypt, validate, parseList, combine, singleWord, limitFootball, parseChanges, applyChanges } from '../tools/daily.mjs';
+import { normalize, consonants, vowels, placedVowels, difficultyOf, schedule, encrypt, decrypt, validate, parseList, combine, singleWord, limitFootball, parseChanges, applyChanges, parseTrap, trapDocs, uidBucket, variantOf } from '../tools/daily.mjs';
 
 const list = parseList([
  'F\tGénéral\tBonbon\tUne douceur sucrée.', 'F\tAnimaux\tŒuf\tUn indice assez long.',
@@ -83,4 +83,30 @@ test('placed vowels: one by one in order, the last one is the word (same as Word
   assert.deepEqual(placedVowels('Œuvre'), { letters: 4, steps: ['OVR', 'OEVR', 'OEUVR'] });
   assert.deepEqual(placedVowels('Éléphant'), { letters: 3, steps: ['ELPHNT', 'ELEPHNT'] });
   assert.deepEqual(placedVowels('Bus'), { letters: 1, steps: [] });
+});
+
+// Trap day (1.7.1): same consonants, one word per account.
+const trapInput = { day: '2026-12-23', category: 'Objets', assign: { Lyn0000000000000000000000001: 2 },
+  variants: [{ word: 'Bâton', hint: 'On le tient pour marcher.' }, { word: 'Bouton', hint: 'On le recoud.' }, { word: 'Béton', hint: 'Gris et dur.' }] };
+test('trap day: same consonants, docs per variant, variant 0 where old apps read', () => {
+  const trap = parseTrap(trapInput);
+  const docs = trapDocs(trap);
+  assert.equal(docs['dailyPuzzles/2026-12-23'].consonants, 'BTN');
+  assert.equal(docs['dailyPuzzles/2026-12-23'].variants, 3);
+  assert.equal(docs['dailyPuzzles/2026-12-23'].difficulty, difficultyOf('2026-12-23'));
+  assert.equal(docs['dailySecrets/2026-12-23'].answer, 'BATON');
+  assert.deepEqual(docs['dailySecrets/2026-12-23'].answers, ['BATON', 'BOUTON', 'BETON']);
+  assert.equal(docs['dailyHints/2026-12-23'].hint, 'On le tient pour marcher.');
+  assert.deepEqual(docs['dailyVowels/2026-12-23'].variants.map((v) => v.letters), [2, 3, 2]);
+  assert.deepEqual(docs['dailyLetters/2026-12-23_2'], { shown: '', variants: ['', 'BOUTN', ''] });
+  assert.throws(() => parseTrap({ ...trapInput, variants: [...trapInput.variants, { word: 'Mouton', hint: 'Il fait bêê.' }].slice(1) }), /mêmes consonnes|2 ou 3/);
+  assert.throws(() => parseTrap({ ...trapInput, variants: [{ word: 'Bâton', hint: 'On le tient pour marcher.' }, { word: 'Mur', hint: 'On le construit.' }] }), /mêmes consonnes/);
+  assert.throws(() => parseTrap({ ...trapInput, assign: { Lyn0000000000000000000000001: 3 } }), /Attribution/);
+});
+test('trap day: variant from assign, else the uid last character (same as the rules and the apps)', () => {
+  const trap = parseTrap(trapInput);
+  assert.equal(variantOf(trap, 'Lyn0000000000000000000000001'), 2);
+  assert.deepEqual(['x0', 'xK', 'xL', 'xZ', 'xa', 'xf', 'xg', 'xz'].map(uidBucket), [0, 0, 1, 1, 1, 1, 2, 2]);
+  assert.equal(variantOf(trap, 'abcg'), 2);
+  assert.equal(variantOf({ ...trap, entries: trap.entries.slice(0, 2) }, 'abcg'), 0);
 });

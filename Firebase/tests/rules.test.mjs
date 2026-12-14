@@ -1020,3 +1020,65 @@ test('a day played on time cannot be caught up again',async(t)=>{
  await seed(`dailySessions/alice_${day}`,{userId:'alice',day,cardId:'secret-x',startedAt:Timestamp.fromMillis(Date.now()-86400000),hintUsed:false});
  await assertFails(setDoc(doc(user(),`dailySessions/alice_${day}`),{userId:'alice',day,cardId:'secret-x',startedAt:serverTimestamp(),hintUsed:false,catchUp:true}));
 });
+
+// Trap day (1.7.1, Yasin 11 Dec): same consonants, a word per account, a whispered word is refused.
+test('trap day: each account its own word, old apps play variant 0, every guess kept',async()=>{
+ for(const [u,n] of [['alice','Alice'],['bob','Bob'],['dave','Dave']]) await signUp(u,n);
+ const day=parisKey();
+ // alice ends in e -> bucket 1; bob is assigned 2 by hand; dave (same bucket as alice) uses an older app.
+ await seed(`dailyPuzzles/${day}`,{consonants:'BTN',category:'Objets',difficulty:'Moyen',variants:3,assign:{bob:2}});
+ await seed(`dailySecrets/${day}`,{answer:'BATON',word:'Bâton',hint:'h0',category:'Objets',difficulty:'Moyen',answers:['BATON','BOUTON','BETON'],words:['Bâton','Bouton','Béton'],hints:['h0','h1','h2']});
+ await seed(`dailyVowels/${day}`,{vowels:'AO',letters:2,variants:[{vowels:'AO',letters:2},{vowels:'OU',letters:3},{vowels:'EO',letters:2}]});
+ const start=(uid,extra)=>setDoc(doc(user(uid),`dailySessions/${uid}_${day}`),{userId:uid,day,cardId:`secret-${day}`,startedAt:serverTimestamp(),hintUsed:false,...extra});
+ await assertFails(start('alice',{variant:2}));
+ await assertFails(start('alice',{variant:0}));
+ await assertFails(start('alice',{variant:'1'}));
+ await assertSucceeds(start('alice',{variant:1}));
+ await assertFails(start('bob',{variant:1}));
+ await assertSucceeds(start('bob',{variant:2}));
+ await assertSucceeds(start('dave'));
+ for(const u of ['alice','bob','dave']) await patch(`dailySessions/${u}_${day}`,{startedAt:Timestamp.fromMillis(Date.now()-10000)});
+ // Every guess goes into `tried`, in order; a forged list is refused.
+ const aRef=doc(user('alice'),`dailySessions/alice_${day}`);
+ await assertFails(updateDoc(aRef,{guesses:1,guess:'BATON',guessAt:serverTimestamp(),tried:['BOUTON']}));
+ await assertSucceeds(updateDoc(aRef,{guesses:1,guess:'BATON',guessAt:serverTimestamp(),tried:['BATON']}));
+ // The whispered word (variant 0) does not win for alice.
+ await assertFails(updateDoc(aRef,{finishedAt:serverTimestamp(),correct:true,wrongAnswers:0,answer:'BATON'}));
+ await patch(`dailySessions/alice_${day}`,{guessAt:Timestamp.fromMillis(Date.now()-5000)});
+ await assertSucceeds(updateDoc(aRef,{guesses:2,guess:'BOUTON',guessAt:serverTimestamp(),tried:['BATON','BOUTON']}));
+ await assertSucceeds(updateDoc(aRef,{finishedAt:serverTimestamp(),correct:true,wrongAnswers:1,answer:'BOUTON'}));
+ // bob: Béton only.
+ const bRef=doc(user('bob'),`dailySessions/bob_${day}`);
+ await assertSucceeds(updateDoc(bRef,{guesses:1,guess:'BOUTON',guessAt:serverTimestamp(),tried:['BOUTON']}));
+ await assertFails(updateDoc(bRef,{finishedAt:serverTimestamp(),correct:true,wrongAnswers:0,answer:'BOUTON'}));
+ await patch(`dailySessions/bob_${day}`,{guessAt:Timestamp.fromMillis(Date.now()-5000)});
+ await assertSucceeds(updateDoc(bRef,{guesses:2,guess:'BETON',guessAt:serverTimestamp(),tried:['BOUTON','BETON']}));
+ await assertSucceeds(updateDoc(bRef,{finishedAt:serverTimestamp(),correct:true,wrongAnswers:1,answer:'BETON'}));
+ // dave (older app, no `variant`, no `tried`): the usual word, and its 2 letters (the variant 1 has 3).
+ const dRef=doc(user('dave'),`dailySessions/dave_${day}`);
+ await assertSucceeds(updateDoc(dRef,{hintUsed:true}));
+ await assertSucceeds(updateDoc(dRef,{lettersUsed:1}));
+ await assertFails(updateDoc(dRef,{lettersUsed:2}));
+ await assertSucceeds(updateDoc(dRef,{guesses:1,guess:'BATON',guessAt:serverTimestamp()}));
+ await assertSucceeds(updateDoc(dRef,{finishedAt:serverTimestamp(),correct:true,wrongAnswers:0,answer:'BATON'}));
+});
+test('trap day: a variant with more vowels places one more letter',async()=>{
+ await signUp();
+ const day=parisKey();
+ await seed(`dailyPuzzles/${day}`,{consonants:'BTN',category:'Objets',difficulty:'Moyen',variants:3,assign:{}});
+ await seed(`dailyVowels/${day}`,{vowels:'AO',letters:2,variants:[{vowels:'AO',letters:2},{vowels:'OU',letters:3},{vowels:'EO',letters:2}]});
+ await seed(`dailySecrets/${day}`,{answer:'BATON',answers:['BATON','BOUTON','BETON']});
+ await assertSucceeds(setDoc(doc(user(),`dailySessions/alice_${day}`),{userId:'alice',day,cardId:`secret-${day}`,startedAt:serverTimestamp(),hintUsed:false,variant:1}));
+ const ref=doc(user(),`dailySessions/alice_${day}`);
+ await assertSucceeds(updateDoc(ref,{hintUsed:true}));
+ await assertSucceeds(updateDoc(ref,{lettersUsed:1}));
+ await assertSucceeds(updateDoc(ref,{lettersUsed:2}));
+ await assertFails(updateDoc(ref,{lettersUsed:3}));
+ await assertSucceeds(updateDoc(ref,{finishedAt:serverTimestamp(),correct:false,wrongAnswers:0,revealed:true}));
+});
+test('a normal day refuses a variant',async()=>{
+ await signUp();
+ const day=parisKey();
+ await seed(`dailyPuzzles/${day}`,{consonants:'CHCLT',category:'Général',difficulty:'Facile'});
+ await assertFails(setDoc(doc(user(),`dailySessions/alice_${day}`),{userId:'alice',day,cardId:`secret-${day}`,startedAt:serverTimestamp(),hintUsed:false,variant:1}));
+});

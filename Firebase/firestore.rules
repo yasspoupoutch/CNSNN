@@ -205,7 +205,8 @@ service cloud.firestore {
    // Today's word, or (catchUp) a day of this week over everywhere that the player missed.
    // `web`: played on the website (mot-du-jour.html) by a visitor without a profile: today only, never ranked.
    allow create: if active()
-    && request.resource.data.keys().hasOnly(['userId','day','cardId','startedAt','hintUsed','catchUp','web'])
+    && request.resource.data.keys().hasOnly(['userId','day','cardId','startedAt','hintUsed','catchUp','web','variant'])
+    && validVariant(request.resource.data)
     && request.resource.data.userId == request.auth.uid
     && id == request.auth.uid + '_' + request.resource.data.day
     && (('catchUp' in request.resource.data)
@@ -233,21 +234,39 @@ service cloud.firestore {
    allow delete: if owner(resource.data.userId) && leaving();
   }
 
+  // ---- Trap day (1.7.1, Yasin 11 Dec): everyone sees the same consonants, but each account has its own
+  // word (dailyPuzzles `variants` > 1), so a word whispered by someone else is refused. Variant 0 is the
+  // usual word, in the usual fields (older apps write no `variant` and play it); variant k > 0 reads index k
+  // of the lists (dailyHints `hints`, dailyVowels `variants`, dailyLetters `variants`, dailySecrets `answers`).
+  // The account's variant: `assign` (uid -> k) names a few, the others follow the uid's last character.
+  function uidBucket(uid) {
+   return uid.matches('.*[0-9A-K]$') ? 0 : (uid.matches('.*[L-Za-f]$') ? 1 : 2);
+  }
+  function variantOf(day, uid) {
+   let p = get(at('dailyPuzzles/' + day)).data;
+   return p.get('assign', {}).get(uid, uidBucket(uid) % p.get('variants', 1));
+  }
+  function validVariant(d) {
+   return !('variant' in d) || (d.variant is int && d.variant > 0 && exists(at('dailyPuzzles/' + d.day))
+    && d.variant == variantOf(d.day, request.auth.uid));
+  }
   // The vowels to place in the word (dailyVowels `letters`, 1 for a day published before them): all but
   // the last can be placed one by one; the last one is the word, revealed by finishing.
-  function letterCount(day) {
+  function letterCount(day, v) {
    let path = at('dailyVowels/' + day);
-   return exists(path) ? get(path).data.get('letters', 1) : 1;
+   return !exists(path) ? 1 : (v > 0 ? get(path).data.variants[v].letters : get(path).data.get('letters', 1));
   }
   function placesLetter(old, s) {
    return s.diff(old).affectedKeys().hasOnly(['lettersUsed']) && old.hintUsed == true
-    && s.lettersUsed == old.get('lettersUsed', 0) + 1 && s.lettersUsed < letterCount(old.day);
+    && s.lettersUsed == old.get('lettersUsed', 0) + 1 && s.lettersUsed < letterCount(old.day, old.get('variant', 0));
   }
   // Every guess is counted on the server before it can be checked: at most 20 a day, one per second.
   // So a script cannot try answers until one is accepted.
   function maxGuesses() { return 20; }
+  // `tried` (1.7.1): every guess of the day in order, so a wrong word stays visible after the right one.
   function registersGuess(old, s) {
-   return s.diff(old).affectedKeys().hasOnly(['guesses','guess','guessAt'])
+   return s.diff(old).affectedKeys().hasOnly(['guesses','guess','guessAt','tried'])
+    && (!('tried' in s) || s.tried == old.get('tried', []).concat([s.guess]))
     && s.guesses == old.get('guesses', 0) + 1 && s.guesses <= maxGuesses()
     && s.guess is string && s.guess.size() >= 1 && s.guess.size() <= 80
     && s.guessAt == request.time
@@ -259,17 +278,18 @@ service cloud.firestore {
    let guesses = old.get('guesses', 0);
    return s.wrongAnswers is int && (s.correct
     ? s.get('answer', '') == old.get('guess', null) && s.wrongAnswers == guesses - 1
-      && request.time > old.startedAt + duration.value(2, 's') && provesAnswer(old.day, s)
+      && request.time > old.startedAt + duration.value(2, 's') && provesAnswer(old.day, old.get('variant', 0), s)
     : !('answer' in s) && s.wrongAnswers == guesses
       // The last hint reveals the word: only after the sentence and every other vowel placed.
-      && (!('revealed' in s) || (s.revealed == true && old.hintUsed == true && old.get('lettersUsed', 0) == letterCount(old.day) - 1)));
+      && (!('revealed' in s) || (s.revealed == true && old.hintUsed == true && old.get('lettersUsed', 0) == letterCount(old.day, old.get('variant', 0)) - 1)));
   }
   // A win on a secret daily word must carry the right answer: a wrong guess is simply refused.
-  function provesAnswer(day, s) {
+  function provesAnswer(day, v, s) {
    return (!('answer' in s) || (s.answer is string && s.answer.size() <= 80))
     // Every day from the first secret one has a secret: a missing one never makes a free win.
-    && (!s.correct || (exists(at('dailySecrets/' + day)) ? s.get('answer', '') == get(at('dailySecrets/' + day)).data.answer : day < '2026-10-14'));
+    && (!s.correct || (exists(at('dailySecrets/' + day)) ? s.get('answer', '') == secretAnswer(get(at('dailySecrets/' + day)).data, v) : day < '2026-10-14'));
   }
+  function secretAnswer(secret, v) { return v > 0 ? secret.answers[v] : secret.answer; }
   function mySession(day) { return at('dailySessions/' + request.auth.uid + '_' + day); }
   function finishedMine(day) { return exists(mySession(day)) && ('finishedAt' in get(mySession(day)).data); }
   // Over everywhere: after the last time zone's midnight.
