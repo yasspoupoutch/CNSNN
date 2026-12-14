@@ -76,3 +76,14 @@ object Progression {
         return open to milestone(wordsFound(progress))
     }
 }
+
+/**
+ * 1.7.1: the daily reminder is set to the hour the player just played (rounded down to the quarter hour),
+ * kept between 8:00 and 19:45 so it never rings at night nor after the 20:00 streak alert. iPhone: ReminderTime.
+ */
+object ReminderTime {
+    fun minutes(hour: Int, minute: Int): Int = (hour * 60 + minute).let { it / 15 * 15 }.coerceIn(8 * 60, 19 * 60 + 45)
+    fun minutes(now: java.time.LocalTime = java.time.LocalTime.now()): Int = minutes(now.hour, now.minute)
+    /** "12 h", "18 h 30". */
+    fun label(minutes: Int): String = if (minutes % 60 == 0) "${minutes / 60} h" else "${minutes / 60} h %02d".format(minutes % 60)
+}

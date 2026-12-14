@@ -443,6 +443,8 @@ import CNSNNCore
         /// The Sprint record holder alone, for the home page when the ranking was not read.
         var sprintLeader: SprintRecord?
         var myRank: (rank: Int, players: Int)?
+        /// 1.7.1: outside the week's top 25, the 3 players just ahead and the 5 just behind (nil inside it).
+        var weekAround: (ahead: [LeaderboardEntry], behind: [LeaderboardEntry])?
         /// Today's place among the players of the day's ranking: nil before today's word, a nil rank when it was lost.
         var dayRank: (rank: Int?, players: Int)?
         /// The day `dayRank` was read for: yesterday's rank never shows on today's card.

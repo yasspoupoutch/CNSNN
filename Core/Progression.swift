@@ -99,3 +99,18 @@ public enum Progression {
         return (Set(open), milestone(words: wordsFound(progress)))
     }
 }
+
+/// 1.7.1: the daily reminder is set to the hour the player just played (rounded down to the quarter
+/// hour), kept between 8:00 and 19:45 so it never rings at night nor after the 20:00 streak alert.
+public enum ReminderTime {
+    public static func minutes(playedAt date: Date, calendar: Calendar = .current) -> Int {
+        let parts = calendar.dateComponents([.hour, .minute], from: date)
+        let raw = (parts.hour ?? 12) * 60 + (parts.minute ?? 0)
+        return min(max(raw / 15 * 15, 8 * 60), 19 * 60 + 45)
+    }
+    /// "12 h", "18 h 30".
+    public static func label(_ minutes: Int) -> String {
+        let m = minutes % 60
+        return m == 0 ? "\(minutes / 60) h" : "\(minutes / 60) h \(String(format: "%02d", m))"
+    }
+}

@@ -652,12 +652,21 @@ enum DailyGuesses {
         return db.collection("leaderboard").whereField("weekRank", isGreaterThanOrEqualTo: DailyScore.weekRank(week: week, found: 0, timeMs: DailyScore.weekTimeCap))
             .whereField("weekRank", isLessThan: DailyScore.weekRank(week: week + 1, found: 0, timeMs: DailyScore.weekTimeCap))
     }
-    // Rankings show 25 lines (the week 50, so who played only a day or two still appears): a few more
-    // are read so suspended players can be left out.
-    func weekPlayers(day: String, limit: Int = 50) async throws -> [LeaderboardEntry] {
+    // Rankings show 25 lines (1.7.1: the week too, a player further down sees the lines around his own,
+    // see weekAround): a few more are read so suspended players can be left out.
+    func weekPlayers(day: String, limit: Int = 25) async throws -> [LeaderboardEntry] {
         guard let board = weekBoard(day) else { return [] }
         let docs = try await board.order(by: "weekRank", descending: true).limit(to: limit + 10).getDocuments().documents
         return Array(docs.filter(Self.visible).compactMap { Self.entry(uid: $0.documentID, $0.data()) }.prefix(limit))
+    }
+    /// 1.7.1 (Yasin 13 Dec): for a player outside the week's top 25, the 3 lines just ahead (best first) and
+    /// the 5 just behind. Two small queries on the same number as the ranking (about 10 reads).
+    func weekAround(_ entry: LeaderboardEntry, day: String) async throws -> (ahead: [LeaderboardEntry], behind: [LeaderboardEntry]) {
+        guard let week = entry.thisWeek(on: day), let board = weekBoard(day) else { return ([], []) }
+        let ahead = try await board.whereField("weekRank", isGreaterThan: week.rank).order(by: "weekRank").limit(to: 5).getDocuments().documents
+        let behind = try await board.whereField("weekRank", isLessThan: week.rank).order(by: "weekRank", descending: true).limit(to: 7).getDocuments().documents
+        let lines = { (docs: [QueryDocumentSnapshot], count: Int) in Array(docs.filter(Self.visible).compactMap { Self.entry(uid: $0.documentID, $0.data()) }.prefix(count)) }
+        return (lines(ahead, 3).reversed(), lines(behind, 5))
     }
     func fastestPlayers(limit: Int = 25) async throws -> [LeaderboardEntry] {
         let docs = try await db.collection("leaderboard").whereField("bestTimeMs", isGreaterThan: 0).order(by: "bestTimeMs").limit(to: limit + 10).getDocuments().documents

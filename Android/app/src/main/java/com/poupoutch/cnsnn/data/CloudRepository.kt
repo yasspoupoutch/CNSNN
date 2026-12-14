@@ -502,9 +502,10 @@ class CloudRepository(
         db.collection("leaderboard").document(uid).get(source).await().data?.let { entry(uid, it) }
     /**
      * This week's ranking (Monday to Sunday): the most words found first, then the lowest total time.
-     * One number sorts it (single-field `weekRank`), as on the iPhone. 50 lines, so who played only a day or two still appears.
+     * One number sorts it (single-field `weekRank`), as on the iPhone. 25 lines (1.7.1: a player further down sees
+     * the lines around his own, see [weekAround]).
      */
-    suspend fun weekPlayers(today: String = DailySchedule.key(), limit: Int = 50): List<LeaderboardEntry> {
+    suspend fun weekPlayers(today: String = DailySchedule.key(), limit: Int = 25): List<LeaderboardEntry> {
         val week = DailyScore.weekIndex(today) ?: return emptyList()
         return visible(weekRange(week).orderBy("weekRank", Query.Direction.DESCENDING), limit).mapNotNull { d -> d.data?.let { entry(d.id, it) } }
     }
@@ -516,6 +517,18 @@ class CloudRepository(
         val mine = entry.thisWeek(today) ?: return null
         val range = weekRange(mine.week)
         return (count(range.whereGreaterThan("weekRank", mine.rank)) + 1) to count(range)
+    }
+    /**
+     * 1.7.1 (Yasin 13 Dec): for a player outside the week's top 25, the 3 lines just ahead (best first) and the
+     * 5 just behind. Two small queries on the same number as the ranking (about 10 reads). iPhone: weekAround.
+     */
+    suspend fun weekAround(entry: LeaderboardEntry, today: String = DailySchedule.key()): Pair<List<LeaderboardEntry>, List<LeaderboardEntry>> {
+        val mine = entry.thisWeek(today) ?: return emptyList<LeaderboardEntry>() to emptyList()
+        val range = weekRange(mine.week)
+        val ahead = range.whereGreaterThan("weekRank", mine.rank).orderBy("weekRank").limit(5).get().await().documents
+        val behind = range.whereLessThan("weekRank", mine.rank).orderBy("weekRank", Query.Direction.DESCENDING).limit(7).get().await().documents
+        fun lines(docs: List<DocumentSnapshot>, count: Int) = docs.filter { it.getBoolean("suspended") != true }.mapNotNull { d -> d.data?.let { entry(d.id, it) } }.take(count)
+        return lines(ahead, 3).reversed() to lines(behind, 5)
     }
     suspend fun fastestPlayers(limit: Int = 25): List<LeaderboardEntry> =
         visible(db.collection("leaderboard").whereGreaterThan("bestTimeMs", 0).orderBy("bestTimeMs"), limit).mapNotNull { d -> d.data?.let { entry(d.id, it) } }

@@ -147,7 +147,7 @@ struct MainShell: View {
             Button("Oui, me le rappeler") { Task { await turnOnReminder() } }
             Button("Non merci", role: .cancel) {}
         } message: {
-            Text("Un petit rappel à midi pour le mot du jour (sauf si vous l’avez déjà joué), pour garder votre série et débloquer le Mot d’or du dimanche. Vous pourrez changer l’heure dans Profil.")
+            Text("Un petit rappel vers \(ReminderTime.label(ReminderTime.minutes(playedAt: Date()))) pour le mot du jour (sauf si vous l’avez déjà joué), pour garder votre série et gagner vos badges. Vous pourrez changer l’heure dans Profil.")
         }
         // "Proposer un mot" on the daily result: the form lives in Profil.
         .onChange(of: state.proposeRequest) { _, _ in tab = .profile }
@@ -251,13 +251,17 @@ struct MainShell: View {
     }
     /// After the moments: one question at most (pseudo, ad measurement, reminder or rating).
     private func afterMoments() {
-        // The pseudo was just offered on the result: the reminder waits for the next game (one question at a time).
-        if state.pseudoJustOffered { state.pseudoJustOffered = false; return }
+        // 1.7.1 (Yasin 13 Dec): day 1 = the reminder at the first return home, the ad question at the next one.
+        // No pseudo window any more (the name changes from the home header or Profil).
+        if state.progress.hasPlayedAFirstGame && (state.reminderPending || ReminderOffer.shouldOffer()) {
+            offerReminder()
+            return
+        }
         if AdMeasurement.shouldAsk && state.progress.hasPlayedAFirstGame {
             Task { try? await Task.sleep(for: .seconds(0.6)); askAds = true }
             return
         }
-        if state.reminderPending { offerReminder() } else { askReviewIfPending() }
+        askReviewIfPending()
     }
     /// My Mot d'or badge once the champions are read (0: none yet), nil before.
     private var myBadge: Int? {
@@ -296,7 +300,8 @@ struct MainShell: View {
         }
     }
     private func turnOnReminder() async {
-        Reminders.minutes = Reminders.defaultMinutes
+        // The hour the player just played, not noon (1.7.1): that is when the habit already is.
+        Reminders.minutes = ReminderTime.minutes(playedAt: Date())
         guard await Reminders.enable() else { return }
         state.remindersVersion += 1
         state.refreshGlance(force: true)
@@ -461,30 +466,11 @@ struct OnboardingView: View {
     }
 }
 
-/// On the result of a first word (Mot du jour, Classique: found, missed or shown) or of a first game
-/// (Sprint, Survie, Double sens), right over it: the automatic pseudo, ready to change, offered once.
+/// 1.7.1 (Yasin 13 Dec): no pseudo window any more, the automatic pseudo changes from the home header or
+/// Profil. Kept as a no-op so the game screens' call sites stay unchanged.
 struct PseudoOfferOnResult: ViewModifier {
-    @Environment(AppState.self) private var state
-    /// The automatic pseudo it was last offered to: a new account (new "Joueur…") is offered again.
-    @AppStorage(PseudoOfferSheet.offeredKey) private var offeredTo = ""
-    @State private var showing = false
-    private var offered: Bool { offeredTo == state.progress.username }
-    /// The result is on screen (after the found word's celebration or the Sprint record).
     var ready: Bool
-    func body(content: Content) -> some View {
-        content
-            .task(id: ready) {
-                guard ready, state.progress.pseudoOfferDue(offered: offered) else { return }
-                try? await Task.sleep(for: .seconds(0.9))
-                guard !Task.isCancelled, ready, state.progress.pseudoOfferDue(offered: offered) else { return }
-                showing = true
-            }
-            .sheet(isPresented: $showing) {
-                PseudoOfferSheet().presentationDetents([.large]).presentationDragIndicator(.visible)
-                    // Counted once it is on screen: a presentation that did not happen is tried on the next result.
-                    .onAppear { offeredTo = state.progress.username; state.pseudoJustOffered = true }
-            }
-    }
+    func body(content: Content) -> some View { content }
 }
 extension View {
     func pseudoOfferOnResult(ready: Bool) -> some View { modifier(PseudoOfferOnResult(ready: ready)) }
