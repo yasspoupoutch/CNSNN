@@ -650,58 +650,21 @@ struct WeeklyResultView: View {
     var play: () -> Void
     var close: () -> Void
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var crown = false
-    @State private var ring = false
-    @State private var card = false
-    @State private var counted = 0
-    @State private var lit = 0
-    @State private var showBurst = false
-    @State private var burst: CGFloat = 0
-    @State private var pulse = false
-    @State private var named = false
+    /// When the sound starts being heard: every motion below is a function of the time since then (Yasin 14 Dec:
+    /// "animé comme du motion design", every note tied to an element). Mockup cd956b2f "Maquettes retours build 57".
+    @State private var start: Date?
+
+    /// The sound's notes (badge.m4a, measured): the mockup's times, shifted so the hit falls on DailyBadgeRevealView.hit.
+    private static let shift = DailyBadgeRevealView.hit - 2.15
+    private static func at(_ second: Double) -> Double { second + shift }
 
     var body: some View {
         ZStack {
             Rectangle().fill(.ultraThinMaterial).overlay(Color(red: 0.03, green: 0.03, blue: 0.06).opacity(0.72)).ignoresSafeArea()
                 .onTapGesture(perform: close)
-            VStack(spacing: 0) {
-                Text(result.title).scaledFont(12, .bold).tracking(1.4).foregroundStyle(Palette.secondary).padding(.top, 40)
-                ZStack {
-                    Circle().fill(Palette.accent.opacity(0.12)).frame(width: 220, height: 220).scaleEffect(ring ? 1 : 0.3).opacity(ring ? 1 : 0)
-                    // Gold sparks thrown out when the crown lands, on the sound's hit (Yasin 14 Dec: "plus animé").
-                    ForEach(0..<14, id: \.self) { index in
-                        let angle = Double(index) / 14 * 2 * .pi
-                        let reach: CGFloat = index.isMultiple(of: 2) ? 120 : 90
-                        Circle().fill(index.isMultiple(of: 3) ? Color.white : Palette.accent)
-                            .frame(width: index.isMultiple(of: 2) ? 7 : 5, height: index.isMultiple(of: 2) ? 7 : 5)
-                            .offset(x: cos(angle) * reach * burst, y: sin(angle) * reach * burst - 10)
-                            .opacity(showBurst ? Double(1 - burst) : 0)
-                    }
-                    CrownPicto(size: 76)
-                        .scaleEffect(pulse ? 1.12 : 1)
-                        .offset(y: crown ? -10 : -260)
-                        .shadow(color: Palette.accent.opacity(0.5), radius: 12)
-                }
-                .frame(height: 120)
-                Text("CHAMPION DE LA SEMAINE").scaledFont(12, .bold).tracking(1.2).foregroundStyle(Palette.accent)
-                // The app's word style (the Mot du jour card): serif, only the vowels in gold (Yasin 14 Dec).
-                HighlightedWord(word: result.championName.uppercased(), font: Typo.serif(44))
-                    .padding(.horizontal, 24).padding(.top, 4)
-                    .shadow(color: Palette.accent.opacity(ring ? 0.35 : 0), radius: 14)
-                    .opacity(named ? 1 : 0).scaleEffect(named ? 1 : 0.85)
-                    .accessibilityLabel(result.championName)
-                if let line = result.championLine {
-                    Text(line).scaledFont(14).foregroundStyle(Palette.secondary).padding(.top, 4)
-                }
-                yourWeek.padding(.horizontal, 22).padding(.top, 34)
-                    .opacity(card ? 1 : 0).offset(y: card ? 0 : 24)
-                Spacer()
-                VStack(spacing: 10) {
-                    Button { Haptics.selection(); play() } label: { Text("Jouer le mot du jour") }
-                        .buttonStyle(PrimaryPillStyle())
-                    Text("Appuyez pour continuer").scaledFont(13).foregroundStyle(Palette.tertiary)
-                }
-                .padding(.horizontal, 22).padding(.bottom, 24).opacity(card ? 1 : 0)
+            TimelineView(.animation(paused: start == nil || reduceMotion)) { context in
+                let t = reduceMotion ? 99 : start.map { context.date.timeIntervalSince($0) } ?? -1
+                content(t)
             }
             .readableWidth()
             .contentShape(Rectangle())
@@ -712,17 +675,112 @@ struct WeeklyResultView: View {
         .task { await run() }
     }
 
-    @ViewBuilder private var yourWeek: some View {
+    // MARK: easing
+    private func part(_ t: Double, _ from: Double, _ duration: Double) -> Double { min(1, max(0, (t - Self.at(from)) / duration)) }
+    private func out(_ x: Double) -> Double { 1 - pow(1 - x, 3) }
+    private func outExpo(_ x: Double) -> Double { x >= 1 ? 1 : 1 - pow(2, -10 * x) }
+    private func inOut(_ x: Double) -> Double { x < 0.5 ? 4 * x * x * x : 1 - pow(-2 * x + 2, 3) / 2 }
+    private func pop(_ x: Double) -> Double { x <= 0 ? 0 : (x < 0.6 ? out(x / 0.6) * 1.6 : 1.6 - 0.6 * inOut((x - 0.6) / 0.4)) }
+    private func mix(_ a: Double, _ b: Double, _ k: Double) -> Double { a + (b - a) * k }
+
+    @ViewBuilder private func content(_ t: Double) -> some View {
+        // 0.05: the whoosh, the week's title slides in
+        let title = out(part(t, 0.05, 0.8))
+        // 0.5 -> 1.35: the crown draws itself in one stroke on the 8 notes; dots pop on their notes; base line at 1.17
+        let draw = inOut(part(t, 0.5, 0.85))
+        let dots = [0.62, 0.80, 1.01].map { pop(part(t, $0, 0.35)) }
+        let base = out(part(t, 1.17, 0.3))
+        // one continuous crown motion: still while drawn, grows and lifts on the rising notes, settles from the hit
+        let rise = pow(part(t, 1.45, 0.7), 2.2)
+        let settle = outExpo(part(t, 2.15, 0.7))
+        let crownY = mix(mix(-10, -24, rise), -10, settle)
+        let crownScale = mix(mix(0.9, 1.18, rise), 1, settle)
+        let glow = mix(mix(0, 14, rise), 6, settle)
+        // the hit: halo, two rings, sparks, kicker, the name revealed left to right
+        let halo = out(part(t, 2.15, 0.9))
+        let ring1 = out(part(t, 2.15, 1.0)), ring2 = out(part(t, 2.40, 1.0))
+        let burst = out(part(t, 2.15, 1.0))
+        let kicker = out(part(t, 2.15, 0.7))
+        let name = out(part(t, 2.18, 0.9))
+        // 2.8: your week rises; the place counts from 2.95; checks pop from 3.3; 4.6: the button
+        let week = out(part(t, 2.8, 0.7))
+        let count = 1 - pow(1 - part(t, 2.95, 1.1), 3)
+        let button = out(part(t, 4.6, 0.6))
+        VStack(spacing: 0) {
+            Text(result.title).scaledFont(12, .bold).tracking(1.4).foregroundStyle(Palette.secondary).padding(.top, 40)
+                .opacity(title).offset(y: 14 * (1 - title)).blur(radius: 6 * (1 - title))
+            ZStack {
+                Circle().fill(Palette.accent.opacity(0.12)).frame(width: 170, height: 170).scaleEffect(0.3 + 0.7 * halo).opacity(halo)
+                ForEach([ring1, ring2].indices, id: \.self) { i in
+                    let k = i == 0 ? ring1 : ring2
+                    Circle().strokeBorder(Palette.accent, lineWidth: 2).frame(width: 170, height: 170)
+                        .scaleEffect(0.35 + 0.9 * k).opacity(k > 0 && k < 1 ? (i == 0 ? 0.9 : 0.7) * (1 - k) : 0)
+                }
+                ForEach(0..<14, id: \.self) { index in
+                    let angle = Double(index) / 14 * 2 * .pi
+                    let reach: CGFloat = index.isMultiple(of: 2) ? 124 : 92
+                    Circle().fill(index.isMultiple(of: 3) ? Color.white : Palette.accent)
+                        .frame(width: index.isMultiple(of: 2) ? 7 : 5, height: index.isMultiple(of: 2) ? 7 : 5)
+                        .scaleEffect(1 - 0.6 * burst)
+                        .offset(x: cos(angle) * reach * burst, y: sin(angle) * reach * burst - 8)
+                        .opacity(burst > 0 && burst < 1 ? 1 - burst : 0)
+                }
+                CrownPicto(size: 76, draw: draw, dots: dots, base: base)
+                    .scaleEffect(crownScale)
+                    .offset(y: crownY)
+                    .shadow(color: Palette.accent.opacity(glow / 14 * 0.8), radius: glow)
+                    .opacity(t < Self.at(0.5) ? 0 : 1)
+            }
+            .frame(height: 150).padding(.top, 14)
+            Text("CHAMPION DE LA SEMAINE").scaledFont(12, .bold).tracking(mix(6, 1.2, kicker)).foregroundStyle(Palette.accent)
+                .opacity(kicker).lineLimit(1).minimumScaleFactor(0.7)
+            // The app's word style (the Mot du jour card): serif, only the vowels in gold (Yasin 14 Dec).
+            HighlightedWord(word: result.championName.uppercased(), font: Typo.serif(44))
+                .lineLimit(1).minimumScaleFactor(0.5)
+                .padding(.horizontal, 24).padding(.top, 4)
+                .mask {
+                    LinearGradient(stops: [.init(color: .black, location: max(0, name * 1.3 - 0.3)),
+                                           .init(color: .clear, location: min(1, max(0.001, name * 1.3)))],
+                                   startPoint: .leading, endPoint: .trailing)
+                }
+                .offset(y: 18 * (1 - name)).blur(radius: 8 * (1 - name))
+                .shadow(color: Palette.accent.opacity(0.35 * halo), radius: 14)
+                .accessibilityLabel(result.championName)
+            if let line = result.championLine {
+                Text(line).scaledFont(14).foregroundStyle(Palette.secondary).padding(.top, 4).opacity(name)
+            }
+            yourWeek(t, counted: count).padding(.horizontal, 22).padding(.top, 30)
+                .opacity(week).offset(y: 30 * (1 - week)).scaleEffect(0.97 + 0.03 * week)
+            Spacer()
+            VStack(spacing: 10) {
+                Button { Haptics.selection(); play() } label: { Text("Jouer le mot du jour") }
+                    .buttonStyle(PrimaryPillStyle())
+                Text("Appuyez pour continuer").scaledFont(13).foregroundStyle(Palette.tertiary)
+            }
+            .padding(.horizontal, 22).padding(.bottom, 24)
+            .opacity(button).offset(y: 16 * (1 - button))
+            .allowsHitTesting(button > 0.5)
+        }
+    }
+
+    @ViewBuilder private func yourWeek(_ t: Double, counted k: Double) -> some View {
+        let shownValue: Int = {
+            switch result.shown {
+            case .place(let rank, let players): Int((Double(players) + (Double(rank) - Double(players)) * k).rounded())
+            case .beaten(let beaten): Int((Double(beaten) * k).rounded())
+            case .days: 0
+            }
+        }()
         VStack(spacing: 6) {
             Text("VOTRE SEMAINE").scaledFont(12, .bold).tracking(1.2).foregroundStyle(Palette.secondary)
             switch result.shown {
             case .place(_, let players):
-                Text(Format.ordinal(max(1, counted))).font(Typo.serif(56)).foregroundStyle(Palette.accent).monospacedDigit()
+                Text(Format.ordinal(max(1, shownValue))).font(Typo.serif(56)).foregroundStyle(Palette.accent).monospacedDigit()
                 Text("sur \(players) joueurs").scaledFont(15).foregroundStyle(Palette.secondary)
                 Text("Bravo !").scaledFont(16, .bold).padding(.top, 4)
-            case .beaten(let beaten):
+            case .beaten:
                 Text("Mieux que").font(Typo.serif(26))
-                Text("\(counted) %").font(Typo.serif(56)).foregroundStyle(Palette.accent).monospacedDigit()
+                Text("\(shownValue) %").font(Typo.serif(56)).foregroundStyle(Palette.accent).monospacedDigit()
                 Text("des joueurs cette semaine").scaledFont(15).foregroundStyle(Palette.secondary)
                 Text("Bien joué !").scaledFont(16, .bold).padding(.top, 4)
             case .days(let played):
@@ -732,17 +790,19 @@ struct WeeklyResultView: View {
             }
             HStack(spacing: 8) {
                 ForEach(Array(["L", "M", "M", "J", "V", "S", "D"].enumerated()), id: \.offset) { index, letter in
+                    // each day played pops into mint with its check, one after the other from 3.3 s
+                    let k = result.days[index] ? part(t, 3.3 + Double(index) * 0.09, 0.45) : 0
+                    let scale = k < 0.5 ? 1 + 0.15 * out(k / 0.5) : 1.15 - 0.15 * inOut((k - 0.5) / 0.5)
                     VStack(spacing: 6) {
-                        let on = result.days[index] && index < lit
                         RoundedRectangle(cornerRadius: 9, style: .continuous)
-                            .fill(on ? Palette.mint : Color.white.opacity(0.1))
+                            .fill(Color.white.opacity(0.1))
+                            .overlay(RoundedRectangle(cornerRadius: 9, style: .continuous).fill(Palette.mint).opacity(min(1, k * 2)))
                             .frame(width: 32, height: 32)
                             .overlay {
                                 Image(systemName: "checkmark").font(.system(size: 15, weight: .heavy))
-                                    .foregroundStyle(Palette.ink).opacity(on ? 1 : 0).scaleEffect(on ? 1 : 0.3)
+                                    .foregroundStyle(Palette.ink).opacity(min(1, k * 2)).scaleEffect(0.3 + 0.7 * out(min(1, k * 2)))
                             }
-                            .scaleEffect(on ? 1 : (result.days[index] ? 0.7 : 1))
-                            .animation(.spring(response: 0.32, dampingFraction: 0.5), value: on)
+                            .scaleEffect(scale)
                         Text(letter).scaledFont(11).foregroundStyle(Palette.tertiary)
                     }
                 }
@@ -756,57 +816,32 @@ struct WeeklyResultView: View {
             .overlay(RoundedRectangle(cornerRadius: 26, style: .continuous).strokeBorder(Color.white.opacity(0.12))))
     }
 
-    private var target: Int {
-        switch result.shown { case .place(let rank, _): rank; case .beaten(let beaten): beaten; case .days: 0 }
-    }
-
+    /// Starts the sound and the clock, then only the haptics, on the same notes as the motions.
     private func run() async {
-        if reduceMotion { crown = true; ring = true; card = true; named = true; lit = 7; counted = target; return }
-        // The badge sound (a whoosh, then a hit at DailyBadgeRevealView.hit s): the crown falls with the whoosh and
-        // lands on the hit (Yasin 14 Dec: "il faut un son").
+        guard !reduceMotion else { return }
         let heard = BadgeSound.play()
-        // The crown falls faster and faster and touches down ON the hit (Yasin 14 Dec: "il faut que ce soit
-        // synchronisé"); the champion's name appears on the hit too.
-        try? await Task.sleep(until: heard + .milliseconds(Int((DailyBadgeRevealView.hit - 0.6) * 1000)), clock: .continuous)
-        withAnimation(.easeIn(duration: 0.6)) { crown = true }
-        try? await Task.sleep(until: heard + .milliseconds(Int(DailyBadgeRevealView.hit * 1000)), clock: .continuous)
-        Haptics.burst()
-        withAnimation(.spring(response: 0.35, dampingFraction: 0.5)) { named = true }
-        showBurst = true
-        withAnimation(.easeOut(duration: 0.9)) { burst = 1 }
-        withAnimation(.easeOut(duration: 0.6)) { ring = true }
-        withAnimation(.spring(response: 0.25, dampingFraction: 0.4)) { pulse = true }
-        try? await Task.sleep(for: .milliseconds(220))
-        withAnimation(.spring(response: 0.35, dampingFraction: 0.6)) { pulse = false }
-        try? await Task.sleep(for: .seconds(0.7))
-        withAnimation(.easeOut(duration: 0.45)) { card = true }
-        // The week's days light up one by one, a check in each day played.
-        try? await Task.sleep(for: .milliseconds(450))
-        for index in 0..<7 {
-            lit = index + 1
-            if result.days[index] { Haptics.key() }
-            try? await Task.sleep(for: .milliseconds(110))
+        let lead = (heard - ContinuousClock.now).components
+        start = Date().addingTimeInterval(Double(lead.seconds) + Double(lead.attoseconds) / 1e18)
+        func wait(_ second: Double) async {
+            try? await Task.sleep(until: heard + .milliseconds(Int(Self.at(second) * 1000)), clock: .continuous)
         }
-        // The place counts down to the player's (or the share up), slowing at the end.
-        let goal = target
-        guard goal > 0 else { return }
-        let start: Int
-        if case .place(_, let players) = result.shown { start = players } else { start = 0 }
-        let steps = 24
-        for step in 1...steps {
-            let t = Double(step) / Double(steps)
-            let eased = 1 - pow(1 - t, 3)
-            counted = Int((Double(start) + (Double(goal) - Double(start)) * eased).rounded())
-            try? await Task.sleep(for: .milliseconds(30 + step * 4))
+        await wait(2.15); Haptics.burst()
+        for index in 0..<7 where result.days[index] {
+            await wait(3.3 + Double(index) * 0.09); Haptics.key()
         }
-        counted = goal
-        Haptics.success()
+        if case .days = result.shown { return }
+        await wait(4.05); Haptics.success()
     }
 }
 
 /// The crown in the app's picto style (thin rounded strokes, gold detail), as the pictos of the tab bar.
 struct CrownPicto: View {
     var size: CGFloat = 32
+    /// How much of the crown's outline, its three dots (a pop can go above 1) and its gold base are drawn: the
+    /// weekly result draws it on the sound's notes; everywhere else it is whole.
+    var draw: CGFloat = 1
+    var dots: [Double] = [1, 1, 1]
+    var base: CGFloat = 1
     var body: some View {
         Canvas { context, canvas in
             let k = canvas.width / 32
@@ -819,10 +854,17 @@ struct CrownPicto: View {
                 return path
             }
             let style = StrokeStyle(lineWidth: 2.4 * k, lineCap: .round, lineJoin: .round)
-            context.stroke(path([5, 23, 3.5, 9.5, 10.5, 15, 16, 6, 21.5, 15, 28.5, 9.5, 27, 23], closed: true), with: .color(Palette.foreground), style: style)
-            context.stroke(path([6, 27.5, 26, 27.5], closed: false), with: .color(Palette.accent), style: style)
-            for point in [CGPoint(x: 3.5, y: 9.5), CGPoint(x: 16, y: 6), CGPoint(x: 28.5, y: 9.5)] {
-                context.fill(Path(ellipseIn: CGRect(x: (point.x - 1.6) * k, y: (point.y - 1.6) * k, width: 3.2 * k, height: 3.2 * k)), with: .color(Palette.accent))
+            if draw > 0 {
+                context.stroke(path([5, 23, 3.5, 9.5, 10.5, 15, 16, 6, 21.5, 15, 28.5, 9.5, 27, 23], closed: true).trimmedPath(from: 0, to: min(1, draw)),
+                               with: .color(Palette.foreground), style: style)
+            }
+            if base > 0 {
+                context.stroke(path([6, 27.5, 26, 27.5], closed: false).trimmedPath(from: 0, to: min(1, base)), with: .color(Palette.accent), style: style)
+            }
+            for (index, point) in [CGPoint(x: 3.5, y: 9.5), CGPoint(x: 16, y: 6), CGPoint(x: 28.5, y: 9.5)].enumerated() {
+                let r = 1.6 * CGFloat(index < dots.count ? dots[index] : 1)
+                guard r > 0 else { continue }
+                context.fill(Path(ellipseIn: CGRect(x: (point.x - r) * k, y: (point.y - r) * k, width: 2 * r * k, height: 2 * r * k)), with: .color(Palette.accent))
             }
         }
         .frame(width: size, height: size)

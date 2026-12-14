@@ -1,15 +1,9 @@
 package com.poupoutch.cnsnn.ui
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.core.FastOutLinearInEasing
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -44,6 +38,14 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.ui.draw.blur
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.PathMeasure
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.geometry.Offset
@@ -140,91 +142,116 @@ fun WeeklyResultPresenter(state: AppViewModel, playDaily: () -> Unit) {
     }
 }
 
+/** The mockup's motion curves (cd956b2f "Maquettes retours build 57"), as the iPhone's WeeklyResultView. */
+private object Motion {
+    /** The mockup's times are the sound's notes; shift them so the hit lands on DAILY_BADGE_HIT. */
+    const val SHIFT = DuelSound.DAILY_BADGE_HIT - 2.15f
+    fun part(t: Float, from: Float, duration: Float) = ((t - (from + SHIFT)) / duration).coerceIn(0f, 1f)
+    fun out(x: Float) = 1f - (1f - x) * (1f - x) * (1f - x)
+    fun outExpo(x: Float) = if (x >= 1f) 1f else 1f - Math.pow(2.0, -10.0 * x).toFloat()
+    fun inOut(x: Float) = if (x < 0.5f) 4f * x * x * x else 1f - Math.pow(-2.0 * x + 2, 3.0).toFloat() / 2f
+    fun pop(x: Float) = when { x <= 0f -> 0f; x < 0.6f -> out(x / 0.6f) * 1.6f; else -> 1.6f - 0.6f * inOut((x - 0.6f) / 0.4f) }
+    fun mix(a: Float, b: Float, k: Float) = a + (b - a) * k
+}
+
 @Composable
 private fun WeeklyResultScreen(result: WeeklyResult, play: () -> Unit, close: () -> Unit) {
     val haptics = rememberHaptics()
     val reduce = rememberReduceMotion()
-    val crownY = remember { Animatable(if (reduce) 0f else -260f) }
-    val ring = remember { Animatable(if (reduce) 1f else 0f) }
-    val card = remember { Animatable(if (reduce) 1f else 0f) }
-    val burst = remember { Animatable(0f) }
-    val pulse = remember { Animatable(1f) }
-    var showBurst by remember { mutableStateOf(false) }
-    val named = remember { Animatable(if (reduce) 1f else 0f) }
-    var lit by remember { mutableIntStateOf(if (reduce) 7 else 0) }
     val context = LocalContext.current
-    var counted by remember { mutableIntStateOf(0) }
+    // Every motion is a function of the sound's own clock (Yasin 14 Dec: "animé comme du motion design", every note
+    // tied to an element of the animation). -1 = not started; 99 = everything in place (reduced motion).
+    var t by remember { mutableFloatStateOf(if (reduce) 99f else -1f) }
     val shown = result.shown
-    val target = when (shown) { is WeeklyResult.Shown.Place -> shown.rank; is WeeklyResult.Shown.Beaten -> shown.percent; is WeeklyResult.Shown.Days -> 0 }
     LaunchedEffect(Unit) {
-        if (reduce) { counted = target; return@LaunchedEffect }
-        // The badge sound (a whoosh, then a hit at DAILY_BADGE_HIT s): the crown falls with the whoosh and lands on
-        // the hit, sparks fly out (Yasin 14 Dec: "il faut un son", "un peu plus animé"). As the iPhone.
+        if (reduce) return@LaunchedEffect
         val player = if (isTesting()) null else DuelSound.badgePlayer(context)
         try {
             player?.start()
             val began = System.nanoTime()
             fun clock(): Float = player?.let { runCatching { it.currentPosition / 1000f }.getOrNull() } ?: ((System.nanoTime() - began) / 1e9f)
-            // The crown falls faster and faster and touches down ON the hit (Yasin 14 Dec: "il faut que ce soit
-            // synchronisé"); the champion's name appears on the hit too.
-            while (clock() < DuelSound.DAILY_BADGE_HIT - 0.6f) withFrameNanos { }
-            launch { crownY.animateTo(0f, tween(600, easing = FastOutLinearInEasing)) }
-            while (clock() < DuelSound.DAILY_BADGE_HIT) withFrameNanos { }
-        } finally { launch { delay(3000); player?.release() } }
-        haptics.burst()
-        launch { named.animateTo(1f, spring(dampingRatio = 0.5f, stiffness = 400f)) }
-        showBurst = true
-        launch { burst.animateTo(1f, tween(900)) }
-        launch { ring.animateTo(1f, tween(600)) }
-        launch { pulse.animateTo(1.12f, tween(120)); pulse.animateTo(1f, spring(dampingRatio = 0.45f)) }
-        delay(700)
-        launch { card.animateTo(1f, tween(450)) }
-        // The week's days light up one by one, a check in each day played.
-        delay(450)
-        for (index in 0 until 7) {
-            lit = index + 1
-            if (result.days[index]) haptics.key()
-            delay(110)
-        }
-        if (target > 0) {
-            val start = if (shown is WeeklyResult.Shown.Place) shown.players else 0
-            val steps = 24
-            for (step in 1..steps) {
-                val t = step / steps.toFloat()
-                val eased = 1 - (1 - t) * (1 - t) * (1 - t)
-                counted = Math.round(start + (target - start) * eased)
-                delay(30L + step * 4L)
+            val taps = (0 until 7).filter { result.days[it] }.map { 3.3f + it * 0.09f + Motion.SHIFT }.toMutableList()
+            var hit = false
+            var success = shown is WeeklyResult.Shown.Days
+            while (t < 5.4f + Motion.SHIFT) {
+                withFrameNanos { }
+                t = clock()
+                if (!hit && t >= DuelSound.DAILY_BADGE_HIT) { hit = true; haptics.burst() }
+                while (taps.isNotEmpty() && t >= taps.first()) { taps.removeAt(0); haptics.key() }
+                if (!success && t >= 4.05f + Motion.SHIFT) { success = true; haptics.success() }
             }
-            counted = target
-            haptics.success()
-        }
+            t = 99f
+        } finally { launch { delay(3000); player?.release() } }
+    }
+    val title = Motion.out(Motion.part(t, 0.05f, 0.8f))
+    val draw = Motion.inOut(Motion.part(t, 0.5f, 0.85f))
+    val dots = listOf(0.62f, 0.80f, 1.01f).map { Motion.pop(Motion.part(t, it, 0.35f)) }
+    val base = Motion.out(Motion.part(t, 1.17f, 0.3f))
+    // one continuous crown motion: still while drawn, grows and lifts on the rising notes, settles from the hit
+    val rise = Math.pow(Motion.part(t, 1.45f, 0.7f).toDouble(), 2.2).toFloat()
+    val settle = Motion.outExpo(Motion.part(t, 2.15f, 0.7f))
+    val crownY = Motion.mix(Motion.mix(-10f, -24f, rise), -10f, settle)
+    val crownScale = Motion.mix(Motion.mix(0.9f, 1.18f, rise), 1f, settle)
+    val glow = Motion.mix(Motion.mix(0f, 1f, rise), 0.45f, settle)
+    val halo = Motion.out(Motion.part(t, 2.15f, 0.9f))
+    val rings = listOf(Motion.out(Motion.part(t, 2.15f, 1f)), Motion.out(Motion.part(t, 2.40f, 1f)))
+    val burst = Motion.out(Motion.part(t, 2.15f, 1f))
+    val kicker = Motion.out(Motion.part(t, 2.15f, 0.7f))
+    val name = Motion.out(Motion.part(t, 2.18f, 0.9f))
+    val week = Motion.out(Motion.part(t, 2.8f, 0.7f))
+    val count = 1f - Math.pow((1f - Motion.part(t, 2.95f, 1.1f)).toDouble(), 3.0).toFloat()
+    val button = Motion.out(Motion.part(t, 4.6f, 0.6f))
+    val counted = when (shown) {
+        is WeeklyResult.Shown.Place -> Math.round(shown.players + (shown.rank - shown.players) * count)
+        is WeeklyResult.Shown.Beaten -> Math.round(shown.percent * count)
+        is WeeklyResult.Shown.Days -> 0
     }
     BackHandler(onBack = close)
     Box(Modifier.fillMaxSize().testTag("weeklyResult").background(Color(0xE6070710))
         .clickable(remember { MutableInteractionSource() }, null, onClick = close)) {
         Column(Modifier.readableWidth().fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(horizontal = 22.dp),
             horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(result.title, style = Type.kicker, color = Palette.secondary, modifier = Modifier.padding(top = 40.dp))
-            Box(Modifier.height(120.dp).fillMaxWidth(), contentAlignment = Alignment.Center) {
-                Box(Modifier.size(220.dp).scale(0.3f + 0.7f * ring.value).alpha(ring.value).background(Palette.accent.copy(alpha = 0.12f), CircleShape))
-                if (showBurst) Canvas(Modifier.size(260.dp)) {
-                    val k = burst.value
-                    for (index in 0 until 14) {
+            Text(result.title, style = Type.kicker, color = Palette.secondary, modifier = Modifier.padding(top = 40.dp)
+                .graphicsLayer { alpha = title; translationY = 14.dp.toPx() * (1 - title) }.blur((6 * (1 - title)).dp))
+            Box(Modifier.padding(top = 14.dp).height(150.dp).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                Box(Modifier.size(170.dp).graphicsLayer { val k = 0.3f + 0.7f * halo; scaleX = k; scaleY = k; alpha = halo }
+                    .background(Palette.accent.copy(alpha = 0.12f), CircleShape))
+                Canvas(Modifier.size(300.dp)) {
+                    rings.forEachIndexed { i, k ->
+                        if (k > 0f && k < 1f) drawCircle(Palette.accent.copy(alpha = (if (i == 0) 0.9f else 0.7f) * (1 - k)),
+                            radius = 85.dp.toPx() * (0.35f + 0.9f * k), style = Stroke(2.dp.toPx()))
+                    }
+                    if (burst > 0f && burst < 1f) for (index in 0 until 14) {
                         val angle = index / 14.0 * 2 * Math.PI
-                        val reach = (if (index % 2 == 0) 120f else 90f).dp.toPx() * k
+                        val reach = (if (index % 2 == 0) 124f else 92f).dp.toPx() * burst
                         val color = if (index % 3 == 0) Color.White else Palette.accent
-                        drawCircle(color.copy(alpha = 1f - k), radius = (if (index % 2 == 0) 3.5f else 2.5f).dp.toPx(),
-                            center = center + Offset((Math.cos(angle) * reach).toFloat(), (Math.sin(angle) * reach).toFloat() - 10.dp.toPx()))
+                        drawCircle(color.copy(alpha = 1f - burst), radius = (if (index % 2 == 0) 3.5f else 2.5f).dp.toPx() * (1 - 0.6f * burst),
+                            center = center + Offset((Math.cos(angle) * reach).toFloat(), (Math.sin(angle) * reach).toFloat() - 8.dp.toPx()))
                     }
                 }
-                CrownPicto(76.dp, Modifier.offset(y = (crownY.value - 10f).dp).scale(pulse.value))
+                if (glow > 0f) Box(Modifier.offset(y = crownY.dp).size(90.dp).graphicsLayer { alpha = glow }
+                    .background(Brush.radialGradient(listOf(Palette.accent.copy(alpha = 0.45f), Color.Transparent)), CircleShape))
+                if (t >= 0.5f + Motion.SHIFT) CrownPicto(76.dp, Modifier.offset(y = crownY.dp).scale(crownScale), draw = draw, dots = dots, base = base)
             }
-            Text("CHAMPION DE LA SEMAINE", style = Type.kicker, color = Palette.accent)
-            // The app's word style (the Mot du jour card): serif, only the vowels in gold (Yasin 14 Dec).
+            Text("CHAMPION DE LA SEMAINE", style = Type.kicker.copy(letterSpacing = Motion.mix(6f, 1.2f, kicker).sp), color = Palette.accent,
+                maxLines = 1, modifier = Modifier.alpha(kicker))
+            // The app's word style (the Mot du jour card): serif, only the vowels in gold (Yasin 14 Dec); revealed
+            // from left to right on the hit.
             Text(highlighted(result.championName.uppercase()), style = Type.serif(44), maxLines = 1, softWrap = false,
-                modifier = Modifier.padding(top = 4.dp).alpha(named.value).scale(0.85f + 0.15f * named.value).semantics { contentDescription = "Champion de la semaine : ${result.championName}" })
-            result.championLine?.let { Text(it, fontSize = 14.sp, color = Palette.secondary, modifier = Modifier.padding(top = 4.dp)) }
-            Column(Modifier.padding(top = 34.dp).alpha(card.value).offset(y = (24f * (1 - card.value)).dp).fillMaxWidth()
+                modifier = Modifier.padding(top = 4.dp)
+                    .graphicsLayer { translationY = 18.dp.toPx() * (1 - name); compositingStrategy = CompositingStrategy.Offscreen }
+                    .blur((8 * (1 - name)).dp)
+                    .drawWithContent {
+                        drawContent()
+                        val edge = name * 1.3f
+                        drawRect(Brush.horizontalGradient(
+                            0f to Color.Black, (edge - 0.3f).coerceIn(0f, 0.999f) to Color.Black, edge.coerceIn(0.001f, 1f) to Color.Transparent, 1f to Color.Transparent,
+                            startX = 0f, endX = size.width), blendMode = BlendMode.DstIn)
+                    }
+                    .semantics { contentDescription = "Champion de la semaine : ${result.championName}" })
+            result.championLine?.let { Text(it, fontSize = 14.sp, color = Palette.secondary, modifier = Modifier.padding(top = 4.dp).alpha(name)) }
+            Column(Modifier.padding(top = 30.dp).graphicsLayer { alpha = week; translationY = 30.dp.toPx() * (1 - week); val k = 0.97f + 0.03f * week; scaleX = k; scaleY = k }
+                .fillMaxWidth()
                 .background(Color.White.copy(alpha = 0.06f), RoundedCornerShape(26.dp)).border(1.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(26.dp))
                 .padding(vertical = 22.dp, horizontal = 16.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text("VOTRE SEMAINE", style = Type.kicker, color = Palette.secondary)
@@ -251,13 +278,15 @@ private fun WeeklyResultScreen(result: WeeklyResult, play: () -> Unit, close: ()
                 Row(Modifier.padding(top = 12.dp).semantics { contentDescription = "${result.days.count { it }} jours joués sur 7" },
                     horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     listOf("L", "M", "M", "J", "V", "S", "D").forEachIndexed { index, letter ->
-                        val on = result.days[index] && index < lit
-                        val fill by animateColorAsState(if (on) Palette.mint else Color.White.copy(alpha = 0.1f), tween(200), label = "day")
-                        val grow by animateFloatAsState(if (on || !result.days[index]) 1f else 0.7f,
-                            spring(dampingRatio = 0.5f, stiffness = 500f), label = "dayScale")
+                        // each day played pops into mint with its check, one after the other from 3.3 s
+                        val k = if (result.days[index]) Motion.part(t, 3.3f + index * 0.09f, 0.45f) else 0f
+                        val grow = if (k < 0.5f) 1f + 0.15f * Motion.out(k / 0.5f) else 1.15f - 0.15f * Motion.inOut((k - 0.5f) / 0.5f)
+                        val on = (k * 2f).coerceAtMost(1f)
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            Box(Modifier.size(32.dp).scale(grow).background(fill, RoundedCornerShape(9.dp)), contentAlignment = Alignment.Center) {
-                                if (on) Text("✓", color = Palette.ink, fontSize = 17.sp, fontWeight = FontWeight.Black)
+                            Box(Modifier.size(32.dp).scale(grow).background(Color.White.copy(alpha = 0.1f), RoundedCornerShape(9.dp))
+                                .background(Palette.mint.copy(alpha = on), RoundedCornerShape(9.dp)), contentAlignment = Alignment.Center) {
+                                if (on > 0f) Text("✓", color = Palette.ink, fontSize = 17.sp, fontWeight = FontWeight.Black,
+                                    modifier = Modifier.alpha(on).scale(0.3f + 0.7f * Motion.out(on)))
                             }
                             Text(letter, fontSize = 11.sp, color = Palette.tertiary, modifier = Modifier.padding(top = 6.dp))
                         }
@@ -265,17 +294,21 @@ private fun WeeklyResultScreen(result: WeeklyResult, play: () -> Unit, close: ()
                 }
             }
             Spacer(Modifier.weight(1f))
-            Column(Modifier.alpha(card.value).padding(bottom = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                PrimaryButton("Jouer le mot du jour", Modifier.testTag("weeklyResult.play")) { haptics.selection(); play() }
+            Column(Modifier.graphicsLayer { alpha = button; translationY = 16.dp.toPx() * (1 - button) }.padding(bottom = 24.dp),
+                horizontalAlignment = Alignment.CenterHorizontally) {
+                PrimaryButton("Jouer le mot du jour", Modifier.testTag("weeklyResult.play")) { if (button > 0.5f) { haptics.selection(); play() } }
                 Text("Appuyez pour continuer", fontSize = 13.sp, color = Palette.tertiary, modifier = Modifier.padding(top = 10.dp))
             }
         }
     }
 }
 
-/** The crown in the app's picto style (thin rounded strokes, gold detail), as the pictos of the tab bar. */
+/**
+ * The crown in the app's picto style (thin rounded strokes, gold detail), as the pictos of the tab bar. [draw], [dots]
+ * (a pop can go above 1) and [base] say how much of it is drawn: the weekly result draws it on the sound's notes.
+ */
 @Composable
-fun CrownPicto(size: Dp, modifier: Modifier = Modifier) {
+fun CrownPicto(size: Dp, modifier: Modifier = Modifier, draw: Float = 1f, dots: List<Float> = listOf(1f, 1f, 1f), base: Float = 1f) {
     Canvas(modifier.size(size)) {
         val k = this.size.width / 32f
         val stroke = Stroke(width = 2.4f * k, cap = StrokeCap.Round, join = StrokeJoin.Round)
@@ -286,8 +319,17 @@ fun CrownPicto(size: Dp, modifier: Modifier = Modifier) {
             while (i + 1 < outline.size) { lineTo(outline[i] * k, outline[i + 1] * k); i += 2 }
             close()
         }
-        drawPath(path, Palette.foreground, style = stroke)
-        drawLine(Palette.accent, Offset(6f * k, 27.5f * k), Offset(26f * k, 27.5f * k), strokeWidth = 2.4f * k, cap = StrokeCap.Round)
-        listOf(Offset(3.5f, 9.5f), Offset(16f, 6f), Offset(28.5f, 9.5f)).forEach { drawCircle(Palette.accent, 1.6f * k, Offset(it.x * k, it.y * k)) }
+        if (draw >= 1f) drawPath(path, Palette.foreground, style = stroke)
+        else if (draw > 0f) {
+            val measure = PathMeasure().apply { setPath(path, false) }
+            val part = Path()
+            measure.getSegment(0f, measure.length * draw, part, true)
+            drawPath(part, Palette.foreground, style = stroke)
+        }
+        if (base > 0f) drawLine(Palette.accent, Offset(6f * k, 27.5f * k), Offset((6f + 20f * base.coerceAtMost(1f)) * k, 27.5f * k), strokeWidth = 2.4f * k, cap = StrokeCap.Round)
+        listOf(Offset(3.5f, 9.5f), Offset(16f, 6f), Offset(28.5f, 9.5f)).forEachIndexed { i, p ->
+            val r = 1.6f * (dots.getOrNull(i) ?: 1f)
+            if (r > 0f) drawCircle(Palette.accent, r * k, Offset(p.x * k, p.y * k))
+        }
     }
 }
