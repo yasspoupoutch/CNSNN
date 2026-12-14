@@ -98,6 +98,8 @@ struct MainShell: View {
     @State private var moments: [Progression.Moment] = []
     /// The Mot d'or badge last celebrated on this phone (-1: not yet known, the first value is taken silently).
     @AppStorage("cnsnn.badge.seen") private var badgeSeen = -1
+    /// 1.7.1: the Mots du jour badge (DailyBadge level) last celebrated on this phone (-1: not yet known).
+    @AppStorage("cnsnn.dailyBadge.seen") private var dailyBadgeSeen = -1
     var body: some View {
         // Split in two: as one chain, the compiler gave up type-checking it (13 Dec 2026).
         shell
@@ -186,17 +188,25 @@ struct MainShell: View {
         }
         .overlay {
             if let moment = moments.first {
-                ProgressionMomentView(moment: moment, wordsFound: state.wordsFound, play: momentPlay(moment), close: nextMoment)
-                    .id(moments.count)
-                    .transition(.opacity)
+                if case .dailyBadge(let level) = moment {
+                    DailyBadgeRevealView(level: level, close: nextMoment).id(moments.count).transition(.opacity)
+                } else {
+                    ProgressionMomentView(moment: moment, wordsFound: state.wordsFound, play: momentPlay(moment), close: nextMoment)
+                        .id(moments.count)
+                        .transition(.opacity)
+                }
             }
         }
         .animation(CNSNNTheme.ease, value: moments.count)
+        // The badge known at launch is the starting point: only the ones reached from now on are celebrated.
+        .task { if dailyBadgeSeen < 0 { dailyBadgeSeen = DailyBadge.level(found: state.progress.dailyWins) } }
         // A new Mot d'or badge (Monday's update of meta/champions): its moment, once.
         .onChange(of: myBadge, initial: true) { _, badge in
             guard let badge, !RuntimeFlags.isTesting else { return }
             if badgeSeen < 0 || badge < badgeSeen { badgeSeen = badge; return }
-            if badge > badgeSeen { badgeSeen = badge; moments.append(.badge(badge)) }
+            // 1.7.1 (Yasin 13 Dec): the badges now count the Mots du jour found (.dailyBadge); the Mot d'or weeks'
+            // badge is only recorded, no more moment for it.
+            if badge > badgeSeen { badgeSeen = badge }
         }
         .onChange(of: game?.id) { _, id in
             // Taken once per trip (a Défi chain keeps the first one); the tutorial's words are not saved.
@@ -247,17 +257,22 @@ struct MainShell: View {
             return
         }
         // 1.7.1: a mode opened or a milestone reached during the trip, celebrated first (notes/modes-a-debloquer).
+        var found: [Progression.Moment] = []
         if let before = progressionBefore {
             progressionBefore = nil
-            let found = state.progressionMoments(since: before)
-            if !found.isEmpty {
-                for case .unlocked(let item) in found {
-                    state.freshlyOpened.insert(item.rawValue)
-                    if item == .duel { state.freshlyOpened.insert(Unlockable.tournament.rawValue) }
-                }
-                Task { try? await Task.sleep(for: .seconds(0.35)); moments += found }
-                return
+            found = state.progressionMoments(since: before)
+            for case .unlocked(let item) in found {
+                state.freshlyOpened.insert(item.rawValue)
+                if item == .duel { state.freshlyOpened.insert(Unlockable.tournament.rawValue) }
             }
+        }
+        // A new badge of the Mots du jour found (Bronze I on the first one): full screen, before the rest.
+        let level = DailyBadge.level(found: state.progress.dailyWins)
+        if dailyBadgeSeen >= 0, level > dailyBadgeSeen, !RuntimeFlags.isTesting { found.insert(.dailyBadge(level), at: 0) }
+        if dailyBadgeSeen >= 0 { dailyBadgeSeen = max(dailyBadgeSeen, level) }
+        if !found.isEmpty {
+            Task { try? await Task.sleep(for: .seconds(0.35)); moments += found }
+            return
         }
         afterMoments()
     }

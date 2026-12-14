@@ -51,6 +51,9 @@ struct ProfileView: View {
                     Button(NameFilter.isAutomatic(state.progress.username) ? "Choisir mon pseudo" : "Modifier le pseudo") { needingRules(.rename) }
                         .buttonStyle(GlassPillStyle(height: 48)).padding(.top, 18)
                 }.frame(maxWidth: .infinity).glassCard(radius: 34, padding: 22)
+                // 1.7.1: the badges (Mots du jour found) and the Classique collection.
+                MyBadgesSection()
+                CollectionSection()
                 VStack(spacing: 0) {
                     Button { friends = true } label: { row("Mes amis", symbol: "person.2") }
                         .accessibilityIdentifier("profile.friends")
@@ -98,7 +101,7 @@ struct ProfileView: View {
             .sheet(isPresented: $propose) {
                 ProposeView().padding(.top, 12).environment(\.colorScheme, .dark)
                     .presentationDetents([.large]).presentationDragIndicator(.visible)
-                    .presentationBackground(.ultraThinMaterial)
+                    .presentationBackground { NightSheetBackground() }
             }
             // "Proposer un mot" on the daily result: opens once the game has closed.
             .onChange(of: state.proposeRequest) { _, _ in
@@ -119,12 +122,12 @@ struct ProfileView: View {
             .sheet(isPresented: $friends) {
                 FriendsView().environment(\.colorScheme, .dark)
                     .presentationDetents([.large]).presentationDragIndicator(.visible)
-                    .presentationBackground(.ultraThinMaterial)
+                    .presentationBackground { NightSheetBackground() }
             }
             .sheet(isPresented: $colors) {
                 VowelColorsView().environment(\.colorScheme, .dark)
                     .presentationDetents([.medium, .large]).presentationDragIndicator(.visible)
-                    .presentationBackground(.ultraThinMaterial)
+                    .presentationBackground { NightSheetBackground() }
             }
             .alert(nameTitle, isPresented: $editingName) {
                 TextField("Pseudo", text: $name)

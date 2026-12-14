@@ -26,3 +26,21 @@ class DailyBadgeTest {
         assertEquals("9 h", ReminderTime.label(9 * 60))
     }
 }
+
+class CategoryCollectionTest {
+    @Test fun stars() {
+        assertEquals(0, CategoryCollection.stars(0, 100))
+        assertEquals(1, CategoryCollection.stars(25, 100))
+        assertEquals(2, CategoryCollection.stars(50, 100))
+        assertEquals(3, CategoryCollection.stars(100, 100))
+    }
+    @Test fun everyPickerCategoryHasCards() {
+        assertEquals(Category.choices.toSet(), CategoryCollection.totals.keys)
+    }
+    @Test fun foundCountsDistinctCards() {
+        val card = (SeedCards.all + ExtraCards.all).first { it.category == Category.ANIMALS }
+        val attempt = Attempt(cardID = card.id, mode = GameMode.CLASSIC, correct = true, timeMs = 1000, date = java.time.Instant.now())
+        val p = Progress(attempts = listOf(attempt, attempt.copy(id = "x")))
+        assertEquals(1, CategoryCollection.found(p)[Category.ANIMALS])
+    }
+}

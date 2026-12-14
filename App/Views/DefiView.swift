@@ -115,7 +115,7 @@ struct DefiView: View {
         .sheet(isPresented: $colors) {
             VowelColorsView().environment(\.colorScheme, .dark)
                 .presentationDetents([.medium, .large]).presentationDragIndicator(.visible)
-                .presentationBackground(.ultraThinMaterial)
+                .presentationBackground { NightSheetBackground() }
         }
     }
 

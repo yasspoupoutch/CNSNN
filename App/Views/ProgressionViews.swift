@@ -213,6 +213,7 @@ struct ProgressionMomentView: View {
         case .milestone(let words): Text(Format.number(words)).font(Typo.serif(words >= 1000 ? 38 : 48)).foregroundStyle(Palette.accent)
                 .minimumScaleFactor(0.5).lineLimit(1).padding(10)
         case .badge(let badge): GoldBadge(badge: badge, size: 70)
+        case .dailyBadge(let level): DailyBadgeImage(level: level, size: 80)
         }
     }
     private var title: String {
@@ -222,6 +223,7 @@ struct ProgressionMomentView: View {
         case .unlocked(let item): "\(item.title) débloquée"
         case .milestone(let words): "\(Format.number(words)) mots trouvés"
         case .badge(let badge): "Badge " + GoldWord.badgeNames[min(max(badge, 1), 6) - 1]
+        case .dailyBadge(let level): "Badge " + DailyBadge.name(level)
         }
     }
     private var subtitle: String {
@@ -229,13 +231,14 @@ struct ProgressionMomentView: View {
         case .unlocked: "\(Format.number(wordsFound)) mots trouvés"
         case .milestone(let words): Progression.nextMilestone(words: words).map { "Prochain palier : \(Format.number($0)) mots" } ?? "Le dernier palier !"
         case .badge(let badge): badge >= 6 ? "Le plus haut badge du Mot d’or" : "Prochain : " + GoldWord.badgeNames[badge] + " à \(GoldWord.badgeWeeks[badge]) semaines complètes"
+        case .dailyBadge(let level): DailyBadgeRevealView.nextText(level)
         }
     }
     private var playLabel: String {
         switch moment {
         case .unlocked(.duel), .unlocked(.tournament): "Lancer un duel"
         case .unlocked(let item): "Jouer en \(item.title)"
-        case .milestone, .badge: "Continuer"
+        case .milestone, .badge, .dailyBadge: "Continuer"
         }
     }
 
@@ -482,5 +485,269 @@ struct StreakPill: View {
         try? await Task.sleep(for: .seconds(0.7))
         withAnimation(.easeOut(duration: 0.5)) { pop = false }
         displayed = nil
+    }
+}
+
+/// Three stars, the earned ones in gold.
+struct StarsRow: View {
+    let stars: Int
+    var size: CGFloat = 14
+    var body: some View {
+        HStack(spacing: size * 0.2) {
+            ForEach(0..<3, id: \.self) { i in
+                Image(systemName: i < stars ? "star.fill" : "star").font(.system(size: size, weight: .semibold))
+                    .foregroundStyle(i < stars ? Palette.accent : Palette.tertiary.opacity(0.6))
+            }
+        }
+        .accessibilityElement().accessibilityLabel("\(stars) étoile\(stars > 1 ? "s" : "") sur 3")
+    }
+}
+
+/// 1.7.1 (Yasin 13 Dec, notes/modes-a-debloquer/maquette-collection-profil.png): "Ma collection" in Profil.
+/// The stars explained in three lines, then the 11 Classique categories with their stars and a gauge (never a
+/// number); a full category turns gold. Android: CollectionSection in ui/Progression.kt.
+struct CollectionSection: View {
+    @Environment(AppState.self) private var state
+    var body: some View {
+        let found = CategoryCollection.found(state.progress)
+        VStack(alignment: .leading, spacing: 12) {
+            Text("Ma collection").scaledFont(20, .bold).accessibilityAddTraits(.isHeader)
+            VStack(alignment: .leading, spacing: 4) {
+                explain(1, "un quart des mots de la catégorie trouvés")
+                explain(2, "la moitié")
+                explain(3, "tous : la catégorie devient dorée")
+            }
+            LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)], spacing: 10) {
+                ForEach(Category.choices) { category in
+                    let total = CategoryCollection.totals[category] ?? 0
+                    let have = found[category] ?? 0
+                    let stars = CategoryCollection.stars(found: have, total: total)
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text(category.rawValue).scaledFont(14, .semibold).lineLimit(1).minimumScaleFactor(0.8)
+                            .foregroundStyle(stars == 3 ? Palette.onAccent : Palette.foreground)
+                        StarsRow(stars: stars, size: 13)
+                        ProgressBar(value: CategoryCollection.share(found: have, total: total), color: stars == 3 ? Palette.onAccent : Palette.accent)
+                    }
+                    .padding(12).frame(maxWidth: .infinity, alignment: .leading)
+                    .background(RoundedRectangle(cornerRadius: 16, style: .continuous)
+                        .fill(stars == 3 ? AnyShapeStyle(LinearGradient(colors: [Palette.accentTop, Palette.accentBottom], startPoint: .top, endPoint: .bottom)) : AnyShapeStyle(Palette.fill1)))
+                    .accessibilityElement(children: .combine)
+                }
+            }
+        }
+        .glassPanel(radius: 24, padding: 18)
+    }
+    private func explain(_ stars: Int, _ text: String) -> some View {
+        HStack(spacing: 8) {
+            StarsRow(stars: stars, size: 11)
+            Text(text).scaledFont(13).foregroundStyle(Palette.secondary)
+        }
+    }
+}
+
+/// 1.7.1: on the Classique result, the found word's category and its stars; a star just earned pops in gold.
+struct CategoryStarLine: View {
+    let cardID: String
+    @Environment(AppState.self) private var state
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var pop = false
+    var body: some View {
+        let earned = CategoryCollection.starJustEarned(state.progress, cardID: cardID)
+        let category = earned?.category ?? state.cards.first { $0.id == cardID }.flatMap { card in Category.choices.first { $0.includes(card.category) } }
+        if let category, let total = CategoryCollection.totals[category] {
+            let stars = earned?.stars ?? CategoryCollection.stars(found: CategoryCollection.found(state.progress)[category] ?? 0, total: total)
+            HStack(spacing: 10) {
+                Text(category.rawValue).scaledFont(14, .semibold).foregroundStyle(Palette.secondary)
+                StarsRow(stars: stars, size: 15)
+                    .scaleEffect(pop ? 1.35 : 1).shadow(color: Palette.accent.opacity(pop ? 0.8 : 0), radius: pop ? 10 : 0)
+                if earned != nil { Text(stars == 3 ? "Catégorie complète !" : "Nouvelle étoile !").scaledFont(13, .bold).foregroundStyle(Palette.accent) }
+            }
+            .padding(.top, 12)
+            .task {
+                guard earned != nil, !reduceMotion else { return }
+                try? await Task.sleep(for: .seconds(1.0))
+                Haptics.success()
+                withAnimation(.spring(response: 0.3, dampingFraction: 0.45)) { pop = true }
+                try? await Task.sleep(for: .seconds(0.5))
+                withAnimation(.easeOut(duration: 0.4)) { pop = false }
+            }
+        }
+    }
+}
+
+/// One of the 18 badges of the Mots du jour (Yasin's round C_ medals, App/Resources/Assets badge_01…18).
+/// `locked`: darkened, with the padlock (Claude's recommendation on the mockup: dark + padlock).
+struct DailyBadgeImage: View {
+    let level: Int
+    var size: CGFloat = 40
+    var locked = false
+    var body: some View {
+        Image(String(format: "badge_%02d", min(max(level, 1), DailyBadge.tiers.count)))
+            .resizable().interpolation(.high).scaledToFit()
+            .frame(width: size, height: size)
+            .brightness(locked ? -0.45 : 0).saturation(locked ? 0.35 : 1)
+            .overlay { if locked { LockPicto(tint: Palette.secondary, size: size * 0.34) } }
+            .accessibilityElement().accessibilityLabel("Badge " + DailyBadge.name(level) + (locked ? ", à gagner" : ""))
+    }
+}
+
+/// The badge sound (App/Resources/badge.m4a, from the Bronze mockup, FluidR3 instruments): a whoosh that follows
+/// the spin and the hit when the badge faces front, `DailyBadgeRevealView.hit` seconds in.
+@MainActor enum BadgeSound {
+    private static var player: AVAudioPlayer?
+    static func play() -> ContinuousClock.Instant {
+        if player == nil, !RuntimeFlags.isTesting, let url = Bundle.main.url(forResource: "badge", withExtension: "m4a") {
+            try? AVAudioSession.sharedInstance().setCategory(.ambient, options: .mixWithOthers)
+            player = try? AVAudioPlayer(contentsOf: url)
+            player?.prepareToPlay()
+        }
+        guard let player else { return .now }
+        let lead = 0.12
+        player.currentTime = 0
+        player.play(atTime: player.deviceCurrentTime + lead)
+        return .now + .milliseconds(Int((lead + AVAudioSession.sharedInstance().outputLatency) * 1000))
+    }
+}
+
+/// 1.7.1 (Yasin 13 Dec, notes/modes-a-debloquer/bronze-complet.html): a badge of the Mots du jour reached, over
+/// the whole screen. The medal spins in, slowing down, and faces front on the sound's hit with a gold flash;
+/// then its name, what it took, and the next one. Android: DailyBadgeReveal in ui/Progression.kt.
+struct DailyBadgeRevealView: View {
+    let level: Int
+    var close: () -> Void
+    /// The sound's hit (seconds after it starts): the badge faces front.
+    static let hit = 2.2
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var spin = 0.0
+    @State private var shown = false
+    @State private var flash = false
+    @State private var textIn = false
+    @State private var ladder = false
+
+    static func nextText(_ level: Int) -> String {
+        guard level < DailyBadge.tiers.count else { return "Le plus haut badge !" }
+        let need = DailyBadge.tiers[level]
+        return "Prochain : " + DailyBadge.name(level + 1) + " à \(need) mots du jour"
+    }
+
+    var body: some View {
+        ZStack {
+            Rectangle().fill(.ultraThinMaterial).overlay(Color(red: 0.03, green: 0.03, blue: 0.06).opacity(0.9)).ignoresSafeArea()
+            RadialGradient(colors: [Palette.accent.opacity(flash ? 0.45 : 0.12), .clear], center: .center, startRadius: 0, endRadius: 260)
+                .offset(y: -60).ignoresSafeArea().allowsHitTesting(false)
+            VStack(spacing: 18) {
+                DailyBadgeImage(level: level, size: 190)
+                    .rotation3DEffect(.degrees(spin), axis: (x: 0, y: 1, z: 0), perspective: 0.5)
+                    .scaleEffect(shown ? (flash ? 1.08 : 1) : 0.3).opacity(shown ? 1 : 0)
+                    .shadow(color: Palette.accent.opacity(flash ? 0.8 : 0.25), radius: flash ? 40 : 18)
+                VStack(spacing: 8) {
+                    Text(level == 1 ? "Votre premier badge" : "Nouveau badge").scaledFont(15, .semibold).foregroundStyle(Palette.secondary)
+                    Text(DailyBadge.name(level).uppercased()).font(Typo.serif(34)).tracking(6).foregroundStyle(Palette.accent)
+                    Text(DailyBadge.tiers[level - 1] == 1 ? "1 mot du jour trouvé" : "\(DailyBadge.tiers[level - 1]) mots du jour trouvés")
+                        .scaledFont(14).foregroundStyle(Palette.foreground)
+                    Text(Self.nextText(level)).scaledFont(13).foregroundStyle(Palette.tertiary)
+                    Button { Haptics.selection(); close() } label: { Text("Continuer") }
+                        .buttonStyle(PrimaryPillStyle(height: 48)).fixedSize().padding(.top, 10)
+                        .accessibilityIdentifier("badge.close")
+                    Button { ladder = true } label: { Text("Voir tous les badges").scaledFont(14).foregroundStyle(Palette.secondary).frame(minHeight: 44) }
+                        .buttonStyle(PressStyle())
+                }
+                .multilineTextAlignment(.center)
+                .opacity(textIn ? 1 : 0).offset(y: textIn ? 0 : 12)
+            }
+            .padding(24)
+        }
+        .accessibilityElement(children: .contain)
+        .sheet(isPresented: $ladder) {
+            DailyBadgeLadderSheet(highlight: level).presentationDetents([.large]).presentationDragIndicator(.visible)
+                .presentationBackground { NightSheetBackground() }
+        }
+        .task { await run() }
+    }
+
+    private func run() async {
+        guard !reduceMotion else { shown = true; textIn = true; return }
+        let start = BadgeSound.play()
+        let clock = ContinuousClock()
+        // Three and a half turns that slow down and stop facing front on the hit.
+        withAnimation(.easeOut(duration: 0.25)) { shown = true }
+        withAnimation(.timingCurve(0.15, 0.6, 0.3, 1, duration: Self.hit)) { spin = 1260 }
+        try? await clock.sleep(until: start + .milliseconds(Int(Self.hit * 1000)))
+        Haptics.success()
+        withAnimation(.easeOut(duration: 0.18)) { flash = true }
+        try? await Task.sleep(for: .seconds(0.35))
+        withAnimation(.easeOut(duration: 0.8)) { flash = false }
+        withAnimation(.spring(response: 0.5, dampingFraction: 0.8)) { textIn = true }
+    }
+}
+
+/// 1.7.1: the 18 badges of the Mots du jour, the ones reached in full colour, the others darkened with the
+/// padlock, each with what it takes. Opened from Profil and from a badge's moment.
+struct DailyBadgeLadderSheet: View {
+    var highlight: Int? = nil
+    @Environment(AppState.self) private var state
+    var body: some View {
+        let reached = DailyBadge.level(found: state.progress.dailyWins)
+        ScrollViewReader { proxy in
+            ScrollView {
+                VStack(alignment: .leading, spacing: 10) {
+                    Text("Vos badges").scaledFont(24, .bold).accessibilityAddTraits(.isHeader)
+                    Text("Chaque Mot du jour trouvé compte, même sans série. Les premiers viennent vite, les suivants demandent de la constance.")
+                        .scaledFont(14).foregroundStyle(Palette.secondary).fixedSize(horizontal: false, vertical: true).padding(.bottom, 6)
+                    ForEach(1...DailyBadge.tiers.count, id: \.self) { level in
+                        let need = DailyBadge.tiers[level - 1]
+                        HStack(spacing: 14) {
+                            DailyBadgeImage(level: level, size: 56, locked: level > reached)
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(DailyBadge.name(level)).scaledFont(16, .bold)
+                                    .foregroundStyle(level == highlight ? Palette.accent : (level > reached ? Palette.secondary : Palette.foreground))
+                                Text(need == 1 ? "1 mot du jour trouvé" : "\(need) mots du jour trouvés").scaledFont(13).foregroundStyle(Palette.tertiary)
+                            }
+                            Spacer(minLength: 0)
+                            if level <= reached { Image(systemName: "checkmark.circle.fill").foregroundStyle(Palette.accent) }
+                        }
+                        .padding(10)
+                        .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(level == highlight ? Palette.accent.opacity(0.12) : Palette.fill1))
+                        .id(level)
+                        .accessibilityElement(children: .combine)
+                    }
+                }
+                .padding(22)
+            }
+            .onAppear { if let target = highlight ?? (reached > 0 ? reached : nil) { proxy.scrollTo(target, anchor: .center) } }
+        }
+    }
+}
+
+/// 1.7.1: in Profil, my badge of the Mots du jour, the way to the next one and the whole ladder.
+struct MyBadgesSection: View {
+    @Environment(AppState.self) private var state
+    @State private var ladder = false
+    var body: some View {
+        let found = state.progress.dailyWins
+        let level = DailyBadge.level(found: found)
+        Button { Haptics.selection(); ladder = true } label: {
+            HStack(spacing: 14) {
+                DailyBadgeImage(level: max(level, 1), size: 64, locked: level == 0)
+                VStack(alignment: .leading, spacing: 6) {
+                    Text(level == 0 ? "Mes badges" : DailyBadge.name(level)).scaledFont(17, .bold).foregroundStyle(Palette.foreground)
+                    if let next = DailyBadge.next(found: found) {
+                        Text(level == 0 ? "Trouvez un Mot du jour pour gagner Bronze I" : "Prochain : " + DailyBadge.name(next.level) + " à \(next.need) mots du jour")
+                            .scaledFont(13).foregroundStyle(Palette.secondary).multilineTextAlignment(.leading)
+                        ProgressBar(value: Double(found - next.from) / Double(max(1, next.need - next.from)), color: Palette.accent)
+                    } else {
+                        Text("Tous les badges sont à vous.").scaledFont(13).foregroundStyle(Palette.secondary)
+                    }
+                }
+                Image(systemName: "chevron.right").scaledFont(13, .semibold).foregroundStyle(Palette.tertiary)
+            }
+            .glassPanel(radius: 24, padding: 16)
+        }
+        .buttonStyle(PressStyle(scale: 0.99))
+        .accessibilityIdentifier("profile.badges")
+        .sheet(isPresented: $ladder) {
+            DailyBadgeLadderSheet().presentationDetents([.large]).presentationDragIndicator(.visible)
+                .presentationBackground { NightSheetBackground() }
+        }
     }
 }

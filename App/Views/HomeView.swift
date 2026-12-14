@@ -68,14 +68,14 @@ struct HomeView: View {
             if let route = pending { pending = nil; play(route) }
         }) {
             classicSheet.presentationDetents([.large]).presentationDragIndicator(.visible)
-                .presentationBackground(.ultraThinMaterial)
+                .presentationBackground { NightSheetBackground() }
         }
         .sheet(isPresented: $showChallenges, onDismiss: {
             if let route = pending { pending = nil; play(route) }
         }) {
             ChallengeSheet(play: { pending = GameRoute(mode: .classic, challenge: $0) }, live: { pending = GameRoute(mode: .classic, live: $0) })
                 .presentationDetents([.large]).presentationDragIndicator(.visible)
-                .presentationBackground(.ultraThinMaterial)
+                .presentationBackground { NightSheetBackground() }
         }
         .confirmationDialog(catchUpChoice.map { "Rattraper le mot du " + Format.weekday($0) + " ?" } ?? "",
                             isPresented: Binding(get: { catchUpChoice != nil }, set: { if !$0 { catchUpChoice = nil } }),

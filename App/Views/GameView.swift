@@ -465,6 +465,8 @@ private struct ResultSheet: View {
             } else if !catchUp, result.correct, result.timeMs == state.progress.bestTimeMs {
                 Label("Votre meilleur temps", systemImage: "trophy").scaledFont(13, .semibold).foregroundStyle(Palette.mint).padding(.top, 12)
             }
+            // 1.7.1: Classique's collection, the found word's category and its stars (a new one pops).
+            if mode == .classic && !catchUp && result.correct, let card { CategoryStarLine(cardID: card.id) }
             // 1.7.1 (Yasin 13 Dec): the Mot d'or moved to the home page; here, what brings the player back
             // tomorrow (the way to the welcome Mot d'or the first days, then the next badge, and the countdown).
             if mode == .daily && !catchUp {
