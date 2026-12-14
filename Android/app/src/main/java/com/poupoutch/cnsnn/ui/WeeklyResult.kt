@@ -1,6 +1,7 @@
 package com.poupoutch.cnsnn.ui
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.core.FastOutLinearInEasing
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.animation.core.animateFloatAsState
@@ -149,6 +150,7 @@ private fun WeeklyResultScreen(result: WeeklyResult, play: () -> Unit, close: ()
     val burst = remember { Animatable(0f) }
     val pulse = remember { Animatable(1f) }
     var showBurst by remember { mutableStateOf(false) }
+    val named = remember { Animatable(if (reduce) 1f else 0f) }
     var lit by remember { mutableIntStateOf(if (reduce) 7 else 0) }
     val context = LocalContext.current
     var counted by remember { mutableIntStateOf(0) }
@@ -163,16 +165,19 @@ private fun WeeklyResultScreen(result: WeeklyResult, play: () -> Unit, close: ()
             player?.start()
             val began = System.nanoTime()
             fun clock(): Float = player?.let { runCatching { it.currentPosition / 1000f }.getOrNull() } ?: ((System.nanoTime() - began) / 1e9f)
-            while (clock() < DuelSound.DAILY_BADGE_HIT - 0.45f) withFrameNanos { }
-            launch { crownY.animateTo(0f, spring(dampingRatio = 0.55f, stiffness = 260f)) }
+            // The crown falls faster and faster and touches down ON the hit (Yasin 14 Dec: "il faut que ce soit
+            // synchronisé"); the champion's name appears on the hit too.
+            while (clock() < DuelSound.DAILY_BADGE_HIT - 0.6f) withFrameNanos { }
+            launch { crownY.animateTo(0f, tween(600, easing = FastOutLinearInEasing)) }
             while (clock() < DuelSound.DAILY_BADGE_HIT) withFrameNanos { }
         } finally { launch { delay(3000); player?.release() } }
         haptics.burst()
+        launch { named.animateTo(1f, spring(dampingRatio = 0.5f, stiffness = 400f)) }
         showBurst = true
         launch { burst.animateTo(1f, tween(900)) }
         launch { ring.animateTo(1f, tween(600)) }
         launch { pulse.animateTo(1.12f, tween(120)); pulse.animateTo(1f, spring(dampingRatio = 0.45f)) }
-        delay(1100)
+        delay(700)
         launch { card.animateTo(1f, tween(450)) }
         // The week's days light up one by one, a check in each day played.
         delay(450)
@@ -217,7 +222,7 @@ private fun WeeklyResultScreen(result: WeeklyResult, play: () -> Unit, close: ()
             Text("CHAMPION DE LA SEMAINE", style = Type.kicker, color = Palette.accent)
             // The app's word style (the Mot du jour card): serif, only the vowels in gold (Yasin 14 Dec).
             Text(highlighted(result.championName.uppercase()), style = Type.serif(44), maxLines = 1, softWrap = false,
-                modifier = Modifier.padding(top = 4.dp).semantics { contentDescription = "Champion de la semaine : ${result.championName}" })
+                modifier = Modifier.padding(top = 4.dp).alpha(named.value).scale(0.85f + 0.15f * named.value).semantics { contentDescription = "Champion de la semaine : ${result.championName}" })
             result.championLine?.let { Text(it, fontSize = 14.sp, color = Palette.secondary, modifier = Modifier.padding(top = 4.dp)) }
             Column(Modifier.padding(top = 34.dp).alpha(card.value).offset(y = (24f * (1 - card.value)).dp).fillMaxWidth()
                 .background(Color.White.copy(alpha = 0.06f), RoundedCornerShape(26.dp)).border(1.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(26.dp))

@@ -658,6 +658,7 @@ struct WeeklyResultView: View {
     @State private var showBurst = false
     @State private var burst: CGFloat = 0
     @State private var pulse = false
+    @State private var named = false
 
     var body: some View {
         ZStack {
@@ -687,6 +688,7 @@ struct WeeklyResultView: View {
                 HighlightedWord(word: result.championName.uppercased(), font: Typo.serif(44))
                     .padding(.horizontal, 24).padding(.top, 4)
                     .shadow(color: Palette.accent.opacity(ring ? 0.35 : 0), radius: 14)
+                    .opacity(named ? 1 : 0).scaleEffect(named ? 1 : 0.85)
                     .accessibilityLabel(result.championName)
                 if let line = result.championLine {
                     Text(line).scaledFont(14).foregroundStyle(Palette.secondary).padding(.top, 4)
@@ -759,21 +761,24 @@ struct WeeklyResultView: View {
     }
 
     private func run() async {
-        if reduceMotion { crown = true; ring = true; card = true; lit = 7; counted = target; return }
+        if reduceMotion { crown = true; ring = true; card = true; named = true; lit = 7; counted = target; return }
         // The badge sound (a whoosh, then a hit at DailyBadgeRevealView.hit s): the crown falls with the whoosh and
         // lands on the hit (Yasin 14 Dec: "il faut un son").
         let heard = BadgeSound.play()
-        try? await Task.sleep(until: heard + .milliseconds(Int((DailyBadgeRevealView.hit - 0.45) * 1000)), clock: .continuous)
-        withAnimation(.spring(response: 0.45, dampingFraction: 0.55)) { crown = true }
+        // The crown falls faster and faster and touches down ON the hit (Yasin 14 Dec: "il faut que ce soit
+        // synchronisé"); the champion's name appears on the hit too.
+        try? await Task.sleep(until: heard + .milliseconds(Int((DailyBadgeRevealView.hit - 0.6) * 1000)), clock: .continuous)
+        withAnimation(.easeIn(duration: 0.6)) { crown = true }
         try? await Task.sleep(until: heard + .milliseconds(Int(DailyBadgeRevealView.hit * 1000)), clock: .continuous)
         Haptics.burst()
+        withAnimation(.spring(response: 0.35, dampingFraction: 0.5)) { named = true }
         showBurst = true
         withAnimation(.easeOut(duration: 0.9)) { burst = 1 }
         withAnimation(.easeOut(duration: 0.6)) { ring = true }
         withAnimation(.spring(response: 0.25, dampingFraction: 0.4)) { pulse = true }
         try? await Task.sleep(for: .milliseconds(220))
         withAnimation(.spring(response: 0.35, dampingFraction: 0.6)) { pulse = false }
-        try? await Task.sleep(for: .seconds(1.1))
+        try? await Task.sleep(for: .seconds(0.7))
         withAnimation(.easeOut(duration: 0.45)) { card = true }
         // The week's days light up one by one, a check in each day played.
         try? await Task.sleep(for: .milliseconds(450))
