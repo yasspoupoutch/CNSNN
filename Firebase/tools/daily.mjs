@@ -9,6 +9,9 @@
 //   node tools/daily.mjs preview key.pem            prints today and the next 14 days, encrypted for key.pem (CI)
 //   node tools/daily.mjs replace                    publishes the replacements of daily/changes.enc.json (CI)
 //   node tools/daily.mjs list key.pem               prints every word of every list, encrypted for key.pem (CI)
+//   node tools/daily.mjs encrypt-trap piege.json    encrypts a trap day into daily/piege-<day>.enc.json (local)
+//   node tools/daily.mjs trap [piege.json]          publishes the trap days still ahead (CI)
+//   node tools/daily.mjs trap-report day            after a trap day: who typed another account's word (CI)
 //
 // words.tsv: one word per line, tab separated: F|M|D, category, word, hint. Every daily/words*.enc.json
 // is used: a new list adds words without needing the older ones in clear. The monthly run of the
@@ -204,6 +207,89 @@ function publish(batch, db, d) {
   batch.set(db.doc(`dailySecrets/${d.day}`), { answer: normalize(d.word), word: d.word, hint: d.hint, category: d.category, difficulty: d.difficulty });
 }
 
+// ---- Trap day (1.7.1, Yasin 11 Dec): the same consonants for everyone, a different word per account, so a
+// player who types the word someone else whispered is refused (and seen in trap-report). Old apps all play
+// variant 0. piege.json: { day, category, variants: [{ word, hint }, ...] (2 or 3), assign: { uid: k } }.
+export function parseTrap(t) {
+  const variants = t.variants ?? [];
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(t.day ?? '')) throw new Error('Jour piège invalide');
+  if (variants.length < 2 || variants.length > 3) throw new Error('Un jour piège a 2 ou 3 mots');
+  if (!categories.includes(t.category) || t.category === 'Football') throw new Error('Catégorie invalide');
+  const entries = variants.map((v) => ({ day: t.day, word: v.word, hint: v.hint, category: t.category, difficulty: difficultyOf(t.day) }));
+  if (!entries.every(singleWord)) throw new Error('Un seul mot par variante');
+  validate(entries);
+  if (new Set(entries.map((e) => consonants(e.word))).size !== 1) throw new Error('Les mots d’un jour piège ont les mêmes consonnes');
+  const assign = t.assign ?? {};
+  for (const [uid, k] of Object.entries(assign)) {
+    if (!/^[A-Za-z0-9]{20,40}$/.test(uid) || !Number.isInteger(k) || k < 0 || k >= variants.length) throw new Error(`Attribution invalide : ${uid}`);
+  }
+  return { day: t.day, entries, assign };
+}
+// Same as firestore.rules uidBucket / variantOf, Core/DailyVariant.swift and Android DailyVariant.kt.
+export function uidBucket(uid) {
+  const last = uid.at(-1) ?? '';
+  return /[0-9A-K]/.test(last) ? 0 : /[L-Za-f]/.test(last) ? 1 : 2;
+}
+export const variantOf = (trap, uid) => trap.assign[uid] ?? uidBucket(uid) % trap.entries.length;
+// Every document of the day: variant 0 in the usual fields (what older apps read), the others in lists.
+export function trapDocs(trap) {
+  const [first] = trap.entries, placed = trap.entries.map((e) => placedVowels(e.word));
+  const docs = {
+    [`dailyPuzzles/${trap.day}`]: { consonants: consonants(first.word), category: first.category, difficulty: first.difficulty, variants: trap.entries.length, assign: trap.assign },
+    [`dailyHints/${trap.day}`]: { hint: first.hint, hints: trap.entries.map((e) => e.hint) },
+    [`dailyVowels/${trap.day}`]: { vowels: vowels(first.word), letters: placed[0].letters, variants: trap.entries.map((e, i) => ({ vowels: vowels(e.word), letters: placed[i].letters })) },
+    [`dailySecrets/${trap.day}`]: { answer: normalize(first.word), word: first.word, hint: first.hint, category: first.category, difficulty: first.difficulty,
+      answers: trap.entries.map((e) => normalize(e.word)), words: trap.entries.map((e) => e.word), hints: trap.entries.map((e) => e.hint) },
+  };
+  const steps = Math.max(...placed.map((p) => p.steps.length));
+  for (let k = 1; k <= steps; k++) docs[`dailyLetters/${trap.day}_${k}`] = { shown: placed[0].steps[k - 1] ?? '', variants: placed.map((p) => p.steps[k - 1] ?? '') };
+  return docs;
+}
+async function readTraps(privateKey, plainFile) {
+  if (plainFile) return [parseTrap(JSON.parse(await readFile(plainFile, 'utf8')))];
+  const files = (await readdir(listDir)).filter((name) => /^piege-.*\.enc\.json$/.test(name)).sort();
+  return Promise.all(files.map(async (name) => parseTrap(decrypt(JSON.parse(await readFile(new URL(name, listDir), 'utf8')), privateKey))));
+}
+// Only a day not started anywhere yet: nobody may be playing the usual word when it changes.
+async function publishTraps(plainFile) {
+  const { private_key: privateKey } = await serviceAccount();
+  const traps = (await readTraps(privateKey, plainFile)).filter((t) => t.day > latestDay());
+  if (!traps.length) { console.log('Aucun jour piège à venir.'); return; }
+  const db = await firestore();
+  for (const trap of traps) {
+    const batch = db.batch();
+    const docs = trapDocs(trap);
+    for (const [path, data] of Object.entries(docs)) batch.set(db.doc(path), data);
+    // The usual word's placed vowels beyond the trap's go away (they would give a word nobody plays).
+    for (let k = 1; k <= 20; k++) if (!docs[`dailyLetters/${trap.day}_${k}`]) batch.delete(db.doc(`dailyLetters/${trap.day}_${k}`));
+    await batch.commit();
+    console.log(`Jour piège ${trap.day} publié : ${trap.entries.length} mots, ${Object.keys(trap.assign).length} compte(s) attribué(s) à la main.`);
+  }
+}
+// After the day: every player with their word, their guesses in order and their times, and a ⚠ when a
+// guess is the word of another variant (whispered?). Printed in clear: the day is over, the words are public.
+async function trapReport(day) {
+  if (!day || day > shiftDay(latestDay(), -2)) throw new Error('Le bilan se fait une fois le jour fini partout');
+  const db = await firestore();
+  const secret = (await db.doc(`dailySecrets/${day}`).get()).data();
+  if (!secret?.answers) throw new Error(`${day} n’est pas un jour piège`);
+  const names = new Map((await db.collection('dailyResults').where('day', '==', day).get()).docs.map((d) => [d.get('userId'), d.get('username')]));
+  const sessions = (await db.collection('dailySessions').where('day', '==', day).get()).docs.map((d) => d.data()).filter((s) => !s.web);
+  sessions.sort((a, b) => a.startedAt.toMillis() - b.startedAt.toMillis());
+  const paris = (t) => t ? t.toDate().toLocaleTimeString('fr-FR', { timeZone: 'Europe/Paris' }) : '—';
+  let flagged = 0;
+  for (const s of sessions) {
+    const v = s.variant ?? 0, own = secret.answers[v];
+    const tried = s.tried ?? (s.guess ? [s.guess] : []);
+    const others = tried.filter((g) => g !== own && secret.answers.includes(g));
+    if (others.length) flagged++;
+    const time = s.finishedAt ? `${((s.finishedAt.toMillis() - s.startedAt.toMillis()) / 1000).toFixed(1)} s` : 'pas fini';
+    console.log(`${others.length ? '⚠' : ' '} ${names.get(s.userId) ?? s.userId} : ${secret.words[v]} · début ${paris(s.startedAt)} fin ${paris(s.finishedAt)} · ${time}`
+      + ` · indices ${s.hintUsed ? 'phrase' : s.vowelsUsed ? 'voyelles' : 'aucun'} · essais ${tried.join(', ') || '—'}${others.length ? ` · MOT D’UN AUTRE : ${others.join(', ')}` : ''}`);
+  }
+  console.log(`${sessions.length} partie(s), ${flagged} avec le mot d’un autre compte.`);
+}
+
 async function seed(dry) {
   const { private_key: privateKey } = await serviceAccount();
   const files = (await readdir(listDir)).filter((name) => /^words.*\.enc\.json$/.test(name)).sort();
@@ -220,7 +306,10 @@ async function seed(dry) {
   const past = await db.collection('dailySecrets').where(FieldPath.documentId(), '<=', today).get();
   const played = new Map(past.docs.map((d) => [d.get('answer'), d.id]));
   // Today (in the time zone furthest ahead) and past days are never rewritten: someone may be playing them.
-  const days = applyChanges(words, schedule(words, shiftDay(today, 1), scheduledDays, played), changes).days;
+  const scheduled = applyChanges(words, schedule(words, shiftDay(today, 1), scheduledDays, played), changes).days;
+  // A trap day ahead keeps its words (published by `trap`).
+  const traps = new Set((await db.collection('dailyPuzzles').where('variants', '>', 1).get()).docs.map((d) => d.id));
+  const days = scheduled.filter((d) => !traps.has(d.day));
   const repeats = days.filter((d) => played.has(normalize(d.word))).length;
   const football = single.length - limitFootball(single).length;
   const pools = Object.values(difficulties).map((level) => `${words.filter((w) => w.difficulty === level).length} ${level.toLowerCase()}s`).join(', ');
@@ -402,6 +491,15 @@ if (command === 'public-key') {
   await listWords(arg);
 } else if (command === 'replace') {
   await replace();
+} else if (command === 'encrypt-trap') {
+  const trap = JSON.parse(await readFile(arg, 'utf8'));
+  parseTrap(trap);
+  await writeFile(new URL(`piege-${trap.day}.enc.json`, listDir), JSON.stringify(encrypt(trap, await readFile(publicKeyFile, 'utf8')), null, 1) + '\n');
+  console.log(`Jour piège ${trap.day} chiffré dans daily/piege-${trap.day}.enc.json`);
+} else if (command === 'trap') {
+  await publishTraps(arg);
+} else if (command === 'trap-report') {
+  await trapReport(arg);
 } else if (command) {
   console.error(`Commande inconnue : ${command}`); process.exit(1);
 }
