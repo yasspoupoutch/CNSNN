@@ -284,14 +284,18 @@ fun GoldBar(value: Float, modifier: Modifier = Modifier) {
     }
 }
 
-/** A Mot d'or badge in a ranking row: a tap opens the ladder (Yasin 7 Dec: nobody knows what the badges mean). */
+/** The badge of the Mots du jour in a ranking row: a tap opens the ladder (Yasin 7 Dec: nobody knows what the badges mean). */
 @Composable
 fun TappableBadge(badge: Int, sparkle: Boolean, size: Dp, modifier: Modifier = Modifier) {
+    // 1.7.1 (Yasin 14 Dec): the badge of the Mots du jour, the only one; the gold sparkle for last week's Mot d'or.
     var open by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
     val haptics = rememberHaptics()
-    GoldBadge(badge, sparkle, size, modifier.clickable(remember { MutableInteractionSource() }, null) { haptics.selection(); open = true }
-        .semantics { contentDescription = "Badge Mot d’or " + GoldWord.badgeNames[badge.coerceIn(1, 6) - 1] + ", voir les badges" })
-    if (open) BadgeLadderSheet(badge) { open = false }
+    Box(modifier.clickable(remember { MutableInteractionSource() }, null) { haptics.selection(); open = true }
+        .semantics { contentDescription = "Badge " + com.poupoutch.cnsnn.core.DailyBadge.name(badge) + (if (sparkle) ", Mot d’or trouvé" else "") + ", voir les badges" }) {
+        DailyBadgeImage(badge, size)
+        if (sparkle) SparklePicto(size * 0.5f, Modifier.align(Alignment.TopEnd).offset(x = size * 0.22f, y = -size * 0.22f))
+    }
+    if (open) DailyBadgeLadder(highlight = badge) { open = false }
 }
 
 /** The six badges, turning over one by one, the tapped one in gold. Wording to confirm with Yasin (1.7.1). */

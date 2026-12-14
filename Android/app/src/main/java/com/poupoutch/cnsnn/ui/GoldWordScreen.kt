@@ -12,6 +12,8 @@ import kotlinx.coroutines.delay
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.background
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -345,18 +347,23 @@ internal fun GoldWordDialog(state: AppViewModel, sunday: String, days: List<Stri
                 val p = puzzle
                 when {
                     p != null -> {
-                        Box(Modifier.padding(top = 40.dp).padding(horizontal = 24.dp), contentAlignment = Alignment.Center) {
+                        // Yasin's S9, 14 Dec (build 58): with the sentence shown, the keyboard's last row was crushed
+                        // and Valider out of reach. The top part now takes only the room left above the keyboard
+                        // (and scrolls if it must), with smaller letters on a short screen; the keyboard keeps its size.
+                        val short = androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp < 780
+                        Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()), horizontalAlignment = Alignment.CenterHorizontally) {
+                        Box(Modifier.padding(top = if (short) 16.dp else 40.dp).padding(horizontal = 24.dp), contentAlignment = Alignment.Center) {
                             val letters = shown ?: p.consonants
-                            GoldShimmerLetters(letters, if (letters.length > 5) 64 else 88,
+                            GoldShimmerLetters(letters, if (short) (if (letters.length > 5) 48 else 64) else if (letters.length > 5) 64 else 88,
                                 Modifier.semantics { contentDescription = (if (shown == null) "Consonnes : " else "Lettres : ") + WordEngine.spoken(letters) })
                         }
-                        Box(Modifier.padding(top = 22.dp).width(36.dp).height(1.5.dp).background(Palette.tertiary))
-                        if (hints >= 2 || found) Text("« ${p.hint} »", Modifier.padding(horizontal = 24.dp).padding(top = 22.dp), style = Type.serifItalic(20), textAlign = TextAlign.Center)
+                        Box(Modifier.padding(top = if (short) 12.dp else 22.dp).width(36.dp).height(1.5.dp).background(Palette.tertiary))
+                        if (hints >= 2 || found) Text("« ${p.hint} »", Modifier.padding(horizontal = 24.dp).padding(top = if (short) 12.dp else 22.dp), style = Type.serifItalic(20), textAlign = TextAlign.Center)
                         Text("Thème : " + p.category, Modifier.padding(top = 10.dp), fontSize = 12.sp, color = Palette.tertiary)
                         if (message == null && hints == 1 && !found)
                             Text("Les voyelles du mot s’allument sur le clavier", Modifier.padding(top = 6.dp), fontSize = 12.sp, color = Palette.accent)
                         message?.let { Text(it, Modifier.padding(top = 6.dp, start = 24.dp, end = 24.dp), fontSize = 12.sp, color = Palette.secondary, textAlign = TextAlign.Center) }
-                        Spacer(Modifier.weight(1f))
+                        }
                         if (found) {
                             if (welcome != null) Text(welcome.wordFull.uppercase(), Modifier.padding(bottom = 10.dp), style = Type.serif(40), color = Palette.foreground)
                             Text("Bravo, vous avez trouvé le Mot d’or !", Modifier.padding(horizontal = 24.dp), style = Type.serifItalic(26), color = Palette.accent, textAlign = TextAlign.Center)

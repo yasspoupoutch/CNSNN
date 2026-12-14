@@ -1211,7 +1211,8 @@ enum DailyGuesses {
         return Champions(weekMonday: d["weekMonday"] as? String ?? "", weekUid: d["weekUid"] as? String ?? "", weekName: d["weekName"] as? String ?? "",
                          tournamentWeek: d["tournamentWeek"] as? String ?? "", tournamentUid: d["tournamentUid"] as? String ?? "",
                          tournamentName: d["tournamentName"] as? String ?? "",
-                         badges: (d["badges"] as? [String: Any])?.compactMapValues { ($0 as? NSNumber)?.intValue })
+                         // 1.7.1: the badge of the Mots du jour (champions.mjs dailyBadges, level * 2 + sparkle), the only badge now.
+                         badges: (d["dailyBadges"] as? [String: Any])?.compactMapValues { ($0 as? NSNumber)?.intValue })
     }
 
     // MARK: Weekly tournament

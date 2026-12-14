@@ -891,14 +891,14 @@ struct Champions: Codable, Equatable {
     var tournamentWeek: String
     var tournamentUid: String
     var tournamentName: String
-    /// Mot d'or badges by uid (GoldWord.decode), counted each Monday from the complete weeks.
+    /// 1.7.1 (Yasin 14 Dec): the badge of the Mots du jour by uid, level (1 Bronze I … 18 Légende III) * 2 + 1 if the
+    /// player found last week's Mot d'or (champions.mjs dailyBadges, counted each Monday).
     var badges: [String: Int]? = nil
 
-    /// A player's Mot d'or badge (1 Bronze to 6 Légende) and sparkle, nil without one.
+    /// A player's badge level and Mot d'or sparkle, nil without one.
     func badge(_ uid: String) -> (badge: Int, sparkle: Bool)? {
-        guard let code = badges?[uid] else { return nil }
-        let decoded = GoldWord.decode(code)
-        return decoded.badge > 0 ? decoded : nil
+        guard let code = badges?[uid], code / 2 > 0 else { return nil }
+        return (min(code / 2, DailyBadge.tiers.count), code % 2 == 1)
     }
     /// Last week's number 1, only during the week after.
     func weekCrown(today: String) -> (uid: String, name: String)? {

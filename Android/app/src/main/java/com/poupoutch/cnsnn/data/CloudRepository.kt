@@ -970,7 +970,8 @@ class CloudRepository(
         val d = db.collection("meta").document("champions").get().await()
         return Champions(d.getString("weekMonday") ?: "", d.getString("weekUid") ?: "", d.getString("weekName") ?: "",
             d.getString("tournamentWeek") ?: "", d.getString("tournamentUid") ?: "", d.getString("tournamentName") ?: "",
-            (d.get("badges") as? Map<*, *>)?.mapNotNull { (k, v) -> (k as? String)?.let { key -> (v as? Number)?.let { key to it.toInt() } } }?.toMap() ?: emptyMap())
+            // 1.7.1: the badge of the Mots du jour (champions.mjs dailyBadges, level * 2 + sparkle), the only badge now.
+            (d.get("dailyBadges") as? Map<*, *>)?.mapNotNull { (k, v) -> (k as? String)?.let { key -> (v as? Number)?.let { key to it.toInt() } } }?.toMap() ?: emptyMap())
     }
 
     // ---- Le Mot d'or (core/GoldWord.kt, firestore.rules goldWords / goldResults)
@@ -1344,10 +1345,11 @@ data class GoldPuzzle(val consonants: String, val category: String, val hint: St
 
 data class Champions(val weekMonday: String, val weekUid: String, val weekName: String,
                      val tournamentWeek: String, val tournamentUid: String, val tournamentName: String,
-                     /** The Mot d'or badges, uid to code (core/GoldWord.decode). */
+                     /** 1.7.1: the badges of the Mots du jour, uid to level * 2 + 1 if last week's Mot d'or was found. */
                      val badges: Map<String, Int> = emptyMap()) {
-    /** A player's Mot d'or badge (1 Bronze … 6 Légende) and its sparkle, null without one. */
-    fun badge(uid: String): Pair<Int, Boolean>? = badges[uid]?.let { com.poupoutch.cnsnn.core.GoldWord.decode(it) }?.takeIf { it.first > 0 }
+    /** A player's badge level (1 Bronze I … 18 Légende III) and the Mot d'or sparkle, null without one. */
+    fun badge(uid: String): Pair<Int, Boolean>? = badges[uid]?.takeIf { it / 2 > 0 }
+        ?.let { minOf(it / 2, com.poupoutch.cnsnn.core.DailyBadge.tiers.size) to (it % 2 == 1) }
     /** Last week's number 1, only during the week after. */
     fun weekCrown(today: String): Pair<String, String>? {
         val week = com.poupoutch.cnsnn.core.DailyScore.weekIndex(weekMonday) ?: return null

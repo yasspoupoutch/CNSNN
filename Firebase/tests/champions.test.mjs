@@ -94,3 +94,17 @@ test('Mot d\'or badges: 7 days climb, 4-6 keep, 0-3 go down one badge, catch-ups
   assert.deepEqual(weekBadges({}, played('e', week.filter((d) => d !== '2026-11-25')), new Set(), frozen, index), { e: 2 });
   assert.deepEqual(weekBadges({}, played('e', week.filter((d) => d !== '2026-11-25')), new Set(), new Map(), index), {});
 });
+
+test('badge of the Mots du jour (1.7.1): total found, level * 2 + Mot d\'or sparkle', () => {
+  assert.equal(tool.dailyLevel(0), 0);
+  assert.equal(tool.dailyLevel(1), 1);
+  assert.equal(tool.dailyLevel(6), 2);
+  assert.equal(tool.dailyLevel(7), 3);
+  assert.equal(tool.dailyLevel(5000), 18);
+  const wins = tool.addDailyWins({ a: 2 }, [
+    { userId: 'a', correct: true }, { userId: 'a', correct: false }, { userId: 'b', correct: true },
+    { userId: 'c', correct: true, suspended: true }, { correct: true },
+  ]);
+  assert.deepEqual(wins, { a: 3, b: 1 });
+  assert.deepEqual(tool.dailyBadgesOf({ a: 3, b: 1, z: 0 }, new Set(['b'])), { a: 4, b: 3 });
+});

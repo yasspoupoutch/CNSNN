@@ -287,7 +287,8 @@ struct MilestoneLine: View {
     }
 }
 
-/// A Mot d'or badge in a ranking row: a tap opens the ladder (Yasin 7 Dec: nobody knows what the badges mean).
+/// A player's badge in a ranking row (1.7.1: the badge of the Mots du jour, the only one; the gold sparkle when
+/// they found last week's Mot d'or). A tap opens the ladder (Yasin 7 Dec: nobody knows what the badges mean).
 struct TappableBadge: View {
     let badge: Int
     var sparkle = false
@@ -295,12 +296,18 @@ struct TappableBadge: View {
     @State private var open = false
     var body: some View {
         Button { Haptics.selection(); open = true } label: {
-            GoldBadge(badge: badge, sparkle: sparkle, size: size).padding(6).contentShape(Rectangle()).padding(-6)
+            DailyBadgeImage(level: badge, size: size)
+                .overlay(alignment: .topTrailing) {
+                    if sparkle { SparklePicto(size: size * 0.5).offset(x: size * 0.22, y: -size * 0.22) }
+                }
+                .padding(6).contentShape(Rectangle()).padding(-6)
         }
         .buttonStyle(PressStyle(scale: 0.9))
-        .accessibilityHint("Voir les badges du Mot d’or")
+        .accessibilityLabel("Badge " + DailyBadge.name(badge) + (sparkle ? ", Mot d’or trouvé" : ""))
+        .accessibilityHint("Voir les badges")
         .sheet(isPresented: $open) {
-            BadgeLadderSheet(highlight: badge).presentationDetents([.medium, .large]).presentationDragIndicator(.visible)
+            DailyBadgeLadderSheet(highlight: badge).presentationDetents([.large]).presentationDragIndicator(.visible)
+                .presentationBackground { NightSheetBackground() }
         }
     }
 }
