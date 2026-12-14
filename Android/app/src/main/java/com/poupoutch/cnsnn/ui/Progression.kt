@@ -284,6 +284,15 @@ fun GoldBar(value: Float, modifier: Modifier = Modifier) {
     }
 }
 
+/** The badge alone, not tappable (Yasin 14 Dec: "Duel contre Poupoutch (badge)", no sheet during the 3-2-1). */
+@Composable
+fun BadgeMark(badge: Int, sparkle: Boolean, size: Dp, modifier: Modifier = Modifier) {
+    Box(modifier.semantics { contentDescription = "Badge " + com.poupoutch.cnsnn.core.DailyBadge.name(badge) + (if (sparkle) ", Mot d’or trouvé" else "") }) {
+        DailyBadgeImage(badge, size)
+        if (sparkle) SparklePicto(size * 0.5f, Modifier.align(Alignment.TopEnd).offset(x = size * 0.22f, y = -size * 0.22f))
+    }
+}
+
 /** The badge of the Mots du jour in a ranking row: a tap opens the ladder (Yasin 7 Dec: nobody knows what the badges mean). */
 @Composable
 fun TappableBadge(badge: Int, sparkle: Boolean, size: Dp, modifier: Modifier = Modifier) {

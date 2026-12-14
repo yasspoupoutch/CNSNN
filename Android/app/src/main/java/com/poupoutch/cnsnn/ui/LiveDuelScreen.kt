@@ -175,7 +175,10 @@ private fun ColumnScope.Live(state: AppViewModel, duelVm: LiveDuelViewModel, due
         LiveDuel.State.Countdown -> Centered {
             val left = (((duel.startMs ?: 0) - now + 999) / 1000).coerceIn(1, 5)
             Text("Duel contre", fontSize = 15.sp, color = Palette.secondary)
-            Text(duel.theirs(uid).name, fontSize = 26.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 2.dp))
+            Row(Modifier.padding(top = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(duel.theirs(uid).name, fontSize = 26.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                state.champions?.badge(duel.theirs(uid).uid)?.let { BadgeMark(it.first, it.second, 28.dp, Modifier.padding(start = 8.dp)) }
+            }
             Text("$left", fontSize = 120.sp, fontWeight = FontWeight.Black, color = Duel.text, modifier = Modifier.padding(top = 20.dp))
             Line("Mêmes 5 mots, au même moment. Chaque mot passé ajoute 20 s.")
         }

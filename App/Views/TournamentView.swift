@@ -109,7 +109,12 @@ struct TournamentView: View {
         let other = others.isEmpty ? "personne" : others.joined(separator: " et ")
         let end = TournamentRules.roundEndMs(week: store.currentWeek, round: round) ?? 0
         let run = store.run(round: round, uid: uid)
-        Text("Contre " + other).scaledFont(19, .bold)
+        HStack(spacing: 6) {
+            Text("Contre " + other).scaledFont(19, .bold).lineLimit(2)
+            if others.count == 1, let opp = match.opponents(of: uid).first?.player, let badge = state.champions?.badge(opp.uid) {
+                TappableBadge(badge: badge.badge, sparkle: badge.sparkle, size: 22)
+            }
+        }
         if others.count > 1 {
             Text("Match à 3 : le plus rapide des trois passe.").scaledFont(13, .semibold).foregroundStyle(Palette.duelSoft)
         }

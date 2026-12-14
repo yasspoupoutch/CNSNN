@@ -287,6 +287,20 @@ struct MilestoneLine: View {
     }
 }
 
+/// The badge alone, not tappable (Yasin 14 Dec: "Duel contre Poupoutch (badge)", no sheet during the 3-2-1).
+struct BadgeMark: View {
+    let badge: Int
+    var sparkle = false
+    var size: CGFloat = 26
+    var body: some View {
+        DailyBadgeImage(level: badge, size: size)
+            .overlay(alignment: .topTrailing) {
+                if sparkle { SparklePicto(size: size * 0.5).offset(x: size * 0.22, y: -size * 0.22) }
+            }
+            .accessibilityElement().accessibilityLabel("Badge " + DailyBadge.name(badge) + (sparkle ? ", Mot d’or trouvé" : ""))
+    }
+}
+
 /// A player's badge in a ranking row (1.7.1: the badge of the Mots du jour, the only one; the gold sparkle when
 /// they found last week's Mot d'or). A tap opens the ladder (Yasin 7 Dec: nobody knows what the badges mean).
 struct TappableBadge: View {

@@ -164,7 +164,10 @@ struct LiveDuelView: View {
                 let left = max(1, Int(ceil(Double((duel.startMs ?? 0) - session.nowMs) / 1000)))
                 centered {
                     Text("Duel contre").scaledFont(15).foregroundStyle(Palette.secondary)
-                    Text(duel.theirs(uid).name).scaledFont(26, .bold).padding(.top, 2)
+                    HStack(spacing: 8) {
+                        Text(duel.theirs(uid).name).scaledFont(26, .bold).lineLimit(1).minimumScaleFactor(0.6)
+                        if let badge = state.champions?.badge(duel.theirs(uid).uid) { BadgeMark(badge: badge.badge, sparkle: badge.sparkle, size: 28) }
+                    }.padding(.top, 2)
                     Text("\(min(left, 5))").font(.system(size: 120, weight: .heavy)).monospacedDigit()
                         .foregroundStyle(Palette.duelText).padding(.top, 20)
                         .contentTransition(.numericText()).animation(reduceMotion ? nil : .snappy, value: left)
