@@ -387,12 +387,22 @@ private fun MainShell(state: AppViewModel, play: (GameMode, Category?, Difficult
         if (isTesting()) return@LaunchedEffect
         val seen = state.local.badgeSeen
         if (seen < 0 || badge < seen) { state.local.badgeSeen = badge; return@LaunchedEffect }
-        if (badge > seen) { state.local.badgeSeen = badge; state.moments = state.moments + com.poupoutch.cnsnn.core.Progression.Moment.Badge(badge) }
+        // 1.7.1 (Yasin 13 Dec): the badges now count the Mots du jour found (Moment.DailyBadge); the Mot d'or
+        // weeks' badge is only recorded, no more moment for it.
+        if (badge > seen) state.local.badgeSeen = badge
+    }
+    // The badge known at launch is the starting point: only the ones reached from now on are celebrated.
+    LaunchedEffect(Unit) {
+        if (state.local.dailyBadgeSeen < 0) state.local.dailyBadgeSeen = com.poupoutch.cnsnn.core.DailyBadge.level(state.progress.dailyWins)
     }
     // 1.7.1: Monday's weekly result, once, or the admin's preview.
     WeeklyResultPresenter(state) { play(GameMode.DAILY, null, null) }
     // 1.7.1: a mode opened, a milestone or a badge reached (notes/modes-a-debloquer), one at a time.
     state.moments.firstOrNull()?.let { moment ->
+        if (moment is com.poupoutch.cnsnn.core.Progression.Moment.DailyBadge) {
+            DailyBadgeReveal(moment.level) { state.moments = state.moments.drop(1) }
+            return@let
+        }
         val item = (moment as? com.poupoutch.cnsnn.core.Progression.Moment.Unlocked)?.item
         ProgressionMoment(moment, state.wordsFound,
             play = item?.let { unlocked -> {

@@ -54,6 +54,8 @@ object Progression {
         data class Milestone(val words: Int) : Moment
         /** A Mot d'or badge reached (1 Bronze … 6 Légende), seen on the home page after Monday's update. */
         data class Badge(val badge: Int) : Moment
+        /** 1.7.1: a badge of the Mots du jour found reached (1 Bronze I … 18 Légende III), full screen. */
+        data class DailyBadge(val level: Int) : Moment
     }
 
     /** What opened or was reached since the last time the phone celebrated (see Progression.swift). */

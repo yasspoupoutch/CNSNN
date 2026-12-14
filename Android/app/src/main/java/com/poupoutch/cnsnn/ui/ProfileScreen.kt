@@ -133,6 +133,8 @@ fun ProfileScreen(state: AppViewModel) {
                     Modifier.fillMaxWidth().padding(top = 14.dp)) { needingRules("rename") }
             }
         }
+        MyBadgesSection(state.progress.dailyWins)
+        CollectionSection(state.progress)
         SectionCard(padding = 0.dp, radius = 24.dp) {
             NavRow("Mes amis", Icons.Outlined.Group, Modifier.testTag("profile.friends")) { friends = true }
             Divider()
