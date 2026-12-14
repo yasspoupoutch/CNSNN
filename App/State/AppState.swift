@@ -38,6 +38,8 @@ import CNSNNCore
     var renameRequest = 0
     /// Shows the first-launch tutorial again (Profil).
     var tutorialRequest = 0
+    /// Admin, Profil: shows the weekly result (last week's, or an example) on the home page.
+    var weeklyResultPreview = 0
     /// The code of a challenge link the app was opened with, waiting for the challenge sheet to join it.
     var inviteCode: String?
     /// The friend code of a friend link (…/a/CODE) the app was opened with, added once signed in.

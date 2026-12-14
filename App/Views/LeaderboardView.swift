@@ -511,3 +511,250 @@ enum Mistakes {
         }
     }
 }
+
+// MARK: - Weekly result (1.7.1)
+
+/// Monday's « résultat de la semaine » (Yasin 14 Dec, mockup notes/resultat-semaine): at the first opening once
+/// last week's champion is written (meta/champions, Monday ~7h), for players who played last week. Blurred
+/// background, the crown falls on the champion, then the player's week, always positive (same rule as the end
+/// of the Mot du jour: the place for the faster half, then « mieux que X % », then the days played).
+struct WeeklyResult: Equatable {
+    var monday: String
+    var championName: String
+    /// "7 jours sur 7 · 3:21 au total", when the champion's line still holds last week.
+    var championLine: String?
+    /// Place and players, nil when unknown (offline): the card then shows the days played.
+    var rank: Int?
+    var players: Int
+    /// Monday to Sunday.
+    var days: [Bool]
+
+    enum Shown: Equatable { case place(Int, Int), beaten(Int), days(Int) }
+    var shown: Shown {
+        let played = days.filter { $0 }.count
+        guard let rank, players > 0 else { return .days(played) }
+        if players < 20 || rank * 2 <= players { return .place(rank, players) }
+        let beaten = (players - rank) * 100 / players
+        if rank * 4 <= players * 3, beaten > 0 { return .beaten(beaten) }
+        return .days(played)
+    }
+
+    /// "SEMAINE DU 7 AU 13 DÉCEMBRE".
+    var title: String {
+        guard let start = WeeklyResult.date(monday), let end = DailySchedule.calendar.date(byAdding: .day, value: 6, to: start) else { return "VOTRE SEMAINE" }
+        let f = DateFormatter(); f.locale = Locale(identifier: "fr_FR"); f.timeZone = DailySchedule.calendar.timeZone
+        f.dateFormat = "d"; let first = f.string(from: start)
+        f.dateFormat = "d MMMM"; let last = f.string(from: end)
+        f.dateFormat = "MMMM"
+        let firstFull = f.string(from: start) == f.string(from: end) ? first : first + " " + f.string(from: start)
+        return "SEMAINE DU \(firstFull) AU \(last)".uppercased()
+    }
+
+    static func date(_ key: String) -> Date? {
+        let p = key.split(separator: "-").compactMap { Int($0) }
+        guard p.count == 3 else { return nil }
+        return DailySchedule.calendar.date(from: DateComponents(year: p[0], month: p[1], day: p[2], hour: 12))
+    }
+    static func key(_ date: Date) -> String { DailySchedule.key(date) }
+    /// The 7 keys of the week starting on `monday`.
+    static func week(_ monday: String) -> [String] {
+        guard let start = date(monday) else { return [] }
+        return (0..<7).compactMap { DailySchedule.calendar.date(byAdding: .day, value: $0, to: start).map(key) }
+    }
+    static let demo = WeeklyResult(monday: "2026-12-07", championName: "Noritchou", championLine: "7 jours sur 7 · 3:21 au total",
+                                   rank: 20, players: 200, days: [true, true, true, true, true, true, false])
+}
+
+extension AppState {
+    /// Last week's result, when it is due on this phone (once per week, after the champion is written).
+    @MainActor func weeklyResultDue(seen: String) async -> WeeklyResult? {
+        let today = DailySchedule.key()
+        guard let champions, let crown = champions.weekCrown(today: today), champions.weekMonday != seen else { return nil }
+        let days = WeeklyResult.week(champions.weekMonday)
+        guard days.count == 7, let sunday = days.last else { return nil }
+        let played = days.map { day in progress.attempts.contains { $0.mode == .daily && $0.dailyKey == day } }
+        guard played.contains(true) else { return nil }
+        var result = WeeklyResult(monday: champions.weekMonday, championName: crown.name, championLine: nil, rank: nil, players: 0, days: played)
+        if let cloud {
+            if let top = try? await cloud.weekPlayers(day: sunday, limit: 1).first, top.uid == crown.uid, let week = top.thisWeek(on: sunday) {
+                result.championLine = "\(week.played) jour\(week.played > 1 ? "s" : "") sur 7 · \(Format.clock(week.timeMs)) au total"
+            }
+            if let entry = official, let place = try? await cloud.weekRank(entry, day: sunday) {
+                result.rank = place.rank; result.players = place.players
+            }
+        }
+        return result
+    }
+}
+
+/// Attached once to the main shell: shows the weekly result when due, or on the admin's preview (Profil).
+struct WeeklyResultPresenter: ViewModifier {
+    @Environment(AppState.self) private var state
+    @AppStorage("cnsnn.weekResult.seen") private var seen = ""
+    @State private var result: WeeklyResult?
+    var playDaily: () -> Void
+    func body(content: Content) -> some View {
+        content
+            .overlay {
+                if let result {
+                    WeeklyResultView(result: result, play: { close(); playDaily() }, close: close)
+                        .transition(.opacity)
+                }
+            }
+            .animation(.easeInOut(duration: 0.45), value: result)
+            .task(id: state.champions?.weekMonday ?? "") {
+                guard !RuntimeFlags.isTesting, result == nil else { return }
+                try? await Task.sleep(for: .seconds(0.6))
+                if let due = await state.weeklyResultDue(seen: seen) { seen = due.monday; result = due }
+            }
+            .onChange(of: state.weeklyResultPreview) { _, _ in
+                Task { result = await state.weeklyResultDue(seen: "") ?? .demo }
+            }
+    }
+    private func close() { result = nil }
+}
+
+struct WeeklyResultView: View {
+    let result: WeeklyResult
+    var play: () -> Void
+    var close: () -> Void
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var crown = false
+    @State private var ring = false
+    @State private var card = false
+    @State private var counted = 0
+
+    var body: some View {
+        ZStack {
+            Rectangle().fill(.ultraThinMaterial).overlay(Color(red: 0.03, green: 0.03, blue: 0.06).opacity(0.72)).ignoresSafeArea()
+                .onTapGesture(perform: close)
+            VStack(spacing: 0) {
+                Text(result.title).scaledFont(12, .bold).tracking(1.4).foregroundStyle(Palette.secondary).padding(.top, 40)
+                ZStack {
+                    Circle().fill(Palette.accent.opacity(0.12)).frame(width: 220, height: 220).scaleEffect(ring ? 1 : 0.3).opacity(ring ? 1 : 0)
+                    CrownPicto(size: 76)
+                        .offset(y: crown ? -10 : -260)
+                        .shadow(color: Palette.accent.opacity(0.5), radius: 12)
+                }
+                .frame(height: 120)
+                Text("CHAMPION DE LA SEMAINE").scaledFont(12, .bold).tracking(1.2).foregroundStyle(Palette.accent)
+                // The app's word style (the Mot du jour card): serif, only the vowels in gold (Yasin 14 Dec).
+                HighlightedWord(word: result.championName.uppercased(), font: Typo.serif(44))
+                    .padding(.horizontal, 24).padding(.top, 4)
+                    .shadow(color: Palette.accent.opacity(ring ? 0.35 : 0), radius: 14)
+                    .accessibilityLabel(result.championName)
+                if let line = result.championLine {
+                    Text(line).scaledFont(14).foregroundStyle(Palette.secondary).padding(.top, 4)
+                }
+                yourWeek.padding(.horizontal, 22).padding(.top, 34)
+                    .opacity(card ? 1 : 0).offset(y: card ? 0 : 24)
+                Spacer()
+                VStack(spacing: 10) {
+                    Button { Haptics.selection(); play() } label: { Text("Jouer le mot du jour") }
+                        .buttonStyle(PrimaryPillStyle())
+                    Text("Appuyez pour continuer").scaledFont(13).foregroundStyle(Palette.tertiary)
+                }
+                .padding(.horizontal, 22).padding(.bottom, 24).opacity(card ? 1 : 0)
+            }
+            .readableWidth()
+            .contentShape(Rectangle())
+            .onTapGesture(perform: close)
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityAddTraits(.isModal)
+        .task { await run() }
+    }
+
+    @ViewBuilder private var yourWeek: some View {
+        VStack(spacing: 6) {
+            Text("VOTRE SEMAINE").scaledFont(12, .bold).tracking(1.2).foregroundStyle(Palette.secondary)
+            switch result.shown {
+            case .place(_, let players):
+                Text(Format.ordinal(max(1, counted))).font(Typo.serif(56)).foregroundStyle(Palette.accent).monospacedDigit()
+                Text("sur \(players) joueurs").scaledFont(15).foregroundStyle(Palette.secondary)
+                Text("Bravo !").scaledFont(16, .bold).padding(.top, 4)
+            case .beaten(let beaten):
+                Text("Mieux que").font(Typo.serif(26))
+                Text("\(counted) %").font(Typo.serif(56)).foregroundStyle(Palette.accent).monospacedDigit()
+                Text("des joueurs cette semaine").scaledFont(15).foregroundStyle(Palette.secondary)
+                Text("Bien joué !").scaledFont(16, .bold).padding(.top, 4)
+            case .days(let played):
+                Text("\(played) jour\(played > 1 ? "s" : "")").font(Typo.serif(56)).foregroundStyle(Palette.accent)
+                Text("joué\(played > 1 ? "s" : "") cette semaine").scaledFont(15).foregroundStyle(Palette.secondary)
+                Text("Bien joué, à vous de jouer cette semaine !").scaledFont(16, .bold).multilineTextAlignment(.center).padding(.top, 4)
+            }
+            HStack(spacing: 8) {
+                ForEach(Array(["L", "M", "M", "J", "V", "S", "D"].enumerated()), id: \.offset) { index, letter in
+                    VStack(spacing: 6) {
+                        RoundedRectangle(cornerRadius: 9, style: .continuous)
+                            .fill(result.days[index] && card ? Palette.mint : Color.white.opacity(0.1))
+                            .frame(width: 32, height: 32)
+                            .animation(.easeOut(duration: 0.3).delay(0.6 + Double(index) * 0.08), value: card)
+                        Text(letter).scaledFont(11).foregroundStyle(Palette.tertiary)
+                    }
+                }
+            }
+            .padding(.top, 12)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("\(result.days.filter { $0 }.count) jours joués sur 7")
+        }
+        .frame(maxWidth: .infinity).padding(.vertical, 22).padding(.horizontal, 16)
+        .background(RoundedRectangle(cornerRadius: 26, style: .continuous).fill(Color.white.opacity(0.06))
+            .overlay(RoundedRectangle(cornerRadius: 26, style: .continuous).strokeBorder(Color.white.opacity(0.12))))
+    }
+
+    private var target: Int {
+        switch result.shown { case .place(let rank, _): rank; case .beaten(let beaten): beaten; case .days: 0 }
+    }
+
+    private func run() async {
+        if reduceMotion { crown = true; ring = true; card = true; counted = target; return }
+        try? await Task.sleep(for: .seconds(0.8))
+        withAnimation(.spring(response: 0.5, dampingFraction: 0.55)) { crown = true }
+        try? await Task.sleep(for: .seconds(0.5))
+        Haptics.success()
+        withAnimation(.easeOut(duration: 0.6)) { ring = true }
+        try? await Task.sleep(for: .seconds(1.9))
+        withAnimation(.easeOut(duration: 0.45)) { card = true }
+        // The place counts down to the player's (or the share up), slowing at the end.
+        let goal = target
+        guard goal > 0 else { return }
+        let start: Int
+        if case .place(_, let players) = result.shown { start = players } else { start = 0 }
+        let steps = 24
+        for step in 1...steps {
+            let t = Double(step) / Double(steps)
+            let eased = 1 - pow(1 - t, 3)
+            counted = Int((Double(start) + (Double(goal) - Double(start)) * eased).rounded())
+            try? await Task.sleep(for: .milliseconds(30 + step * 4))
+        }
+        counted = goal
+        Haptics.success()
+    }
+}
+
+/// The crown in the app's picto style (thin rounded strokes, gold detail), as the pictos of the tab bar.
+struct CrownPicto: View {
+    var size: CGFloat = 32
+    var body: some View {
+        Canvas { context, canvas in
+            let k = canvas.width / 32
+            func path(_ p: [CGFloat], closed: Bool) -> Path {
+                var path = Path()
+                path.move(to: CGPoint(x: p[0] * k, y: p[1] * k))
+                var i = 2
+                while i + 1 < p.count { path.addLine(to: CGPoint(x: p[i] * k, y: p[i + 1] * k)); i += 2 }
+                if closed { path.closeSubpath() }
+                return path
+            }
+            let style = StrokeStyle(lineWidth: 2.4 * k, lineCap: .round, lineJoin: .round)
+            context.stroke(path([5, 23, 3.5, 9.5, 10.5, 15, 16, 6, 21.5, 15, 28.5, 9.5, 27, 23], closed: true), with: .color(Palette.foreground), style: style)
+            context.stroke(path([6, 27.5, 26, 27.5], closed: false), with: .color(Palette.accent), style: style)
+            for point in [CGPoint(x: 3.5, y: 9.5), CGPoint(x: 16, y: 6), CGPoint(x: 28.5, y: 9.5)] {
+                context.fill(Path(ellipseIn: CGRect(x: (point.x - 1.6) * k, y: (point.y - 1.6) * k, width: 3.2 * k, height: 3.2 * k)), with: .color(Palette.accent))
+            }
+        }
+        .frame(width: size, height: size)
+        .accessibilityHidden(true)
+    }
+}

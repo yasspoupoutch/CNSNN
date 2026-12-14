@@ -101,6 +101,7 @@ struct MainShell: View {
     var body: some View {
         // Split in two: as one chain, the compiler gave up type-checking it (13 Dec 2026).
         shell
+        .modifier(WeeklyResultPresenter { game = GameRoute(mode: .daily) })
         .alert("Aider CNSNN à se faire connaître ?", isPresented: $askAds) {
             Button("Oui, d’accord") { AdMeasurement.set(true) }
             Button("Non merci", role: .cancel) { AdMeasurement.set(false) }

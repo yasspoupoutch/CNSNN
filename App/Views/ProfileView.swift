@@ -68,10 +68,10 @@ struct ProfileView: View {
                         Rectangle().fill(Palette.line).frame(height: 1)
                         Button { attendance = true } label: { row("Fréquentation", symbol: "chart.bar") }
                         Rectangle().fill(Palette.line).frame(height: 1)
-                        // The holidays' pictures on the home page and the Défi tab, any day: each tap shows the next one.
-                        Button { holidayPreview = Holiday.nextPreview(after: holidayPreview); Haptics.selection() } label: {
-                            row("Aperçu des fêtes : " + (Holiday(rawValue: holidayPreview)?.title ?? "aucune"), symbol: "sparkles")
-                        }.accessibilityIdentifier("profile.holidayPreview")
+                        // Monday's weekly result, any day (Yasin 14 Dec: in place of the holidays' preview).
+                        Button { Haptics.selection(); state.weeklyResultPreview += 1 } label: {
+                            row("Aperçu du champion de la semaine", symbol: "crown")
+                        }.accessibilityIdentifier("profile.weeklyPreview")
                     }
                 }.glassPanel(radius: 24, padding: 0).buttonStyle(PressStyle(scale: 0.99))
                 if state.isSuspended {
