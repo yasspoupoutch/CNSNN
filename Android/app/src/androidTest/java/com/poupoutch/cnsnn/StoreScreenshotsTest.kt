@@ -100,7 +100,7 @@ class StoreScreenshotsTest {
         shot("03-resultat")
         rule.onNodeWithText("Jouer la Phrase").performClick()
         Thread.sleep(1_500)
-        androidx.test.espresso.Espresso.pressBack()
+        rule.activityRule.scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
         waitFor("Classement")
         rule.onNodeWithText("Classement").performClick()
         waitFor("Lina")
