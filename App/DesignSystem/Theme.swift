@@ -608,11 +608,15 @@ struct HighlightedWord: View {
     var font: Font
     /// More than one line for a phrase (Phrase du jour card); a word stays on one.
     var lines: Int = 1
+    /// Watched, so a word already on screen takes the colour chosen in Profil at once (Yasin 14 Dec, build 58: the
+    /// Mot du jour kept its old vowels after choosing Corail, while the champions' names changed).
+    @AppStorage(CNSNNTheme.vowelColorKey) private var vowelKey = VowelColor.gold.rawValue
     var body: some View {
+        let vowel = Palette.vowelColor(VowelColor.of(vowelKey))
         var styled = AttributedString()
         for character in word {
             var letter = AttributedString(String(character))
-            letter.foregroundColor = Vowels.contains(character) ? Palette.vowel : Palette.foreground
+            letter.foregroundColor = Vowels.contains(character) ? vowel : Palette.foreground
             styled += letter
         }
         return Text(styled).font(font).lineLimit(lines).minimumScaleFactor(0.5)

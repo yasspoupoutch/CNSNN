@@ -1,54 +1,43 @@
 import SwiftUI
 import CNSNNCore
 
-/// The square "C_" badge of the Mot d'or (notes/design/mot-dor/badges-c.png): Bronze to Légende.
+/// The Mot d'or badge, Bronze to Légende. 1.7.1 (Yasin 14 Dec, build 58): the round medals of the badges (DailyBadgeImage,
+/// the first level of each metal) instead of the old square "C_"; the week's Mot d'or found shows as a small gold
+/// sparkle drawn in the app's style, no emoji.
 struct GoldBadge: View {
     let badge: Int
     var sparkle = false
     var size: CGFloat = 22
 
-    private var colors: [Color] {
-        switch badge {
-        case 1: [Color(red: 0.89, green: 0.64, blue: 0.45), Color(red: 0.60, green: 0.35, blue: 0.18), Color(red: 0.37, green: 0.20, blue: 0.09)]
-        case 2: [Color(red: 0.96, green: 0.96, blue: 0.97), Color(red: 0.66, green: 0.69, blue: 0.73), Color(red: 0.39, green: 0.42, blue: 0.45)]
-        case 3: [Color(red: 1.0, green: 0.89, blue: 0.60), Palette.accent, Color(red: 0.71, green: 0.48, blue: 0.07)]
-        case 4: [Color(red: 0.91, green: 0.98, blue: 0.97), Color(red: 0.62, green: 0.85, blue: 0.81), Color(red: 0.31, green: 0.54, blue: 0.53)]
-        case 5: [Color(red: 0.72, green: 0.95, blue: 1.0), Color(red: 0.85, green: 0.78, blue: 1.0), Color(red: 0.50, green: 0.91, blue: 1.0)]
-        default: [Color(red: 0.29, green: 0.23, blue: 0.61), Color(red: 0.10, green: 0.07, blue: 0.19), Color(red: 0.04, green: 0.03, blue: 0.08)]
-        }
-    }
-    private var letter: Color {
-        switch badge {
-        case 1: Color(red: 1.0, green: 0.95, blue: 0.90)
-        case 2: Color(red: 0.17, green: 0.19, blue: 0.21)
-        case 3: Color(red: 0.23, green: 0.15, blue: 0.02)
-        case 4: Color(red: 0.07, green: 0.23, blue: 0.22)
-        case 5: Color(red: 0.06, green: 0.11, blue: 0.20)
-        default: Palette.accent
-        }
-    }
-    private var dash: Color { badge == 4 || badge >= 6 ? Palette.mint : letter }
-
     var body: some View {
-        let radius = size * 0.27
-        ZStack {
-            RoundedRectangle(cornerRadius: radius, style: .continuous)
-                .fill(LinearGradient(colors: colors, startPoint: .topLeading, endPoint: .bottomTrailing))
-            RoundedRectangle(cornerRadius: radius, style: .continuous)
-                .fill(LinearGradient(colors: [.white.opacity(0.35), .clear, .clear], startPoint: .topLeading, endPoint: .bottomTrailing))
-            HStack(alignment: .lastTextBaseline, spacing: size * 0.02) {
-                Text("C").font(Typo.wordmark(size * 0.6)).foregroundStyle(letter)
-                Capsule().fill(dash).frame(width: size * 0.22, height: max(1.5, size * 0.07)).offset(y: -size * 0.04)
-            }.offset(x: -size * 0.04, y: -size * 0.03)
+        let metal = min(max(badge, 1), 6)
+        Image(String(format: "badge_%02d", (metal - 1) * 3 + 1))
+            .resizable().interpolation(.high).scaledToFit()
+            .frame(width: size, height: size)
+            .overlay(alignment: .topTrailing) {
+                if sparkle { SparklePicto(size: size * 0.5).offset(x: size * 0.22, y: -size * 0.22) }
+            }
+            .accessibilityElement().accessibilityLabel("Badge Mot d’or " + GoldWord.badgeNames[metal - 1] + (sparkle ? ", Mot d’or trouvé" : ""))
+    }
+}
+
+/// A four-pointed gold sparkle, in place of the ✨ emoji (Yasin 14 Dec: "ça fait bizarre").
+struct SparklePicto: View {
+    var size: CGFloat = 12
+    var body: some View {
+        Canvas { context, canvas in
+            let w = canvas.width, c = CGPoint(x: w / 2, y: w / 2), r = w / 2, k = w * 0.12
+            var star = Path()
+            star.move(to: CGPoint(x: c.x, y: c.y - r))
+            star.addQuadCurve(to: CGPoint(x: c.x + r, y: c.y), control: CGPoint(x: c.x + k, y: c.y - k))
+            star.addQuadCurve(to: CGPoint(x: c.x, y: c.y + r), control: CGPoint(x: c.x + k, y: c.y + k))
+            star.addQuadCurve(to: CGPoint(x: c.x - r, y: c.y), control: CGPoint(x: c.x - k, y: c.y + k))
+            star.addQuadCurve(to: CGPoint(x: c.x, y: c.y - r), control: CGPoint(x: c.x - k, y: c.y - k))
+            context.fill(star, with: .color(Palette.accent))
         }
         .frame(width: size, height: size)
-        .overlay(RoundedRectangle(cornerRadius: radius, style: .continuous)
-            .strokeBorder(badge >= 6 ? Palette.accent : .white.opacity(0.35), lineWidth: max(1, size * 0.03)))
-        .shadow(color: badge >= 5 ? (badge >= 6 ? Palette.accent : Color.cyan).opacity(0.45) : .clear, radius: size * 0.2)
-        .overlay(alignment: .topTrailing) {
-            if sparkle { Text("✨").font(.system(size: size * 0.5)).offset(x: size * 0.3, y: -size * 0.3) }
-        }
-        .accessibilityElement().accessibilityLabel("Badge Mot d’or " + GoldWord.badgeNames[min(max(badge, 1), 6) - 1] + (sparkle ? ", Mot d’or trouvé" : ""))
+        .shadow(color: Palette.accent.opacity(0.6), radius: size * 0.25)
+        .accessibilityHidden(true)
     }
 }
 
@@ -183,7 +172,7 @@ struct GoldWeekPanel: View {
 
     private func line(_ s: GoldWord.Status, newcomer: Bool = false) -> AttributedString {
         var text: AttributedString
-        if found { text = AttributedString("Mot d’or trouvé ! Votre badge brillera toute la semaine prochaine ✨") }
+        if found { text = AttributedString("Mot d’or trouvé ! Votre badge brillera toute la semaine prochaine.") }
         else if s.unlocked { text = AttributedString("7 jours sur 7 : votre cadeau est là, le Mot d’or.") }
         else if newcomer && s.missed {
             // Wording to confirm with Yasin (1.7.1): no "jour manqué" for a player who arrived mid-week.
@@ -271,7 +260,7 @@ struct GoldWordView: View {
                         Text("Bravo, vous avez trouvé le Mot d’or !").font(Typo.serifItalic(26)).foregroundStyle(Palette.accent).multilineTextAlignment(.center)
                         // Wording to confirm with Yasin (1.7.1).
                         Text(welcome != nil ? "Le prochain vous attend le dimanche, après une semaine complète de mots du jour."
-                             : "Votre badge brillera d’une étincelle ✨ toute la semaine prochaine.").scaledFont(15).foregroundStyle(Palette.secondary)
+                             : "Votre badge brillera d’une étincelle toute la semaine prochaine.").scaledFont(15).foregroundStyle(Palette.secondary)
                             .multilineTextAlignment(.center).padding(.top, 8).padding(.horizontal, 24)
                         Spacer(minLength: 12)
                         Button("Terminer") { dismiss() }.buttonStyle(PrimaryPillStyle()).padding(.horizontal, 24).padding(.bottom, 24)

@@ -323,7 +323,10 @@ fun BadgeLadderSheet(highlight: Int, close: () -> Unit) {
                     }
                 }
             }
-            Text("✨ L’étincelle : le Mot d’or de la semaine trouvé.", fontSize = 13.sp, color = Palette.secondary)
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                SparklePicto(14.dp)
+                Text("L’étincelle : le Mot d’or de la semaine trouvé.", fontSize = 13.sp, color = Palette.secondary)
+            }
         }
     }
 }

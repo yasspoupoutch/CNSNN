@@ -439,13 +439,14 @@ private fun RankRow(index: Int, name: String, color: Int, sign: String?, mine: B
                 // The Sprint record holder.
                 if (crown) Icon(CrownIcon, "détient le record", tint = Palette.accent, modifier = Modifier.padding(start = 6.dp).size(15.dp))
                 // The Mot d'or badge (meta/champions.badges).
-                if (badge != null) TappableBadge(badge.first, badge.second, 18.dp, Modifier.padding(start = 6.dp))
+                if (badge != null) TappableBadge(badge.first, badge.second, 18.dp, Modifier.padding(start = 6.dp, end = if (badge.second) 6.dp else 0.dp))
                 if (mine) Text("vous", fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = Palette.secondary, modifier = Modifier.padding(start = 6.dp))
             }
             if (!detail.isNullOrEmpty()) Text(detail, fontSize = 12.sp, color = Palette.tertiary, maxLines = 1)
             if (!extra.isNullOrEmpty()) Text(extra, fontSize = 12.sp, fontWeight = FontWeight.Medium, color = Duel.soft, maxLines = 1)
         }
-        Text(value, fontWeight = FontWeight.SemiBold, color = valueColor)
+        // Never on two lines, whatever the pseudo beside it (Yasin 14 Dec, S9: "Salim Ibrahim" + badge at the Sprint).
+        Text(value, fontWeight = FontWeight.SemiBold, color = valueColor, maxLines = 1, softWrap = false)
     }
 }
 

@@ -81,38 +81,36 @@ import com.poupoutch.cnsnn.data.Diagnostics
 import com.poupoutch.cnsnn.state.AppViewModel
 import kotlinx.coroutines.launch
 
-/** The square "C_" badge of the Mot d'or (notes/design/mot-dor/badges-c.png), as App/Views/GoldWordViews.swift. */
+/**
+ * The Mot d'or badge, Bronze to Légende. 1.7.1 (Yasin 14 Dec, build 58): the round medals of the badges (DailyBadgeImage,
+ * the first level of each metal) instead of the old square "C_"; the week's Mot d'or found shows as a small gold
+ * sparkle drawn in the app's style, no emoji. As App/Views/GoldWordViews.swift.
+ */
 @Composable
 fun GoldBadge(badge: Int, sparkle: Boolean = false, size: Dp = 22.dp, modifier: Modifier = Modifier) {
-    val colors = when (badge) {
-        1 -> listOf(Color(0xFFE3A373), Color(0xFF995A2E), Color(0xFF5E3317))
-        2 -> listOf(Color(0xFFF5F5F7), Color(0xFFA8B0BA), Color(0xFF636B73))
-        3 -> listOf(Color(0xFFFFE399), Palette.accent, Color(0xFFB57A12))
-        4 -> listOf(Color(0xFFE8FAF7), Color(0xFF9ED9CF), Color(0xFF4F8A87))
-        5 -> listOf(Color(0xFFB8F2FF), Color(0xFFD9C7FF), Color(0xFF80E8FF))
-        else -> listOf(Color(0xFF4A3B9C), Color(0xFF1A1230), Color(0xFF0A0814))
-    }
-    val letter = when (badge) {
-        1 -> Color(0xFFFFF2E6); 2 -> Color(0xFF2B3036); 3 -> Color(0xFF3B2605)
-        4 -> Color(0xFF123B38); 5 -> Color(0xFF0F1C33); else -> Palette.accent
-    }
-    val dash = if (badge == 4 || badge >= 6) Palette.mint else letter
-    val shape = RoundedCornerShape(size * 0.27f)
-    val name = GoldWord.badgeNames[(badge.coerceIn(1, 6)) - 1]
+    val metal = badge.coerceIn(1, 6)
+    val name = GoldWord.badgeNames[metal - 1]
     Box(modifier.size(size).semantics { contentDescription = "Badge Mot d’or $name" + if (sparkle) ", Mot d’or trouvé" else "" }) {
-        Box(Modifier.fillMaxSize()
-            .then(if (badge >= 5) Modifier.shadow(size * 0.2f, shape, ambientColor = if (badge >= 6) Palette.accent else Color.Cyan, spotColor = if (badge >= 6) Palette.accent else Color.Cyan) else Modifier)
-            .background(Brush.linearGradient(colors), shape)
-            .background(Brush.linearGradient(listOf(Color.White.copy(alpha = 0.35f), Color.Transparent, Color.Transparent)), shape)
-            .border(maxOf(1.dp, size * 0.03f), if (badge >= 6) Palette.accent else Color.White.copy(alpha = 0.35f), shape),
-            contentAlignment = Alignment.Center) {
-            Row(verticalAlignment = Alignment.Bottom, modifier = Modifier.offset(x = -size * 0.04f, y = -size * 0.03f)) {
-                Text("C", style = Type.wordmark((size.value * 0.6f).toInt().coerceAtLeast(8)), color = letter)
-                Box(Modifier.padding(start = size * 0.02f, bottom = size * 0.16f).width(size * 0.22f).height(maxOf(1.5.dp, size * 0.07f))
-                    .background(dash, RoundedCornerShape(50)))
-            }
+        androidx.compose.foundation.Image(androidx.compose.ui.res.painterResource(dailyBadgeImages[(metal - 1) * 3]), null, Modifier.size(size))
+        if (sparkle) SparklePicto(size * 0.5f, Modifier.align(Alignment.TopEnd).offset(x = size * 0.22f, y = -size * 0.22f))
+    }
+}
+
+/** A four-pointed gold sparkle, in place of the ✨ emoji (Yasin 14 Dec: "ça fait bizarre"). */
+@Composable
+fun SparklePicto(size: Dp, modifier: Modifier = Modifier) {
+    androidx.compose.foundation.Canvas(modifier.size(size)) {
+        val w = this.size.width; val r = w / 2; val k = w * 0.12f; val cx = w / 2; val cy = w / 2
+        val star = androidx.compose.ui.graphics.Path().apply {
+            moveTo(cx, cy - r)
+            quadraticBezierTo(cx + k, cy - k, cx + r, cy)
+            quadraticBezierTo(cx + k, cy + k, cx, cy + r)
+            quadraticBezierTo(cx - k, cy + k, cx - r, cy)
+            quadraticBezierTo(cx - k, cy - k, cx, cy - r)
+            close()
         }
-        if (sparkle) Text("✨", fontSize = (size.value * 0.5f).sp, modifier = Modifier.align(Alignment.TopEnd).offset(x = size * 0.3f, y = -size * 0.3f))
+        drawCircle(Palette.accent.copy(alpha = 0.25f), r * 0.9f)
+        drawPath(star, Palette.accent)
     }
 }
 
@@ -229,7 +227,7 @@ internal fun countdown(now: java.time.Instant): String {
 
 private fun line(s: GoldWord.Status, found: Boolean, newcomer: Boolean = false): androidx.compose.ui.text.AnnotatedString = androidx.compose.ui.text.buildAnnotatedString {
     when {
-        found -> append("Mot d’or trouvé ! Votre badge brillera toute la semaine prochaine ✨")
+        found -> append("Mot d’or trouvé ! Votre badge brillera toute la semaine prochaine.")
         s.unlocked -> append("7 jours sur 7 : votre cadeau est là, le Mot d’or.")
         // Wording to confirm with Yasin (1.7.1): no "jour manqué" for a player who arrived mid-week.
         newcomer && s.missed -> {
@@ -364,7 +362,7 @@ internal fun GoldWordDialog(state: AppViewModel, sunday: String, days: List<Stri
                             Text("Bravo, vous avez trouvé le Mot d’or !", Modifier.padding(horizontal = 24.dp), style = Type.serifItalic(26), color = Palette.accent, textAlign = TextAlign.Center)
                             // Wording to confirm with Yasin (1.7.1).
                             Text(if (welcome != null) "Le prochain vous attend le dimanche, après une semaine complète de mots du jour."
-                                else "Votre badge brillera d’une étincelle ✨ toute la semaine prochaine.", Modifier.padding(24.dp, 8.dp), fontSize = 15.sp, color = Palette.secondary, textAlign = TextAlign.Center)
+                                else "Votre badge brillera d’une étincelle toute la semaine prochaine.", Modifier.padding(24.dp, 8.dp), fontSize = 15.sp, color = Palette.secondary, textAlign = TextAlign.Center)
                             Spacer(Modifier.weight(1f))
                             PrimaryButton("Terminer", Modifier.padding(24.dp)) { close() }
                         } else {

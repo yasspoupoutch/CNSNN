@@ -341,7 +341,7 @@ struct BadgeLadderSheet: View {
                     .accessibilityElement(children: .combine)
                 }
                 HStack(spacing: 8) {
-                    Text("✨").accessibilityHidden(true)
+                    SparklePicto(size: 14)
                     Text("L’étincelle : le Mot d’or de la semaine trouvé.").scaledFont(13).foregroundStyle(Palette.secondary)
                 }
             }
