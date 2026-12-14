@@ -176,7 +176,10 @@ class LocalStore(context: Context) {
     fun clearRun(mode: PlayMode) { prefs.edit().remove("run.${mode.key}").apply() }
     fun clearRuns() {
         PlayMode.entries.forEach(::clearRun)
-        // A Grille or Phrase started by the account that leaves never goes on to the next one (Yasin, 5 Dec).
+        clearDefiRuns()
+    }
+    /** A Grille or Phrase started by one player never goes on under another (Yasin, 5 and 7 Dec). */
+    fun clearDefiRuns() {
         com.poupoutch.cnsnn.core.DefiKind.entries.forEach { prefs.edit().remove("defiRun.${it.key}").remove("defiRun.${it.key}.rattrapage").apply() }
     }
 
