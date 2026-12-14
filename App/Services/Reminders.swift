@@ -12,6 +12,22 @@ import CNSNNCore
     private static var lastGlance: Glance?
 
     static var isEnabled: Bool { UserDefaults.standard.bool(forKey: enabledKey) }
+    /// 1.7.1 (Yasin 14 Dec, "notification discrète"): Apple's provisional authorization. Without asking anything, the
+    /// reminders go quietly to the Notification Center (no sound, no banner) until the player turns the reminder on;
+    /// the notification itself offers to keep or stop them. No question added.
+    nonisolated static let quietKey = "reminders.quiet"
+    static var isQuiet: Bool { !isEnabled && UserDefaults.standard.bool(forKey: quietKey) }
+    static func startQuiet() async {
+        guard !RuntimeFlags.isTesting, !isEnabled else { return }
+        let center = UNUserNotificationCenter.current()
+        switch await center.notificationSettings().authorizationStatus {
+        case .notDetermined:
+            let granted = (try? await center.requestAuthorization(options: [.alert, .sound, .badge, .provisional])) ?? false
+            UserDefaults.standard.set(granted, forKey: quietKey)
+        case .provisional: UserDefaults.standard.set(true, forKey: quietKey)
+        default: UserDefaults.standard.set(false, forKey: quietKey)
+        }
+    }
     /// Minutes after midnight, 12:00 by default.
     nonisolated static let defaultMinutes = 12 * 60
     static var minutes: Int {
@@ -23,8 +39,9 @@ import CNSNNCore
     static func enable() async -> Bool {
         let center = UNUserNotificationCenter.current()
         let settings = await center.notificationSettings()
-        var allowed = [.authorized, .provisional, .ephemeral].contains(settings.authorizationStatus)
-        if settings.authorizationStatus == .notDetermined {
+        var allowed = [.authorized, .ephemeral].contains(settings.authorizationStatus)
+        // Quiet (provisional) so far: a yes now asks Apple for the real, audible notifications.
+        if settings.authorizationStatus == .notDetermined || settings.authorizationStatus == .provisional {
             allowed = (try? await center.requestAuthorization(options: [.alert, .sound, .badge])) ?? false
         }
         UserDefaults.standard.set(allowed, forKey: enabledKey)
@@ -55,7 +72,7 @@ import CNSNNCore
     private static func schedule(glance: Glance) {
         let center = UNUserNotificationCenter.current()
         center.removePendingNotificationRequests(withIdentifiers: identifiers)
-        guard isEnabled, !RuntimeFlags.isTesting else { return }
+        guard isEnabled || isQuiet, !RuntimeFlags.isTesting else { return }
         let now = Date()
         let calendar = Calendar.current
         let playedToday = glance.playedToday(now)
@@ -121,7 +138,7 @@ enum ReminderOffer {
 
     static func step(for status: UNAuthorizationStatus) -> Step {
         switch status {
-        case .notDetermined: .systemPrompt
+        case .notDetermined, .provisional: .systemPrompt
         case .denied: .unavailable
         default: .askInApp
         }

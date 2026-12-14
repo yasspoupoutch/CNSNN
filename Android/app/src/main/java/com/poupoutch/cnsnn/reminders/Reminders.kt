@@ -28,6 +28,13 @@ import java.time.ZonedDateTime
  */
 object Reminders {
     private const val CHANNEL = "daily"
+    /**
+     * 1.7.1 (Yasin 14 Dec, "notification discrète"): before Android 13 notifications need no permission, so a player
+     * who never turned the reminder on still gets it, quietly (no sound, no banner, only in the shade), like the
+     * iPhone's provisional notifications. From Android 13 there is no quiet equivalent: nothing without a yes.
+     */
+    private const val QUIET_CHANNEL = "daily_quiet"
+    private fun quiet(store: LocalStore) = !store.remindersEnabled && Build.VERSION.SDK_INT < 33
     /** 12:00, the time offered after the first found daily word. */
     const val DEFAULT_MINUTES = 12 * 60
 
@@ -37,12 +44,18 @@ object Reminders {
             description = "Le rappel quotidien du mot du jour et de votre série."
         }
         context.getSystemService(NotificationManager::class.java).createNotificationChannel(channel)
+        if (Build.VERSION.SDK_INT < 33) {
+            val quiet = NotificationChannel(QUIET_CHANNEL, "Mot du jour (discret)", NotificationManager.IMPORTANCE_LOW).apply {
+                description = "Le rappel du mot du jour, sans son, tant que vous ne l’avez pas activé dans Profil."
+            }
+            context.getSystemService(NotificationManager::class.java).createNotificationChannel(quiet)
+        }
     }
 
     private data class Next(val at: ZonedDateTime, val evening: Boolean)
 
     private fun next(store: LocalStore, now: ZonedDateTime): Next? {
-        if (!store.remindersEnabled) return null
+        if (!store.remindersEnabled && !quiet(store)) return null
         val glance = store.glance
         val played = glance?.playedToday(now.toInstant()) ?: false
         val streak = glance?.currentStreak(now.toInstant()) ?: 0
@@ -72,7 +85,8 @@ object Reminders {
         val store = LocalStore(context)
         val now = Instant.now()
         val glance = store.glance
-        if (store.remindersEnabled && glance?.playedToday(now) != true) {
+        val quiet = quiet(store)
+        if ((store.remindersEnabled || quiet) && glance?.playedToday(now) != true) {
             val streak = glance?.currentStreak(now) ?: 0
             val evening = ZonedDateTime.now().hour >= 20
             // The Mot d'or week first (no word, no letter, no hint: only the week), else the streak.
@@ -90,9 +104,10 @@ object Reminders {
             // 1.7.1: tapped, it opens today's Mot du jour itself (MainActivity.OPEN_DAILY), not just the app.
             val open = PendingIntent.getActivity(context, 7, Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
                 .putExtra(MainActivity.OPEN_DAILY, true), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
-            val notification = NotificationCompat.Builder(context, CHANNEL).setSmallIcon(R.drawable.ic_notification)
+            val notification = NotificationCompat.Builder(context, if (quiet) QUIET_CHANNEL else CHANNEL).setSmallIcon(R.drawable.ic_notification)
                 .setContentTitle(title).setContentText(body).setStyle(NotificationCompat.BigTextStyle().bigText(body))
-                .setContentIntent(open).setAutoCancel(true).build()
+                .setContentIntent(open).setAutoCancel(true)
+                .setPriority(if (quiet) NotificationCompat.PRIORITY_LOW else NotificationCompat.PRIORITY_DEFAULT).setSilent(quiet).build()
             val allowed = android.os.Build.VERSION.SDK_INT < 33 || androidx.core.content.ContextCompat.checkSelfPermission(context,
                 android.Manifest.permission.POST_NOTIFICATIONS) == android.content.pm.PackageManager.PERMISSION_GRANTED
             if (allowed) runCatching { NotificationManagerCompat.from(context).notify(1, notification) }
