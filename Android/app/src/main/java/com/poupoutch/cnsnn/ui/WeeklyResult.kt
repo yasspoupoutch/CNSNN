@@ -207,7 +207,7 @@ private fun WeeklyResultScreen(result: WeeklyResult, play: () -> Unit, close: ()
         is WeeklyResult.Shown.Days -> 0
     }
     BackHandler(onBack = close)
-    Box(Modifier.fillMaxSize().testTag("weeklyResult").background(Color(0xE6070710))
+    Box(Modifier.fillMaxSize().testTag("weeklyResult").background(Color(0xF5070710))
         .clickable(remember { MutableInteractionSource() }, null, onClick = close)) {
         Column(Modifier.readableWidth().fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(horizontal = 22.dp),
             horizontalAlignment = Alignment.CenterHorizontally) {

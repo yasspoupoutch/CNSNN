@@ -565,7 +565,7 @@ fun RewardTiles(state: com.poupoutch.cnsnn.state.AppViewModel) {
     val previous = com.poupoutch.cnsnn.core.VowelColor.entries.lastOrNull { it.defis <= done }?.defis ?: 0
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         RewardTile(if (level == 0) "Badges" else com.poupoutch.cnsnn.core.DailyBadge.name(level),
-            next?.let { "${com.poupoutch.cnsnn.core.DailyBadge.name(it.first)} à ${it.second} mots du jour" } ?: "Tous gagnés",
+            next?.let { "${com.poupoutch.cnsnn.core.DailyBadge.name(it.first)} " + (if (it.second == 1) "au 1er mot du jour" else "à ${it.second} mots du jour") } ?: "Tous gagnés",
             next?.let { (found - it.third).toFloat() / (it.second - it.third).coerceAtLeast(1) } ?: 1f,
             "profile.badges", { ladder = true }) { DailyBadgeImage(level.coerceAtLeast(1), 40.dp, locked = level == 0) }
         RewardTile("Collection", "$stars étoile${if (stars > 1) "s" else ""} sur $maxStars",

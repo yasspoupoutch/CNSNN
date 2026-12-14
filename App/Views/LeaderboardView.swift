@@ -660,7 +660,7 @@ struct WeeklyResultView: View {
 
     var body: some View {
         ZStack {
-            Rectangle().fill(.ultraThinMaterial).overlay(Color(red: 0.03, green: 0.03, blue: 0.06).opacity(0.72)).ignoresSafeArea()
+            Rectangle().fill(.ultraThinMaterial).overlay(Color(red: 0.03, green: 0.03, blue: 0.06).opacity(0.9)).ignoresSafeArea()
                 .onTapGesture(perform: close)
             TimelineView(.animation(paused: start == nil || reduceMotion)) { context in
                 let t = reduceMotion ? 99 : start.map { context.date.timeIntervalSince($0) } ?? -1

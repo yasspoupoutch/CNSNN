@@ -855,7 +855,7 @@ struct RewardTiles: View {
         let previous = VowelColor.allCases.last(where: { $0.defis <= done })?.defis ?? 0
         HStack(alignment: .top, spacing: 10) {
             tile(title: level == 0 ? "Badges" : DailyBadge.name(level),
-                 detail: next.map { "\(DailyBadge.name($0.level)) à \($0.need) mots du jour" } ?? "Tous gagnés",
+                 detail: next.map { "\(DailyBadge.name($0.level)) " + ($0.need == 1 ? "au 1er mot du jour" : "à \($0.need) mots du jour") } ?? "Tous gagnés",
                  value: next.map { Double(found - $0.from) / Double(max(1, $0.need - $0.from)) } ?? 1,
                  id: "profile.badges", open: { ladder = true }) {
                 DailyBadgeImage(level: max(level, 1), size: 40, locked: level == 0)

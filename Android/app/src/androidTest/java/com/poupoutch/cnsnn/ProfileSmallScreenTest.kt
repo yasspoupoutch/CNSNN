@@ -8,6 +8,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.lifecycle.ViewModelProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -38,9 +39,9 @@ class ProfileSmallScreenTest {
         rule.skipTutorial()
         rule.waitUntil(20_000) { rule.onAllNodes(hasText("Profil")).fetchSemanticsNodes().isNotEmpty() }
         rule.onNodeWithText("Profil").performClick()
-        rule.waitUntil(5_000) { rule.onAllNodes(hasTestTag("profile.help")).fetchSemanticsNodes().isNotEmpty() }
+        rule.waitUntil(15_000) { rule.onAllNodes(hasTestTag("profile.help"), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
         shot("37-profil")
-        rule.onNodeWithTag("profile.help").performClick()
+        rule.onNodeWithTag("profile.help", useUnmergedTree = true).performScrollTo().performClick()
         rule.waitUntil(5_000) { rule.onAllNodes(hasText("Revoir le tutoriel")).fetchSemanticsNodes().isNotEmpty() }
         shot("38-profil-aide")
         rule.onNodeWithContentDescription("Fermer").performClick()
