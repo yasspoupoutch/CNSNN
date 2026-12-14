@@ -148,7 +148,9 @@ public enum WelcomeGold {
     public static func showsWay(found: Int) -> Bool { found <= wordsNeeded }
     /// Open from the 3rd Mot du jour found until it is found, whatever day the player started (a Thursday
     /// starter gets it on Sunday instead of the common Sunday word, which needs a full week anyway).
-    public static func isOpen(found: Int, done: Bool) -> Bool { found >= wordsNeeded && !done }
+    /// Never for a player from before 1.7.1 (`veteran`, Progression.isVeteran): it welcomes new players only (Yasin
+    /// 14 Dec, build 58: a regular got it on a Monday).
+    public static func isOpen(found: Int, done: Bool, veteran: Bool = false) -> Bool { found >= wordsNeeded && !done && !veteran }
     /// The player's own hard word: a built-in "Difficile" single word of 6 to 10 letters, the same for a
     /// given seed (the player's uid, else their pseudo) on every phone. Played on the phone, unranked.
     public static func card(seed: String) -> Card? {

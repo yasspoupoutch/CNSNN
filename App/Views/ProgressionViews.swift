@@ -748,7 +748,8 @@ struct GoldGiftWeek<Content: View>: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var welcome: Card? {
-        guard WelcomeGold.isOpen(found: state.progress.dailyWins, done: welcomeDone) else { return nil }
+        guard WelcomeGold.isOpen(found: state.progress.dailyWins, done: welcomeDone,
+                                 veteran: Progression.isVeteran(state.progress, veteranHere: state.veteranHere)) else { return nil }
         return WelcomeGold.card(seed: state.uid ?? state.progress.username)
     }
     private var status: GoldWord.Status {

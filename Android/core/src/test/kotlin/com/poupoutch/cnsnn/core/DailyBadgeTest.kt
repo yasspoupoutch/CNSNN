@@ -54,5 +54,7 @@ class CategoryCollectionTest {
         assertTrue(WelcomeGold.isOpen(found = 3, done = false))
         assertFalse(WelcomeGold.isOpen(found = 2, done = false))
         assertFalse(WelcomeGold.isOpen(found = 9, done = true))
+        // A player from before 1.7.1 never gets the welcome Mot d'or.
+        assertFalse(WelcomeGold.isOpen(found = 40, done = false, veteran = true))
     }
 }

@@ -120,7 +120,8 @@ object WelcomeGold {
     /** The first days: the end of the Mot du jour shows the way to it, after that the next badge. */
     fun showsWay(found: Int): Boolean = found <= WORDS_NEEDED
     /** Open from the 3rd Mot du jour found until it is found, whatever day the player started. */
-    fun isOpen(found: Int, done: Boolean): Boolean = found >= WORDS_NEEDED && !done
+    /** Never for a player from before 1.7.1 ([veteran], Progression.isVeteran): it welcomes new players only. */
+    fun isOpen(found: Int, done: Boolean, veteran: Boolean = false): Boolean = found >= WORDS_NEEDED && !done && !veteran
     private val pool: List<Card> by lazy {
         (SeedCards.all + ExtraCards.all).filter { card ->
             val word = WordEngine.normalize(card.wordFull)

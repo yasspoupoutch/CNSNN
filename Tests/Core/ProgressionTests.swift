@@ -101,5 +101,7 @@ final class JoinedThisWeekTests: XCTestCase {
         XCTAssertTrue(WelcomeGold.isOpen(found: 3, done: false))
         XCTAssertFalse(WelcomeGold.isOpen(found: 2, done: false))
         XCTAssertFalse(WelcomeGold.isOpen(found: 9, done: true))
+        // A player from before 1.7.1 never gets the welcome Mot d’or.
+        XCTAssertFalse(WelcomeGold.isOpen(found: 40, done: false, veteran: true))
     }
 }

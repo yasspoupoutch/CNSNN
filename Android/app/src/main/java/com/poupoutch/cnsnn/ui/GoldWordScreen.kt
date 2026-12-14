@@ -414,7 +414,8 @@ fun GoldGiftWeek(state: AppViewModel, today: String, content: @Composable (GiftS
     val reduceMotion = rememberReduceMotion()
     var welcomeDone by remember { mutableStateOf(state.local.welcomeGoldDone) }
     val welcome = remember(state.progress.dailyWins, welcomeDone, state.uid) {
-        if (com.poupoutch.cnsnn.core.WelcomeGold.isOpen(state.progress.dailyWins, welcomeDone))
+        if (com.poupoutch.cnsnn.core.WelcomeGold.isOpen(state.progress.dailyWins, welcomeDone,
+            com.poupoutch.cnsnn.core.Progression.isVeteran(state.progress, state.veteranHere)))
             com.poupoutch.cnsnn.core.WelcomeGold.card(state.uid ?: state.progress.username) else null
     }
     val lost = state.progress.attempts.any { it.mode == GameMode.DAILY && it.dailyKey == today && it.onTime && !it.correct }
