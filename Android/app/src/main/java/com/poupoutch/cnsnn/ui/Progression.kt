@@ -1,6 +1,7 @@
 package com.poupoutch.cnsnn.ui
 
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.togetherWith
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
@@ -318,6 +319,107 @@ fun BadgeLadderSheet(highlight: Int, close: () -> Unit) {
                 }
             }
             Text("✨ L’étincelle : le Mot d’or de la semaine trouvé.", fontSize = 13.sp, color = Palette.secondary)
+        }
+    }
+}
+
+/**
+ * 1.7.1 (Yasin 13 Dec, notes/modes-a-debloquer/fin-mot-du-jour-options.png): at the end of the Mot du jour, in
+ * place of the Mot d'or week, what makes the player come back tomorrow. The first days (A): the way to the
+ * welcome Mot d'or, 3 segments, today's one filling. After (B): the gauge to the next badge. Then the countdown
+ * to the next word. Nothing about tomorrow's word. iPhone: NextGoalPanel in ProgressionViews.swift.
+ */
+@Composable
+fun NextGoalPanel(found: Int, modifier: Modifier = Modifier) {
+    var filled by remember { androidx.compose.runtime.mutableStateOf(false) }
+    LaunchedEffect(Unit) { delay(1200); filled = true }
+    val fill by androidx.compose.animation.core.animateFloatAsState(if (filled) 1f else 0f, tween(700), label = "goal")
+    val shape = RoundedCornerShape(20.dp)
+    Column(modifier.fillMaxWidth().background(Palette.accent.copy(alpha = 0.07f), shape).border(1.dp, Palette.accent.copy(alpha = 0.28f), shape).padding(14.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        if (com.poupoutch.cnsnn.core.WelcomeGold.showsWay(found)) {
+            val left = (com.poupoutch.cnsnn.core.WelcomeGold.WORDS_NEEDED - found).coerceAtLeast(0)
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                PictoIcon(Picto.GIFT, Palette.accent, 34.dp)
+                Column(Modifier.weight(1f)) {
+                    Text("Mot d’or de bienvenue", fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                    Text(if (left == 0) "Il vous attend sur l’accueil" else "Encore $left mot${if (left > 1) "s" else ""} du jour pour l’ouvrir", fontSize = 13.sp, color = Palette.secondary)
+                }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                repeat(com.poupoutch.cnsnn.core.WelcomeGold.WORDS_NEEDED) { i ->
+                    // Today's segment fills on screen, the ones before are already full.
+                    val part = when { i < found - 1 -> 1f; i == found - 1 -> fill; else -> 0f }
+                    Box(Modifier.weight(1f).height(8.dp).background(Palette.fill1, CircleShape)) {
+                        Box(Modifier.fillMaxWidth(part).height(8.dp).background(Palette.accent, CircleShape))
+                    }
+                }
+            }
+        } else {
+            val next = com.poupoutch.cnsnn.core.DailyBadge.next(found)
+            if (next != null) {
+                val (level, need, from) = next
+                val span = (need - from).coerceAtLeast(1).toFloat()
+                val before = (found - 1 - from).coerceAtLeast(0) / span
+                val now = (found - from) / span
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    GoldBadge(com.poupoutch.cnsnn.core.DailyBadge.metal(level), size = 34.dp, modifier = Modifier.alpha(0.7f))
+                    Column(Modifier.weight(1f)) {
+                        Text(com.poupoutch.cnsnn.core.DailyBadge.name(level), fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                        Text("$found mots du jour sur $need", fontSize = 13.sp, color = Palette.secondary)
+                    }
+                }
+                Box(Modifier.fillMaxWidth().height(6.dp).background(Palette.fill1, CircleShape)) {
+                    Box(Modifier.fillMaxWidth((before + (now - before) * fill).coerceIn(0f, 1f)).height(6.dp).background(Palette.accent, CircleShape))
+                }
+            } else Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                GoldBadge(6, size = 34.dp)
+                Text("Tous les badges sont à vous.", fontWeight = FontWeight.Bold, fontSize = 15.sp)
+            }
+        }
+        var nowMs by remember { androidx.compose.runtime.mutableLongStateOf(System.currentTimeMillis()) }
+        LaunchedEffect(Unit) { while (true) { delay(1000); nowMs = System.currentTimeMillis() } }
+        val seconds = java.time.Duration.between(java.time.Instant.ofEpochMilli(nowMs), com.poupoutch.cnsnn.core.DailySchedule.nextDay(java.time.Instant.ofEpochMilli(nowMs))).seconds.coerceAtLeast(0)
+        Text("Prochain mot dans ${seconds / 3600}:${"%02d".format(seconds / 60 % 60)}:${"%02d".format(seconds % 60)}",
+            fontSize = 13.sp, color = Palette.secondary, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
+    }
+}
+
+/**
+ * The home page's streak, "12 jours". 1.7.1 (Yasin 14 Dec): when it grew by one since it was last shown, the old
+ * number shows first, then the flame jumps and glows and the number rolls to the new one. iPhone: StreakPill.
+ */
+@Composable
+fun StreakPill(state: com.poupoutch.cnsnn.state.AppViewModel) {
+    val streak = state.streak
+    var displayed by remember { androidx.compose.runtime.mutableStateOf<Int?>(null) }
+    val pop = remember { Animatable(0f) }
+    val haptics = rememberHaptics()
+    LaunchedEffect(streak) {
+        val shown = state.local.streakShown
+        if (shown < 0 || streak != shown + 1 || isTesting()) { state.local.streakShown = streak; displayed = null; return@LaunchedEffect }
+        displayed = shown
+        delay(600)
+        haptics.success()
+        displayed = streak
+        state.local.streakShown = streak
+        pop.animateTo(1f, spring(dampingRatio = 0.45f, stiffness = Spring.StiffnessMedium))
+        delay(500)
+        pop.animateTo(0f, tween(500))
+        displayed = null
+    }
+    val value = displayed ?: streak
+    androidx.compose.material3.Surface(shape = RoundedCornerShape(50), color = Palette.fill1) {
+        Row(Modifier.padding(horizontal = 14.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            PictoIcon(Picto.STREAK, Palette.secondary, 17.dp, gold = if (value > 0) Palette.accent else Palette.secondary,
+                modifier = Modifier.graphicsLayer { val s = 1f + 0.45f * pop.value; scaleX = s; scaleY = s; rotationZ = -8f * pop.value })
+            androidx.compose.animation.AnimatedContent(value, label = "streak", transitionSpec = {
+                (androidx.compose.animation.slideInVertically { it } + androidx.compose.animation.fadeIn()) togetherWith
+                    (androidx.compose.animation.slideOutVertically { -it } + androidx.compose.animation.fadeOut())
+            }) { n ->
+                Text("$n jour${if (n > 1) "s" else ""}", fontWeight = FontWeight.SemiBold, fontSize = 14.sp,
+                    color = if (pop.value > 0.1f) Palette.accent else Palette.foreground, modifier = Modifier.padding(start = 6.dp))
+            }
         }
     }
 }

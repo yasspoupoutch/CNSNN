@@ -76,6 +76,8 @@ public enum Progression {
         case milestone(Int)
         /// A Mot d'or badge reached (1 Bronze … 6 Légende), seen on the home page after Monday's update.
         case badge(Int)
+        /// 1.7.1: a badge of the Mots du jour found reached (1 Bronze I … 18 Légende III), full screen.
+        case dailyBadge(Int)
     }
 
     /// What opened or was reached since the last time the phone celebrated. `seen` holds the unlockables
@@ -112,5 +114,84 @@ public enum ReminderTime {
     public static func label(_ minutes: Int) -> String {
         let m = minutes % 60
         return m == 0 ? "\(minutes / 60) h" : "\(minutes / 60) h \(String(format: "%02d", m))"
+    }
+}
+
+/// 1.7.1 badges (Yasin 13 Dec): they count the Mots du jour found in total (no streak needed; Grille and
+/// Phrase do not count), easy first, then harder. 18 steps: Bronze I…III to Légende I…III.
+/// Android: DailyBadge in core/Progression.kt.
+public enum DailyBadge {
+    public static let tiers = [1, 3, 7, 15, 30, 50, 75, 100, 150, 200, 250, 300, 365, 450, 550, 700, 850, 1000]
+    public static let metals = ["Bronze", "Argent", "Or", "Platine", "Diamant", "Légende"]
+    /// Steps reached with `found` daily words (0 before the first).
+    public static func level(found: Int) -> Int { tiers.filter { found >= $0 }.count }
+    /// The metal (1 Bronze … 6 Légende) of a step (1…18).
+    public static func metal(_ level: Int) -> Int { (max(1, min(level, tiers.count)) - 1) / 3 + 1 }
+    /// "Bronze II".
+    public static func name(_ level: Int) -> String {
+        let l = max(1, min(level, tiers.count))
+        return metals[(l - 1) / 3] + " " + ["I", "II", "III"][(l - 1) % 3]
+    }
+    /// The next step to reach: its level, the daily words it needs and those of the step before (nil at the top).
+    public static func next(found: Int) -> (level: Int, need: Int, from: Int)? {
+        let l = level(found: found)
+        guard l < tiers.count else { return nil }
+        return (l + 1, tiers[l], l == 0 ? 0 : tiers[l - 1])
+    }
+}
+
+/// 1.7.1 (Yasin 13 Dec): a welcome Mot d'or for every player at the 3rd Mot du jour found, whatever the
+/// day he started (his own hard word, not the Sunday one), then the Sunday Mot d'or after a full week.
+public enum WelcomeGold {
+    public static let wordsNeeded = 3
+    /// The first days: the end of the Mot du jour shows the way to it, after that the next badge.
+    public static func showsWay(found: Int) -> Bool { found <= wordsNeeded }
+}
+
+/// 1.7.1 (Yasin 13 Dec): Classique's long-term goal, the collection of its categories. Three stars per
+/// category: a quarter, half, then all of its words found. Never a number on screen (Yasin: a total makes the
+/// game look small), only stars and a gauge. Android: CategoryCollection in core/Progression.kt.
+public enum CategoryCollection {
+    /// Built-in Classique cards by category (Sports holds Football), for the picker's 11 categories.
+    public static let totals: [Category: Int] = {
+        var counts: [Category: Int] = [:]
+        for card in SeedCards.all + ExtraCards.all {
+            for choice in Category.choices where choice.includes(card.category) { counts[choice, default: 0] += 1 }
+        }
+        return counts
+    }()
+    private static let categoryOf: [String: Category] = {
+        var map: [String: Category] = [:]
+        for card in SeedCards.all + ExtraCards.all { map[card.id] = card.category }
+        return map
+    }()
+    /// Distinct built-in cards found in Classique, by picker category.
+    public static func found(_ progress: Progress) -> [Category: Int] {
+        var ids: Set<String> = []
+        for attempt in progress.attempts where attempt.mode == .classic && attempt.correct { ids.insert(attempt.cardID) }
+        var counts: [Category: Int] = [:]
+        for id in ids {
+            guard let category = categoryOf[id] else { continue }
+            for choice in Category.choices where choice.includes(category) { counts[choice, default: 0] += 1 }
+        }
+        return counts
+    }
+    /// 0 to 3 stars.
+    public static func stars(found: Int, total: Int) -> Int {
+        guard total > 0 else { return 0 }
+        if found >= total { return 3 }
+        if found * 2 >= total { return 2 }
+        return found * 4 >= total ? 1 : 0
+    }
+    /// The share found (0…1), for the gauge.
+    public static func share(found: Int, total: Int) -> Double { total > 0 ? min(1, Double(found) / Double(total)) : 0 }
+    /// The category and its new star count when the word just found earned a star (nil otherwise).
+    public static func starJustEarned(_ progress: Progress, cardID: String) -> (category: Category, stars: Int)? {
+        guard let category = categoryOf[cardID],
+              progress.attempts.filter({ $0.mode == .classic && $0.correct && $0.cardID == cardID }).count == 1 else { return nil }
+        let found = found(progress)
+        guard let choice = Category.choices.first(where: { $0.includes(category) }), let total = totals[choice] else { return nil }
+        let now = stars(found: found[choice] ?? 0, total: total)
+        return now > stars(found: (found[choice] ?? 0) - 1, total: total) ? (choice, now) : nil
     }
 }

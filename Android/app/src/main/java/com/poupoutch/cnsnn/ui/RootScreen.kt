@@ -186,6 +186,15 @@ private fun AppNavigation(state: AppViewModel) {
         nav.addOnDestinationChangedListener(listener)
         onDispose { nav.removeOnDestinationChangedListener(listener) }
     }
+    // 1.7.1: "Jouer la Phrase" / "Jouer la Grille" on the daily word's result, once the game has closed.
+    val current by androidx.navigation.compose.currentBackStackEntryAsState(nav)
+    LaunchedEffect(current?.destination?.route, state.defiAfterDaily) {
+        val kind = state.defiAfterDaily ?: return@LaunchedEffect
+        if (current?.destination?.route != "main") return@LaunchedEffect
+        state.defiAfterDaily = null
+        delay(350)
+        nav.navigate("defi/${kind.key}")
+    }
     NavHost(nav, startDestination = "main",
         enterTransition = { slideInHorizontally { it / 3 } + fadeIn() }, exitTransition = { fadeOut() },
         popEnterTransition = { fadeIn() }, popExitTransition = { slideOutHorizontally { it / 3 } + fadeOut() }) {
@@ -267,6 +276,14 @@ private fun MainShell(state: AppViewModel, play: (GameMode, Category?, Difficult
     // "Continuer le défi" at the end of the Mot du jour.
     var seenDefi by rememberSaveable { mutableStateOf(state.defiRequest) }
     LaunchedEffect(state.defiRequest) { if (state.defiRequest != seenDefi) { seenDefi = state.defiRequest; tab = Tab.DEFI } }
+    // 1.7.1: the daily reminder tapped: today's word at once (only the home page once it is played).
+    var seenDaily by rememberSaveable { mutableStateOf(0) }
+    LaunchedEffect(state.dailyRequest, state.progress.username) {
+        if (state.dailyRequest == seenDaily || state.progress.username.isEmpty()) return@LaunchedEffect
+        seenDaily = state.dailyRequest
+        tab = Tab.PLAY
+        if (!com.poupoutch.cnsnn.core.DefiProgress.dailyDone(state.progress, com.poupoutch.cnsnn.core.DailySchedule.key())) play(GameMode.DAILY, null, null)
+    }
     // 1.7: the Défi tab shown once, with a halo, to players who already knew the app.
     var defiTab by remember { mutableStateOf<androidx.compose.ui.geometry.Rect?>(null) }
     var defiIntro by rememberSaveable { mutableStateOf(false) }

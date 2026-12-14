@@ -68,14 +68,14 @@ struct HomeView: View {
             if let route = pending { pending = nil; play(route) }
         }) {
             classicSheet.presentationDetents([.large]).presentationDragIndicator(.visible)
-                .presentationBackground(.ultraThinMaterial)
+                .presentationBackground { NightSheetBackground() }
         }
         .sheet(isPresented: $showChallenges, onDismiss: {
             if let route = pending { pending = nil; play(route) }
         }) {
             ChallengeSheet(play: { pending = GameRoute(mode: .classic, challenge: $0) }, live: { pending = GameRoute(mode: .classic, live: $0) })
                 .presentationDetents([.large]).presentationDragIndicator(.visible)
-                .presentationBackground(.ultraThinMaterial)
+                .presentationBackground { NightSheetBackground() }
         }
         .confirmationDialog(catchUpChoice.map { "Rattraper le mot du " + Format.weekday($0) + " ?" } ?? "",
                             isPresented: Binding(get: { catchUpChoice != nil }, set: { if !$0 { catchUpChoice = nil } }),
@@ -147,13 +147,7 @@ struct HomeView: View {
                 }
             }
             Spacer(minLength: 12)
-            let streak = state.official?.currentStreak() ?? state.progress.streak()
-            HStack(spacing: 8) {
-                PictoView(picto: .streak, tint: Palette.secondary, size: 17, gold: streak > 0 ? Palette.accent : Palette.secondary)
-                Text("\(streak) jour\(streak > 1 ? "s" : "")").scaledFont(14, .semibold).monospacedDigit()
-            }
-            .padding(.horizontal, 14).frame(minHeight: 36).glassCapsule()
-            .accessibilityElement(children: .combine).accessibilityLabel("Série quotidienne : \(streak) jours")
+            StreakPill(streak: state.official?.currentStreak() ?? state.progress.streak())
             AvatarView(name: state.progress.username, colorIndex: avatar, size: 40, sign: sign)
         }.padding(.horizontal, 2).padding(.top, 6).padding(.bottom, 4)
     }

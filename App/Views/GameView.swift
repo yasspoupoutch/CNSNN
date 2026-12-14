@@ -465,9 +465,12 @@ private struct ResultSheet: View {
             } else if !catchUp, result.correct, result.timeMs == state.progress.bestTimeMs {
                 Label("Votre meilleur temps", systemImage: "trophy").scaledFont(13, .semibold).foregroundStyle(Palette.mint).padding(.top, 12)
             }
-            // The week's way to the Mot d'or (1.6, in place of the duel prompt).
-            if mode == .daily && !catchUp && state.uid != nil, let day = result.dailyKey {
-                GoldWeekPanel(today: day).padding(.top, 18)
+            // 1.7.1: Classique's collection, the found word's category and its stars (a new one pops).
+            if mode == .classic && !catchUp && result.correct, let card { CategoryStarLine(cardID: card.id) }
+            // 1.7.1 (Yasin 13 Dec): the Mot d'or moved to the home page; here, what brings the player back
+            // tomorrow (the way to the welcome Mot d'or the first days, then the next badge, and the countdown).
+            if mode == .daily && !catchUp {
+                NextGoalPanel(found: state.progress.dailyWins).padding(.top, 18)
             }
             HStack(spacing: 10) {
                 if !catchUp {
@@ -475,11 +478,11 @@ private struct ResultSheet: View {
                         Text("Partager")
                     }.buttonStyle(GlassPillStyle(height: 54))
                 }
-                // 1.7: today's word leads on to the rest of the Défi du jour (Grille, Phrase) while it is not done.
-                let defiNext = mode == .daily && !catchUp && DefiProgress.done(state.progress, day: result.dailyKey ?? state.defiToday) < 3
-                Button(defiNext ? "Continuer le défi" : mode == .daily ? "Terminer" : "Mot suivant") {
+                // 1.7.1 (Yasin 13 Dec): today's word leads straight into the Phrase, else the Grille, while one is left.
+                let defiNext = mode == .daily && !catchUp ? Self.defiLeft(state.progress, day: result.dailyKey ?? state.defiToday) : nil
+                Button(defiNext == .phrase ? "Jouer la Phrase" : defiNext == .grid ? "Jouer la Grille" : mode == .daily ? "Terminer" : "Mot suivant") {
                     Haptics.selection()
-                    if defiNext { state.defiRequest += 1 }
+                    if let defiNext { state.defiAfterDaily = defiNext }
                     // Today's word: straight to the day's ranking.
                     else if mode == .daily && ranked && !catchUp { state.leaderboardRequest += 1 }
                     if mode == .daily { close() } else { next() }
@@ -510,6 +513,12 @@ private struct ResultSheet: View {
                 .shadow(color: Palette.glassShadow, radius: 30, y: -20)
         }
         .onAppear { reveal(card?.wordFull.uppercased() ?? "") }
+    }
+
+    /// The Défi step still to play today, the Phrase first (nil once both are done).
+    static func defiLeft(_ progress: CNSNNCore.Progress, day: String) -> DefiKind? {
+        let steps = DefiProgress.steps(progress, day: day)
+        return !steps[2] ? .phrase : !steps[1] ? .grid : nil
     }
 
     /// The signature moment: consonants stay, the vowels slide into the gaps one by one,

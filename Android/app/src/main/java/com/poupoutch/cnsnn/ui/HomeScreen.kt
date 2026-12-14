@@ -354,13 +354,7 @@ private fun Header(state: AppViewModel) {
                 }
             }
         }
-        val streak = state.streak
-        Surface(shape = RoundedCornerShape(50), color = Palette.fill1) {
-            Row(Modifier.padding(horizontal = 14.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                PictoIcon(Picto.STREAK, Palette.secondary, 17.dp, gold = if (streak > 0) Palette.accent else Palette.secondary)
-                Text("$streak jour${if (streak > 1) "s" else ""}", fontWeight = FontWeight.SemiBold, fontSize = 14.sp, modifier = Modifier.padding(start = 6.dp))
-            }
-        }
+        StreakPill(state)
         Spacer(Modifier.width(10.dp))
         Avatar(state.progress.username, state.avatar, 40.dp, sign = state.sign)
     }

@@ -61,4 +61,35 @@ final class JoinedThisWeekTests: XCTestCase {
         XCTAssertFalse(GoldWord.joinedThisWeek(p, today: "2026-12-03"))
         XCTAssertFalse(GoldWord.joinedThisWeek(CNSNNCore.Progress(), today: "2026-12-03"))
     }
+
+    // 1.7.1 badges, welcome Mot d'or, reminder hour and category collection.
+    func testDailyBadges() {
+        XCTAssertEqual(DailyBadge.level(found: 0), 0)
+        XCTAssertEqual(DailyBadge.level(found: 1), 1, "The first badge on day 1")
+        XCTAssertEqual(DailyBadge.name(1), "Bronze I")
+        XCTAssertEqual(DailyBadge.name(18), "Légende III")
+        XCTAssertEqual(DailyBadge.next(found: 1)?.need, 3)
+        XCTAssertNil(DailyBadge.next(found: 1000))
+        XCTAssertTrue(WelcomeGold.showsWay(found: 3))
+        XCTAssertFalse(WelcomeGold.showsWay(found: 4))
+    }
+    func testReminderTime() {
+        var calendar = Calendar(identifier: .gregorian); calendar.timeZone = TimeZone(identifier: "Europe/Paris")!
+        let at = { (h: Int, m: Int) in calendar.date(from: DateComponents(year: 2026, month: 12, day: 14, hour: h, minute: m))! }
+        XCTAssertEqual(ReminderTime.minutes(playedAt: at(12, 44), calendar: calendar), 12 * 60 + 30)
+        XCTAssertEqual(ReminderTime.minutes(playedAt: at(6, 10), calendar: calendar), 8 * 60)
+        XCTAssertEqual(ReminderTime.minutes(playedAt: at(23, 5), calendar: calendar), 19 * 60 + 45)
+        XCTAssertEqual(ReminderTime.label(18 * 60 + 30), "18 h 30")
+    }
+    func testCategoryCollection() {
+        XCTAssertEqual(CategoryCollection.stars(found: 0, total: 100), 0)
+        XCTAssertEqual(CategoryCollection.stars(found: 25, total: 100), 1)
+        XCTAssertEqual(CategoryCollection.stars(found: 50, total: 100), 2)
+        XCTAssertEqual(CategoryCollection.stars(found: 100, total: 100), 3)
+        XCTAssertEqual(Set(CategoryCollection.totals.keys), Set(Category.choices), "Every picker category has cards")
+        let card = (SeedCards.all + ExtraCards.all).first { $0.category == .animals }!
+        var p = CNSNNCore.Progress()
+        p.attempts = [Attempt(cardID: card.id, mode: .classic, correct: true, timeMs: 1000, points: 0, date: Date())]
+        XCTAssertEqual(CategoryCollection.found(p)[.animals], 1)
+    }
 }

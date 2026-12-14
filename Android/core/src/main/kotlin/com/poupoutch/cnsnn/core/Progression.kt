@@ -87,3 +87,78 @@ object ReminderTime {
     /** "12 h", "18 h 30". */
     fun label(minutes: Int): String = if (minutes % 60 == 0) "${minutes / 60} h" else "${minutes / 60} h %02d".format(minutes % 60)
 }
+
+/**
+ * 1.7.1 badges (Yasin 13 Dec): they count the Mots du jour found in total (no streak needed; Grille and Phrase
+ * do not count), easy first, then harder. 18 steps: Bronze I…III to Légende I…III. iPhone: DailyBadge.
+ */
+object DailyBadge {
+    val tiers = listOf(1, 3, 7, 15, 30, 50, 75, 100, 150, 200, 250, 300, 365, 450, 550, 700, 850, 1000)
+    val metals = listOf("Bronze", "Argent", "Or", "Platine", "Diamant", "Légende")
+    /** Steps reached with [found] daily words (0 before the first). */
+    fun level(found: Int): Int = tiers.count { found >= it }
+    /** The metal (1 Bronze … 6 Légende) of a step (1…18). */
+    fun metal(level: Int): Int = (level.coerceIn(1, tiers.size) - 1) / 3 + 1
+    /** "Bronze II". */
+    fun name(level: Int): String = level.coerceIn(1, tiers.size).let { metals[(it - 1) / 3] + " " + listOf("I", "II", "III")[(it - 1) % 3] }
+    /** The next step: its level, the daily words it needs and those of the step before (null at the top). */
+    fun next(found: Int): Triple<Int, Int, Int>? {
+        val l = level(found)
+        if (l >= tiers.size) return null
+        return Triple(l + 1, tiers[l], if (l == 0) 0 else tiers[l - 1])
+    }
+}
+
+/**
+ * 1.7.1 (Yasin 13 Dec): a welcome Mot d'or for every player at the 3rd Mot du jour found, whatever the day he
+ * started (his own hard word, not the Sunday one), then the Sunday Mot d'or after a full week. iPhone: WelcomeGold.
+ */
+object WelcomeGold {
+    const val WORDS_NEEDED = 3
+    /** The first days: the end of the Mot du jour shows the way to it, after that the next badge. */
+    fun showsWay(found: Int): Boolean = found <= WORDS_NEEDED
+}
+
+/**
+ * 1.7.1 (Yasin 13 Dec): Classique's long-term goal, the collection of its categories. Three stars per category:
+ * a quarter, half, then all of its words found. Never a number on screen (a total makes the game look small),
+ * only stars and a gauge. iPhone: CategoryCollection.
+ */
+object CategoryCollection {
+    private val builtIn: List<Card> by lazy { SeedCards.all + ExtraCards.all }
+    private val categoryOf: Map<String, Category> by lazy { builtIn.associate { it.id to it.category } }
+    /** Built-in Classique cards by picker category (Sports holds Football). */
+    val totals: Map<Category, Int> by lazy {
+        Category.choices.associateWith { choice -> builtIn.count { choice.includes(it.category) } }.filterValues { it > 0 }
+    }
+    /** Distinct built-in cards found in Classique, by picker category. */
+    fun found(progress: Progress): Map<Category, Int> {
+        val ids = progress.attempts.filter { it.mode == GameMode.CLASSIC && it.correct }.map { it.cardID }.toSet()
+        val counts = mutableMapOf<Category, Int>()
+        for (id in ids) {
+            val category = categoryOf[id] ?: continue
+            for (choice in Category.choices) if (choice.includes(category)) counts[choice] = (counts[choice] ?: 0) + 1
+        }
+        return counts
+    }
+    /** 0 to 3 stars. */
+    fun stars(found: Int, total: Int): Int = when {
+        total <= 0 -> 0
+        found >= total -> 3
+        found * 2 >= total -> 2
+        found * 4 >= total -> 1
+        else -> 0
+    }
+    /** The share found (0…1), for the gauge. */
+    fun share(found: Int, total: Int): Float = if (total > 0) (found.toFloat() / total).coerceAtMost(1f) else 0f
+    /** The category and its new star count when the word just found earned a star (null otherwise). */
+    fun starJustEarned(progress: Progress, cardID: String): Pair<Category, Int>? {
+        val category = categoryOf[cardID] ?: return null
+        if (progress.attempts.count { it.mode == GameMode.CLASSIC && it.correct && it.cardID == cardID } != 1) return null
+        val choice = Category.choices.firstOrNull { it.includes(category) } ?: return null
+        val total = totals[choice] ?: return null
+        val have = found(progress)[choice] ?: 0
+        val now = stars(have, total)
+        return if (now > stars(have - 1, total)) choice to now else null
+    }
+}

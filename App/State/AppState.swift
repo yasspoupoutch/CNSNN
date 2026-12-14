@@ -50,6 +50,10 @@ import CNSNNCore
     var leaderboardRequest = 0
     /// Asks the shell to show the Défi tab ("Continuer le défi" on a result).
     var defiRequest = 0
+    /// 1.7.1: the daily reminder was tapped: straight into today's Mot du jour (home page if already played).
+    var dailyRequest = 0
+    /// 1.7.1: the Défi game the daily word's result leads into, opened once the daily's screen has closed.
+    var defiAfterDaily: DefiKind?
     /// 1.7.1: modes opened during this launch (their card says "NOUVEAU" until played), by Unlockable raw value.
     var freshlyOpened: Set<String> = []
     /// Rattrapage on this iPhone, day: found. Outside every ranking, never sent to the server.

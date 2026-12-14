@@ -655,20 +655,20 @@ private fun ResultSheet(state: AppViewModel, result: Attempt, card: Card?, mode:
             else if (mode == GameMode.DAILY && ranked) OfficialLine(result, standing, pending)
             else if (!catchUp && result.correct && result.timeMs == state.progress.bestTimeMs)
                 Text("🏆 Votre meilleur temps", color = Palette.mint, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 12.dp))
-            // The week's way to the Mot d'or (1.6, in place of the duel prompt).
-            val goldDay = result.dailyKey
-            if (mode == GameMode.DAILY && !catchUp && state.uid != null && goldDay != null) Box(Modifier.padding(top = 18.dp)) {
-                GoldWeekPanel(state, goldDay)
-            }
+            // 1.7.1 (Yasin 13 Dec): the Mot d'or moved to the home page; here, what brings the player back tomorrow
+            // (the way to the welcome Mot d'or the first days, then the next badge, and the countdown).
+            if (mode == GameMode.DAILY && !catchUp) NextGoalPanel(state.progress.dailyWins, Modifier.padding(top = 18.dp))
             Row(Modifier.padding(top = 20.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 if (!catchUp) FilledTonalButton({ Share.result(context, result, card, mode) }, Modifier.height(56.dp), shape = RoundedCornerShape(28.dp)) {
                     Icon(Icons.Filled.Share, null, Modifier.size(18.dp)); Text("Partager", Modifier.padding(start = 8.dp))
                 }
                 val ends = mode == GameMode.DAILY
-                // 1.7: today's word leads on to the rest of the Défi du jour (Grille, Phrase) while it is not done.
-                val defiNext = ends && !catchUp && com.poupoutch.cnsnn.core.DefiProgress.done(state.progress, result.dailyKey ?: com.poupoutch.cnsnn.core.DailySchedule.key()) < 3
-                PrimaryButton(if (defiNext) "Continuer le défi" else if (ends) "Terminer" else "Mot suivant", Modifier.weight(1f).testTag("result.next")) {
-                    if (defiNext) state.defiRequest++
+                // 1.7.1 (Yasin 13 Dec): today's word leads straight into the Phrase, else the Grille, while one is left.
+                val defiNext = if (ends && !catchUp) com.poupoutch.cnsnn.core.DefiProgress.steps(state.progress, result.dailyKey ?: com.poupoutch.cnsnn.core.DailySchedule.key())
+                    .let { steps -> when { !steps[2] -> com.poupoutch.cnsnn.core.DefiKind.PHRASE; !steps[1] -> com.poupoutch.cnsnn.core.DefiKind.GRID; else -> null } } else null
+                PrimaryButton(when { defiNext == com.poupoutch.cnsnn.core.DefiKind.PHRASE -> "Jouer la Phrase"; defiNext != null -> "Jouer la Grille"; ends -> "Terminer"; else -> "Mot suivant" },
+                    Modifier.weight(1f).testTag("result.next")) {
+                    if (defiNext != null) state.defiAfterDaily = defiNext
                     // Today's word: straight to the day's ranking.
                     else if (ends && ranked && !catchUp) state.leaderboardRequest++
                     if (ends) close() else next()
