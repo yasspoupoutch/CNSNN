@@ -8,6 +8,12 @@ import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -40,7 +46,6 @@ import androidx.compose.material.icons.outlined.AddComment
 import androidx.compose.material.icons.outlined.PrivacyTip
 import androidx.compose.material.icons.outlined.Shield
 import androidx.compose.material.icons.outlined.Group
-import androidx.compose.material.icons.outlined.Palette as PaletteIcon
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
@@ -115,54 +120,61 @@ fun ProfileScreen(state: AppViewModel) {
     var privacy by rememberSaveable { mutableStateOf(false) }
     var rules by rememberSaveable { mutableStateOf(false) }
     var friends by rememberSaveable { mutableStateOf(false) }
-    var colors by rememberSaveable { mutableStateOf(false) }
+    var look by rememberSaveable { mutableStateOf(false) }
+    var help by rememberSaveable { mutableStateOf(false) }
     val context = LocalContext.current
     LaunchedEffect(Unit) { state.refreshModeration() }
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).statusBarsPadding().padding(horizontal = 20.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)) {
         ScreenTitle("Profil", Modifier.padding(top = 8.dp))
-        SectionCard(radius = 34.dp, padding = 22.dp) {
-            Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-                Avatar(state.progress.username, state.avatar, 96.dp, sign = state.sign)
-                Text(state.progress.username, style = MaterialTheme.typography.headlineMedium, modifier = Modifier.padding(top = 16.dp))
-                Text(Format.wordsFound(state.wordsFound), color = Palette.secondary, modifier = Modifier.padding(top = 4.dp))
-                AvatarPicker(state.avatar, state::pickAvatar, Modifier.padding(top = 14.dp))
-                SignPicker(state.progress.username, state.avatar, state.sign, state::pickSign, Modifier.padding(top = 8.dp))
-                TonalButton(if (NameFilter.isAutomatic(state.progress.username)) "Choisir mon pseudo" else "Modifier le pseudo",
-                    Modifier.fillMaxWidth().padding(top = 14.dp)) { needingRules("rename") }
+        // 1.7.1 (Yasin 14 Dec, mockup notes/profil/nouveau-profil.html): everything on one screen. A compact header
+        // (touch the avatar for its colour and sign), the rewards as three tiles, then two short lists; the rare
+        // settings wait in "Aide, règles et confidentialité". iPhone: ProfileView.
+        SectionCard(radius = 28.dp, padding = 16.dp) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                Box(Modifier.clickable { look = true }.testTag("profile.avatar")) {
+                    Avatar(state.progress.username, state.avatar, 64.dp, sign = state.sign)
+                    Box(Modifier.align(Alignment.BottomEnd).offset(3.dp, 3.dp).size(24.dp)
+                        .background(Palette.accent, CircleShape).border(2.dp, Palette.background, CircleShape), contentAlignment = Alignment.Center) {
+                        Icon(Icons.Outlined.Edit, "Couleur et signe de l’avatar", tint = Palette.onAccent, modifier = Modifier.size(13.dp))
+                    }
+                }
+                Column(Modifier.weight(1f)) {
+                    Text(state.progress.username, fontSize = 22.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(Format.wordsFound(state.wordsFound), fontSize = 14.sp, color = Palette.secondary)
+                }
+                Box(Modifier.background(Palette.fill1, CircleShape).clickable { needingRules("rename") }
+                    .heightIn(min = 36.dp).padding(horizontal = 14.dp).testTag("profile.rename"), contentAlignment = Alignment.Center) {
+                    Text(if (NameFilter.isAutomatic(state.progress.username)) "Choisir" else "Modifier", fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                }
             }
         }
-        MyBadgesSection(state.progress.dailyWins)
-        CollectionSection(state.progress)
+        Kicker("Mes récompenses", Palette.tertiary, Modifier.padding(start = 4.dp, top = 4.dp))
+        RewardTiles(state)
+        Kicker("Jouer ensemble", Palette.tertiary, Modifier.padding(start = 4.dp, top = 4.dp))
         SectionCard(padding = 0.dp, radius = 24.dp) {
             NavRow("Mes amis", Icons.Outlined.Group, Modifier.testTag("profile.friends")) { friends = true }
             Divider()
-            NavRow("Couleur des voyelles", Icons.Outlined.PaletteIcon, Modifier.testTag("profile.colors")) { colors = true }
+            NavRow("Proposer un mot", Icons.Outlined.AddComment, Modifier.testTag("profile.propose")) { needingRules("propose") }
             Divider()
+            ReminderSettings(state, inCard = false)
+        }
+        if (state.isSuspended) SectionCard(radius = 24.dp) { Text(AppViewModel.SUSPENDED_TEXT, color = Palette.red, fontSize = 14.sp) }
+        Kicker("Compte et aide", Palette.tertiary, Modifier.padding(start = 4.dp, top = 4.dp))
+        SectionCard(padding = 0.dp, radius = 24.dp) {
             NavRow(if (state.isAnonymous) "Sauvegarder mon compte" else "Mon compte", Icons.Outlined.AccountCircle) { account = true }
             Divider()
-            NavRow("Proposer un mot", Icons.Outlined.AddComment, Modifier.testTag("profile.propose")) { needingRules("propose") }
-            if (state.isAdmin) {
-                Divider(); NavRow("Modération", Icons.Outlined.Shield) { moderation = true }
+            NavRow("Aide, règles et confidentialité", Icons.AutoMirrored.Outlined.HelpOutline, Modifier.testTag("profile.help")) { help = true }
+        }
+        if (state.isAdmin) {
+            Kicker("Admin", Palette.tertiary, Modifier.padding(start = 4.dp, top = 4.dp))
+            SectionCard(padding = 0.dp, radius = 24.dp) {
+                NavRow("Modération", Icons.Outlined.Shield) { moderation = true }
                 Divider(); NavRow("Fréquentation", Icons.Outlined.BarChart) { attendance = true }
                 // Monday's weekly result, any day (Yasin 14 Dec: in place of the holidays' preview).
                 Divider(); NavRow("Aperçu du champion de la semaine", Icons.Outlined.AutoAwesome, Modifier.testTag("profile.weeklyPreview")) { state.weeklyResultPreview++ }
             }
-        }
-        if (state.isSuspended) SectionCard(radius = 24.dp) { Text(AppViewModel.SUSPENDED_TEXT, color = Palette.red, fontSize = 14.sp) }
-        ReminderSettings(state)
-        AdMeasurementSettings()
-        SectionCard(padding = 0.dp, radius = 24.dp) {
-            NavRow("Revoir le tutoriel", Icons.AutoMirrored.Outlined.HelpOutline) { state.tutorialRequest++ }
-            Divider()
-            NavRow("Contacter le support", Icons.Outlined.Email) {
-                context.startActivity(Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:$SUPPORT_EMAIL?subject=CNSNN")))
-            }
-            Divider()
-            NavRow(CommunityRules.TITLE, Icons.Outlined.Gavel) { rules = true }
-            Divider()
-            NavRow("Confidentialité", Icons.Outlined.PrivacyTip) { privacy = true }
         }
         Text(when {
             state.uid == null -> "Hors connexion : votre progression reste sur ce téléphone."
@@ -183,7 +195,33 @@ fun ProfileScreen(state: AppViewModel) {
     if (account) FullScreen("Votre compte", { account = false }) { AccountContent(state) { account = false } }
     if (propose) FullScreen("Proposer un mot", { propose = false }) { ProposeScreen(state, inSheet = true) }
     if (friends) FullScreen("Mes amis", { friends = false }) { FriendsScreen(state) }
-    if (colors) FullScreen("Mes couleurs", { colors = false }) { VowelColorsContent(state) { colors = false } }
+    if (look) FullScreen("Mon avatar", { look = false }) {
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp),
+            horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            Avatar(state.progress.username, state.avatar, 88.dp, sign = state.sign, modifier = Modifier.padding(top = 18.dp))
+            AvatarPicker(state.avatar, state::pickAvatar)
+            SignPicker(state.progress.username, state.avatar, state.sign, state::pickSign)
+            TonalButton("Terminé", Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 24.dp)) { look = false }
+        }
+    }
+    if (help) FullScreen("Aide, règles et confidentialité", { help = false }) {
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            AdMeasurementSettings()
+            SectionCard(padding = 0.dp, radius = 24.dp) {
+                NavRow("Revoir le tutoriel", Icons.AutoMirrored.Outlined.HelpOutline, Modifier.testTag("profile.tutorial")) { help = false; state.tutorialRequest++ }
+                Divider()
+                NavRow("Contacter le support", Icons.Outlined.Email) {
+                    context.startActivity(Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:$SUPPORT_EMAIL?subject=CNSNN")))
+                }
+                Divider()
+                NavRow(CommunityRules.TITLE, Icons.Outlined.Gavel) { rules = true }
+                Divider()
+                NavRow("Confidentialité", Icons.Outlined.PrivacyTip) { privacy = true }
+            }
+            Spacer(Modifier.height(24.dp))
+        }
+    }
     if (moderation) FullScreen("Modération", { moderation = false }) { ModerationContent(state) }
     if (attendance) FullScreen("Fréquentation", { attendance = false }) { AttendanceContent(state) }
     if (privacy) FullScreen("Confidentialité", { privacy = false }) { PrivacyContent() }
@@ -250,7 +288,7 @@ private fun AdMeasurementSettings() {
 /** Daily Mot du jour reminder: a notification set on this phone, nothing sent by a server. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun ReminderSettings(state: AppViewModel) {
+private fun ReminderSettings(state: AppViewModel, inCard: Boolean = true) {
     val context = LocalContext.current
     var enabled by remember { mutableStateOf(state.local.remindersEnabled) }
     var minutes by remember { mutableStateOf(state.local.reminderMinutes) }
@@ -258,7 +296,8 @@ private fun ReminderSettings(state: AppViewModel) {
     var picking by remember { mutableStateOf(false) }
     fun apply(on: Boolean) { enabled = on; state.local.remindersEnabled = on; state.refreshGlance(force = true) }
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted -> refused = !granted; apply(granted) }
-    SectionCard(padding = 0.dp, radius = 24.dp) {
+    // false inside the "Jouer ensemble" list of Profil, which draws the card itself.
+    val rows: @Composable () -> Unit = {
         Row(Modifier.fillMaxWidth().heightIn(min = 58.dp).padding(horizontal = 18.dp), verticalAlignment = Alignment.CenterVertically) {
             Icon(Icons.Outlined.NotificationsActive, null, tint = Palette.secondary)
             Text("Rappel du mot du jour", fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f).padding(start = 14.dp))
@@ -279,6 +318,7 @@ private fun ReminderSettings(state: AppViewModel) {
         if (refused) Text("Les notifications sont désactivées pour CNSNN. Autorisez-les dans Paramètres > Applications > CNSNN.",
             fontSize = 12.sp, color = Palette.tertiary, modifier = Modifier.padding(start = 18.dp, end = 18.dp, bottom = 14.dp))
     }
+    if (inCard) SectionCard(padding = 0.dp, radius = 24.dp) { rows() } else Column(Modifier.fillMaxWidth()) { rows() }
     if (picking) {
         val picker = rememberTimePickerState(minutes / 60, minutes % 60, is24Hour = true)
         AlertDialog({ picking = false }, title = { Text("Heure du rappel") }, text = { TimePicker(picker) },

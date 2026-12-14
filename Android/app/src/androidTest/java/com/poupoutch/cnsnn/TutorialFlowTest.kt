@@ -36,7 +36,9 @@ class TutorialFlowTest {
         rule.skipTutorial()
 
         rule.onNodeWithText("Profil").performClick()
-        rule.onNodeWithText("Revoir le tutoriel").performScrollTo().performClick()
+        // 1.7.1: Profil > Aide, règles et confidentialité > Revoir le tutoriel.
+        rule.onNodeWithTag("profile.help").performScrollTo().performClick()
+        rule.onNodeWithText("Revoir le tutoriel").performClick()
         waitFor("« La saison des fleurs. »")
         rule.onNodeWithTag("existing-account").assertExists()
         type("PRINTEMPS")

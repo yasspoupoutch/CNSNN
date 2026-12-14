@@ -122,6 +122,11 @@ final class CNSNNUITests: XCTestCase {
         XCTAssertFalse(alert.waitForExistence(timeout:2))
         XCTAssertTrue(app.buttons["Profil"].waitForExistence(timeout:5))
         app.buttons["Profil"].tap()
+        // 1.7.1: the setting sits in Profil > Aide, règles et confidentialité.
+        let help = app.buttons["profile.help"]
+        for _ in 0..<3 where !help.isHittable { app.swipeUp() }
+        XCTAssertTrue(help.waitForExistence(timeout: 5))
+        help.tap()
         let toggle = app.switches["profile.adMeasurement"]
         for _ in 0..<4 where !toggle.isHittable { app.swipeUp() }
         XCTAssertTrue(toggle.waitForExistence(timeout:5))
@@ -310,6 +315,10 @@ final class CNSNNUITests: XCTestCase {
         close.tap()
 
         app.buttons["Profil"].tap()
+        let help = app.buttons["profile.help"]
+        for _ in 0..<3 where !help.isHittable { app.swipeUp() }
+        XCTAssertTrue(help.waitForExistence(timeout: 5))
+        help.tap()
         let again = app.buttons["profile.tutorial"]
         XCTAssertTrue(again.waitForExistence(timeout: 5))
         again.tap()

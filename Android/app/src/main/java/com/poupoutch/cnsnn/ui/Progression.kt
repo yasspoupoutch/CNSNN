@@ -15,6 +15,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -541,30 +543,74 @@ fun DailyBadgeLadder(found: Int? = null, highlight: Int? = null, close: () -> Un
     }
 }
 
-/** 1.7.1: in Profil, my badge of the Mots du jour, the way to the next one; a tap opens the whole ladder. */
+/**
+ * 1.7.1 (Yasin 14 Dec, new Profil): the three rewards side by side (badge of the Mots du jour, Classique collection,
+ * vowel colours), each a small tile with its gauge that opens the detail. iPhone: RewardTiles.
+ */
 @Composable
-fun MyBadgesSection(found: Int) {
-    var open by remember { androidx.compose.runtime.mutableStateOf(false) }
-    val haptics = rememberHaptics()
+fun RewardTiles(state: com.poupoutch.cnsnn.state.AppViewModel) {
+    var ladder by remember { androidx.compose.runtime.mutableStateOf(false) }
+    var collection by remember { androidx.compose.runtime.mutableStateOf(false) }
+    var colors by remember { androidx.compose.runtime.mutableStateOf(false) }
+    val found = state.progress.dailyWins
     val level = com.poupoutch.cnsnn.core.DailyBadge.level(found)
     val next = com.poupoutch.cnsnn.core.DailyBadge.next(found)
-    SectionCard(Modifier.clickable { haptics.selection(); open = true }.testTag("profile.badges"), padding = 16.dp, radius = 24.dp) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-            DailyBadgeImage(level.coerceAtLeast(1), 64.dp, locked = level == 0)
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(if (level == 0) "Mes badges" else com.poupoutch.cnsnn.core.DailyBadge.name(level), fontSize = 17.sp, fontWeight = FontWeight.Bold)
-                if (next != null) {
-                    Text(if (level == 0) "Trouvez un Mot du jour pour gagner Bronze I" else "Prochain : " + com.poupoutch.cnsnn.core.DailyBadge.name(next.first) + " à ${next.second} mots du jour",
-                        fontSize = 13.sp, color = Palette.secondary)
-                    Box(Modifier.fillMaxWidth().height(6.dp).background(Palette.fill1, CircleShape)) {
-                        Box(Modifier.fillMaxWidth(((found - next.third).toFloat() / (next.second - next.third).coerceAtLeast(1)).coerceIn(0f, 1f)).height(6.dp).background(Palette.accent, CircleShape))
-                    }
-                } else Text("Tous les badges sont à vous.", fontSize = 13.sp, color = Palette.secondary)
+    val have = remember(state.progress) { com.poupoutch.cnsnn.core.CategoryCollection.found(state.progress) }
+    val stars = com.poupoutch.cnsnn.core.Category.choices.sumOf { c ->
+        com.poupoutch.cnsnn.core.CategoryCollection.stars(have[c] ?: 0, com.poupoutch.cnsnn.core.CategoryCollection.totals[c] ?: 0)
+    }
+    val maxStars = com.poupoutch.cnsnn.core.Category.choices.size * 3
+    val done = com.poupoutch.cnsnn.core.DefiProgress.completedDays(state.progress)
+    val nextColor = com.poupoutch.cnsnn.core.VowelColor.next(done)
+    val previous = com.poupoutch.cnsnn.core.VowelColor.entries.lastOrNull { it.defis <= done }?.defis ?: 0
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        RewardTile(if (level == 0) "Badges" else com.poupoutch.cnsnn.core.DailyBadge.name(level),
+            next?.let { "${com.poupoutch.cnsnn.core.DailyBadge.name(it.first)} à ${it.second} mots du jour" } ?: "Tous gagnés",
+            next?.let { (found - it.third).toFloat() / (it.second - it.third).coerceAtLeast(1) } ?: 1f,
+            "profile.badges", { ladder = true }) { DailyBadgeImage(level.coerceAtLeast(1), 40.dp, locked = level == 0) }
+        RewardTile("Collection", "$stars étoile${if (stars > 1) "s" else ""} sur $maxStars",
+            stars.toFloat() / maxStars.coerceAtLeast(1), "profile.collection", { collection = true }) {
+            Box(Modifier.height(40.dp), contentAlignment = Alignment.CenterStart) {
+                StarsRow(kotlin.math.ceil(stars * 3.0 / maxStars.coerceAtLeast(1)).toInt().coerceAtMost(3), 13.dp)
             }
-            Text("›", fontSize = 22.sp, color = Palette.tertiary)
+        }
+        RewardTile("Couleurs",
+            nextColor?.let { c -> val left = c.defis - done; "${c.title} dans $left défi${if (left > 1) "s" else ""}" } ?: "Toutes à vous",
+            nextColor?.let { (done - previous).toFloat() / (it.defis - previous).coerceAtLeast(1) } ?: 1f,
+            "profile.colors", { colors = true }) {
+            Row(Modifier.height(40.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                com.poupoutch.cnsnn.core.VowelColor.entries.forEach { c ->
+                    val open = com.poupoutch.cnsnn.core.VowelColor.unlocked(c, done)
+                    Box(Modifier.size(9.dp).background(Palette.vowelColor(c).copy(alpha = if (open) 1f else 0.25f), CircleShape)
+                        .then(if (VowelTheme.chosen == c) Modifier.border(1.5.dp, Palette.foreground, CircleShape) else Modifier))
+                }
+            }
         }
     }
-    if (open) DailyBadgeLadder(found = found) { open = false }
+    if (ladder) DailyBadgeLadder(found = found) { ladder = false }
+    if (collection) FullScreen("Ma collection", { collection = false }) {
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 8.dp)) {
+            CollectionSection(state.progress)
+            Spacer(Modifier.height(24.dp))
+        }
+    }
+    if (colors) FullScreen("Mes couleurs", { colors = false }) { VowelColorsContent(state) { colors = false } }
+}
+
+@Composable
+private fun RowScope.RewardTile(title: String, detail: String, value: Float, tag: String, open: () -> Unit, icon: @Composable () -> Unit) {
+    val haptics = rememberHaptics()
+    SectionCard(Modifier.weight(1f).heightIn(min = 138.dp).clickable { haptics.selection(); open() }.testTag(tag),
+        padding = 12.dp, radius = 20.dp) {
+        icon()
+        Spacer(Modifier.height(6.dp))
+        Text(title, fontSize = 14.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(detail, fontSize = 11.sp, lineHeight = 14.sp, color = Palette.secondary, maxLines = 2, modifier = Modifier.padding(top = 4.dp))
+        Spacer(Modifier.height(10.dp))
+        Box(Modifier.fillMaxWidth().height(6.dp).background(Palette.fill1, CircleShape)) {
+            Box(Modifier.fillMaxWidth(value.coerceIn(0f, 1f)).height(6.dp).background(Palette.accent, CircleShape))
+        }
+    }
 }
 
 /** Three stars, the earned ones in gold. */

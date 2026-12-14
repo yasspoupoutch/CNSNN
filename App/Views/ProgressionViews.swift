@@ -719,39 +719,6 @@ struct DailyBadgeLadderSheet: View {
     }
 }
 
-/// 1.7.1: in Profil, my badge of the Mots du jour, the way to the next one and the whole ladder.
-struct MyBadgesSection: View {
-    @Environment(AppState.self) private var state
-    @State private var ladder = false
-    var body: some View {
-        let found = state.progress.dailyWins
-        let level = DailyBadge.level(found: found)
-        Button { Haptics.selection(); ladder = true } label: {
-            HStack(spacing: 14) {
-                DailyBadgeImage(level: max(level, 1), size: 64, locked: level == 0)
-                VStack(alignment: .leading, spacing: 6) {
-                    Text(level == 0 ? "Mes badges" : DailyBadge.name(level)).scaledFont(17, .bold).foregroundStyle(Palette.foreground)
-                    if let next = DailyBadge.next(found: found) {
-                        Text(level == 0 ? "Trouvez un Mot du jour pour gagner Bronze I" : "Prochain : " + DailyBadge.name(next.level) + " à \(next.need) mots du jour")
-                            .scaledFont(13).foregroundStyle(Palette.secondary).multilineTextAlignment(.leading)
-                        ProgressBar(value: Double(found - next.from) / Double(max(1, next.need - next.from)), color: Palette.accent)
-                    } else {
-                        Text("Tous les badges sont à vous.").scaledFont(13).foregroundStyle(Palette.secondary)
-                    }
-                }
-                Image(systemName: "chevron.right").scaledFont(13, .semibold).foregroundStyle(Palette.tertiary)
-            }
-            .glassPanel(radius: 24, padding: 16)
-        }
-        .buttonStyle(PressStyle(scale: 0.99))
-        .accessibilityIdentifier("profile.badges")
-        .sheet(isPresented: $ladder) {
-            DailyBadgeLadderSheet().presentationDetents([.large]).presentationDragIndicator(.visible)
-                .presentationBackground { NightSheetBackground() }
-        }
-    }
-}
-
 /// 1.7.1 (Yasin 13 Dec): the Mot d'or waits on the home page, in a gift. The welcome one from the 3rd Mot du jour
 /// found (WelcomeGold, the player's own word), the Sunday one after a full week. Yasin 14 Dec (build 57): no block of
 /// its own under the week (the card grew too much): the gift takes the place of a day of the week row, the day it was
@@ -864,5 +831,83 @@ struct GoldGiftRow: View {
                 }.buttonStyle(PressStyle())
             }
         }
+    }
+}
+
+/// 1.7.1 (Yasin 14 Dec, new Profil): the three rewards side by side (badge of the Mots du jour, Classique
+/// collection, vowel colours), each a small tile with its gauge that opens the detail in a sheet.
+/// Android: RewardTiles in ui/Progression.kt.
+struct RewardTiles: View {
+    @Environment(AppState.self) private var state
+    @AppStorage(CNSNNTheme.vowelColorKey) private var chosen = VowelColor.gold.rawValue
+    @State private var ladder = false
+    @State private var collection = false
+    @State private var colors = false
+    var body: some View {
+        let found = state.progress.dailyWins
+        let level = DailyBadge.level(found: found)
+        let next = DailyBadge.next(found: found)
+        let have = CategoryCollection.found(state.progress)
+        let stars = Category.choices.reduce(0) { sum, c in sum + CategoryCollection.stars(found: have[c] ?? 0, total: CategoryCollection.totals[c] ?? 0) }
+        let maxStars = Category.choices.count * 3
+        let done = state.defiCompleted
+        let nextColor = VowelColor.next(done: done)
+        let previous = VowelColor.allCases.last(where: { $0.defis <= done })?.defis ?? 0
+        HStack(alignment: .top, spacing: 10) {
+            tile(title: level == 0 ? "Badges" : DailyBadge.name(level),
+                 detail: next.map { "\(DailyBadge.name($0.level)) à \($0.need) mots du jour" } ?? "Tous gagnés",
+                 value: next.map { Double(found - $0.from) / Double(max(1, $0.need - $0.from)) } ?? 1,
+                 id: "profile.badges", open: { ladder = true }) {
+                DailyBadgeImage(level: max(level, 1), size: 40, locked: level == 0)
+            }
+            tile(title: "Collection", detail: "\(stars) étoile\(stars > 1 ? "s" : "") sur \(maxStars)",
+                 value: Double(stars) / Double(max(1, maxStars)), id: "profile.collection", open: { collection = true }) {
+                StarsRow(stars: min(3, Int((Double(stars) * 3 / Double(max(1, maxStars))).rounded(.up))), size: 13).frame(height: 40)
+            }
+            tile(title: "Couleurs",
+                 detail: nextColor.map { c in let left = c.defis - done; return "\(c.title) dans \(left) défi\(left > 1 ? "s" : "")" } ?? "Toutes à vous",
+                 value: nextColor.map { Double(done - previous) / Double(max(1, $0.defis - previous)) } ?? 1,
+                 id: "profile.colors", open: { colors = true }) {
+                HStack(spacing: 3) {
+                    ForEach(VowelColor.allCases, id: \.self) { c in
+                        Circle().fill(Palette.vowelColor(c).opacity(c.unlocked(done: done) ? 1 : 0.25))
+                            .frame(width: 9, height: 9)
+                            .overlay(Circle().stroke(Palette.foreground, lineWidth: c.rawValue == chosen ? 1.5 : 0))
+                    }
+                }.frame(height: 40)
+            }
+        }
+        .sheet(isPresented: $ladder) {
+            DailyBadgeLadderSheet().presentationDetents([.large]).presentationDragIndicator(.visible)
+                .presentationBackground { NightSheetBackground() }
+        }
+        .sheet(isPresented: $collection) {
+            ScrollView { CollectionSection().padding(.horizontal, 20).padding(.vertical, 24) }
+                .scrollIndicators(.hidden).environment(\.colorScheme, .dark)
+                .presentationDetents([.large]).presentationDragIndicator(.visible)
+                .presentationBackground { NightSheetBackground() }
+        }
+        .sheet(isPresented: $colors) {
+            VowelColorsView().environment(\.colorScheme, .dark)
+                .presentationDetents([.medium, .large]).presentationDragIndicator(.visible)
+                .presentationBackground { NightSheetBackground() }
+        }
+    }
+    private func tile<Icon: View>(title: String, detail: String, value: Double, id: String, open: @escaping () -> Void, @ViewBuilder icon: () -> Icon) -> some View {
+        Button { Haptics.selection(); open() } label: {
+            VStack(alignment: .leading, spacing: 6) {
+                icon()
+                Text(title).scaledFont(14, .bold).foregroundStyle(Palette.foreground).lineLimit(1).minimumScaleFactor(0.75)
+                Text(detail).scaledFont(11).foregroundStyle(Palette.secondary).lineLimit(2).minimumScaleFactor(0.85)
+                    .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
+                Spacer(minLength: 0)
+                ProgressBar(value: min(1, max(0, value)), color: Palette.accent)
+            }
+            .padding(12).frame(maxWidth: .infinity, minHeight: 138, alignment: .topLeading)
+            .glassPanel(radius: 20, padding: 0)
+        }
+        .buttonStyle(PressStyle(scale: 0.97))
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier(id)
     }
 }

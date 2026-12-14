@@ -13,10 +13,9 @@ struct ProfileView: View {
     @State private var moderation = false
     @State private var attendance = false
     @AppStorage(Holiday.previewKey) private var holidayPreview = ""
-    @State private var privacy = false
-    @State private var rules = false
     @State private var friends = false
-    @State private var colors = false
+    @State private var look = false
+    @State private var help = false
     /// What opens once the community rules are accepted (a player with the automatic pseudo accepts
     /// them the first time they choose a pseudo or propose a word).
     @State private var rulesNext: RulesNext?
@@ -38,35 +37,58 @@ struct ProfileView: View {
             VStack(alignment: .leading, spacing: 14) {
                 Text("Profil").scaledFont(34, .bold).tracking(-0.6)
                     .padding(.horizontal, 2).padding(.top, 6).padding(.bottom, 4).accessibilityAddTraits(.isHeader)
-                VStack(spacing: 0) {
-                    AvatarView(name: state.progress.username, colorIndex: avatar, size: 96, sign: sign)
-                        .shadow(color: Palette.glassShadow, radius: 20, y: 16)
-                    Text(state.progress.username).scaledFont(28, .bold).tracking(-0.5).padding(.top, 16)
-                    Text(Format.wordsFound(state.wordsFound))
-                        .scaledFont(15).foregroundStyle(Palette.secondary).padding(.top, 4)
-                    AvatarPicker(selection: $avatar).padding(.top, 18)
-                        .onChange(of: avatar) { state.publishAvatar() }
-                    SignPicker(name: state.progress.username, color: avatar, selection: $sign).padding(.top, 10)
-                        .onChange(of: sign) { state.publishAvatar() }
-                    Button(NameFilter.isAutomatic(state.progress.username) ? "Choisir mon pseudo" : "Modifier le pseudo") { needingRules(.rename) }
-                        .buttonStyle(GlassPillStyle(height: 48)).padding(.top, 18)
-                }.frame(maxWidth: .infinity).glassCard(radius: 34, padding: 22)
-                // 1.7.1: the badges (Mots du jour found) and the Classique collection.
-                MyBadgesSection()
-                CollectionSection()
+                // 1.7.1 (Yasin 14 Dec, mockup notes/profil/nouveau-profil.html): everything on one screen. A compact
+                // header (touch the avatar for its colour and sign), the rewards as three tiles opening their sheets,
+                // then two short lists; the rare settings wait in "Aide, règles et confidentialité".
+                HStack(spacing: 14) {
+                    Button { Haptics.selection(); look = true } label: {
+                        AvatarView(name: state.progress.username, colorIndex: avatar, size: 64, sign: sign)
+                            .overlay(alignment: .bottomTrailing) {
+                                Image(systemName: "pencil").font(.system(size: 11, weight: .bold)).foregroundStyle(Palette.onAccent)
+                                    .frame(width: 24, height: 24).background(Circle().fill(Palette.accent))
+                                    .overlay(Circle().stroke(Palette.background, lineWidth: 2)).offset(x: 3, y: 3)
+                            }
+                            .shadow(color: Palette.glassShadow, radius: 12, y: 8)
+                    }
+                    .buttonStyle(PressStyle(scale: 0.95))
+                    .accessibilityLabel("Couleur et signe de l’avatar").accessibilityIdentifier("profile.avatar")
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text(state.progress.username).scaledFont(22, .bold).tracking(-0.4).lineLimit(1).minimumScaleFactor(0.7)
+                        Text(Format.wordsFound(state.wordsFound)).scaledFont(14).foregroundStyle(Palette.secondary)
+                    }
+                    Spacer(minLength: 4)
+                    Button(NameFilter.isAutomatic(state.progress.username) ? "Choisir" : "Modifier") { needingRules(.rename) }
+                        .scaledFont(14, .semibold).foregroundStyle(Palette.foreground)
+                        .padding(.horizontal, 14).frame(height: 36).background(Capsule().fill(Palette.fill1))
+                        .accessibilityLabel(NameFilter.isAutomatic(state.progress.username) ? "Choisir mon pseudo" : "Modifier le pseudo")
+                        .accessibilityIdentifier("profile.rename")
+                }
+                .glassCard(radius: 28, padding: 16)
+                SectionKicker(text: "Mes récompenses").padding(.horizontal, 4).padding(.top, 4)
+                RewardTiles()
+                SectionKicker(text: "Jouer ensemble").padding(.horizontal, 4).padding(.top, 4)
                 VStack(spacing: 0) {
                     Button { friends = true } label: { row("Mes amis", symbol: "person.2") }
                         .accessibilityIdentifier("profile.friends")
                     Rectangle().fill(Palette.line).frame(height: 1)
-                    Button { colors = true } label: { row("Couleur des voyelles", symbol: "paintpalette") }
-                        .accessibilityIdentifier("profile.colors")
-                    Rectangle().fill(Palette.line).frame(height: 1)
-                    Button { account = true } label: { row(state.isAnonymous ? "Sauvegarder mon compte" : "Mon compte", symbol: "person.crop.circle.badge.checkmark") }
-                    Rectangle().fill(Palette.line).frame(height: 1)
                     Button { needingRules(.propose) } label: { row("Proposer un mot", symbol: "plus.bubble") }
                         .accessibilityIdentifier("profile.propose")
-                    if state.isAdmin {
-                        Rectangle().fill(Palette.line).frame(height: 1)
+                    Rectangle().fill(Palette.line).frame(height: 1)
+                    ReminderSettings(inPanel: false)
+                }.glassPanel(radius: 24, padding: 0).buttonStyle(PressStyle(scale: 0.99))
+                if state.isSuspended {
+                    Text(AppState.suspendedText).scaledFont(14).foregroundStyle(Palette.red).glassPanel(radius: 24, padding: 18)
+                }
+                SectionKicker(text: "Compte et aide").padding(.horizontal, 4).padding(.top, 4)
+                VStack(spacing: 0) {
+                    Button { account = true } label: { row(state.isAnonymous ? "Sauvegarder mon compte" : "Mon compte", symbol: "person.crop.circle.badge.checkmark") }
+                    Rectangle().fill(Palette.line).frame(height: 1)
+                    Button { help = true } label: { row("Aide, règles et confidentialité", symbol: "questionmark.circle") }
+                        .accessibilityIdentifier("profile.help")
+                }.glassPanel(radius: 24, padding: 0).buttonStyle(PressStyle(scale: 0.99))
+                if state.isAdmin {
+                    SectionKicker(text: "Admin").padding(.horizontal, 4).padding(.top, 4)
+                    VStack(spacing: 0) {
                         Button { moderation = true } label: { row("Modération", symbol: "checkmark.shield") }
                         Rectangle().fill(Palette.line).frame(height: 1)
                         Button { attendance = true } label: { row("Fréquentation", symbol: "chart.bar") }
@@ -75,23 +97,8 @@ struct ProfileView: View {
                         Button { Haptics.selection(); state.weeklyResultPreview += 1 } label: {
                             row("Aperçu du champion de la semaine", symbol: "crown")
                         }.accessibilityIdentifier("profile.weeklyPreview")
-                    }
-                }.glassPanel(radius: 24, padding: 0).buttonStyle(PressStyle(scale: 0.99))
-                if state.isSuspended {
-                    Text(AppState.suspendedText).scaledFont(14).foregroundStyle(Palette.red).glassPanel(radius: 24, padding: 18)
+                    }.glassPanel(radius: 24, padding: 0).buttonStyle(PressStyle(scale: 0.99))
                 }
-                ReminderSettings()
-                AdMeasurementSettings()
-                VStack(spacing: 0) {
-                    Button { state.tutorialRequest += 1 } label: { row("Revoir le tutoriel", symbol: "questionmark.circle") }
-                        .accessibilityIdentifier("profile.tutorial")
-                    Rectangle().fill(Palette.line).frame(height: 1)
-                    Link(destination: Support.mail) { row("Contacter le support", symbol: "envelope") }
-                    Rectangle().fill(Palette.line).frame(height: 1)
-                    Button { privacy = true } label: { row("Confidentialité", symbol: "hand.raised") }
-                    Rectangle().fill(Palette.line).frame(height: 1)
-                    Button { rules = true } label: { row("Règles de la communauté", symbol: "person.2") }
-                }.glassPanel(radius: 24, padding: 0).buttonStyle(PressStyle(scale: 0.99))
                 Text(state.uid == nil ? "Mode local : votre progression reste sur cet iPhone." : (state.isAnonymous ? "Compte invité sauvegardé en ligne. Créez un compte pour le retrouver sur un autre iPhone." : "Compte permanent : votre progression vous suit sur tous vos appareils."))
                     .font(.footnote).foregroundStyle(Palette.tertiary).padding(.horizontal, 4)
                 credits.padding(.top, 18)
@@ -117,16 +124,19 @@ struct ProfileView: View {
             }
             .sheet(isPresented: $moderation) { NavigationStack { ModerationView() } }
             .sheet(isPresented: $attendance) { NavigationStack { AttendanceView() } }
-            .sheet(isPresented: $privacy) { PrivacyView() }
-            .sheet(isPresented: $rules) { CommunityRulesView() }
             .sheet(isPresented: $friends) {
                 FriendsView().environment(\.colorScheme, .dark)
                     .presentationDetents([.large]).presentationDragIndicator(.visible)
                     .presentationBackground { NightSheetBackground() }
             }
-            .sheet(isPresented: $colors) {
-                VowelColorsView().environment(\.colorScheme, .dark)
-                    .presentationDetents([.medium, .large]).presentationDragIndicator(.visible)
+            .sheet(isPresented: $look) {
+                AvatarLookSheet(avatar: $avatar, sign: $sign).environment(\.colorScheme, .dark)
+                    .presentationDetents([.medium]).presentationDragIndicator(.visible)
+                    .presentationBackground { NightSheetBackground() }
+            }
+            .sheet(isPresented: $help) {
+                HelpSettingsView().environment(\.colorScheme, .dark)
+                    .presentationDetents([.large]).presentationDragIndicator(.visible)
                     .presentationBackground { NightSheetBackground() }
             }
             .alert(nameTitle, isPresented: $editingName) {
@@ -162,6 +172,72 @@ struct ProfileView: View {
     }
 }
 /// Profil switch for the ads measurement asked on the first screen (see AdMeasurement).
+private struct PanelIf: ViewModifier {
+    let on: Bool
+    func body(content: Content) -> some View {
+        if on { content.glassPanel(radius: 24, padding: 0) } else { content }
+    }
+}
+
+/// 1.7.1: touching the avatar of Profil opens its colour and its sign (they used to fill the profile page).
+struct AvatarLookSheet: View {
+    @Environment(AppState.self) private var state
+    @Environment(\.dismiss) private var dismiss
+    @Binding var avatar: Int
+    @Binding var sign: String?
+    var body: some View {
+        VStack(spacing: 18) {
+            AvatarView(name: state.progress.username, colorIndex: avatar, size: 88, sign: sign)
+                .shadow(color: Palette.glassShadow, radius: 18, y: 12).padding(.top, 26)
+            AvatarPicker(selection: $avatar).onChange(of: avatar) { state.publishAvatar() }
+            SignPicker(name: state.progress.username, color: avatar, selection: $sign).onChange(of: sign) { state.publishAvatar() }
+            Button("Terminé") { dismiss() }.buttonStyle(PrimaryPillStyle(height: 52)).padding(.top, 4)
+        }.padding(.horizontal, 20).padding(.bottom, 20)
+    }
+}
+
+/// 1.7.1: the rare settings of Profil, together in one sheet.
+struct HelpSettingsView: View {
+    @Environment(AppState.self) private var state
+    @Environment(\.dismiss) private var dismiss
+    @State private var privacy = false
+    @State private var rules = false
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 14) {
+                Text("Aide, règles et confidentialité").scaledFont(24, .bold).padding(.top, 24).padding(.horizontal, 4)
+                    .accessibilityAddTraits(.isHeader)
+                AdMeasurementSettings()
+                VStack(spacing: 0) {
+                    Button {
+                        dismiss()
+                        Task { try? await Task.sleep(for: .seconds(0.5)); state.tutorialRequest += 1 }
+                    } label: { row("Revoir le tutoriel", symbol: "questionmark.circle") }
+                        .accessibilityIdentifier("profile.tutorial")
+                    Rectangle().fill(Palette.line).frame(height: 1)
+                    Link(destination: Support.mail) { row("Contacter le support", symbol: "envelope") }
+                    Rectangle().fill(Palette.line).frame(height: 1)
+                    Button { privacy = true } label: { row("Confidentialité", symbol: "hand.raised") }
+                    Rectangle().fill(Palette.line).frame(height: 1)
+                    Button { rules = true } label: { row("Règles de la communauté", symbol: "person.2") }
+                }.glassPanel(radius: 24, padding: 0).buttonStyle(PressStyle(scale: 0.99))
+                Button("Terminé") { dismiss() }.buttonStyle(PrimaryPillStyle(height: 52)).padding(.top, 6)
+            }.padding(.horizontal, 20).padding(.bottom, 24)
+        }
+        .scrollIndicators(.hidden)
+        .sheet(isPresented: $privacy) { PrivacyView() }
+        .sheet(isPresented: $rules) { CommunityRulesView() }
+    }
+    private func row(_ title: String, symbol: String) -> some View {
+        HStack(spacing: 14) {
+            Image(systemName: symbol).font(.system(size: 17, weight: .semibold)).foregroundStyle(Palette.secondary).frame(width: 24)
+            Text(title).scaledFont(16, .semibold).foregroundStyle(Palette.foreground)
+            Spacer()
+            Image(systemName: "chevron.right").font(.system(size: 13, weight: .semibold)).foregroundStyle(Palette.tertiary)
+        }.padding(.horizontal, 18).frame(minHeight: 58).contentShape(Rectangle())
+    }
+}
+
 struct AdMeasurementSettings: View {
     @AppStorage(AdMeasurement.key) private var answer: Bool?
     var body: some View {
@@ -182,6 +258,8 @@ struct AdMeasurementSettings: View {
 }
 /// Daily Mot du jour reminder: a local notification at the chosen time, nothing sent by a server.
 struct ReminderSettings: View {
+    /// false inside the "Jouer ensemble" list of Profil, which draws the panel itself.
+    var inPanel = true
     @Environment(AppState.self) private var state
     @State private var enabled = Reminders.isEnabled
     @State private var time = ReminderSettings.date(minutes: Reminders.minutes)
@@ -205,7 +283,7 @@ struct ReminderSettings: View {
                     .font(.footnote).foregroundStyle(Palette.tertiary).padding(.horizontal, 18).padding(.bottom, 14)
             }
         }
-        .glassPanel(radius: 24, padding: 0)
+        .modifier(PanelIf(on: inPanel))
         // The Profil tab stays alive: the reminder may have been turned on elsewhere since (the offer
         // after the first daily word), so read it again when that happens.
         .onAppear(perform: sync)
