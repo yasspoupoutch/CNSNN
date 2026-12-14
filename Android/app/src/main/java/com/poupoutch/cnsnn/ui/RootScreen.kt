@@ -62,6 +62,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -187,7 +188,7 @@ private fun AppNavigation(state: AppViewModel) {
         onDispose { nav.removeOnDestinationChangedListener(listener) }
     }
     // 1.7.1: "Jouer la Phrase" / "Jouer la Grille" on the daily word's result, once the game has closed.
-    val current by androidx.navigation.compose.currentBackStackEntryAsState(nav)
+    val current by nav.currentBackStackEntryAsState()
     LaunchedEffect(current?.destination?.route, state.defiAfterDaily) {
         val kind = state.defiAfterDaily ?: return@LaunchedEffect
         if (current?.destination?.route != "main") return@LaunchedEffect
