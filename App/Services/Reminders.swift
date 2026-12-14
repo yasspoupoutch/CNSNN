@@ -7,7 +7,8 @@ import CNSNNCore
 @MainActor enum Reminders {
     nonisolated static let enabledKey = "reminders.enabled"
     static let minutesKey = "reminders.minutes"
-    private static let prefix = "cnsnn.daily."
+    nonisolated static let dailyPrefix = "cnsnn.daily."
+    private static var prefix: String { dailyPrefix }
     private static var lastGlance: Glance?
 
     static var isEnabled: Bool { UserDefaults.standard.bool(forKey: enabledKey) }

@@ -135,6 +135,13 @@ struct MainShell: View {
         }
         // "Continuer le défi" at the end of the Mot du jour.
         .onChange(of: state.defiRequest) { _, _ in tab = .defi }
+        // 1.7.1: the daily reminder tapped: today's word at once (only the home page once it is played).
+        .onChange(of: state.dailyRequest) { _, _ in
+            tab = .play
+            guard game == nil, !state.progress.username.isEmpty,
+                  !DefiProgress.dailyDone(state.progress, day: DailySchedule.key()) else { return }
+            game = GameRoute(mode: .daily)
+        }
         .task {
             guard Tutorial.shouldShow(seen: tutorialSeen, state) else { return }
             try? await Task.sleep(for: .seconds(0.2))

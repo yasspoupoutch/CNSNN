@@ -42,6 +42,10 @@ class LocalStore(context: Context) {
     var badgeSeen: Int
         get() = prefs.getInt("badge.seen", -1)
         set(value) { prefs.edit().putInt("badge.seen", value).apply() }
+    /** 1.7.1: the streak last shown on the home page (-1: not yet), so a +1 is celebrated once. */
+    var streakShown: Int
+        get() = prefs.getInt("streak.shown", -1)
+        set(value) { prefs.edit().putInt("streak.shown", value).apply() }
     /** The Monday of the last week whose result (1.7.1, ui/WeeklyResult.kt) was shown on this phone. */
     var weekResultSeen: String
         get() = prefs.getString("weekResult.seen", "") ?: ""

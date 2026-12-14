@@ -443,3 +443,44 @@ struct NextGoalPanel: View {
         return "\(s / 3600):" + String(format: "%02d:%02d", s / 60 % 60, s % 60)
     }
 }
+
+/// The home page's streak, "12 jours". 1.7.1 (Yasin 14 Dec): when it grew since it was last shown, the old
+/// number shows first, then the flame jumps and glows and the number rolls to the new one (+1).
+/// Android: StreakPill in ui/Progression.kt.
+struct StreakPill: View {
+    let streak: Int
+    static let shownKey = "cnsnn.streakShown"
+    @AppStorage(StreakPill.shownKey) private var shown = -1
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var displayed: Int?
+    @State private var pop = false
+
+    var body: some View {
+        let value = displayed ?? streak
+        HStack(spacing: 8) {
+            PictoView(picto: .streak, tint: Palette.secondary, size: 17, gold: value > 0 ? Palette.accent : Palette.secondary)
+                .scaleEffect(pop ? 1.45 : 1).rotationEffect(.degrees(pop ? -8 : 0))
+                .shadow(color: Palette.accent.opacity(pop ? 0.9 : 0), radius: pop ? 10 : 0)
+            Text("\(value) jour\(value > 1 ? "s" : "")").scaledFont(14, .semibold).monospacedDigit()
+                .contentTransition(.numericText(value: Double(value)))
+                .foregroundStyle(pop ? Palette.accent : Palette.foreground)
+        }
+        .padding(.horizontal, 14).frame(minHeight: 36).glassCapsule()
+        .accessibilityElement(children: .combine).accessibilityLabel("Série quotidienne : \(streak) jours")
+        .task(id: streak) { await celebrate() }
+    }
+
+    private func celebrate() async {
+        // First sight (fresh install, update) or a streak that did not grow by one: shown as it is.
+        guard shown >= 0, streak == shown + 1, !reduceMotion, !RuntimeFlags.isTesting else { shown = streak; displayed = nil; return }
+        displayed = shown
+        try? await Task.sleep(for: .seconds(0.6))
+        guard !Task.isCancelled else { return }
+        Haptics.success()
+        withAnimation(.spring(response: 0.35, dampingFraction: 0.5)) { pop = true; displayed = streak }
+        shown = streak
+        try? await Task.sleep(for: .seconds(0.7))
+        withAnimation(.easeOut(duration: 0.5)) { pop = false }
+        displayed = nil
+    }
+}

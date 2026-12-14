@@ -1,6 +1,7 @@
 package com.poupoutch.cnsnn.ui
 
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.togetherWith
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
@@ -381,5 +382,44 @@ fun NextGoalPanel(found: Int, modifier: Modifier = Modifier) {
         val seconds = java.time.Duration.between(java.time.Instant.ofEpochMilli(nowMs), com.poupoutch.cnsnn.core.DailySchedule.nextDay(java.time.Instant.ofEpochMilli(nowMs))).seconds.coerceAtLeast(0)
         Text("Prochain mot dans ${seconds / 3600}:${"%02d".format(seconds / 60 % 60)}:${"%02d".format(seconds % 60)}",
             fontSize = 13.sp, color = Palette.secondary, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
+    }
+}
+
+/**
+ * The home page's streak, "12 jours". 1.7.1 (Yasin 14 Dec): when it grew by one since it was last shown, the old
+ * number shows first, then the flame jumps and glows and the number rolls to the new one. iPhone: StreakPill.
+ */
+@Composable
+fun StreakPill(state: com.poupoutch.cnsnn.state.AppViewModel) {
+    val streak = state.streak
+    var displayed by remember { androidx.compose.runtime.mutableStateOf<Int?>(null) }
+    val pop = remember { Animatable(0f) }
+    val haptics = rememberHaptics()
+    LaunchedEffect(streak) {
+        val shown = state.local.streakShown
+        if (shown < 0 || streak != shown + 1 || isTesting()) { state.local.streakShown = streak; displayed = null; return@LaunchedEffect }
+        displayed = shown
+        delay(600)
+        haptics.success()
+        displayed = streak
+        state.local.streakShown = streak
+        pop.animateTo(1f, spring(dampingRatio = 0.45f, stiffness = Spring.StiffnessMedium))
+        delay(500)
+        pop.animateTo(0f, tween(500))
+        displayed = null
+    }
+    val value = displayed ?: streak
+    androidx.compose.material3.Surface(shape = RoundedCornerShape(50), color = Palette.fill1) {
+        Row(Modifier.padding(horizontal = 14.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            PictoIcon(Picto.STREAK, Palette.secondary, 17.dp, gold = if (value > 0) Palette.accent else Palette.secondary,
+                modifier = Modifier.graphicsLayer { val s = 1f + 0.45f * pop.value; scaleX = s; scaleY = s; rotationZ = -8f * pop.value })
+            androidx.compose.animation.AnimatedContent(value, label = "streak", transitionSpec = {
+                (androidx.compose.animation.slideInVertically { it } + androidx.compose.animation.fadeIn()) togetherWith
+                    (androidx.compose.animation.slideOutVertically { -it } + androidx.compose.animation.fadeOut())
+            }) { n ->
+                Text("$n jour${if (n > 1) "s" else ""}", fontWeight = FontWeight.SemiBold, fontSize = 14.sp,
+                    color = if (pop.value > 0.1f) Palette.accent else Palette.foreground, modifier = Modifier.padding(start = 6.dp))
+            }
+        }
     }
 }

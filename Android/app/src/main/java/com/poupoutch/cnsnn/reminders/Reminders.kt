@@ -87,8 +87,9 @@ object Reminders {
                 streak > 0 -> "Gardez votre série de $streak jour${if (streak > 1) "s" else ""} : trouvez le mot avant ce soir."
                 else -> "Nouveau mot, nouveau classement. Serez-vous le numéro 1 aujourd’hui ?"
             }
-            val open = PendingIntent.getActivity(context, 0, Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP),
-                PendingIntent.FLAG_IMMUTABLE)
+            // 1.7.1: tapped, it opens today's Mot du jour itself (MainActivity.OPEN_DAILY), not just the app.
+            val open = PendingIntent.getActivity(context, 7, Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+                .putExtra(MainActivity.OPEN_DAILY, true), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
             val notification = NotificationCompat.Builder(context, CHANNEL).setSmallIcon(R.drawable.ic_notification)
                 .setContentTitle(title).setContentText(body).setStyle(NotificationCompat.BigTextStyle().bigText(body))
                 .setContentIntent(open).setAutoCancel(true).build()
