@@ -94,10 +94,13 @@ class StoreScreenshotsTest {
         // The rules refuse an answer in the first two seconds of the game.
         Thread.sleep(2_500)
         rule.onNodeWithText("Valider").performClick()
-        waitFor("Terminer")
+        // 1.7.1: the result leads to the Phrase du jour (« Jouer la Phrase »), then back to the home page.
+        waitFor("Jouer la Phrase")
         rule.waitUntil(20_000) { !has("Validation du temps officiel…") }
         shot("03-resultat")
-        rule.onNodeWithText("Terminer").performClick()
+        rule.onNodeWithText("Jouer la Phrase").performClick()
+        Thread.sleep(1_500)
+        androidx.test.espresso.Espresso.pressBack()
         waitFor("Classement")
         rule.onNodeWithText("Classement").performClick()
         waitFor("Lina")
