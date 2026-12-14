@@ -396,6 +396,7 @@ struct HomeView: View {
                 Rectangle().fill(Palette.line).frame(height: 1).padding(.top, 16).padding(.bottom, 12)
                 weekRow
             }
+            GoldGiftRow(today: todayKey)
         }.glassCard(radius: 32, padding: 20)
         .overlay {
             // Last week's number 1: a gold edge on their own card.

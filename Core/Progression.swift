@@ -146,6 +146,26 @@ public enum WelcomeGold {
     public static let wordsNeeded = 3
     /// The first days: the end of the Mot du jour shows the way to it, after that the next badge.
     public static func showsWay(found: Int) -> Bool { found <= wordsNeeded }
+    /// Open from the 3rd Mot du jour found until it is found, whatever day the player started (a Thursday
+    /// starter gets it on Sunday instead of the common Sunday word, which needs a full week anyway).
+    public static func isOpen(found: Int, done: Bool) -> Bool { found >= wordsNeeded && !done }
+    /// The player's own hard word: a built-in "Difficile" single word of 6 to 10 letters, the same for a
+    /// given seed (the player's uid, else their pseudo) on every phone. Played on the phone, unranked.
+    public static func card(seed: String) -> Card? {
+        let pool = (SeedCards.all + ExtraCards.all).filter { card in
+            let word = WordEngine.normalize(card.wordFull)
+            return card.difficulty == .hard && card.wordFull.allSatisfy { $0.isLetter } && (6...10).contains(word.count)
+                && WordEngine.consonants(card.wordFull).count >= 3
+        }.sorted { $0.id < $1.id }
+        guard !pool.isEmpty else { return nil }
+        return pool[Int(fnv1a(seed) % UInt32(pool.count))]
+    }
+    /// FNV-1a 32 bits over the UTF-8 bytes: the same index on iPhone and Android.
+    static func fnv1a(_ text: String) -> UInt32 {
+        var hash: UInt32 = 2_166_136_261
+        for byte in text.utf8 { hash = (hash ^ UInt32(byte)) &* 16_777_619 }
+        return hash
+    }
 }
 
 /// 1.7.1 (Yasin 13 Dec): Classique's long-term goal, the collection of its categories. Three stars per

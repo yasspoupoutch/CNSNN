@@ -2,6 +2,8 @@ package com.poupoutch.cnsnn.core
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Assert.assertFalse
 import org.junit.Test
 
 class DailyBadgeTest {
@@ -42,5 +44,15 @@ class CategoryCollectionTest {
         val attempt = Attempt(cardID = card.id, mode = GameMode.CLASSIC, correct = true, timeMs = 1000, date = java.time.Instant.now())
         val p = Progress(attempts = listOf(attempt, attempt.copy(id = "x")))
         assertEquals(1, CategoryCollection.found(p)[Category.ANIMALS])
+    }
+
+    @Test fun welcomeGoldIsOneHardWordPerPlayer() {
+        assertEquals(0xe40c292cu, WelcomeGold.fnv1a("a"))
+        val card = WelcomeGold.card("uid-123")!!
+        assertEquals(Difficulty.HARD, card.difficulty)
+        assertEquals(card.id, WelcomeGold.card("uid-123")!!.id)
+        assertTrue(WelcomeGold.isOpen(found = 3, done = false))
+        assertFalse(WelcomeGold.isOpen(found = 2, done = false))
+        assertFalse(WelcomeGold.isOpen(found = 9, done = true))
     }
 }

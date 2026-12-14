@@ -411,6 +411,7 @@ private fun DailyCard(state: AppViewModel, today: String, play: () -> Unit, catc
             Box(Modifier.padding(top = 16.dp, bottom = 12.dp).fillMaxWidth().height(1.dp).background(Palette.border))
             WeekRow(state, today, playToday = play, catchUp = catchUp)
         }
+        GoldGiftRow(state, today)
     }
 }
 

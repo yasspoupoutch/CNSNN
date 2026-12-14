@@ -1,5 +1,12 @@
 package com.poupoutch.cnsnn.ui
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import kotlinx.coroutines.delay
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -249,7 +256,8 @@ fun GoldWordDemo(state: AppViewModel) {
 
 /** The Mot d'or itself, like the game screen (notes/mot-dor/fenetre-mot-dor.png): no clock, as many guesses as needed. */
 @Composable
-private fun GoldWordDialog(state: AppViewModel, sunday: String, days: List<String>, onFound: () -> Unit, close: () -> Unit) {
+internal fun GoldWordDialog(state: AppViewModel, sunday: String, days: List<String>, onFound: () -> Unit, close: () -> Unit,
+                            welcome: com.poupoutch.cnsnn.core.Card? = null) {
     val haptics = rememberHaptics()
     val scope = rememberCoroutineScope()
     var puzzle by remember { mutableStateOf<GoldPuzzle?>(null) }
@@ -266,6 +274,13 @@ private fun GoldWordDialog(state: AppViewModel, sunday: String, days: List<Strin
     val hintAvailable = hints < 2 || hints - 2 < letterSteps
     /** Takes hint number n (1 vowels, 2 sentence, 3… a placed step); a Sunday without published vowels goes to the sentence. */
     suspend fun take(n: Int) {
+        if (welcome != null) {
+            // 1.7.1 welcome Mot d'or: the player's own built-in word, all hints computed on the phone.
+            val placed = WordEngine.placedVowels(welcome.wordFull)
+            if (n == 1) { vowels = WordEngine.vowels(welcome.wordFull); letterSteps = placed.steps.size }
+            else if (n >= 3) shown = placed.steps.getOrNull(n - 3) ?: return
+            hints = n; return
+        }
         when {
             n == 1 -> {
                 val v = state.cloud.goldVowels(sunday)
@@ -280,8 +295,9 @@ private fun GoldWordDialog(state: AppViewModel, sunday: String, days: List<Strin
     var found by remember { mutableStateOf(false) }
     var mistakes by remember { mutableIntStateOf(0) }
     LaunchedEffect(sunday) {
-        if (GoldTestHooks.demo) { puzzle = GoldPuzzle("SLDT", "Métiers", "Il monte la garde."); loading = false; return@LaunchedEffect }
-        puzzle = runCatching { state.cloud.goldPuzzle(sunday) }.getOrNull()
+        if (welcome != null) puzzle = GoldPuzzle(WordEngine.consonants(welcome.wordFull), welcome.category.label, welcome.hint)
+        else if (GoldTestHooks.demo) { puzzle = GoldPuzzle("SLDT", "Métiers", "Il monte la garde."); loading = false; return@LaunchedEffect }
+        else puzzle = runCatching { state.cloud.goldPuzzle(sunday) }.getOrNull()
         loading = false
         val saved = state.local.goldHints(sunday)
         if (saved > 0 && puzzle != null) runCatching {
@@ -292,6 +308,12 @@ private fun GoldWordDialog(state: AppViewModel, sunday: String, days: List<Strin
     }
     fun edit(change: (TypedAnswer) -> TypedAnswer) { if (!busy) { typed = change(typed); message = null } }
     fun submit() {
+        if (welcome != null) {
+            if (busy || WordEngine.normalize(typed.text).length < 3) return
+            if (WordEngine.normalize(typed.text) == WordEngine.normalize(welcome.wordFull)) { haptics.success(); found = true; message = null; onFound() }
+            else { haptics.retry(); mistakes++; message = "Ce n’est pas le mot. Essayez encore !" }
+            return
+        }
         val uid = state.uid ?: return
         if (busy || WordEngine.normalize(typed.text).length < 3) return
         busy = true; message = null
@@ -313,7 +335,7 @@ private fun GoldWordDialog(state: AppViewModel, sunday: String, days: List<Strin
                     IconButton(close, Modifier.align(Alignment.CenterStart)) { Icon(Icons.Filled.Close, "Fermer") }
                     Column(Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally) {
                         Text("Mot d’or", fontWeight = FontWeight.SemiBold, fontSize = 16.sp, color = Palette.accent)
-                        Text("Dimanche · essais illimités", fontSize = 12.sp, color = Palette.tertiary)
+                        Text(if (welcome != null) "De bienvenue · essais illimités" else "Dimanche · essais illimités", fontSize = 12.sp, color = Palette.tertiary)
                     }
                     Box(Modifier.align(Alignment.CenterEnd).padding(end = 12.dp).background(Palette.accent.copy(alpha = 0.14f), RoundedCornerShape(50))
                         .padding(horizontal = 14.dp, vertical = 6.dp)) { PictoIcon(Picto.GIFT, Palette.foreground, 24.dp) }
@@ -334,8 +356,11 @@ private fun GoldWordDialog(state: AppViewModel, sunday: String, days: List<Strin
                         message?.let { Text(it, Modifier.padding(top = 6.dp, start = 24.dp, end = 24.dp), fontSize = 12.sp, color = Palette.secondary, textAlign = TextAlign.Center) }
                         Spacer(Modifier.weight(1f))
                         if (found) {
+                            if (welcome != null) Text(welcome.wordFull.uppercase(), Modifier.padding(bottom = 10.dp), style = Type.serif(40), color = Palette.foreground)
                             Text("Bravo, vous avez trouvé le Mot d’or !", Modifier.padding(horizontal = 24.dp), style = Type.serifItalic(26), color = Palette.accent, textAlign = TextAlign.Center)
-                            Text("Votre badge brillera d’une étincelle ✨ toute la semaine prochaine.", Modifier.padding(24.dp, 8.dp), fontSize = 15.sp, color = Palette.secondary, textAlign = TextAlign.Center)
+                            // Wording to confirm with Yasin (1.7.1).
+                            Text(if (welcome != null) "Le prochain vous attend le dimanche, après une semaine complète de mots du jour."
+                                else "Votre badge brillera d’une étincelle ✨ toute la semaine prochaine.", Modifier.padding(24.dp, 8.dp), fontSize = 15.sp, color = Palette.secondary, textAlign = TextAlign.Center)
                             Spacer(Modifier.weight(1f))
                             PrimaryButton("Terminer", Modifier.padding(24.dp)) { close() }
                         } else {
@@ -362,5 +387,70 @@ private fun GoldWordDialog(state: AppViewModel, sunday: String, days: List<Strin
                 }
             }
         }
+    }
+}
+
+/**
+ * 1.7.1 (Yasin 13 Dec): the Mot d'or now waits on the home page, in a gift, under the Mot du jour: the welcome one from
+ * the 3rd Mot du jour found (WelcomeGold, the player's own word), the Sunday one after a full week. The gift drops in
+ * with a gold glow the first time, then sways now and then until it is opened. iPhone: GoldGiftRow.
+ */
+@Composable
+fun GoldGiftRow(state: AppViewModel, today: String) {
+    val haptics = rememberHaptics()
+    val reduceMotion = rememberReduceMotion()
+    var welcomeDone by remember { mutableStateOf(state.local.welcomeGoldDone) }
+    val welcome = remember(state.progress.dailyWins, welcomeDone, state.uid) {
+        if (com.poupoutch.cnsnn.core.WelcomeGold.isOpen(state.progress.dailyWins, welcomeDone))
+            com.poupoutch.cnsnn.core.WelcomeGold.card(state.uid ?: state.progress.username) else null
+    }
+    val lost = state.progress.attempts.any { it.mode == GameMode.DAILY && it.dailyKey == today && it.onTime && !it.correct }
+    val status = GoldWord.status(state.progress, today, state.official?.frozenDays(today, lost).orEmpty())
+    var sundayFound by remember(status.sunday) { mutableStateOf(true) }
+    LaunchedEffect(status.sunday, status.unlocked) {
+        val uid = state.uid
+        if (status.unlocked && uid != null) sundayFound = state.cloud.goldFound(uid, status.sunday)
+    }
+    var playing by remember { mutableStateOf(false) }
+    val sunday = welcome == null && status.unlocked && !sundayFound
+    if (welcome == null && !sunday) return
+    val drop = remember { Animatable(0f) }
+    val glow = remember { Animatable(0f) }
+    val sway = remember { Animatable(0f) }
+    LaunchedEffect(welcome?.id ?: "sunday") {
+        if (reduceMotion || isTesting()) return@LaunchedEffect
+        if (!state.local.welcomeGoldAnnounced) {
+            state.local.welcomeGoldAnnounced = true
+            drop.snapTo(1f); delay(400)
+            launch { drop.animateTo(0f, spring(dampingRatio = 0.5f, stiffness = Spring.StiffnessLow)) }
+            haptics.success()
+            glow.animateTo(1f, tween(300)); delay(500); glow.animateTo(0f, tween(1200))
+        }
+        while (true) {
+            delay(4000)
+            for (angle in listOf(-12f, 10f, -6f, 0f)) sway.animateTo(angle, tween(120))
+        }
+    }
+    Row(Modifier.fillMaxWidth().padding(top = 14.dp).clickable { haptics.selection(); playing = true }.testTag("gold.gift"),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+        Box(Modifier.size(52.dp).background(Palette.accent.copy(alpha = 0.14f + 0.3f * glow.value), CircleShape), contentAlignment = Alignment.Center) {
+            PictoIcon(Picto.GIFT, Palette.accent, 30.dp, Modifier.graphicsLayer { rotationZ = sway.value; translationY = -40.dp.toPx() * drop.value })
+        }
+        Column(Modifier.weight(1f)) {
+            // Wording to confirm with Yasin (1.7.1).
+            Text(if (welcome != null) "Mot d’or de bienvenue" else "Mot d’or du dimanche", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Palette.accent)
+            Text(if (welcome != null) "Un mot difficile, rien qu’à vous." else "Votre semaine complète l’a ouvert.", fontSize = 13.sp, color = Palette.secondary)
+        }
+        Box(Modifier.heightIn(min = 40.dp).background(Palette.accent, RoundedCornerShape(50)).padding(horizontal = 16.dp), contentAlignment = Alignment.Center) {
+            Text("Ouvrir", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Palette.onAccent)
+        }
+    }
+    if (playing) {
+        if (welcome != null) GoldWordDialog(state, "welcome", emptyList(), welcome = welcome, onFound = {
+            // Found: the gift goes away for good; a player whose reminder is off is offered it once more (Yasin 13 Dec).
+            state.local.welcomeGoldDone = true
+            if (!state.local.remindersEnabled && !state.local.reminderReoffered) { state.local.reminderReoffered = true; state.reminderPending = true }
+        }, close = { playing = false; welcomeDone = state.local.welcomeGoldDone })
+        else GoldWordDialog(state, status.sunday, status.week, onFound = { sundayFound = true }, close = { playing = false })
     }
 }

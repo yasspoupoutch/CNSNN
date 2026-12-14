@@ -92,4 +92,14 @@ final class JoinedThisWeekTests: XCTestCase {
         p.attempts = [Attempt(cardID: card.id, mode: .classic, correct: true, timeMs: 1000, points: 0, date: Date())]
         XCTAssertEqual(CategoryCollection.found(p)[.animals], 1)
     }
+
+    func testWelcomeGoldIsOneHardWordPerPlayer() throws {
+        XCTAssertEqual(WelcomeGold.fnv1a("a"), 0xe40c292c)
+        let card = try XCTUnwrap(WelcomeGold.card(seed: "uid-123"))
+        XCTAssertEqual(card.difficulty, .hard)
+        XCTAssertEqual(WelcomeGold.card(seed: "uid-123")?.id, card.id)
+        XCTAssertTrue(WelcomeGold.isOpen(found: 3, done: false))
+        XCTAssertFalse(WelcomeGold.isOpen(found: 2, done: false))
+        XCTAssertFalse(WelcomeGold.isOpen(found: 9, done: true))
+    }
 }
