@@ -144,8 +144,8 @@ fun ProfileScreen(state: AppViewModel) {
             if (state.isAdmin) {
                 Divider(); NavRow("Modération", Icons.Outlined.Shield) { moderation = true }
                 Divider(); NavRow("Fréquentation", Icons.Outlined.BarChart) { attendance = true }
-                // The holidays' pictures on the home page and the Défi tab, any day: each tap shows the next one.
-                Divider(); NavRow("Aperçu des fêtes : " + ((Holiday.preview?.title ?: "aucune")), Icons.Outlined.AutoAwesome) { Holiday.nextPreview() }
+                // Monday's weekly result, any day (Yasin 14 Dec: in place of the holidays' preview).
+                Divider(); NavRow("Aperçu du champion de la semaine", Icons.Outlined.AutoAwesome, Modifier.testTag("profile.weeklyPreview")) { state.weeklyResultPreview++ }
             }
         }
         if (state.isSuspended) SectionCard(radius = 24.dp) { Text(AppViewModel.SUSPENDED_TEXT, color = Palette.red, fontSize = 14.sp) }

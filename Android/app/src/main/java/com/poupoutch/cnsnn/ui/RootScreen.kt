@@ -371,6 +371,8 @@ private fun MainShell(state: AppViewModel, play: (GameMode, Category?, Difficult
         if (seen < 0 || badge < seen) { state.local.badgeSeen = badge; return@LaunchedEffect }
         if (badge > seen) { state.local.badgeSeen = badge; state.moments = state.moments + com.poupoutch.cnsnn.core.Progression.Moment.Badge(badge) }
     }
+    // 1.7.1: Monday's weekly result, once, or the admin's preview.
+    WeeklyResultPresenter(state) { play(GameMode.DAILY, null, null) }
     // 1.7.1: a mode opened, a milestone or a badge reached (notes/modes-a-debloquer), one at a time.
     state.moments.firstOrNull()?.let { moment ->
         val item = (moment as? com.poupoutch.cnsnn.core.Progression.Moment.Unlocked)?.item

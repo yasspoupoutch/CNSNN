@@ -95,6 +95,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     var leaderboardRequest by mutableStateOf(0)
     /** Shows the first-launch tutorial again (Profil). */
     var tutorialRequest by mutableStateOf(0)
+    /** Admin, Profil: shows the weekly result (last week's, or an example) on the home page. */
+    var weeklyResultPreview by mutableStateOf(0)
     /** This week's daily words, Monday to Sunday: found, lost, to catch up, today, coming. */
     fun dailyWeek(now: Instant = Instant.now()): List<CatchUp.Day> = CatchUp.week(DailySchedule.key(now), dailyResults(), now)
     /** The week's daily words before today: played on time, caught up, or still to catch up. */

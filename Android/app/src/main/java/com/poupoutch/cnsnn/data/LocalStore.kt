@@ -42,6 +42,10 @@ class LocalStore(context: Context) {
     var badgeSeen: Int
         get() = prefs.getInt("badge.seen", -1)
         set(value) { prefs.edit().putInt("badge.seen", value).apply() }
+    /** The Monday of the last week whose result (1.7.1, ui/WeeklyResult.kt) was shown on this phone. */
+    var weekResultSeen: String
+        get() = prefs.getString("weekResult.seen", "") ?: ""
+        set(value) { prefs.edit().putString("weekResult.seen", value).apply() }
     fun goldHints(sunday: String): Int = prefs.getInt("gold.hints.$sunday", 0)
     fun setGoldHints(sunday: String, n: Int) { prefs.edit().putInt("gold.hints.$sunday", n).apply() }
 
