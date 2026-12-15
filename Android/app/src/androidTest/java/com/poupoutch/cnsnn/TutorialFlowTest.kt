@@ -42,8 +42,7 @@ class TutorialFlowTest {
         waitFor("« La saison des fleurs. »")
         rule.onNodeWithTag("existing-account").assertExists()
         type("PRINTEMPS")
-        waitFor("✓ Bravo", substring = true)
-        rule.onNodeWithTag("tutorial.next").performClick()
+        // Found: the next word comes by itself (no "Mot suivant" page since build 59).
         // ORANGE: no sentence until Indice, which lights the word's vowels (A, E, O) and gives it.
         rule.waitUntil(5_000) { rule.onAllNodes(hasTestTag("tutorial.hint")).fetchSemanticsNodes().isNotEmpty() }
         assertFalse(has("« Un fruit, et une couleur. »"))
@@ -52,11 +51,8 @@ class TutorialFlowTest {
         rule.onNodeWithContentDescription("O, voyelle du mot").assertExists()
         assertFalse(rule.onAllNodes(androidx.compose.ui.test.hasContentDescription("U, voyelle du mot")).fetchSemanticsNodes().isNotEmpty())
         type("ORANGE")
-        rule.waitUntil(5_000) { rule.onAllNodes(hasTestTag("tutorial.next")).fetchSemanticsNodes().isNotEmpty() }
-        rule.onNodeWithTag("tutorial.next").performClick()
+        rule.waitUntil(5_000) { !has("« Un fruit, et une couleur. »") }
         type("AVION")
-        rule.waitUntil(5_000) { rule.onAllNodes(hasTestTag("tutorial.next")).fetchSemanticsNodes().isNotEmpty() }
-        rule.onNodeWithTag("tutorial.next").performClick()
         waitFor("Vous savez jouer !")
         rule.onNodeWithTag("tutorial.daily").performClick()
         // The real daily game opens next.

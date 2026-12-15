@@ -32,6 +32,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -112,6 +113,11 @@ fun PlayableTutorialScreen(state: AppViewModel, finish: (Boolean) -> Unit) {
         if (shown == word.word) { answer = word.word; submit() }
     }
 
+    LaunchedEffect(foundMs, index) {
+        if (foundMs == null || ended) return@LaunchedEffect
+        delay(1200)
+        next()
+    }
     LaunchedEffect(index) {
         if (word.stuckBubble == null) return@LaunchedEffect
         delay(PlayableTutorial.STUCK_AFTER_MS)
@@ -127,7 +133,9 @@ fun PlayableTutorialScreen(state: AppViewModel, finish: (Boolean) -> Unit) {
         AmbientBackground()
         Column(Modifier.readableWidth().fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
             TopBar(index, foundMs != null, ended, startedAt, existing = { signingIn = true }, skip = { finish(false) })
-            val page = if (ended) 2 else if (foundMs != null) 1 else 0
+            // No "Bravo / Mot suivant" page any more (Yasin, build 59: taps for nothing): the word lights up in place,
+            // then the next one comes by itself.
+            val page = if (ended) 2 else 0
             AnimatedContent(page to index, transitionSpec = { fadeIn() togetherWith fadeOut() }, label = "tuto", modifier = Modifier.weight(1f)) { (shown, _) ->
                 when (shown) {
                     0 -> Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -137,8 +145,11 @@ fun PlayableTutorialScreen(state: AppViewModel, finish: (Boolean) -> Unit) {
                             modifier = Modifier.padding(horizontal = 18.dp).padding(top = 12.dp).fillMaxWidth()
                                 .background(Palette.accent, RoundedCornerShape(20.dp)).padding(horizontal = 16.dp, vertical = 12.dp)
                                 .testTag("tutorial.bubble"))
-                        Text(board, style = Type.serif(72), maxLines = 1, softWrap = false, letterSpacing = 4.sp,
-                            modifier = Modifier.padding(top = 22.dp).semantics { contentDescription = "Consonnes : " + word.consonants.toList().joinToString(", ") })
+                        val pop by androidx.compose.animation.core.animateFloatAsState(if (foundMs != null) 1.08f else 1f,
+                            androidx.compose.animation.core.spring(dampingRatio = 0.6f, stiffness = 400f), label = "pop")
+                        Text(if (foundMs != null) highlighted(word.word) else androidx.compose.ui.text.AnnotatedString(board),
+                            style = Type.serif(72), maxLines = 1, softWrap = false, letterSpacing = 4.sp,
+                            modifier = Modifier.padding(top = 22.dp).graphicsLayer { scaleX = pop; scaleY = pop }.semantics { contentDescription = "Consonnes : " + word.consonants.toList().joinToString(", ") })
                         if (word.clueShown || hints > 0) {
                             Text("« ${word.clue} »", style = Type.serifItalic(18), color = if (hints > 0) Palette.accent else Palette.secondary,
                                 textAlign = TextAlign.Center, modifier = Modifier.padding(horizontal = 24.dp).padding(top = 8.dp))
@@ -149,20 +160,6 @@ fun PlayableTutorialScreen(state: AppViewModel, finish: (Boolean) -> Unit) {
                         LetterKeyboard(press = { letter -> wrong = false; if (letter != " ") answer += letter },
                             delete = { wrong = false; answer = answer.dropLast(1) }, submit = { submit() }, enabled = true,
                             clear = { answer = "" }, lit = if (hints > 0) WordEngine.vowels(word.word) else "")
-                    }
-                    1 -> Column(Modifier.fillMaxSize().padding(horizontal = 18.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text(word.consonants, style = Type.serif(48), color = Palette.secondary, letterSpacing = 3.sp, modifier = Modifier.padding(top = 56.dp))
-                        Text(highlighted(word.word), fontSize = 34.sp, fontWeight = FontWeight.Black, letterSpacing = 4.sp, maxLines = 1,
-                            modifier = Modifier.padding(top = 16.dp))
-                        Text("✓ Bravo ! Trouvé en ${maxOf(1, (foundMs ?: 0) / 1000)} s", color = Palette.mint, fontSize = 18.sp, fontWeight = FontWeight.Bold,
-                            modifier = Modifier.padding(top = 12.dp))
-                        if (index == 0) SectionCard(Modifier.fillMaxWidth().padding(top = 26.dp)) {
-                            Text("Les consonnes restent dans l’ordre,\nvous ajoutez les voyelles.", color = Palette.secondary, fontSize = 15.sp,
-                                textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
-                        }
-                        Spacer(Modifier.weight(1f))
-                        PrimaryButton(if (index + 1 < PlayableTutorial.words.size) "Mot suivant" else "Continuer",
-                            Modifier.padding(bottom = 20.dp).testTag("tutorial.next")) { next() }
                     }
                     else -> Column(Modifier.fillMaxSize().padding(horizontal = 18.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                         Text("Vous savez jouer !", style = Type.serif(44), textAlign = TextAlign.Center, modifier = Modifier.padding(top = 64.dp))

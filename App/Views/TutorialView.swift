@@ -451,8 +451,11 @@ struct PlayableTutorialView: View {
             AmbientBackground()
             VStack(spacing: 0) {
                 topBar.padding(.horizontal, 18).padding(.top, 8)
-                if ended { end } else if let ms = foundMs { found(ms) } else { play }
-            }.readableWidth()
+                if ended { end } else { play }
+            }
+            // Top aligned: centred, the whole game floated with a gap above the bar (Yasin, build 59).
+            .frame(maxHeight: .infinity, alignment: .top)
+            .readableWidth()
         }
         // Signed in to an existing account: that player already knows the game.
         .sheet(isPresented: $signingIn, onDismiss: { if !state.isAnonymous { finish(false) } }) { SignInSheet() }
@@ -513,8 +516,12 @@ struct PlayableTutorialView: View {
                 .padding(.horizontal, 18).padding(.top, 12)
                 .id(bubbleText).transition(.opacity)
                 .accessibilityIdentifier("tutorial.bubble")
-            Text(shownBoard).font(Typo.serif(76)).tracking(4).lineLimit(1).minimumScaleFactor(0.5)
-                .padding(.horizontal, 18).padding(.top, 24)
+            Group {
+                if foundMs != nil { Text(GameView.goldVowels(word.word)) } else { Text(shownBoard) }
+            }
+            .font(Typo.serif(76)).tracking(4).lineLimit(1).minimumScaleFactor(0.5)
+            .padding(.horizontal, 18).padding(.top, 24)
+            .scaleEffect(foundMs != nil && !reduceMotion ? 1.08 : 1)
                 .accessibilityLabel("Consonnes : " + word.consonants.map(String.init).joined(separator: ", "))
             if word.clueShown || hints > 0 {
                 Text("« " + word.clue + " »").font(Typo.serifItalic(18)).foregroundStyle(hints > 0 ? Palette.accent : Palette.secondary)
@@ -574,27 +581,16 @@ struct PlayableTutorialView: View {
         guard !answer.isEmpty else { return }
         if WordEngine.matches(answer, word: word.word) {
             Haptics.success()
-            withAnimation(CNSNNTheme.ease) { foundMs = max(1000, Int(Date().timeIntervalSince(startedAt) * 1000)) }
+            // No "Bravo / Mot suivant" screen any more (Yasin, build 59: taps for nothing): the word lights up in
+            // place, then the next one comes by itself.
+            withAnimation(.spring(response: 0.35, dampingFraction: 0.6)) { foundMs = max(1000, Int(Date().timeIntervalSince(startedAt) * 1000)) }
+            let at = index
+            Task { @MainActor in
+                try? await Task.sleep(for: .seconds(1.2))
+                if index == at && foundMs != nil && !ended { next() }
+            }
         } else {
             Haptics.failure(); wrong = true
-        }
-    }
-
-    private func found(_ ms: Int) -> some View {
-        VStack(spacing: 0) {
-            Text(word.consonants).font(Typo.serif(50)).tracking(3).foregroundStyle(Palette.secondary).padding(.top, 60)
-            Text(GameView.goldVowels(word.word)).scaledFont(34, .heavy).tracking(4).lineLimit(1).minimumScaleFactor(0.6).padding(.top, 18)
-            Text("✓ Bravo ! Trouvé en \(max(1, ms / 1000)) s").scaledFont(18, .bold).foregroundStyle(Palette.mint).padding(.top, 14)
-            if index == 0 {
-                Text("Les consonnes restent dans l’ordre,\nvous ajoutez les voyelles.").scaledFont(15).foregroundStyle(Palette.secondary)
-                    .multilineTextAlignment(.center).frame(maxWidth: .infinity).padding(20)
-                    .background(RoundedRectangle(cornerRadius: 26, style: .continuous).fill(Color.white.opacity(0.055)))
-                    .padding(.horizontal, 18).padding(.top, 28)
-            }
-            Spacer()
-            Button(index + 1 < PlayableTutorial.words.count ? "Mot suivant" : "Continuer") { next() }
-                .buttonStyle(PrimaryPillStyle()).padding(.horizontal, 22).padding(.bottom, 24)
-                .accessibilityIdentifier("tutorial.next")
         }
     }
 

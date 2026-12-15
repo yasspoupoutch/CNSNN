@@ -292,8 +292,8 @@ final class CNSNNUITests: XCTestCase {
             app.buttons["Valider"].firstMatch.tap()
         }
         type("PRINTEMPS")
-        XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label BEGINSWITH %@", "✓ Bravo")).firstMatch.waitForExistence(timeout: 5))
-        app.buttons["tutorial.next"].tap()
+        // Found: the next word comes by itself (no "Mot suivant" screen since build 59).
+        XCTAssertTrue(app.buttons["tutorial.hint"].waitForExistence(timeout: 5))
         // ORANGE: a wrong answer stays, then Indice gives the sentence.
         type("RENGA")
         XCTAssertTrue(app.buttons["tutorial.hint"].waitForExistence(timeout: 5))
@@ -302,11 +302,8 @@ final class CNSNNUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["« Un fruit, et une couleur. »"].waitForExistence(timeout: 5))
         for _ in 0..<5 { app.buttons["Effacer"].firstMatch.tap() }
         type("ORANGE")
-        XCTAssertTrue(app.buttons["tutorial.next"].waitForExistence(timeout: 5))
-        app.buttons["tutorial.next"].tap()
+        XCTAssertTrue(app.staticTexts["« Un fruit, et une couleur. »"].waitForNonExistence(timeout: 5))
         type("AVION")
-        XCTAssertTrue(app.buttons["tutorial.next"].waitForExistence(timeout: 5))
-        app.buttons["tutorial.next"].tap()
         XCTAssertTrue(app.staticTexts["Vous savez jouer !"].waitForExistence(timeout: 5))
         app.buttons["tutorial.daily"].tap()
         // The real daily game opens next.
