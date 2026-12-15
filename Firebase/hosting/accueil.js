@@ -288,8 +288,9 @@ $('sheetClose').addEventListener('click', closeSheet);
 $('sheetBg').addEventListener('click', closeSheet);
 for (const b of document.querySelectorAll('.app [data-mode]')) {
   const mode = b.dataset.mode;
-  b.addEventListener('click', () => sheet(mode, ['Stats', 'Amis', 'Profil'].includes(mode)
+  b.addEventListener('click', () => sheet(mode, ['Stats', 'Profil'].includes(mode)
     ? 'Vos statistiques, vos amis et votre profil sont dans l’appli CNSNN, gratuite sur iPhone et Android.'
+    : mode === 'Défi' ? 'La Grille du jour et la Phrase du jour se jouent dans l’onglet Défi de l’appli CNSNN, gratuite sur iPhone et Android.'
     : `${mode} se joue dans l’appli CNSNN, gratuite sur iPhone et Android.`));
 }
 

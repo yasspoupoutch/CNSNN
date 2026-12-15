@@ -14,11 +14,12 @@ final class CNSNNScreenshotTests: XCTestCase {
 
         // Onboarding, as in CNSNNUITests.
 
-        // 1. Accueil: today's word found, Léa's challenge, the modes and their records.
+        // 1. Accueil: today's word found, the Défi cards, the modes and their records (no holiday decor:
+        // Noël shows only on 24-25 Dec, the pictures must stay true the rest of the year).
         let ranking = app.buttons["Classement"]
         XCTAssertTrue(ranking.waitForExistence(timeout: 10))
         dismissKeyboardIfNeeded(app)
-        capture("01-accueil")
+        capture("06-accueil")
 
         // 2. A Classique game in progress: the consonants, and an answer begun with its vowels in gold.
         let classic = tile(app, "Classique")
@@ -31,46 +32,45 @@ final class CNSNNScreenshotTests: XCTestCase {
         XCTAssertTrue(close.waitForExistence(timeout: 10))
         XCTAssertTrue(app.buttons["Valider"].waitForExistence(timeout: 5))
         for letter in ["P", "A", "P", "I", "L"] { app.buttons[letter].firstMatch.tap() }
-        capture("02-partie")
+        capture("01-partie")
         close.tap()
 
-        // 3. Classement: today's Mot du jour, "vous" among the others.
+        // 3. The Défi tab: the Mot, the Grille and the Phrase du jour.
+        let defi = app.buttons["Défi"].firstMatch
+        XCTAssertTrue(defi.waitForExistence(timeout: 10))
+        defi.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["defi.open.1"].waitForExistence(timeout: 10))
+        capture("02-defi", settle: 1.5)
+
+        // 4. The Grille du jour in play: the grid, its clues and the hint button.
+        openDefi(app, step: 1)
+        XCTAssertTrue(app.buttons["grid.hint"].waitForExistence(timeout: 10))
+        capture("04-grille", settle: 1.5)
+        app.buttons["Fermer"].firstMatch.tap()
+
+        // 5. Classement: today's Mot du jour, "vous" among the others.
+        app.buttons["Jouer"].firstMatch.tap()
         XCTAssertTrue(ranking.waitForExistence(timeout: 10))
         ranking.tap()
         // Each row reads as one element ("1er, Léa, sans faute, 0:21").
         let first = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "Léa")).firstMatch
         XCTAssertTrue(first.waitForExistence(timeout: 10))
-        capture("03-classement")
+        capture("05-classement")
 
-        // 4. Mes stats: the official totals, the level and the tiles.
-        let mine = app.buttons["Mes stats"]
-        XCTAssertTrue(mine.waitForExistence(timeout: 5))
-        mine.tap()
-        XCTAssertTrue(app.staticTexts["Statistiques"].waitForExistence(timeout: 5))
-        capture("04-stats")
-
-        // 5. Sprint in play, its clock running.
-        app.buttons["Jouer"].firstMatch.tap()
-        let sprint = tile(app, "Sprint")
-        XCTAssertTrue(sprint.waitForExistence(timeout: 10))
-        sprint.tap()
-        let skip = app.buttons["Passer ce mot, 5 secondes de pénalité"]
-        XCTAssertTrue(skip.waitForExistence(timeout: 10))
-        capture("05-sprint", settle: 3)
-        app.buttons["Quitter"].tap()
-        let stop = app.buttons["Arrêter le sprint"]
-        XCTAssertTrue(stop.waitForExistence(timeout: 5))
-        stop.tap()
-        let home = app.buttons["Accueil"]
-        XCTAssertTrue(home.waitForExistence(timeout: 10))
-        home.tap()
-
-        // 6. Profil.
-        let profile = app.buttons["Profil"]
-        XCTAssertTrue(profile.waitForExistence(timeout: 10))
-        profile.tap()
-        XCTAssertTrue(app.staticTexts["Camille"].firstMatch.waitForExistence(timeout: 5))
-        capture("06-profil")
+        // 6. A live duel in play (the invented one of --duel-demo): both players moving forward.
+        app.terminate()
+        app.launchArguments = ["--uitesting", "--screenshots", "--duel-demo", "--mode-seed=7", "--pseudo", "Camille"]
+        app.launch()
+        XCTAssertTrue(app.buttons["Classement"].waitForExistence(timeout: 10))
+        dismissKeyboardIfNeeded(app)
+        let duel = app.buttons["duelCard"]
+        XCTAssertTrue(duel.waitForExistence(timeout: 10))
+        duel.tap()
+        let random = app.buttons["liveRandom"]
+        XCTAssertTrue(random.waitForExistence(timeout: 5))
+        random.tap()
+        XCTAssertTrue(app.buttons["Valider"].waitForExistence(timeout: 20))
+        capture("03-duel", settle: 6)
     }
 
     /// The live duel's pictures (`--duel-demo`, App/State/LiveDuelSession.swift): the sheet, the search,
@@ -131,7 +131,7 @@ final class CNSNNScreenshotTests: XCTestCase {
     }
 
     /// The App Store preview video: the workflow films the simulator during this test and keeps the
-    /// 30 seconds that follow the "PREVIEW_START" line. Same invented data as the screenshots.
+    /// (at most 30) seconds that follow the "PREVIEW_START" line. Same invented data as the screenshots.
     @MainActor func testAppPreview() {
         continueAfterFailure = false
         let app = XCUIApplication()
@@ -142,7 +142,7 @@ final class CNSNNScreenshotTests: XCTestCase {
         Thread.sleep(forTimeInterval: 1)
         print("PREVIEW_START \(Date().timeIntervalSince1970)")
 
-        // The home page, then a Classique game: PPLLN, typed letter by letter, is PAPILLON.
+        // The home page, then a Classique game (the first seconds are seen muted, autoplay): PPLLN, typed letter by letter, is PAPILLON.
         Thread.sleep(forTimeInterval: 2.5)
         tile(app, "Classique").tap()
         let launch = app.buttons["Lancer une partie"]
@@ -157,22 +157,16 @@ final class CNSNNScreenshotTests: XCTestCase {
         XCTAssertTrue(home.waitForExistence(timeout: 5))
         home.tap()
 
-        // Sprint: MNGST is MANGOUSTE, then the clock runs on.
-        let sprint = tile(app, "Sprint")
-        XCTAssertTrue(sprint.waitForExistence(timeout: 10))
-        sprint.tap()
-        XCTAssertTrue(app.buttons["Valider"].waitForExistence(timeout: 10))
-        Thread.sleep(forTimeInterval: 1)
-        type(app, "MANGOUSTE")
-        app.buttons["Valider"].tap()
-        Thread.sleep(forTimeInterval: 3)
-        app.buttons["Quitter"].tap()
-        let stop = app.buttons["Arrêter le sprint"]
-        XCTAssertTrue(stop.waitForExistence(timeout: 5))
-        stop.tap()
-        let back = app.buttons["Accueil"]
-        XCTAssertTrue(back.waitForExistence(timeout: 10))
-        back.tap()
+        // The Défi tab, then a look at the Grille du jour.
+        let defi = app.buttons["Défi"].firstMatch
+        XCTAssertTrue(defi.waitForExistence(timeout: 10))
+        defi.tap()
+        Thread.sleep(forTimeInterval: 2.5)
+        openDefi(app, step: 1)
+        XCTAssertTrue(app.buttons["grid.hint"].waitForExistence(timeout: 10))
+        Thread.sleep(forTimeInterval: 3.5)
+        app.buttons["Fermer"].firstMatch.tap()
+        app.buttons["Jouer"].firstMatch.tap()
 
         // Today's ranking, then the week's.
         let ranking = app.buttons["Classement"]

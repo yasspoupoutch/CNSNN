@@ -2,11 +2,11 @@
   "locale": "fr-FR",
   "version": "1.7",
   "name": "CNSNN : Consonne, jeu de mots",
-  "subtitle": "Défi quotidien sans voyelles",
+  "subtitle": "Le mot du jour sans voyelles",
   "privacyPolicyUrl": "https://cnsnn-9ctosy.web.app/confidentialite",
-  "description": "CNSNN, le jeu de mots du jour : un mot privé de ses voyelles, à vous de le retrouver.\n\nChaque jour, tous les joueurs reçoivent le même mot du jour. Vous ne voyez que ses consonnes et un indice : trouvez-le le plus vite possible, en faisant le moins d'erreurs possible, et comparez votre temps à celui des autres. Facile en début de semaine, plus coriace le week-end.\n\nLES MODES DE JEU\n• Mot du jour : un mot commun à tous, un classement au temps chaque jour, un classement de la semaine, votre rang et votre Top %.\n• Classique : plus de 4 800 cartes, six catégories et trois difficultés, pour s'entraîner sans limite.\n• Sprint : 90 secondes pour enchaîner un maximum de mots et battre votre record.\n• Survie : trois vies, et des mots de plus en plus difficiles.\n• Double sens : deux mots, les mêmes consonnes. FRN, c'est FARINE ou FREIN ?\n• Défis : lancez un défi à un ami par lien ou par code : les mêmes cinq mots, et le plus rapide gagne.\n• Duel en direct : affrontez un ami ou un joueur au hasard, au même moment.\n• Tournoi de la semaine : inscrivez-vous, et le plus rapide passe au tour suivant.\n\nENTRE AMIS\nAjoutez vos amis avec un code à six caractères et retrouvez-les dans un classement rien qu'à vous. Partagez votre résultat du jour sans dévoiler le mot.\n\nET AUSSI\n• Records personnels et statistiques détaillées.\n• Série de jours consécutifs et rappel quotidien à l'heure de votre choix.\n• Rattrapez les mots du jour manqués de la semaine : ils comptent au classement de la semaine.\n• Proposez vos propres cartes : une fois validées, elles rejoignent le jeu de tous.\n• Jouez en invité tout de suite, créez un compte quand vous voulez pour garder votre progression sur tous vos appareils.\n• Un widget pour l'écran d'accueil avec le mot du jour et votre série.\n\nGratuit, sans publicité.\n\nRègles de la communauté : https://cnsnn-9ctosy.web.app/regles\nConfidentialité : https://cnsnn-9ctosy.web.app/confidentialite\nContact : jeucnsnn@gmail.com",
-  "keywords": "consonnes,lettre,devinette,énigme,vocabulaire,français,quiz,cerveau,logique,orthographe,culture",
-  "promotionalText": "Le jeu de mots du jour : retrouvez le mot à partir de ses consonnes, battez le chrono et défiez vos amis. Gratuit, sans publicité.",
+  "description": "PPLLN… Vous avez trouvé PAPILLON ? Dans CNSNN (prononcé « Consonne »), retrouvez les mots privés de leurs voyelles, le plus vite possible.\n\nVOTRE DÉFI DE CHAQUE JOUR\n• Mot du jour : le même mot pour tous, ses consonnes et un indice. Un classement au temps chaque jour et chaque semaine, votre rang et votre Top %. Facile en début de semaine, plus coriace le week-end.\n• Grille du jour : une grille de consonnes, des mots cachés à retrouver grâce à leurs indices, puis le mot mystère.\n• Phrase du jour : un proverbe ou une expression sans ses voyelles, à reconstituer.\n\nÀ VOTRE RYTHME\n• Classique : plusieurs milliers de cartes dans de nombreuses catégories et trois difficultés, pour s'entraîner sans limite.\n• Sprint : 90 secondes pour enchaîner un maximum de mots et battre votre record.\n• Survie : trois vies, et des mots de plus en plus difficiles.\n• Double sens : deux mots, les mêmes consonnes. FRN, c'est FARINE ou FREIN ?\n\nAVEC VOS AMIS\n• Duel en direct : affrontez un ami ou un joueur au hasard, au même moment.\n• Défis : les mêmes cinq mots par lien ou par code, et le plus rapide gagne.\n• Tournoi de la semaine : inscrivez-vous, et le plus rapide passe au tour suivant.\n• Ajoutez vos amis avec un code à six caractères et retrouvez-les dans un classement rien qu'à vous. Partagez votre résultat du jour sans dévoiler le mot.\n\nVOS PROGRÈS\n• Série de jours consécutifs, records personnels et statistiques détaillées.\n• Rattrapez les mots du jour manqués de la semaine : ils comptent au classement de la semaine.\n• Rappel quotidien à l'heure de votre choix et widget pour l'écran d'accueil.\n• Jouez tout de suite sans e-mail, créez un compte quand vous voulez pour garder votre progression sur tous vos appareils.\n• Proposez vos propres cartes : une fois validées, elles rejoignent le jeu de tous.\n\nGratuit.\n\nRègles de la communauté : https://cnsnn-9ctosy.web.app/regles\nConfidentialité : https://cnsnn-9ctosy.web.app/confidentialite\nContact : jeucnsnn@gmail.com",
+  "keywords": "mêlés,quiz,culture,générale,devinette,vocabulaire,langue,jeux,lettres,expression,proverbe,duel",
+  "promotionalText": "Nouveau : la Grille et la Phrase du jour ! Retrouvez les mots sans leurs voyelles, battez le chrono et affrontez vos amis en duel.",
   "supportUrl": "https://cnsnn-9ctosy.web.app",
   "marketingUrl": "https://cnsnn-9ctosy.web.app",
   "copyright": "2026 Poupoutch",
@@ -14,38 +14,38 @@
   "primarySubcategoryOne": "GAMES_WORD",
   "primarySubcategoryTwo": "GAMES_PUZZLE",
   "screenshots": [
-    "01-accueil",
-    "02-partie",
-    "03-classement",
-    "04-stats",
-    "05-sprint",
-    "06-profil"
+    "01-partie",
+    "02-defi",
+    "03-duel",
+    "04-grille",
+    "05-classement",
+    "06-accueil"
   ],
   "captions": {
-    "01-accueil": {
-      "title": "Le mot sans voyelles",
-      "subtitle": "Un mot du jour, le même pour tous",
+    "01-partie": {
+      "title": "Vous trouvez le mot ?",
+      "subtitle": "Les consonnes, un indice, à vous de jouer",
       "goldVowels": true
     },
-    "02-partie": {
-      "title": "Retrouvez-le vite",
-      "subtitle": "Les consonnes, un indice, c’est tout"
+    "02-defi": {
+      "title": "Votre défi du jour",
+      "subtitle": "Mot, grille et phrase du jour"
     },
-    "03-classement": {
+    "03-duel": {
+      "title": "Défiez vos amis",
+      "subtitle": "En direct, ou un joueur au hasard"
+    },
+    "04-grille": {
+      "title": "Une grille chaque jour",
+      "subtitle": "Retrouvez les mots cachés"
+    },
+    "05-classement": {
       "title": "Battez les autres",
       "subtitle": "Un classement chaque jour"
     },
-    "04-stats": {
-      "title": "Suivez vos progrès",
-      "subtitle": "Série, records et statistiques"
-    },
-    "05-sprint": {
-      "title": "Six façons de jouer",
-      "subtitle": "Sprint, Survie, Double sens, Défis"
-    },
-    "06-profil": {
-      "title": "Ajoutez vos amis",
-      "subtitle": "Avec un code, sans réseau social"
+    "06-accueil": {
+      "title": "Gardez votre série",
+      "subtitle": "Records, statistiques et progrès"
     }
   },
   "whatsNew": "Nouveau : l'onglet Défi. En plus du Mot du jour, jouez la Grille du jour et la Phrase du jour, chacune avec son classement. Des thèmes pour Noël, le Nouvel An et l'Épiphanie. Choisissez votre couleur et votre avatar, et partagez votre résultat du jour. Corrections et améliorations."

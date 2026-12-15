@@ -153,6 +153,10 @@ footer.site nav { display: flex; gap: 22px; }
   .tile.feature .d { color: rgba(244,245,248,.85); }
   .tile .m { margin-top: auto; font-size: 14px; color: var(--fg3); }
   .saved { text-align: center; color: var(--fg3); font-size: 14px; margin: 22px 0 0; }
+  .m-about { margin: 22px 2px 0; color: var(--fg3); font-size: 14px; line-height: 1.45; text-align: center; }
+  .m-about p { margin: 0 0 12px; }
+  .m-stores { display: flex; gap: 10px; justify-content: center; }
+  .m-stores a { flex: 1; max-width: 170px; padding: 11px 0; border-radius: 999px; border: 1px solid rgba(255,255,255,.16); color: var(--fg); text-decoration: none; font-weight: 600; font-size: 14px; }
   .tabbar { position: fixed; left: 50%; transform: translateX(-50%); bottom: max(14px, env(safe-area-inset-bottom)); z-index: 6; width: min(420px, calc(100% - 28px));
     display: flex; justify-content: space-around; padding: 7px; border-radius: 999px; background: rgba(28,30,40,.82);
     backdrop-filter: blur(22px) saturate(1.4); -webkit-backdrop-filter: blur(22px) saturate(1.4); border: 1px solid var(--border); box-shadow: 0 10px 40px rgba(0,0,0,.5); }

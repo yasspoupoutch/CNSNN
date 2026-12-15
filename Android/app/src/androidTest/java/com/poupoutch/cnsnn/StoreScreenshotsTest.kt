@@ -5,14 +5,16 @@ import android.graphics.Bitmap
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
+import androidx.lifecycle.ViewModelProvider
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -33,6 +35,8 @@ import java.time.Instant
  * Google Play screenshots, taken in the real app on the emulators (never the production project):
  * today's word is a public Classique card and the other players of the ranking are made up.
  * Runs only when asked (`-e storeScreenshots true`); the PNG go to the app's files/shots folder.
+ * Order (same names and captions as the App Store): 01-partie, 02-defi, 03-duel, 04-grille, 05-classement, 06-accueil.
+ * 1.7 order (same names and captions as the App Store): 01-partie, 02-defi, 03-duel, 04-grille, 05-classement, 06-accueil.
  */
 @RunWith(AndroidJUnit4::class)
 class StoreScreenshotsTest {
@@ -83,13 +87,13 @@ class StoreScreenshotsTest {
         rule.skipTutorial()
         waitFor("Bonjour,")
         rule.skipTutorial()
-        shot("01-accueil")
+        shot("06-accueil")
 
-        // Today's word, half typed, then found.
+        // Today's word (a public card), half typed, then found.
         rule.onNode(hasText("Jouer") and !isSelectable()).performClick()
         waitFor("Valider")
         "PARAP".forEach { rule.onNodeWithContentDescription(it.toString()).performClick() }
-        shot("02-mot-du-jour")
+        shot("01-partie")
         "LUIE".forEach { rule.onNodeWithContentDescription(it.toString()).performClick() }
         // The rules refuse an answer in the first two seconds of the game.
         Thread.sleep(2_500)
@@ -97,25 +101,38 @@ class StoreScreenshotsTest {
         // 1.7.1: the result leads to the Phrase du jour (« Jouer la Phrase »), then back to the home page.
         waitFor("Jouer la Phrase")
         rule.waitUntil(20_000) { !has("Validation du temps officiel…") }
-        shot("03-resultat")
         rule.onNodeWithText("Jouer la Phrase").performClick()
         Thread.sleep(1_500)
         scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
         waitFor("Classement")
+
+        // The Défi tab: the Mot du jour found, the Grille and the Phrase to play.
+        rule.onNode(hasText("Défi") and isSelectable()).performClick()
+        rule.waitUntil(15_000) { rule.onAllNodes(hasTestTag("defi.open.1")).fetchSemanticsNodes().isNotEmpty() }
+        shot("02-defi")
+
+        // The Grille du jour in play.
+        rule.onNodeWithTag("defi.open.1").performClick()
+        waitFor("MOTS CACHÉS")
+        shot("04-grille")
+        scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
+        rule.waitUntil(10_000) { rule.onAllNodes(hasTestTag("defi.open.1")).fetchSemanticsNodes().isNotEmpty() }
+
+        // Today's ranking.
+        rule.onNode(hasText("Jouer") and isSelectable()).performClick()
+        waitFor("Classement")
         rule.onNodeWithText("Classement").performClick()
         waitFor("Lina")
-        shot("04-classement")
+        shot("05-classement")
 
-        // A Classique card from the home page.
-        rule.onNodeWithText("Profil").performClick()
-        waitFor("Proposer un mot")
-        shot("06-profil")
+        // A live duel in play (the invented one, as in DuelScreenshotsTest).
         rule.onNode(hasText("Jouer") and isSelectable()).performClick()
-        rule.onNodeWithText("Classique").performScrollTo().performClick()
-        waitFor("Lancer une partie")
-        rule.onNodeWithText("Lancer une partie").performClick()
+        waitFor("Bonjour,")
+        scenario.onActivity { ViewModelProvider(it)[AppViewModel::class.java].liveDuelRequest = "demo" }
+        waitFor("Duel contre", 30_000)
         waitFor("Valider")
-        shot("05-classique")
+        Thread.sleep(6_000)
+        shot("03-duel")
     }
 
     private fun shot(name: String) {

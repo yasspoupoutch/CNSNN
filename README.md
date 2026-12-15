@@ -6,7 +6,26 @@ Retrouver un mot à partir de ses seules consonnes. Un jeu de mots français sur
 - **Android** : [CNSNN sur Google Play](https://play.google.com/store/apps/details?id=com.poupoutch.cnsnn), gratuit, Android 8 ou plus récent.
 - **Site** : https://cnsnn-9ctosy.web.app
 
-Version actuelle : **1.5**, la même sur iOS et sur Android.
+Version actuelle : **1.7**, la même sur iOS et sur Android.
+
+## Captures
+
+Les captures des fiches App Store et Google Play sont prises dans l'app elle-même (simulateur iOS et émulateur Android, avec un profil et des joueurs inventés, jamais le vrai mot du jour). Elles sont sur la branche [`store-screenshots`](https://github.com/yasspoupoutch/CNSNN/tree/store-screenshots).
+
+| | | |
+|---|---|---|
+| ![Une partie](https://github.com/yasspoupoutch/CNSNN/raw/store-screenshots/ios/dark/01-partie.png) | ![Le défi du jour](https://github.com/yasspoupoutch/CNSNN/raw/store-screenshots/ios/dark/02-defi.png) | ![Un duel](https://github.com/yasspoupoutch/CNSNN/raw/store-screenshots/ios/dark/03-duel.png) |
+| ![La grille du jour](https://github.com/yasspoupoutch/CNSNN/raw/store-screenshots/ios/dark/04-grille.png) | ![Le classement](https://github.com/yasspoupoutch/CNSNN/raw/store-screenshots/ios/dark/05-classement.png) | ![L'accueil](https://github.com/yasspoupoutch/CNSNN/raw/store-screenshots/ios/dark/06-accueil.png) |
+
+## Nouveautés de la 1.7
+
+- **Onglet Défi** : en plus du Mot du jour, la **Grille du jour** (des mots cachés dans une grille de consonnes, retrouvés grâce à leurs indices, puis le mot mystère) et la **Phrase du jour** (un proverbe ou une expression sans ses voyelles), chacune avec son classement. Les amis passent dans Profil.
+- **Thèmes de fêtes** : décors pour Noël, le Nouvel An et l'Épiphanie, les jours de la fête.
+- **Couleur et avatar** au choix, visibles dans les classements.
+- **Partage** du résultat du jour sans dévoiler le mot, avec le numéro du jour.
+- **Tournoi en or** et étincelles sur l'écran du Mot d'or.
+- Premier lancement plus court : on joue tout de suite, la question sur la mesure des publicités vient après la première partie.
+- Android : réparation automatique des données après un problème de connexion, et rapports d'erreurs plus précis.
 
 ## Nouveautés de la 1.5
 
@@ -29,13 +48,14 @@ Version actuelle : **1.5**, la même sur iOS et sur Android.
 
 - **Serveur** : Firebase sur l'offre gratuite Spark (Auth, Firestore, Hosting). Pas de Cloud Functions, aucun service payant. La sécurité repose sur les règles Firestore, testées avec les émulateurs.
 - **Contenu partagé** : les cartes et les duos sont écrits une seule fois (`Shared/*.tsv`), puis un script génère le code Swift et Kotlin.
-- **Automatisation** : GitHub Actions compile, teste et publie : TestFlight, App Store, Google Play, règles Firebase et site.
+- **Automatisation** : GitHub Actions et Codemagic compilent, testent et publient : TestFlight, App Store, Google Play, règles Firebase et site.
 
 ## Fonctionnalités
 
 - **Mot du jour commun et secret** : le même mot pour tout le monde. L'app ne reçoit que les consonnes, le serveur vérifie chaque réponse et ne révèle le mot qu'à la fin de la partie. La difficulté suit le jour : facile le lundi et le mardi, moyen du mercredi au vendredi, difficile le week-end. Le chrono part et s'arrête sur l'horloge du serveur. Le score est le temps (+1 min avec l'indice, 10 min si raté), recalculé par les règles Firestore, une partie par jour, et une partie interrompue reprend avec son chrono d'origine. Chaque essai est compté par le serveur avant d'être vérifié : 20 essais par jour, un par seconde.
 - **Résultat** : « Vous êtes le numéro 1 ! », ou Top 1 %, 5 %, 10 %, 25 % ou 50 % du jour, avec le rang (« 3e sur 120 aujourd'hui »).
-- **Classements** : aujourd'hui (temps), semaine (les mots du jour manqués se rattrapent), mois, records, et **amis** (ajout par code de 6 caractères, classés sur le mot du jour).
+- **Classements** : aujourd'hui (temps), semaine (les mots du jour manqués se rattrapent), Grille et Phrase du jour, Sprint, et **amis** (ajout par code de 6 caractères depuis Profil, classés sur le mot du jour).
+- **Défi du jour** (onglet Défi) : Mot, Grille et Phrase du jour, les mêmes pour tout le monde.
 - **Classique** : plus de 4 800 cartes intégrées et les cartes de la communauté approuvées, six catégories et trois difficultés, sans répéter les cartes récentes.
 - **Sprint** : 90 secondes, un mot après l'autre. Points selon la difficulté × combo (×1 à ×5) ; une erreur ou un mot passé remet le combo à ×1, passer coûte 5 secondes. Le chrono ne s'arrête jamais (verrouiller le téléphone ne fait pas gagner de temps) ; un Sprint interrompu par la fermeture de l'app est compté tel quel.
 - **Survie** : 3 vies. Une erreur ou un mot passé coûte une vie ; une vie regagnée tous les 10 mots (3 au plus). Un niveau tous les 5 mots, avec de plus en plus de mots difficiles. Partie sauvegardée après chaque mot : on la reprend plus tard ou on l'abandonne.

@@ -189,6 +189,13 @@ jobs:
         with:
           name: cnsnn-screenshots-android
           path: ${{ runner.temp }}/shots
+      # Les mêmes légendes que sur l'App Store (champ captions de Store/app-store-fr.json, mêmes noms de captures).
+      - name: Ajouter les légendes
+        run: |
+          set -euo pipefail
+          python3 -m pip install --quiet --break-system-packages pillow 2>/dev/null || python3 -m pip install --quiet pillow
+          rm -f "$RUNNER_TEMP/shots/zz-echec.png"
+          python3 Scripts/store_captions.py Store/app-store-fr.json "$RUNNER_TEMP/shots" "$RUNNER_TEMP/captioned"
       - name: Textes, icône, bannière et captures
         env:
           FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
@@ -196,7 +203,7 @@ jobs:
           set -euo pipefail
           printf '%s' "$FIREBASE_SERVICE_ACCOUNT" > "$RUNNER_TEMP/sa.json"
           trap 'rm -f "$RUNNER_TEMP/sa.json"' EXIT
-          GOOGLE_APPLICATION_CREDENTIALS="$RUNNER_TEMP/sa.json" node Store/google-play/play.mjs fiche "$RUNNER_TEMP/shots"
+          GOOGLE_APPLICATION_CREDENTIALS="$RUNNER_TEMP/sa.json" node Store/google-play/play.mjs fiche "$RUNNER_TEMP/captioned"
 
   test-ferme:
     name: Envoyer l'appli (test fermé ou production)
