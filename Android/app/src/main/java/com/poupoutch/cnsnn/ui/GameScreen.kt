@@ -144,11 +144,13 @@ import kotlin.math.sin
 
 @Composable
 fun GameScreen(state: AppViewModel, mode: GameMode, category: Category?, difficulty: Difficulty?, catchUpDay: String? = null,
-               tutorial: ((Boolean) -> Unit)? = null, close: () -> Unit) {
+               tutorial: ((Boolean) -> Unit)? = null, openAfter: ((String) -> Unit)? = null, close: () -> Unit) {
     val game: GameViewModel = viewModel()
     LaunchedEffect(Unit) { if (tutorial != null) game.loadTutorial(TUTORIAL_CARD) else game.loadOnce(mode, category, difficulty, state, catchUpDay) }
     // First-launch tutorial: this page with an example word (TR), explained step by step.
     val targets = remember { TutorialTargets() }
+    // A mode opened by the word just found (5th word: Survie…): its moment right here (Yasin, build 59).
+    InGameUnlocks(state, active = mode == GameMode.CLASSIC && tutorial == null && catchUpDay == null, openAfter = openAfter)
     val demo = remember { TutorialDemo() }
     Box(Modifier.fillMaxSize()) {
         CompositionLocalProvider(LocalTutorialTargets provides targets.takeIf { tutorial != null }, LocalTutorialDemo provides demo.takeIf { tutorial != null }) {

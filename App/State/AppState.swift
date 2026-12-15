@@ -56,6 +56,9 @@ import CNSNNCore
     var defiAfterDaily: DefiKind?
     /// 1.7.1: modes opened during this launch (their card says "NOUVEAU" until played), by Unlockable raw value.
     var freshlyOpened: Set<String> = []
+    /// 1.7.1 (Yasin, build 59): a mode opened during a Classique game is celebrated right there, after the word;
+    /// the way back home then leaves it out.
+    var unlockedInGame: Set<String> = []
     /// Rattrapage on this iPhone, day: found. Outside every ranking, never sent to the server.
     private var local: any ProgressRepository
     private var savingAllowed = true

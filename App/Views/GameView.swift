@@ -24,6 +24,8 @@ struct GameView: View {
     /// First-launch tutorial: this page with an example word (TR), explained step by step. Called with
     /// true on "À vous de jouer", false on "Passer".
     var tutorial: ((Bool) -> Void)? = nil
+    /// Opens another game after this one closes (the "Jouer en Survie" of a mode opened here).
+    var next: ((GameRoute) -> Void)? = nil
     @State private var demo = TutorialDemo()
     /// "Un indice ?" beside the Indice button, 30 s into the Mot du jour and 30 s after the first hint.
     @State private var hintNudge = false
@@ -111,6 +113,8 @@ struct GameView: View {
             }
         }
         .onAppear { WordSound.warm() }
+        // A mode opened by the word just found (5th word: Survie…): its moment right here (Yasin, build 59).
+        .inGameUnlocks(active: mode == .classic && tutorial == nil && catchUpDay == nil, next: next)
         .task { if tutorial != nil { session.loadTutorial(Tutorial.card) } else if session.card == nil && session.result == nil { session.load(mode: mode, category: category, difficulty: difficulty, catchUp: catchUpDay, state: state) } }
         // "Un indice ?" 30 s after the start, then again 30 s after each hint, until the word is revealed.
         .task(id: "\(session.card?.id ?? "")-\(session.hintsTaken)-\(session.hintAvailable)") {

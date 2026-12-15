@@ -256,7 +256,8 @@ private fun AppNavigation(state: AppViewModel) {
             val args = entry.arguments!!
             GameScreen(state, GameMode.valueOf(args.getString("mode")!!),
                 Category.entries.firstOrNull { it.name == args.getString("category") },
-                Difficulty.entries.firstOrNull { it.name == args.getString("difficulty") }) { nav.popBackStack() }
+                Difficulty.entries.firstOrNull { it.name == args.getString("difficulty") },
+                openAfter = { route -> nav.popBackStack(); if (route.isNotEmpty()) nav.navigate(route) }) { nav.popBackStack() }
         }
     }
 }

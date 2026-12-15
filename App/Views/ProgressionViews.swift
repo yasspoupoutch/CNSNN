@@ -147,6 +147,59 @@ enum UnlockTiming {
 
 /// The moment itself, over the whole screen: the medal pops, the padlock shakes three times and opens on the
 /// mode's pictogram (or the milestone's number), then the title and the buttons.
+/// 1.7.1 (Yasin, build 59): a mode opened during a game (5th word in Classique: Survie…) is celebrated right
+/// there, once the word's burst is over, not back on the home page; the way home then leaves it out
+/// (AppState.unlockedInGame). Android: InGameUnlocks.
+struct InGameUnlocks: ViewModifier {
+    let active: Bool
+    var next: ((GameRoute) -> Void)?
+    @Environment(AppState.self) private var state
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var start: (unlocks: Set<String>, milestone: Int)?
+    @State private var shown: Unlockable?
+    func body(content: Content) -> some View {
+        content
+            .onAppear { if active && start == nil { start = state.progressionSnapshot() } }
+            .onChange(of: state.wordsFound) { _, _ in
+                guard let start else { return }
+                let opened = state.progressionMoments(since: start).compactMap { moment -> Unlockable? in
+                    if case .unlocked(let item) = moment, !state.unlockedInGame.contains(item.rawValue) { return item }
+                    return nil
+                }
+                guard let item = opened.first else { return }
+                for i in opened { state.unlockedInGame.insert(i.rawValue); state.freshlyOpened.insert(i.rawValue) }
+                if opened.contains(.duel) { state.freshlyOpened.insert(Unlockable.tournament.rawValue) }
+                Task {
+                    try? await Task.sleep(for: .seconds(reduceMotion ? 0.4 : 1.8))
+                    withAnimation(CNSNNTheme.ease) { shown = item }
+                }
+            }
+            .overlay {
+                if let item = shown {
+                    ProgressionMomentView(moment: .unlocked(item), wordsFound: state.wordsFound, play: {
+                        state.freshlyOpened.remove(item.rawValue)
+                        switch item {
+                        case .survival: next?(GameRoute(mode: .classic, play: .survival))
+                        case .sprint: next?(GameRoute(mode: .classic, play: .sprint))
+                        case .duel: state.challengeRequest += 1
+                        case .tournament: next?(GameRoute(mode: .classic, tournament: true))
+                        }
+                        shown = nil
+                        dismiss()
+                    }, close: { withAnimation(CNSNNTheme.ease) { shown = nil } })
+                    .transition(.opacity)
+                }
+            }
+    }
+}
+
+extension View {
+    func inGameUnlocks(active: Bool, next: ((GameRoute) -> Void)?) -> some View {
+        modifier(InGameUnlocks(active: active, next: next))
+    }
+}
+
 struct ProgressionMomentView: View {
     let moment: Progression.Moment
     let wordsFound: Int

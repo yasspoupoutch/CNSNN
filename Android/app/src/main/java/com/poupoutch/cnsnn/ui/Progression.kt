@@ -154,6 +154,38 @@ private object UnlockTiming {
  * The moment itself, over the whole screen: the medal pops, the padlock shakes three times and opens on the mode's
  * pictogram (or the milestone's number, or the badge), then the title and the buttons.
  */
+/** 1.7.1 (Yasin, build 59): a mode opened during a Classique game is celebrated right there, once the word's burst
+ *  is over, not back on the home page; the way home then leaves it out (AppViewModel.unlockedInGame). iOS:
+ *  InGameUnlocks. */
+@Composable
+fun InGameUnlocks(state: com.poupoutch.cnsnn.state.AppViewModel, active: Boolean, openAfter: ((String) -> Unit)?) {
+    if (!active) return
+    val start = remember { state.progressionSnapshot() }
+    var shown by remember { androidx.compose.runtime.mutableStateOf<Unlockable?>(null) }
+    val words = state.wordsFound
+    LaunchedEffect(words) {
+        val opened = state.progressionMoments(start).mapNotNull { (it as? Progression.Moment.Unlocked)?.item }
+            .filterNot { it.key in state.unlockedInGame }
+        val item = opened.firstOrNull() ?: return@LaunchedEffect
+        state.unlockedInGame = state.unlockedInGame + opened.map { it.key }
+        state.freshlyOpened = state.freshlyOpened + opened.map { it.key } + (if (Unlockable.DUEL in opened) listOf(Unlockable.TOURNAMENT.key) else emptyList())
+        kotlinx.coroutines.delay(1800)
+        shown = item
+    }
+    shown?.let { item ->
+        ProgressionMoment(Progression.Moment.Unlocked(item), state.wordsFound, play = {
+            state.freshlyOpened = state.freshlyOpened - item.key
+            shown = null
+            when (item) {
+                Unlockable.SURVIVAL -> openAfter?.invoke("mode/" + com.poupoutch.cnsnn.core.PlayMode.SURVIVAL.key)
+                Unlockable.SPRINT -> openAfter?.invoke("mode/" + com.poupoutch.cnsnn.core.PlayMode.SPRINT.key)
+                Unlockable.TOURNAMENT -> openAfter?.invoke("tournament")
+                Unlockable.DUEL -> { state.challengeRequest++; openAfter?.invoke("") }
+            }
+        }, close = { shown = null })
+    }
+}
+
 @Composable
 fun ProgressionMoment(moment: Progression.Moment, wordsFound: Int, play: (() -> Unit)?, close: () -> Unit) {
     val context = LocalContext.current

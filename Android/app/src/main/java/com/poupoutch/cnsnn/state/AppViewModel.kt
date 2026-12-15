@@ -138,6 +138,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun wordsLeft(item: com.poupoutch.cnsnn.core.Unlockable): Int = com.poupoutch.cnsnn.core.Progression.wordsLeft(item, progress, veteranHere)
     /** Modes opened during this launch (their card says "NOUVEAU" until played), by Unlockable key. */
     var freshlyOpened by mutableStateOf(setOf<String>())
+    /** 1.7.1 (Yasin, build 59): modes opened and celebrated inside a Classique game; the way home leaves them out. */
+    var unlockedInGame = setOf<String>()
     /** Taken when a game opens (once per trip; the tutorial's words are not saved), compared on the way back. */
     var progressionBefore: Pair<Set<String>, Int>? = null
     /** The moments to show on the home page, first one on screen. */
@@ -151,9 +153,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             local.dailyBadgeSeen = level
             if (!com.poupoutch.cnsnn.ui.isTesting()) moments = moments + com.poupoutch.cnsnn.core.Progression.Moment.DailyBadge(level)
         }
-        val before = progressionBefore ?: return
+        val before = progressionBefore ?: run { unlockedInGame = emptySet(); return }
         progressionBefore = null
-        val found = progressionMoments(before)
+        val inGame = unlockedInGame
+        unlockedInGame = emptySet()
+        val found = progressionMoments(before).filterNot { it is com.poupoutch.cnsnn.core.Progression.Moment.Unlocked && it.item.key in inGame }
         if (found.isEmpty()) return
         for (m in found) if (m is com.poupoutch.cnsnn.core.Progression.Moment.Unlocked) {
             freshlyOpened = freshlyOpened + m.item.key

@@ -227,7 +227,7 @@ struct MainShell: View {
                 tutorialSeen = true; dailyAfterTutorial = play; game = nil
             }
         }
-        else { GameView(mode: route.mode, category: route.category, difficulty: route.difficulty, catchUpDay: route.catchUpDay) }
+        else { GameView(mode: route.mode, category: route.category, difficulty: route.difficulty, catchUpDay: route.catchUpDay, next: { nextRoute = $0 }) }
     }
     @ViewBuilder private func content(_ page: AppTab) -> some View {
         Group {
@@ -261,11 +261,14 @@ struct MainShell: View {
         if let before = progressionBefore {
             progressionBefore = nil
             found = state.progressionMoments(since: before)
-            for case .unlocked(let item) in found {
+            for case .unlocked(let item) in found where !state.unlockedInGame.contains(item.rawValue) {
                 state.freshlyOpened.insert(item.rawValue)
                 if item == .duel { state.freshlyOpened.insert(Unlockable.tournament.rawValue) }
             }
+            // Already celebrated inside the Classique game.
+            found.removeAll { if case .unlocked(let item) = $0 { return state.unlockedInGame.contains(item.rawValue) }; return false }
         }
+        state.unlockedInGame = []
         // A new badge of the Mots du jour found (Bronze I on the first one): full screen, before the rest.
         let level = DailyBadge.level(found: state.progress.dailyWins)
         if dailyBadgeSeen >= 0, level > dailyBadgeSeen, !RuntimeFlags.isTesting { found.insert(.dailyBadge(level), at: 0) }
