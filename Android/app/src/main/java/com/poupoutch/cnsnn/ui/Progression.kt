@@ -58,6 +58,8 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
@@ -568,9 +570,28 @@ fun DailyBadgeReveal(level: Int, close: () -> Unit) {
             Box(Modifier.size(420.dp).alpha(0.12f + 0.33f * flash.value).background(Brush.radialGradient(listOf(Palette.accent, Color.Transparent))))
             Column(Modifier.padding(24.dp).verticalScroll(rememberScrollState()), horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                val scope = androidx.compose.runtime.rememberCoroutineScope()
+                // Once revealed, the coin turns under the finger and settles facing front with its momentum
+                // (Yasin, mockup v7 approved 13 Dec; build 59: "on devait pouvoir le faire tourner").
                 ThickCoin(level, 190.dp, spin.value, Modifier.graphicsLayer {
                     val k = (0.3f + 0.7f * shown.value) * (1f + 0.08f * flash.value); scaleX = k; scaleY = k; alpha = shown.value
-                })
+                }.pointerInput(level) {
+                    val tracker = androidx.compose.ui.input.pointer.util.VelocityTracker()
+                    detectHorizontalDragGestures(
+                        onDragStart = { tracker.resetTracking() },
+                        onDragEnd = {
+                            if (text.value < 0.99f) return@detectHorizontalDragGestures
+                            val v = tracker.calculateVelocity().x / density * 0.9f
+                            val rest = kotlin.math.round((spin.value + v * 0.35f) / 360f) * 360f
+                            haptics.selection()
+                            scope.launch { spin.animateTo(rest, androidx.compose.animation.core.spring(dampingRatio = 0.75f, stiffness = 60f), initialVelocity = v) }
+                        }) { change, dx ->
+                        if (text.value < 0.99f) return@detectHorizontalDragGestures
+                        tracker.addPosition(change.uptimeMillis, change.position)
+                        change.consume()
+                        scope.launch { spin.snapTo(spin.value + dx / density * 0.9f) }
+                    }
+                }.semantics { contentDescription = "Badge " + com.poupoutch.cnsnn.core.DailyBadge.name(level) + ", à faire tourner du doigt" })
                 Spacer(Modifier.height(10.dp))
                 Column(Modifier.alpha(text.value).offset(y = (12 * (1f - text.value)).dp), horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(8.dp)) {

@@ -155,6 +155,10 @@ fun PlayableTutorialScreen(state: AppViewModel, finish: (Boolean) -> Unit) {
                                 textAlign = TextAlign.Center, modifier = Modifier.padding(horizontal = 24.dp).padding(top = 8.dp))
                         }
                         AnswerUnderline(answer, wrong, Modifier.padding(horizontal = 40.dp).padding(top = 20.dp))
+                        androidx.compose.animation.AnimatedVisibility(foundMs != null,
+                            enter = androidx.compose.animation.scaleIn(initialScale = 0.6f) + fadeIn()) {
+                            Text("✓ Bravo !", color = Palette.mint, fontSize = 18.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 10.dp))
+                        }
                         if (index > 0) HintPill(pulsing = stuck && hints == 0, enabled = hints <= steps.size) { takeHint() }
                         Spacer(Modifier.weight(1f))
                         LetterKeyboard(press = { letter -> wrong = false; if (letter != " ") answer += letter },

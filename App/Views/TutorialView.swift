@@ -528,6 +528,12 @@ struct PlayableTutorialView: View {
                     .multilineTextAlignment(.center).padding(.horizontal, 24).padding(.top, 10)
             }
             answerLine.padding(.horizontal, 40).padding(.top, 22)
+                .overlay(alignment: .bottom) {
+                    if foundMs != nil {
+                        Text("✓ Bravo !").scaledFont(18, .bold).foregroundStyle(Palette.mint)
+                            .offset(y: 34).transition(.scale(scale: 0.6).combined(with: .opacity))
+                    }
+                }
             if index > 0 {
                 Button { takeHint() } label: {
                     Text("Indice").scaledFont(15, .semibold).padding(.horizontal, 18).frame(minHeight: 40)

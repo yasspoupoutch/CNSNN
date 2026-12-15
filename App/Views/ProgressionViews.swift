@@ -724,6 +724,8 @@ struct DailyBadgeRevealView: View {
     @State private var flash = false
     @State private var textIn = false
     @State private var ladder = false
+    /// The angle when a finger took the coin (nil: not held).
+    @State private var dragFrom: Double?
 
     static func nextText(_ level: Int) -> String {
         guard level < DailyBadge.tiers.count else { return "Le plus haut badge !" }
@@ -738,6 +740,25 @@ struct DailyBadgeRevealView: View {
                 .offset(y: -60).ignoresSafeArea().allowsHitTesting(false)
             VStack(spacing: 18) {
                 ThickCoin(level: level, size: 190, angle: spin)
+                    .contentShape(Circle())
+                    // Once revealed, the coin turns under the finger and settles facing front with its momentum
+                    // (Yasin, mockup v7 approved 13 Dec; build 59: "on devait pouvoir le faire tourner").
+                    .gesture(DragGesture(minimumDistance: 2)
+                        .onChanged { drag in
+                            guard textIn else { return }
+                            if dragFrom == nil { dragFrom = spin }
+                            var t = Transaction(); t.disablesAnimations = true
+                            withTransaction(t) { spin = (dragFrom ?? spin) + Double(drag.translation.width) * 0.9 }
+                        }
+                        .onEnded { drag in
+                            guard textIn, dragFrom != nil else { return }
+                            dragFrom = nil
+                            let flung = spin + Double(drag.predictedEndTranslation.width - drag.translation.width) * 0.9
+                            let rest = (flung / 360).rounded() * 360
+                            withAnimation(.spring(response: 0.9, dampingFraction: 0.75)) { spin = rest }
+                            Haptics.selection()
+                        })
+                    .accessibilityHint("Faites tourner le badge du doigt")
                     .scaleEffect(shown ? (flash ? 1.08 : 1) : 0.3).opacity(shown ? 1 : 0)
                     .shadow(color: Palette.accent.opacity(flash ? 0.8 : 0.25), radius: flash ? 40 : 18)
                 VStack(spacing: 8) {
