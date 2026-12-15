@@ -363,14 +363,16 @@ private fun MainShell(state: AppViewModel, play: (GameMode, Category?, Difficult
     }
     // 1.7.1 (Yasin 13 Dec): no pseudo window any more; day 1 = the reminder at the first return home,
     // the ad question at the next one.
-    val reminderFirst = state.progress.hasPlayedAFirstGame && (state.reminderPending || (!isTesting() && state.local.reminderOfferDue))
+    val reminderFirst = !state.askedThisLaunch && state.progress.hasPlayedAFirstGame && (state.reminderPending || (!isTesting() && state.local.reminderOfferDue))
     // New players only, once, back on the home page after a game (never at launch, never with another question):
     // may the app tell Meta that its ads brought a player? (ads/AdMeasurement.kt; audit 6 Dec, Yasin)
     val context = LocalContext.current
     var askAds by remember { mutableStateOf(false) }
     LaunchedEffect(state.progress.hasPlayedAFirstGame, reminderFirst, state.moments.isEmpty()) {
-        if (!reminderFirst && state.moments.isEmpty() && state.progress.hasPlayedAFirstGame && com.poupoutch.cnsnn.ads.AdMeasurement.shouldAsk(context)) {
-            delay(600); askAds = true
+        if (!state.askedThisLaunch && !reminderFirst && state.moments.isEmpty() && state.progress.hasPlayedAFirstGame && com.poupoutch.cnsnn.ads.AdMeasurement.shouldAsk(context)) {
+            delay(600)
+            if (state.askedThisLaunch) return@LaunchedEffect
+            state.askedThisLaunch = true; askAds = true
         }
     }
     if (askAds) {
@@ -520,6 +522,7 @@ private fun ReminderOffer(state: AppViewModel, due: Boolean, paused: Boolean = f
     LaunchedEffect(due, paused) {
         if (!due || paused) return@LaunchedEffect
         delay(800)
+        state.askedThisLaunch = true
         // Cleared only now: clearing the key before the pause cancelled this effect at once, so the
         // offer never showed (and was marked as made). Leaving the home page during the pause keeps it pending.
         state.reminderPending = false
@@ -704,8 +707,10 @@ fun AvatarPicker(selection: Int, select: (Int) -> Unit, modifier: Modifier = Mod
 
 @Composable
 fun PrimaryButton(text: String, modifier: Modifier = Modifier, enabled: Boolean = true, onClick: () -> Unit) {
-    Button(onClick, modifier.fillMaxWidth().height(56.dp), enabled = enabled, shape = RoundedCornerShape(28.dp)) {
-        Text(text, fontWeight = FontWeight.Bold, fontSize = 17.sp)
+    // One line, centred, a little smaller if needed: "Jouer la / Phrase" wrapped and sat to the left (S9, build 60).
+    Button(onClick, modifier.fillMaxWidth().height(56.dp), enabled = enabled, shape = RoundedCornerShape(28.dp),
+        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 14.dp)) {
+        OneLineTitle(text, 17, FontWeight.Bold, 0f)
     }
 }
 

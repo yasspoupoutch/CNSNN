@@ -289,13 +289,16 @@ struct MainShell: View {
     }
     /// After the moments: one question at most (pseudo, ad measurement, reminder or rating).
     private func afterMoments() {
+        guard !state.askedThisLaunch else { return }
         // 1.7.1 (Yasin 13 Dec): day 1 = the reminder at the first return home, the ad question at the next one.
         // No pseudo window any more (the name changes from the home header or Profil).
         if state.progress.hasPlayedAFirstGame && (state.reminderPending || ReminderOffer.shouldOffer()) {
+            state.askedThisLaunch = true
             offerReminder()
             return
         }
         if AdMeasurement.shouldAsk && state.progress.hasPlayedAFirstGame {
+            state.askedThisLaunch = true
             Task { try? await Task.sleep(for: .seconds(0.6)); askAds = true }
             return
         }
@@ -349,6 +352,7 @@ struct MainShell: View {
     private func askReviewIfPending() {
         guard state.reviewPending else { return }
         state.reviewPending = false
+        state.askedThisLaunch = true
         ReviewPrompt.markAsked()
         Task {
             try? await Task.sleep(for: .seconds(0.8))

@@ -106,6 +106,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         progress.attempts.mapNotNull { a -> a.dailyKey?.let { it to a.correct } }.reversed().toMap()
     /** Set by a found daily word while the 12h reminder was never offered; offered once back on the home page. */
     var reminderPending by mutableStateOf(false)
+    /** One question per launch at most (reminder, ad measurement or rating): two in a row after the Mot du jour
+     *  was too much (Yasin 15 Dec, build 60). The next one waits for another launch. */
+    var askedThisLaunch by mutableStateOf(false)
     /** The pseudo window showed on a game's result: nothing else is asked back on the home page. */
     var pseudoJustOffered = false
     /** A found daily word asks for Google Play's rating prompt once back on the home page (see ReviewPrompt). */

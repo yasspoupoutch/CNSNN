@@ -10,6 +10,9 @@ import CNSNNCore
     var reviewPending = false
     /// Set by a found daily word while the 12h reminder was never offered; offered once that game is closed.
     var reminderPending = false
+    /// One question per launch at most (reminder, ad measurement or rating): two in a row after the Mot du jour
+    /// was too much (Yasin 15 Dec, build 60). The next one waits for another launch.
+    var askedThisLaunch = false
     /// The pseudo window showed on this game's result: nothing else is asked when the game closes.
     var pseudoJustOffered = false
     var isBusy = false

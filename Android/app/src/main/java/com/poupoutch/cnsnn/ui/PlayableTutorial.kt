@@ -161,9 +161,13 @@ fun PlayableTutorialScreen(state: AppViewModel, finish: (Boolean) -> Unit) {
                         }
                         if (index > 0) HintPill(pulsing = stuck && hints == 0, enabled = hints <= steps.size) { takeHint() }
                         Spacer(Modifier.weight(1f))
+                        // The keyboard reaches 9 dp past its parent's sides (bleed), made for the game's padded column: here
+                        // the column has no side padding, so it went off the screen (S9, build 60: P and M cut).
+                        Box(Modifier.padding(horizontal = 12.dp)) {
                         LetterKeyboard(press = { letter -> wrong = false; if (letter != " ") answer += letter },
                             delete = { wrong = false; answer = answer.dropLast(1) }, submit = { submit() }, enabled = true,
                             clear = { answer = "" }, lit = if (hints > 0) WordEngine.vowels(word.word) else "")
+                        }
                     }
                     else -> Column(Modifier.fillMaxSize().padding(horizontal = 18.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                         Text("Vous savez jouer !", style = Type.serif(44), textAlign = TextAlign.Center, modifier = Modifier.padding(top = 64.dp))
