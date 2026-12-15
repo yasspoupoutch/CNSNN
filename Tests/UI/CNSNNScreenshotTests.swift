@@ -491,6 +491,35 @@ final class CNSNNScreenshotTests: XCTestCase {
         capture("35-mot-dor-indices")
     }
 
+    /// Build 59 feedback (Yasin 15 Dec): the badge coin (turning, front, under the finger), the buttons of the
+    /// moments, the tutorial laid out from the top and its short "Bravo".
+    @MainActor func testMomentsAndTutorial() {
+        continueAfterFailure = true
+        let app = XCUIApplication()
+        app.launchArguments = ["--uitesting", "--screenshots", "--pseudo", "Camille", "--moment-demo"]
+        app.launch()
+        capture("50-badge-tour", settle: 2.2)
+        capture("51-badge-face", settle: 3.5)
+        let coin = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.35))
+        coin.press(forDuration: 0.1, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.62, dy: 0.35)))
+        capture("52-badge-doigt", settle: 0.15)
+        let close = app.buttons["badge.close"]
+        if close.waitForExistence(timeout: 8) { close.tap() }
+        XCTAssertTrue(app.buttons["moment.play"].waitForExistence(timeout: 8))
+        capture("53-survie-debloquee", settle: 2.5)
+        app.terminate()
+        let tuto = XCUIApplication()
+        tuto.launchArguments = ["--uitesting", "--tutorial"]
+        tuto.launch()
+        XCTAssertTrue(tuto.staticTexts["« La saison des fleurs. »"].waitForExistence(timeout: 8))
+        capture("54-tuto-mot-1", settle: 0.5)
+        for letter in "PRINTEMPS" { tuto.buttons[String(letter)].firstMatch.tap() }
+        tuto.buttons["Valider"].firstMatch.tap()
+        capture("55-tuto-bravo", settle: 0.5)
+        XCTAssertTrue(tuto.buttons["tutorial.hint"].waitForExistence(timeout: 6))
+        capture("56-tuto-mot-2", settle: 1)
+    }
+
     @MainActor private func capture(_ name: String, settle: TimeInterval = 1.5) {
         Thread.sleep(forTimeInterval: settle)
         let attachment = XCTAttachment(screenshot: XCUIScreen.main.screenshot())

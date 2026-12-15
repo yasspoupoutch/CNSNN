@@ -198,6 +198,12 @@ struct MainShell: View {
             }
         }
         .animation(CNSNNTheme.ease, value: moments.count)
+        // --moment-demo (screenshot tests): the first badge's moment then "Survie débloquée", from the start.
+        .task {
+            if RuntimeFlags.isTesting, ProcessInfo.processInfo.arguments.contains("--moment-demo") {
+                try? await Task.sleep(for: .seconds(1)); moments = [.dailyBadge(1), .unlocked(.survival)]
+            }
+        }
         // The badge known at launch is the starting point: only the ones reached from now on are celebrated.
         .task { if dailyBadgeSeen < 0 { dailyBadgeSeen = DailyBadge.level(found: state.progress.dailyWins) } }
         // A new Mot d'or badge (Monday's update of meta/champions): its moment, once.
