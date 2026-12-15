@@ -452,7 +452,7 @@ fun dailyBadgeNext(level: Int): String {
     return "Prochain : " + com.poupoutch.cnsnn.core.DailyBadge.name(level + 1) + " à ${tiers[level]} mots du jour"
 }
 private fun dailyBadgeNeed(level: Int): String = com.poupoutch.cnsnn.core.DailyBadge.tiers[level - 1].let { if (it == 1) "1 mot du jour trouvé" else "$it mots du jour trouvés" }
-private val dailyBadgeImages = intArrayOf(
+internal val dailyBadgeImages = intArrayOf(
     com.poupoutch.cnsnn.R.drawable.badge_01, com.poupoutch.cnsnn.R.drawable.badge_02, com.poupoutch.cnsnn.R.drawable.badge_03,
     com.poupoutch.cnsnn.R.drawable.badge_04, com.poupoutch.cnsnn.R.drawable.badge_05, com.poupoutch.cnsnn.R.drawable.badge_06,
     com.poupoutch.cnsnn.R.drawable.badge_07, com.poupoutch.cnsnn.R.drawable.badge_08, com.poupoutch.cnsnn.R.drawable.badge_09,
