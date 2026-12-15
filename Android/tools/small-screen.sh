@@ -39,6 +39,9 @@ adb shell am instrument -w -e class com.poupoutch.cnsnn.GoldSmallScreenTest -e s
 # Then the new Profil and the weekly result (1.7.1, build 57 feedback).
 adb shell am instrument -w -e class com.poupoutch.cnsnn.ProfileSmallScreenTest -e smallScreen true \
   com.poupoutch.cnsnn.test/androidx.test.runner.AndroidJUnitRunner | tee "$out/instrument-profil.log"
+# Then the badge coin, "Survie débloquée" and the tutorial (1.7.1, build 59 feedback).
+adb shell am instrument -w -e class com.poupoutch.cnsnn.MomentsSmallScreenTest -e smallScreen true \
+  com.poupoutch.cnsnn.test/androidx.test.runner.AndroidJUnitRunner | tee "$out/instrument-moments.log"
 for name in $(adb shell run-as com.poupoutch.cnsnn ls files/shots 2>/dev/null | tr -d "\r" || true); do
   adb exec-out run-as com.poupoutch.cnsnn cat "files/shots/$name" > "$out/$name"
 done
