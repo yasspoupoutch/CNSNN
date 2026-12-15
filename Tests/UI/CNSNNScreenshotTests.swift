@@ -499,7 +499,8 @@ final class CNSNNScreenshotTests: XCTestCase {
         app.launchArguments = ["--uitesting", "--screenshots", "--pseudo", "Camille", "--moment-demo"]
         app.launch()
         capture("50-badge-tour", settle: 2.2)
-        capture("51-badge-face", settle: 3.5)
+        _ = app.buttons["badge.close"].waitForExistence(timeout: 15)
+        capture("51-badge-face", settle: 1)
         let coin = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.35))
         coin.press(forDuration: 0.1, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.62, dy: 0.35)))
         capture("52-badge-doigt", settle: 0.15)
@@ -515,7 +516,7 @@ final class CNSNNScreenshotTests: XCTestCase {
         capture("54-tuto-mot-1", settle: 0.5)
         for letter in "PRINTEMPS" { tuto.buttons[String(letter)].firstMatch.tap() }
         tuto.buttons["Valider"].firstMatch.tap()
-        capture("55-tuto-bravo", settle: 0.5)
+        capture("55-tuto-bravo", settle: 0.2)
         XCTAssertTrue(tuto.buttons["tutorial.hint"].waitForExistence(timeout: 6))
         capture("56-tuto-mot-2", settle: 1)
     }
