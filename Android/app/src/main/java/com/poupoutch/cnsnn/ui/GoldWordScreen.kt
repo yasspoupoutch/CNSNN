@@ -463,7 +463,7 @@ fun GoldGiftWeek(state: AppViewModel, today: String, content: @Composable (GiftS
         val found = state.progress.dailyWins
         val playedToday = state.progress.attempts.any { it.mode == GameMode.DAILY && it.dailyKey == today }
         val veteran = com.poupoutch.cnsnn.core.Progression.isVeteran(state.progress, state.veteranHere)
-        val needed = com.poupoutch.cnsnn.core.WelcomeGold.wordsNeeded
+        val needed = com.poupoutch.cnsnn.core.WelcomeGold.WORDS_NEEDED
         val left: Int; val ahead: Int; val line: String
         if (!veteran && !welcomeDone && found < needed) {
             left = needed - found
@@ -487,14 +487,14 @@ fun GoldGiftWeek(state: AppViewModel, today: String, content: @Composable (GiftS
             withStyle(SpanStyle(color = Palette.accent, fontWeight = FontWeight.Bold)) { append("Mot d’or") }
         })
     }
-    val slot = if (!shown) locked else GiftSlot(welcome != null, open = { haptics.selection(); playing = true }) {
+    val slot = if (!shown) locked else GiftSlot(welcome != null, open = { haptics.selection(); playing = true }, cell = {
         // The day's tile in gold with the app's gift picto, the size of the week's other days.
         Box(Modifier.size(30.dp).graphicsLayer { rotationZ = sway.value; translationY = -30.dp.toPx() * drop.value }
             .shadow((6 + 10 * glow.value).dp, RoundedCornerShape(10.dp), ambientColor = Palette.accent, spotColor = Palette.accent)
             .background(Palette.accent, RoundedCornerShape(10.dp)).testTag("gold.gift"), contentAlignment = Alignment.Center) {
             PictoIcon(Picto.GIFT, Palette.onAccent, 22.dp, gold = Palette.onAccent)
         }
-    }
+    })
     content(slot)
     if (playing) {
         if (welcome != null) GoldWordDialog(state, "welcome", emptyList(), welcome = welcome, onFound = {
