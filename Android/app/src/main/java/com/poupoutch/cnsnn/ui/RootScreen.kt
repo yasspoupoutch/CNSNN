@@ -413,6 +413,7 @@ private fun MainShell(state: AppViewModel, play: (GameMode, Category?, Difficult
                 when (unlocked) {
                     com.poupoutch.cnsnn.core.Unlockable.SURVIVAL -> playMode(PlayMode.SURVIVAL)
                     com.poupoutch.cnsnn.core.Unlockable.SPRINT -> playMode(PlayMode.SPRINT)
+                    com.poupoutch.cnsnn.core.Unlockable.DUO -> playMode(PlayMode.DUO)
                     com.poupoutch.cnsnn.core.Unlockable.DUEL -> { tab = Tab.PLAY; state.challengeRequest++ }
                     com.poupoutch.cnsnn.core.Unlockable.TOURNAMENT -> state.liveDuelRequest = "tournament"
                 }

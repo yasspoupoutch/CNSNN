@@ -5,20 +5,22 @@ import Foundation
 /// milestones (10, 50, 100…) in place of the old Classique levels. Players from before 1.7.1 keep
 /// everything open. A friend's duel or challenge link always opens, whatever is locked. Android: Progression.kt.
 public enum Unlockable: String, CaseIterable, Sendable, Identifiable {
-    case survival, sprint, duel, tournament
+    case survival, sprint, duo, duel, tournament
     public var id: String { rawValue }
     /// Words found to open it.
     public var words: Int {
         switch self {
+        // Yasin 15 Dec (build 60): 30 was too far. Survie 5, Sprint and Double sens 10, Duel and Tournoi 15.
         case .survival: 5
-        case .sprint: 15
-        case .duel, .tournament: 30
+        case .sprint, .duo: 10
+        case .duel, .tournament: 15
         }
     }
     public var title: String {
         switch self {
         case .survival: "Survie"
         case .sprint: "Sprint"
+        case .duo: "Double sens"
         case .duel: "Duel"
         case .tournament: "Tournoi"
         }
@@ -28,6 +30,7 @@ public enum Unlockable: String, CaseIterable, Sendable, Identifiable {
         switch self {
         case .survival: .survival
         case .sprint: .sprint
+        case .duo: .duo
         default: nil
         }
     }
@@ -88,6 +91,8 @@ public enum Progression {
         for item in Unlockable.allCases where !seenUnlocks.contains(item.rawValue) && isOpen(item, progress: progress, veteranHere: veteranHere) {
             // Duel and Tournoi open together: one moment, the duel's.
             if item == .tournament && moments.contains(.unlocked(.duel)) { continue }
+            // Sprint and Double sens too: one moment, the Sprint's.
+            if item == .duo && moments.contains(.unlocked(.sprint)) { continue }
             moments.append(.unlocked(item))
         }
         let reached = milestone(words: wordsFound(progress))

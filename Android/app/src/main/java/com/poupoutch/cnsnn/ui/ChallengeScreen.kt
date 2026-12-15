@@ -481,13 +481,13 @@ fun DuelTournamentCards(state: AppViewModel, duel: () -> Unit, tournament: () ->
                 Text(line, fontSize = 13.sp, fontWeight = if (play) FontWeight.SemiBold else FontWeight.Normal,
                     color = if (play) Palette.foreground else Duel.soft, modifier = Modifier.alpha(if (locked) 0.38f else 1f))
                 if (locked) LockedFooter(left, item.words, Modifier.padding(top = 4.dp))
+                if (fresh) FreshBadge(Modifier.padding(top = 2.dp))
                 // Last tournament's winner, in the Mot du jour card's style: "CHAMPION · NORITCHOU", the name's
                 // vowels in gold. One line, a little smaller if needed; two only for a very long name.
                 if (foot != null) ChampionFooter(foot)
             }
         }
         if (locked) LockPicto(modifier = Modifier.align(Alignment.TopEnd).padding(14.dp))
-        if (fresh) FreshBadge(Modifier.align(Alignment.TopEnd).offset(x = (-12).dp, y = (-9).dp))
         }
     }
     val tLine = if (tournamentLeft > 0) "Chaque lundi, jusqu’à 64 joueurs" else tournamentLine

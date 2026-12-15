@@ -71,6 +71,15 @@ struct LockedLook: ViewModifier {
 }
 
 /// A card that just opened: a gold edge with a soft halo, "NOUVEAU" on its top edge (mockup step 4).
+/// "NOUVEAU" inside the card, in the footer: on the card's top edge it hid the end of the name (build 60, S9).
+struct FreshTag: View {
+    var body: some View {
+        Text("NOUVEAU").scaledFont(10, .heavy).tracking(0.8).foregroundStyle(Palette.onAccent)
+            .padding(.horizontal, 7).padding(.vertical, 3)
+            .background(Capsule().fill(Palette.accent))
+    }
+}
+
 struct FreshLook: ViewModifier {
     let fresh: Bool
     var radius: CGFloat = 26
@@ -79,11 +88,6 @@ struct FreshLook: ViewModifier {
             content
                 .overlay(RoundedRectangle(cornerRadius: radius, style: .continuous).strokeBorder(Palette.accent, lineWidth: 2)
                     .shadow(color: Palette.accent.opacity(0.4), radius: 10))
-                .overlay(alignment: .topTrailing) {
-                    Text("NOUVEAU").scaledFont(10, .heavy).tracking(0.8).foregroundStyle(Palette.onAccent)
-                        .padding(.horizontal, 7).padding(.vertical, 3)
-                        .background(Capsule().fill(Palette.accent)).offset(x: -12, y: -9)
-                }
         } else {
             content
         }
@@ -95,6 +99,7 @@ extension Unlockable {
         switch self {
         case .survival: .survival
         case .sprint: .sprint
+        case .duo: .duo
         case .duel: .duel
         case .tournament: .tournament
         }
@@ -103,6 +108,7 @@ extension Unlockable {
         switch self {
         case .survival: PlayMode.survival.tint
         case .sprint: PlayMode.sprint.tint
+        case .duo: PlayMode.duo.tint
         case .duel: Palette.duelText
         case .tournament: Palette.foreground
         }
@@ -170,6 +176,7 @@ struct InGameUnlocks: ViewModifier {
                 guard let item = opened.first else { return }
                 for i in opened { state.unlockedInGame.insert(i.rawValue); state.freshlyOpened.insert(i.rawValue) }
                 if opened.contains(.duel) { state.freshlyOpened.insert(Unlockable.tournament.rawValue) }
+                if opened.contains(.sprint) { state.freshlyOpened.insert(Unlockable.duo.rawValue) }
                 Task {
                     try? await Task.sleep(for: .seconds(reduceMotion ? 0.4 : 1.8))
                     withAnimation(CNSNNTheme.ease) { shown = item }
@@ -182,6 +189,7 @@ struct InGameUnlocks: ViewModifier {
                         switch item {
                         case .survival: next?(GameRoute(mode: .classic, play: .survival))
                         case .sprint: next?(GameRoute(mode: .classic, play: .sprint))
+                        case .duo: next?(GameRoute(mode: .classic, play: .duo))
                         case .duel: state.challengeRequest += 1
                         case .tournament: next?(GameRoute(mode: .classic, tournament: true))
                         }
@@ -272,7 +280,7 @@ struct ProgressionMomentView: View {
     private var title: String {
         switch moment {
         case .unlocked(.duel), .unlocked(.tournament): "Duel et Tournoi débloqués"
-        case .unlocked(.sprint): "Sprint débloqué"
+        case .unlocked(.sprint), .unlocked(.duo): "Sprint et Double sens débloqués"
         case .unlocked(let item): "\(item.title) débloquée"
         case .milestone(let words): "\(Format.number(words)) mots trouvés"
         case .badge(let badge): "Badge " + GoldWord.badgeNames[min(max(badge, 1), 6) - 1]

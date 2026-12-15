@@ -324,6 +324,7 @@ private fun ModeTile(picto: Picto, tint: Color, title: String, tagline: String, 
             Text(tagline, fontSize = 12.sp, lineHeight = 16.sp, color = Palette.secondary, modifier = Modifier.padding(top = 6.dp).alpha(dim))
             Spacer(Modifier.weight(1f).heightIn(min = 8.dp))
             if (lock != null) LockedFooter(lock.first, lock.second)
+            else if (fresh) FreshBadge()
             // "En cours" in the footer, not next to the name where it squeezed it (build 60).
             else if (inProgress) Text("En cours", fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = Palette.mint,
                 modifier = Modifier.background(Palette.mint.copy(alpha = 0.12f), RoundedCornerShape(50)).padding(horizontal = 8.dp, vertical = 3.dp))
@@ -331,7 +332,6 @@ private fun ModeTile(picto: Picto, tint: Color, title: String, tagline: String, 
         }
     }
     if (locked) LockPicto(modifier = Modifier.align(Alignment.TopEnd).padding(12.dp))
-    if (fresh) FreshBadge(Modifier.align(Alignment.TopEnd).offset(x = (-12).dp, y = (-9).dp))
     }
 }
 

@@ -744,6 +744,8 @@ struct ModeTile: View {
                 Spacer(minLength: 10)
                 if let lock {
                     LockedFooter(left: lock.left, total: lock.total)
+                } else if fresh {
+                    FreshTag()
                 } else if inProgress {
                     // In the footer, not next to the title where it squeezed the name (build 60).
                     Text("En cours").scaledFont(11, .semibold).foregroundStyle(Palette.mint)

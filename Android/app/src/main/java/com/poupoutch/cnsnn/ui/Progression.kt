@@ -123,7 +123,7 @@ fun Modifier.lockedLook(locked: Boolean, radius: Dp = 22.dp): Modifier = if (!lo
         style = Stroke(width = 1.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(5.dp.toPx(), 4.dp.toPx()))))
 }
 
-/** A card that just opened: a gold edge, "NOUVEAU" on its top edge (mockup step 4). */
+/** A card that just opened: a gold edge, "NOUVEAU" in its footer (on the top edge it hid the end of the name, build 60, S9). */
 @Composable
 fun FreshBadge(modifier: Modifier = Modifier) {
     Text("NOUVEAU", fontSize = 10.sp, fontWeight = FontWeight.Black, letterSpacing = 0.8.sp, color = Palette.onAccent,
@@ -133,12 +133,14 @@ fun FreshBadge(modifier: Modifier = Modifier) {
 val Unlockable.picto: Picto get() = when (this) {
     Unlockable.SURVIVAL -> Picto.SURVIVAL
     Unlockable.SPRINT -> Picto.SPRINT
+    Unlockable.DUO -> Picto.DUO
     Unlockable.DUEL -> Picto.DUEL
     Unlockable.TOURNAMENT -> Picto.TOURNAMENT
 }
 val Unlockable.tint: Color get() = when (this) {
     Unlockable.SURVIVAL -> PlayMode.SURVIVAL.tint
     Unlockable.SPRINT -> PlayMode.SPRINT.tint
+    Unlockable.DUO -> PlayMode.DUO.tint
     Unlockable.DUEL -> Duel.text
     Unlockable.TOURNAMENT -> Palette.foreground
 }
@@ -170,7 +172,8 @@ fun InGameUnlocks(state: com.poupoutch.cnsnn.state.AppViewModel, active: Boolean
             .filterNot { it.key in state.unlockedInGame }
         val item = opened.firstOrNull() ?: return@LaunchedEffect
         state.unlockedInGame = state.unlockedInGame + opened.map { it.key }
-        state.freshlyOpened = state.freshlyOpened + opened.map { it.key } + (if (Unlockable.DUEL in opened) listOf(Unlockable.TOURNAMENT.key) else emptyList())
+        state.freshlyOpened = state.freshlyOpened + opened.map { it.key } + (if (Unlockable.DUEL in opened) listOf(Unlockable.TOURNAMENT.key) else emptyList()) +
+            (if (Unlockable.SPRINT in opened) listOf(Unlockable.DUO.key) else emptyList())
         kotlinx.coroutines.delay(1800)
         shown = item
     }
@@ -181,6 +184,7 @@ fun InGameUnlocks(state: com.poupoutch.cnsnn.state.AppViewModel, active: Boolean
             when (item) {
                 Unlockable.SURVIVAL -> openAfter?.invoke("mode/" + com.poupoutch.cnsnn.core.PlayMode.SURVIVAL.key)
                 Unlockable.SPRINT -> openAfter?.invoke("mode/" + com.poupoutch.cnsnn.core.PlayMode.SPRINT.key)
+                Unlockable.DUO -> openAfter?.invoke("mode/" + com.poupoutch.cnsnn.core.PlayMode.DUO.key)
                 Unlockable.TOURNAMENT -> openAfter?.invoke("tournament")
                 Unlockable.DUEL -> { state.challengeRequest++; openAfter?.invoke("") }
             }
@@ -275,7 +279,7 @@ fun ProgressionMoment(moment: Progression.Moment, wordsFound: Int, play: (() -> 
 private fun momentTitle(moment: Progression.Moment): String = when (moment) {
     is Progression.Moment.Unlocked -> when (moment.item) {
         Unlockable.DUEL, Unlockable.TOURNAMENT -> "Duel et Tournoi débloqués"
-        Unlockable.SPRINT -> "Sprint débloqué"
+        Unlockable.SPRINT, Unlockable.DUO -> "Sprint et Double sens débloqués"
         Unlockable.SURVIVAL -> "Survie débloquée"
     }
     is Progression.Moment.Milestone -> "${Format.number(moment.words)} mots trouvés"

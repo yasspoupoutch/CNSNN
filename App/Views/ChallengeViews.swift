@@ -257,6 +257,7 @@ struct DuelTournamentCards: View {
                     .fixedSize(horizontal: false, vertical: true)
                     .opacity(locked ? 0.38 : 1)
                 if locked, let item { LockedFooter(left: left, total: item.words).padding(.top, 4) }
+                if let item, state.freshlyOpened.contains(item.rawValue) { FreshTag().padding(.top, 2) }
                 if let footer {
                     // Last tournament's winner, in the Mot du jour card's style: "CHAMPION · NORITCHOU", the
                     // name's vowels in gold. One line, a little smaller if needed; two only for a very long name.

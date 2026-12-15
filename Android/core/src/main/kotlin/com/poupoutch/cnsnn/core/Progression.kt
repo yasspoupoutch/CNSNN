@@ -9,10 +9,12 @@ import java.time.Instant
  * everything open. A friend's duel or challenge link always opens, whatever is locked. iPhone: Progression.swift.
  */
 enum class Unlockable(val key: String, val words: Int, val title: String, val mode: PlayMode?) {
+    // Yasin 15 Dec (build 60): 30 was too far. Survie 5, Sprint and Double sens 10, Duel and Tournoi 15.
     SURVIVAL("survival", 5, "Survie", PlayMode.SURVIVAL),
-    SPRINT("sprint", 15, "Sprint", PlayMode.SPRINT),
-    DUEL("duel", 30, "Duel", null),
-    TOURNAMENT("tournament", 30, "Tournoi", null),
+    SPRINT("sprint", 10, "Sprint", PlayMode.SPRINT),
+    DUO("duo", 10, "Double sens", PlayMode.DUO),
+    DUEL("duel", 15, "Duel", null),
+    TOURNAMENT("tournament", 15, "Tournoi", null),
 }
 
 object Progression {
@@ -65,6 +67,8 @@ object Progression {
             if (item.key in seenUnlocks || !isOpen(item, progress, veteranHere)) continue
             // Duel and Tournoi open together: one moment, the duel's.
             if (item == Unlockable.TOURNAMENT && Moment.Unlocked(Unlockable.DUEL) in moments) continue
+            // Sprint and Double sens too: one moment, the Sprint's.
+            if (item == Unlockable.DUO && Moment.Unlocked(Unlockable.SPRINT) in moments) continue
             moments += Moment.Unlocked(item)
         }
         val reached = milestone(wordsFound(progress))

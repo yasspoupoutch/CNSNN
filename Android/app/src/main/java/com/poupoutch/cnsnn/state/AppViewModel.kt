@@ -162,6 +162,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         for (m in found) if (m is com.poupoutch.cnsnn.core.Progression.Moment.Unlocked) {
             freshlyOpened = freshlyOpened + m.item.key
             if (m.item == com.poupoutch.cnsnn.core.Unlockable.DUEL) freshlyOpened = freshlyOpened + com.poupoutch.cnsnn.core.Unlockable.TOURNAMENT.key
+            if (m.item == com.poupoutch.cnsnn.core.Unlockable.SPRINT) freshlyOpened = freshlyOpened + com.poupoutch.cnsnn.core.Unlockable.DUO.key
         }
         moments = moments + found
     }

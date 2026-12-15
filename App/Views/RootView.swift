@@ -271,6 +271,7 @@ struct MainShell: View {
             for case .unlocked(let item) in found where !state.unlockedInGame.contains(item.rawValue) {
                 state.freshlyOpened.insert(item.rawValue)
                 if item == .duel { state.freshlyOpened.insert(Unlockable.tournament.rawValue) }
+                if item == .sprint { state.freshlyOpened.insert(Unlockable.duo.rawValue) }
             }
             // Already celebrated inside the Classique game.
             found.removeAll { if case .unlocked(let item) = $0 { return state.unlockedInGame.contains(item.rawValue) }; return false }
@@ -319,6 +320,7 @@ struct MainShell: View {
             switch item {
             case .survival: game = GameRoute(mode: .classic, play: .survival)
             case .sprint: game = GameRoute(mode: .classic, play: .sprint)
+            case .duo: game = GameRoute(mode: .classic, play: .duo)
             case .duel: tab = .play; state.challengeRequest += 1
             case .tournament: game = GameRoute(mode: .classic, tournament: true)
             }
