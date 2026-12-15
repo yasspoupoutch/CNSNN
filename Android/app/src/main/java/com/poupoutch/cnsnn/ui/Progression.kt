@@ -477,6 +477,32 @@ fun DailyBadgeImage(level: Int, size: Dp, locked: Boolean = false, modifier: Mod
  * The medal spins in, slowing down, and faces front on the sound's hit with a gold flash; then its name, what it took
  * and the next one. iPhone: DailyBadgeRevealView.
  */
+/** The badge as a thick coin turning on itself (Yasin 13 Dec mockup v7; build 59: "il n'est pas épais"): the metal
+ *  edge is a stack of darkened layers behind the face along the coin's axis, showing as the coin turns; the face is
+ *  never mirrored (same face on both sides). iOS: ThickCoin. */
+@Composable
+fun ThickCoin(level: Int, size: Dp, angle: Float, modifier: Modifier = Modifier) {
+    val rad = Math.toRadians(angle.toDouble())
+    val mirror = if (kotlin.math.cos(rad) < 0) -1f else 1f
+    val depth = size * 0.08f
+    val layers = 10
+    val edge = remember { androidx.compose.ui.graphics.ColorMatrix().apply { setToScale(0.62f, 0.58f, 0.55f, 1f) } }
+    Box(modifier, contentAlignment = Alignment.Center) {
+        for (i in 0 until layers) {
+            val k = (layers - i).toFloat() / layers
+            androidx.compose.foundation.Image(androidx.compose.ui.res.painterResource(dailyBadgeImages[level.coerceIn(1, dailyBadgeImages.size) - 1]), null,
+                colorFilter = androidx.compose.ui.graphics.ColorFilter.colorMatrix(edge),
+                modifier = Modifier.size(size).graphicsLayer {
+                    rotationY = angle; cameraDistance = 12f * density
+                    translationX = -(kotlin.math.sin(rad).toFloat()) * depth.toPx() * k * mirror
+                })
+        }
+        DailyBadgeImage(level, size, modifier = Modifier.graphicsLayer {
+            rotationY = angle; cameraDistance = 12f * density; scaleX = mirror
+        })
+    }
+}
+
 @Composable
 fun DailyBadgeReveal(level: Int, close: () -> Unit) {
     val context = LocalContext.current
@@ -495,8 +521,8 @@ fun DailyBadgeReveal(level: Int, close: () -> Unit) {
             val began = System.nanoTime()
             fun clock(): Float = player?.let { runCatching { it.currentPosition / 1000f }.getOrNull() } ?: ((System.nanoTime() - began) / 1e9f)
             launch { shown.animateTo(1f, tween(250)) }
-            // Three and a half turns that slow down and stop facing front on the hit.
-            launch { spin.animateTo(1260f, tween((DuelSound.DAILY_BADGE_HIT * 1000).toInt(), easing = androidx.compose.animation.core.CubicBezierEasing(0.15f, 0.6f, 0.3f, 1f))) }
+            // Four full turns that slow down and stop facing front on the hit (3.5 ended on the mirrored back, build 59).
+            launch { spin.animateTo(1440f, tween((DuelSound.DAILY_BADGE_HIT * 1000).toInt(), easing = androidx.compose.animation.core.CubicBezierEasing(0.15f, 0.6f, 0.3f, 1f))) }
             while (clock() < DuelSound.DAILY_BADGE_HIT) withFrameNanos { }
             haptics.success()
             flash.animateTo(1f, tween(180))
@@ -510,8 +536,7 @@ fun DailyBadgeReveal(level: Int, close: () -> Unit) {
             Box(Modifier.size(420.dp).alpha(0.12f + 0.33f * flash.value).background(Brush.radialGradient(listOf(Palette.accent, Color.Transparent))))
             Column(Modifier.padding(24.dp).verticalScroll(rememberScrollState()), horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                DailyBadgeImage(level, 190.dp, modifier = Modifier.graphicsLayer {
-                    rotationY = spin.value; cameraDistance = 12f * density
+                ThickCoin(level, 190.dp, spin.value, Modifier.graphicsLayer {
                     val k = (0.3f + 0.7f * shown.value) * (1f + 0.08f * flash.value); scaleX = k; scaleY = k; alpha = shown.value
                 })
                 Spacer(Modifier.height(10.dp))

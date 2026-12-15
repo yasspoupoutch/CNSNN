@@ -188,13 +188,13 @@ struct ProgressionMomentView: View {
                     Text(subtitle).scaledFont(14).foregroundStyle(Palette.secondary).multilineTextAlignment(.center)
                     if let play {
                         Button { Haptics.selection(); play() } label: { Text(playLabel) }
-                            .buttonStyle(PrimaryPillStyle(height: 48)).fixedSize().padding(.top, 8)
+                            .buttonStyle(PrimaryPillStyle(height: 50)).frame(width: 240).padding(.top, 8)
                             .accessibilityIdentifier("moment.play")
                         Button { close() } label: { Text("Plus tard").scaledFont(14).foregroundStyle(Palette.secondary).frame(minHeight: 44) }
                             .buttonStyle(PressStyle()).accessibilityIdentifier("moment.close")
                     } else {
                         Button { Haptics.selection(); close() } label: { Text("Continuer") }
-                            .buttonStyle(PrimaryPillStyle(height: 48)).fixedSize().padding(.top, 8)
+                            .buttonStyle(PrimaryPillStyle(height: 50)).frame(width: 240).padding(.top, 8)
                             .accessibilityIdentifier("moment.close")
                     }
                 }
@@ -633,6 +633,33 @@ struct DailyBadgeImage: View {
 /// 1.7.1 (Yasin 13 Dec, notes/modes-a-debloquer/bronze-complet.html): a badge of the Mots du jour reached, over
 /// the whole screen. The medal spins in, slowing down, and faces front on the sound's hit with a gold flash;
 /// then its name, what it took, and the next one. Android: DailyBadgeReveal in ui/Progression.kt.
+/// The badge as a thick coin turning on itself (Yasin 13 Dec mockup v7; build 59: "il n'est pas épais"): the metal
+/// edge is a stack of darkened layers set behind the face along the coin's axis, so it shows as the coin turns; the
+/// face is never mirrored (same face on both sides).
+struct ThickCoin: View, Animatable {
+    let level: Int
+    var size: CGFloat
+    var angle: Double
+    var animatableData: Double { get { angle } set { angle = newValue } }
+    private static let layers = 10
+    var body: some View {
+        let rad = angle * .pi / 180
+        let depth = size * 0.08
+        let mirror: CGFloat = cos(rad) < 0 ? -1 : 1
+        ZStack {
+            ForEach(0..<Self.layers, id: \.self) { i in
+                let k = CGFloat(Self.layers - i) / CGFloat(Self.layers)
+                DailyBadgeImage(level: level, size: size)
+                    .brightness(-0.3).saturation(0.75)
+                    .rotation3DEffect(.degrees(angle), axis: (x: 0, y: 1, z: 0), perspective: 0.5)
+                    .offset(x: -CGFloat(sin(rad)) * depth * k * mirror)
+            }
+            DailyBadgeImage(level: level, size: size).scaleEffect(x: mirror, y: 1)
+                .rotation3DEffect(.degrees(angle), axis: (x: 0, y: 1, z: 0), perspective: 0.5)
+        }
+    }
+}
+
 struct DailyBadgeRevealView: View {
     let level: Int
     var close: () -> Void
@@ -657,8 +684,7 @@ struct DailyBadgeRevealView: View {
             RadialGradient(colors: [Palette.accent.opacity(flash ? 0.45 : 0.12), .clear], center: .center, startRadius: 0, endRadius: 260)
                 .offset(y: -60).ignoresSafeArea().allowsHitTesting(false)
             VStack(spacing: 18) {
-                DailyBadgeImage(level: level, size: 190)
-                    .rotation3DEffect(.degrees(spin), axis: (x: 0, y: 1, z: 0), perspective: 0.5)
+                ThickCoin(level: level, size: 190, angle: spin)
                     .scaleEffect(shown ? (flash ? 1.08 : 1) : 0.3).opacity(shown ? 1 : 0)
                     .shadow(color: Palette.accent.opacity(flash ? 0.8 : 0.25), radius: flash ? 40 : 18)
                 VStack(spacing: 8) {
@@ -668,7 +694,7 @@ struct DailyBadgeRevealView: View {
                         .scaledFont(14).foregroundStyle(Palette.foreground)
                     Text(Self.nextText(level)).scaledFont(13).foregroundStyle(Palette.tertiary)
                     Button { Haptics.selection(); close() } label: { Text("Continuer") }
-                        .buttonStyle(PrimaryPillStyle(height: 48)).fixedSize().padding(.top, 10)
+                        .buttonStyle(PrimaryPillStyle(height: 50)).frame(width: 240).padding(.top, 10)
                         .accessibilityIdentifier("badge.close")
                     Button { ladder = true } label: { Text("Voir tous les badges").scaledFont(14).foregroundStyle(Palette.secondary).frame(minHeight: 44) }
                         .buttonStyle(PressStyle())
@@ -690,9 +716,9 @@ struct DailyBadgeRevealView: View {
         guard !reduceMotion else { shown = true; textIn = true; return }
         let start = BadgeSound.play()
         let clock = ContinuousClock()
-        // Three and a half turns that slow down and stop facing front on the hit.
+        // Four full turns that slow down and stop facing front on the hit (3.5 ended on the mirrored back, build 59).
         withAnimation(.easeOut(duration: 0.25)) { shown = true }
-        withAnimation(.timingCurve(0.15, 0.6, 0.3, 1, duration: Self.hit)) { spin = 1260 }
+        withAnimation(.timingCurve(0.15, 0.6, 0.3, 1, duration: Self.hit)) { spin = 1440 }
         try? await clock.sleep(until: start + .milliseconds(Int(Self.hit * 1000)))
         Haptics.success()
         withAnimation(.easeOut(duration: 0.18)) { flash = true }
