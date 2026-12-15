@@ -49,9 +49,8 @@ class DuelScreenshotsTest {
         Cloud.useEmulators(context, host)
         FirebaseAuth.getInstance(Cloud.app!!).signOut()
         val scenario = ActivityScenario.launch(MainActivity::class.java)
-        waitFor("J’ai déjà un compte")
         AppViewModel.testPseudo = "Camille"
-        rule.onNodeWithText("C’est parti").performClick()
+        rule.skipTutorial()
         waitFor("Bonjour,")
         rule.skipTutorial()
 

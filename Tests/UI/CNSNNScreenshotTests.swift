@@ -13,9 +13,6 @@ final class CNSNNScreenshotTests: XCTestCase {
         app.launch()
 
         // Onboarding, as in CNSNNUITests.
-        let start = app.buttons["C’est parti"]
-        XCTAssertTrue(start.waitForExistence(timeout: 10))
-        start.tap()
 
         // 1. Accueil: today's word found, Léa's challenge, the modes and their records.
         let ranking = app.buttons["Classement"]
@@ -83,9 +80,6 @@ final class CNSNNScreenshotTests: XCTestCase {
         let app = XCUIApplication()
         app.launchArguments = ["--uitesting", "--screenshots", "--duel-demo", "--mode-seed=7", "--pseudo", "Camille"]
         app.launch()
-        let start = app.buttons["C’est parti"]
-        XCTAssertTrue(start.waitForExistence(timeout: 10))
-        start.tap()
         XCTAssertTrue(app.buttons["Classement"].waitForExistence(timeout: 10))
         dismissKeyboardIfNeeded(app)
 
@@ -143,9 +137,6 @@ final class CNSNNScreenshotTests: XCTestCase {
         let app = XCUIApplication()
         app.launchArguments = ["--uitesting", "--screenshots", "--mode-seed=7", "--pseudo", "Camille"]
         app.launch()
-        let start = app.buttons["C’est parti"]
-        XCTAssertTrue(start.waitForExistence(timeout: 10))
-        start.tap()
         XCTAssertTrue(app.buttons["Classement"].waitForExistence(timeout: 10))
         dismissKeyboardIfNeeded(app)
         Thread.sleep(forTimeInterval: 1)
@@ -202,9 +193,6 @@ final class CNSNNScreenshotTests: XCTestCase {
         app.launchArguments = ["--uitesting", "--classic-card=seed-questcequonafaitaubondieu", "--mode-seed=7", "--pseudo", "Camille"]
         app.launch()
         // One welcome screen since the automatic pseudo: no pseudo to type, no box to tick.
-        let start = app.buttons["C’est parti"]
-        XCTAssertTrue(start.waitForExistence(timeout: 10))
-        start.tap()
         XCTAssertTrue(app.buttons["Stats"].waitForExistence(timeout: 10))
         dismissKeyboardIfNeeded(app)
 
@@ -237,16 +225,6 @@ final class CNSNNScreenshotTests: XCTestCase {
         app.launch()
         let iPad = UIDevice.current.userInterfaceIdiom == .pad
         if iPad { XCUIDevice.shared.orientation = .portrait }
-
-        // 1. Welcome page: the last line of the rules and both buttons on screen, no scrolling.
-        let start = app.buttons["C’est parti"]
-        XCTAssertTrue(start.waitForExistence(timeout: 10))
-        Thread.sleep(forTimeInterval: 2)
-        assertOnScreen(app, app.staticTexts["Un mot du jour commun, et le mode Classique sans limite"], "dernière règle")
-        assertOnScreen(app, start, "C’est parti")
-        assertOnScreen(app, app.buttons["existing-account"], "J’ai déjà un compte")
-        capture("01-bienvenue")
-        start.tap()
 
         // 2. Home, the tab bar reachable.
         XCTAssertTrue(app.buttons["Classement"].waitForExistence(timeout: 10))
@@ -297,8 +275,6 @@ final class CNSNNScreenshotTests: XCTestCase {
         app.launchArguments = ["--uitesting", "--screenshots", "--mode-seed=7", "--pseudo", "Camille"]
         app.launch()
         if UIDevice.current.userInterfaceIdiom == .pad { XCUIDevice.shared.orientation = .portrait }
-        let start = app.buttons["C’est parti"]
-        if start.waitForExistence(timeout: 10) { start.tap() }
         openDefi(app, step: 1)
         XCTAssertTrue(app.buttons["grid.hint"].waitForExistence(timeout: 10))
         assertOnScreen(app, app.buttons["grid.hint"], "Grille : bouton Indice")
@@ -314,7 +290,6 @@ final class CNSNNScreenshotTests: XCTestCase {
         app.terminate()
         app.launchArguments += ["--grid-solved"]
         app.launch()
-        if start.waitForExistence(timeout: 5) { start.tap() }
         openDefi(app, step: 1)
         let answer = app.descendants(matching: .any)["grid.answer"]
         XCTAssertTrue(answer.waitForExistence(timeout: 10))
@@ -330,12 +305,10 @@ final class CNSNNScreenshotTests: XCTestCase {
         continueAfterFailure = false
         let app = XCUIApplication()
         let base = ["--uitesting", "--screenshots", "--mode-seed=7", "--pseudo", "Camille", "--defi-longest"]
-        let start = app.buttons["C’est parti"]
         // 1. Before: the home cards, then a long word typed as the mystery word and the start of the phrase typed.
         app.launchArguments = base + ["--grid-solved"]
         app.launch()
         if UIDevice.current.userInterfaceIdiom == .pad { XCUIDevice.shared.orientation = .portrait }
-        if start.waitForExistence(timeout: 10) { start.tap() }
         let dots = app.descendants(matching: .any)["home.topDots"]
         XCTAssertTrue(dots.waitForExistence(timeout: 10))
         sleep(1)
@@ -355,7 +328,6 @@ final class CNSNNScreenshotTests: XCTestCase {
         // 2. Done: the 3 home cards, then the Défi tab.
         app.launchArguments = base + ["--defi-done"]
         app.launch()
-        if start.waitForExistence(timeout: 5) { start.tap() }
         XCTAssertTrue(dots.waitForExistence(timeout: 10))
         sleep(1)
         capture("30-accueil-mot-du-jour")
@@ -375,8 +347,6 @@ final class CNSNNScreenshotTests: XCTestCase {
         let app = XCUIApplication()
         app.launchArguments = ["--uitesting", "--screenshots", "--mode-seed=7", "--pseudo", "Camille", "--defi-celebrate"]
         app.launch()
-        let start = app.buttons["C’est parti"]
-        if start.waitForExistence(timeout: 10) { start.tap() }
         openDefi(app, step: 1)
         XCTAssertTrue(app.staticTexts["Vous êtes"].waitForExistence(timeout: 10), "classement non affiché")
         sleep(2)
@@ -405,6 +375,48 @@ final class CNSNNScreenshotTests: XCTestCase {
         let open = app.descendants(matching: .any)["defi.open.\(step)"]
         XCTAssertTrue(open.waitForExistence(timeout: 10), "défi \(step) absent")
         open.tap()
+    }
+
+    /// The real screens the reward mockups are drawn on (thread "Rendre les récompenses compréhensibles",
+    /// 13 Dec 2026): home, a Classique word being typed, the word found, then Profil.
+    @MainActor func testRewardScreens() {
+        continueAfterFailure = true
+        let app = XCUIApplication()
+        app.launchArguments = ["--uitesting", "--screenshots", "--mode-seed=7", "--pseudo", "Camille"]
+        app.launch()
+        XCTAssertTrue(app.buttons["Classement"].waitForExistence(timeout: 10))
+        capture("40-accueil")
+        // The Mot du jour's end screen (today's word already found in the demo), then the ranking.
+        let daily = app.descendants(matching: .any)["dailyResult"].firstMatch
+        if daily.waitForExistence(timeout: 5) {
+            daily.tap(); capture("48-mot-du-jour-fin", settle: 3)
+            for name in ["Terminer", "Fermer", "OK"] where app.buttons[name].firstMatch.exists { app.buttons[name].firstMatch.tap(); break }
+            Thread.sleep(forTimeInterval: 1)
+        }
+        let ranking = app.buttons["Classement"]
+        if ranking.waitForExistence(timeout: 10) { ranking.tap(); capture("49-classement", settle: 2.5) }
+        return
+        let classic = tile(app, "Classique")
+        XCTAssertTrue(classic.waitForExistence(timeout: 10))
+        classic.tap()
+        capture("41-classique-choix")
+        let launch = app.buttons["Lancer une partie"]
+        XCTAssertTrue(launch.waitForExistence(timeout: 5))
+        launch.tap()
+        XCTAssertTrue(app.buttons["Valider"].waitForExistence(timeout: 10))
+        capture("42-classique-vide")
+        for letter in ["P", "A", "P", "I", "L"] { app.buttons[letter].firstMatch.tap() }
+        capture("43-classique-tape")
+        for letter in ["L", "O", "N"] { app.buttons[letter].firstMatch.tap() }
+        app.buttons["Valider"].tap()
+        capture("44-classique-trouve", settle: 0.6)
+        capture("45-classique-trouve-fin", settle: 2.5)
+        for name in ["Fermer", "Accueil", "Terminer"] where app.buttons[name].firstMatch.exists {
+            app.buttons[name].firstMatch.tap(); Thread.sleep(forTimeInterval: 1)
+        }
+        let profile = app.buttons["Profil"]
+        if profile.waitForExistence(timeout: 10) { profile.tap(); capture("46-profil") }
+        app.swipeUp(); capture("47-profil-bas")
     }
 
     @MainActor private func playClassic(_ app: XCUIApplication, name: String) {
@@ -468,8 +480,6 @@ final class CNSNNScreenshotTests: XCTestCase {
         app.launchArguments = ["--uitesting", "--screenshots", "--pseudo", "Camille", "--gold-screen"]
         app.launch()
         if UIDevice.current.userInterfaceIdiom == .pad { XCUIDevice.shared.orientation = .portrait }
-        let start = app.buttons["C’est parti"]
-        if start.waitForExistence(timeout: 5) { start.tap() }
         let hint = app.buttons["gold.hint"]
         XCTAssertTrue(hint.waitForExistence(timeout: 10))
         for key in ["A", "P", "Valider"] { assertOnScreen(app, app.buttons[key].firstMatch, "Mot d’or : touche \(key)") }
@@ -479,6 +489,52 @@ final class CNSNNScreenshotTests: XCTestCase {
         XCTAssertTrue(app.staticTexts["« Il monte la garde. »"].waitForExistence(timeout: 5))
         assertOnScreen(app, app.buttons["Valider"].firstMatch, "Mot d’or : Valider après les indices")
         capture("35-mot-dor-indices")
+    }
+
+    /// Build 59 feedback (Yasin 15 Dec): the badge coin (turning, front, under the finger), the buttons of the
+    /// moments, the tutorial laid out from the top and its short "Bravo".
+    /// 1.7.1 (build 60 feedback): a new player's home: locked cards on one line, "NOUVEAU"/"En cours" in the footer,
+    /// the Mot d'or gift still to earn in the week.
+    @MainActor func testNewPlayerHome() {
+        continueAfterFailure = true
+        let app = XCUIApplication()
+        app.launchArguments = ["--uitesting", "--screenshots", "--pseudo", "Camille", "--new-player"]
+        app.launch()
+        XCTAssertTrue(app.buttons["Classement"].waitForExistence(timeout: 10))
+        capture("57-accueil-nouveau-haut", settle: 1.5)
+        app.swipeUp()
+        capture("58-accueil-nouveau-modes", settle: 1)
+        let gift = app.descendants(matching: .any)["gold.gift.locked"].firstMatch
+        app.swipeDown()
+        if gift.waitForExistence(timeout: 3) { gift.tap(); capture("59-cadeau-a-gagner", settle: 0.5) }
+    }
+
+    @MainActor func testMomentsAndTutorial() {
+        continueAfterFailure = true
+        let app = XCUIApplication()
+        app.launchArguments = ["--uitesting", "--screenshots", "--pseudo", "Camille", "--moment-demo"]
+        app.launch()
+        capture("50-badge-tour", settle: 2.2)
+        _ = app.buttons["badge.close"].waitForExistence(timeout: 15)
+        capture("51-badge-face", settle: 1)
+        let coin = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.35))
+        coin.press(forDuration: 0.1, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.62, dy: 0.35)))
+        capture("52-badge-doigt", settle: 0.15)
+        let close = app.buttons["badge.close"]
+        if close.waitForExistence(timeout: 8) { close.tap() }
+        XCTAssertTrue(app.buttons["moment.play"].waitForExistence(timeout: 8))
+        capture("53-survie-debloquee", settle: 2.5)
+        app.terminate()
+        let tuto = XCUIApplication()
+        tuto.launchArguments = ["--uitesting", "--tutorial"]
+        tuto.launch()
+        XCTAssertTrue(tuto.staticTexts["« La saison des fleurs. »"].waitForExistence(timeout: 8))
+        capture("54-tuto-mot-1", settle: 0.5)
+        for letter in "PRINTEMPS" { tuto.buttons[String(letter)].firstMatch.tap() }
+        tuto.buttons["Valider"].firstMatch.tap()
+        capture("55-tuto-bravo", settle: 0.2)
+        XCTAssertTrue(tuto.buttons["tutorial.hint"].waitForExistence(timeout: 6))
+        capture("56-tuto-mot-2", settle: 1)
     }
 
     @MainActor private func capture(_ name: String, settle: TimeInterval = 1.5) {

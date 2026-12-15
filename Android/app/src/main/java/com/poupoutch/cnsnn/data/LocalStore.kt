@@ -6,6 +6,7 @@ import com.poupoutch.cnsnn.core.Challenge
 import com.poupoutch.cnsnn.core.DuoGame
 import com.poupoutch.cnsnn.core.Glance
 import com.poupoutch.cnsnn.core.PlayMode
+import com.poupoutch.cnsnn.core.SeenCards
 import com.poupoutch.cnsnn.core.Progress
 import com.poupoutch.cnsnn.core.ProgressJson
 import com.poupoutch.cnsnn.core.SprintGame
@@ -33,6 +34,36 @@ class LocalStore(context: Context) {
     fun save(progress: Progress, scope: String? = null) { prefs.edit().putString(key(scope), progress.toJson()).apply() }
     fun erase(scope: String? = null) { prefs.edit().remove(key(scope)).apply() }
     /** Mot d'or hints taken on this phone, per Sunday (they come back when the screen reopens). */
+    /** 1.7.1 progression: this phone had already played before 1.7.1 (taken once, at its first launch; null before). */
+    var progressionVeteran: Boolean?
+        get() = if (prefs.contains("progression.veteran")) prefs.getBoolean("progression.veteran", false) else null
+        set(value) { if (value == null) prefs.edit().remove("progression.veteran").apply() else prefs.edit().putBoolean("progression.veteran", value).apply() }
+    /** The Mot d'or badge last celebrated on this phone (-1: not yet known, the first value is taken silently). */
+    var badgeSeen: Int
+        get() = prefs.getInt("badge.seen", -1)
+        set(value) { prefs.edit().putInt("badge.seen", value).apply() }
+    /** 1.7.1: the Mots du jour badge (DailyBadge level) last celebrated on this phone (-1: not yet known). */
+    var dailyBadgeSeen: Int
+        get() = prefs.getInt("dailyBadge.seen", -1)
+        set(value) { prefs.edit().putInt("dailyBadge.seen", value).apply() }
+    /** 1.7.1: the streak last shown on the home page (-1: not yet), so a +1 is celebrated once. */
+    /** 1.7.1: the welcome Mot d'or was found (the gift leaves the home page), its gift already dropped in, the reminder re-offered. */
+    var welcomeGoldDone: Boolean
+        get() = prefs.getBoolean("welcomeGold.done", false)
+        set(value) { prefs.edit().putBoolean("welcomeGold.done", value).apply() }
+    var welcomeGoldAnnounced: Boolean
+        get() = prefs.getBoolean("welcomeGold.announced", false)
+        set(value) { prefs.edit().putBoolean("welcomeGold.announced", value).apply() }
+    var reminderReoffered: Boolean
+        get() = prefs.getBoolean("reminders.reoffered", false)
+        set(value) { prefs.edit().putBoolean("reminders.reoffered", value).apply() }
+    var streakShown: Int
+        get() = prefs.getInt("streak.shown", -1)
+        set(value) { prefs.edit().putInt("streak.shown", value).apply() }
+    /** The Monday of the last week whose result (1.7.1, ui/WeeklyResult.kt) was shown on this phone. */
+    var weekResultSeen: String
+        get() = prefs.getString("weekResult.seen", "") ?: ""
+        set(value) { prefs.edit().putString("weekResult.seen", value).apply() }
     fun goldHints(sunday: String): Int = prefs.getInt("gold.hints.$sunday", 0)
     fun setGoldHints(sunday: String, n: Int) { prefs.edit().putInt("gold.hints.$sunday", n).apply() }
 
@@ -163,7 +194,10 @@ class LocalStore(context: Context) {
     fun clearRun(mode: PlayMode) { prefs.edit().remove("run.${mode.key}").apply() }
     fun clearRuns() {
         PlayMode.entries.forEach(::clearRun)
-        // A Grille or Phrase started by the account that leaves never goes on to the next one (Yasin, 5 Dec).
+        clearDefiRuns()
+    }
+    /** A Grille or Phrase started by one player never goes on under another (Yasin, 5 and 7 Dec). */
+    fun clearDefiRuns() {
         com.poupoutch.cnsnn.core.DefiKind.entries.forEach { prefs.edit().remove("defiRun.${it.key}").remove("defiRun.${it.key}.rattrapage").apply() }
     }
 
@@ -212,7 +246,7 @@ class LocalStore(context: Context) {
     fun recent(mode: PlayMode): List<String> =
         prefs.getString(recentKey(mode), null)?.let { json -> runCatching { ProgressJson.decodeFromString(ListSerializer(String.serializer()), json) }.getOrNull() } ?: emptyList()
     fun remember(ids: List<String>, mode: PlayMode) {
-        val limit = if (mode == PlayMode.DUO) 20 else 2000
+        val limit = if (mode == PlayMode.DUO) 100 else SeenCards.LIMIT
         val list = (recent(mode).filter { it !in ids } + ids).takeLast(limit)
         prefs.edit().putString(recentKey(mode), ProgressJson.encodeToString(ListSerializer(String.serializer()), list)).apply()
     }

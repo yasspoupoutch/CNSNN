@@ -126,7 +126,7 @@ public struct SprintGame: Codable, Sendable {
     }
 
     public var records: (best: [String: Int], add: [String: Int]) {
-        ([ModeStat.words: found, ModeStat.combo: bestCombo], [ModeStat.games: 1])
+        ([ModeStat.words: found, ModeStat.combo: bestCombo], [ModeStat.games: 1, ModeStat.found: found])
     }
 }
 
@@ -204,7 +204,7 @@ public struct SurvivalGame: Codable, Sendable {
     }
 
     public var records: (best: [String: Int], add: [String: Int]) {
-        ([ModeStat.words: found, ModeStat.level: level], [ModeStat.games: 1])
+        ([ModeStat.words: found, ModeStat.level: level], [ModeStat.games: 1, ModeStat.found: found])
     }
 }
 
@@ -324,6 +324,8 @@ public enum ModeStat {
     public static let words = "words", combo = "combo", level = "level"
     /// Double sens best: pairs found first, then the time (see DuoRecord).
     public static let duo = "duo"
+    /// Words found over all games of the mode (1.7.1, the word milestones; older games are not in it).
+    public static let found = "found"
     public static let games = "games", perfect = "perfect", duosSolved = "duosSolved", duosPlayed = "duosPlayed"
 }
 

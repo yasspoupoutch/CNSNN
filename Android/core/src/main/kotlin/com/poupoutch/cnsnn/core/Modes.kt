@@ -132,7 +132,7 @@ class SprintGame private constructor(
     }
 
     val best: Map<String, Int> get() = mapOf(ModeStat.WORDS to found, ModeStat.COMBO to bestCombo)
-    val add: Map<String, Int> get() = mapOf(ModeStat.GAMES to 1)
+    val add: Map<String, Int> get() = mapOf(ModeStat.GAMES to 1, ModeStat.FOUND to found)
 
     companion object {
         const val DURATION_MS = 90_000
@@ -210,7 +210,7 @@ class SurvivalGame private constructor(
     }
 
     val best: Map<String, Int> get() = mapOf(ModeStat.WORDS to found, ModeStat.LEVEL to level)
-    val add: Map<String, Int> get() = mapOf(ModeStat.GAMES to 1)
+    val add: Map<String, Int> get() = mapOf(ModeStat.GAMES to 1, ModeStat.FOUND to found)
 
     companion object {
         const val MAX_LIVES = 3
@@ -333,6 +333,8 @@ object ModeStat {
     const val WORDS = "words"; const val COMBO = "combo"; const val LEVEL = "level"
     /** Double sens best: pairs found first, then the time (see DuoRecord). */
     const val DUO = "duo"
+    /** Words found over all games of the mode (1.7.1, the word milestones; older games are not in it). */
+    const val FOUND = "found"
     const val GAMES = "games"; const val PERFECT = "perfect"; const val DUOS_SOLVED = "duosSolved"; const val DUOS_PLAYED = "duosPlayed"
 }
 

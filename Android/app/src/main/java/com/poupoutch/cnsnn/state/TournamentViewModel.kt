@@ -107,6 +107,8 @@ class TournamentStore {
     /** The week under way: its players (once: they no longer change) and the runs still moving. */
     suspend fun loadBracket(state: AppViewModel, force: Boolean = false) {
         if (demo) return
+        // Not read yet (no account at that moment): nothing to load (an empty week is an invalid path).
+        if (currentWeek.isEmpty()) return
         if (!force && nowMs - runsReadAt < 60_000) return
         try {
             if (!currentLoaded) {

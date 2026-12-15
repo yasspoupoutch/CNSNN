@@ -76,17 +76,20 @@ struct StatsView: View {
     }
 
     private var levelCard: some View {
-        let level = progress.level, into = progress.levelInto
+        let words = state.wordsFound
         return VStack(alignment: .leading, spacing: 0) {
-            Text("Mots trouvés, entraînement compris").scaledFont(13).foregroundStyle(Palette.secondary)
-            Text(Format.number(progress.correctAnswers)).font(.system(size: 54, weight: .heavy)).tracking(-1.6).monospacedDigit()
+            Text("Mots trouvés, tous les modes").scaledFont(13).foregroundStyle(Palette.secondary)
+            Text(Format.number(words)).font(.system(size: 54, weight: .heavy)).tracking(-1.6).monospacedDigit()
                 .foregroundStyle(Palette.foreground).lineLimit(1).minimumScaleFactor(0.5)
-            HStack {
-                Text("Niveau \(level)")
-                Spacer()
-                Text("\(ClassicLevel.wordsPerLevel - into) mots avant le niveau \(level + 1)")
-            }.scaledFont(13).foregroundStyle(Palette.secondary).padding(.top, 12)
-            ProgressBar(value: Double(into) / Double(ClassicLevel.wordsPerLevel), color: Palette.foreground).padding(.top, 8)
+            if let next = Progression.nextMilestone(words: words) {
+                let reached = Progression.milestone(words: words)
+                HStack {
+                    Text(reached > 0 ? "Palier \(Format.number(reached))" : "Premier palier")
+                    Spacer()
+                    Text("Encore \(next - words) avant \(Format.number(next))")
+                }.scaledFont(13).foregroundStyle(Palette.secondary).padding(.top, 12)
+                ProgressBar(value: Double(words - reached) / Double(max(1, next - reached)), color: Palette.accent).padding(.top, 8)
+            }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .glassCard(radius: 32, padding: 22)

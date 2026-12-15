@@ -171,7 +171,7 @@ public enum CardPicker {
     public static let memory = 1000
 
     public static func candidates(cards: [Card], category: Category?, difficulty: Difficulty?, recent: [String]) -> [Card] {
-        let eligible = cards.filter { $0.status == .approved && (category == nil || $0.category == category) && (difficulty == nil || $0.difficulty == difficulty) }
+        let eligible = cards.filter { $0.status == .approved && (category?.includes($0.category) ?? true) && (difficulty == nil || $0.difficulty == difficulty) }
         let seen = Set(recent)
         let fresh = eligible.filter { !seen.contains($0.id) }
         if !fresh.isEmpty { return fresh }
@@ -233,5 +233,32 @@ public enum CatchUp {
     /// Missed days still to play, open now or later today.
     public static func toPlay(_ days: [Day]) -> Int {
         days.filter { switch $0.status { case .open, .later: true; default: false } }.count
+    }
+}
+
+/// Trap day of the Mot du jour (1.7.1, Yasin 11 Dec): everyone sees the same consonants, but each account
+/// has its own word, so a word whispered by someone else is refused. Variant 0 is the usual word (older apps
+/// all play it); the others are read at their index in the day's lists. Same as firestore.rules uidBucket /
+/// variantOf, Firebase/tools/daily.mjs and Android DailyVariant.kt.
+public enum DailyVariant {
+    /// The account's variant: named by hand in `assign`, else from the uid's last character.
+    public static func of(uid: String, variants: Int, assign: [String: Int] = [:]) -> Int {
+        guard variants > 1 else { return 0 }
+        if let k = assign[uid], k >= 0, k < variants { return k }
+        return bucket(uid) % variants
+    }
+    /// 0 for 0-9 A-K, 1 for L-Z a-f, 2 for g-z (the uid's last character).
+    public static func bucket(_ uid: String) -> Int {
+        guard let c = uid.unicodeScalars.last else { return 0 }
+        switch c {
+        case "0"..."9", "A"..."K": return 0
+        case "L"..."Z", "a"..."f": return 1
+        default: return 2
+        }
+    }
+    /// Element `variant` of a list read from Firestore, else the usual value.
+    public static func pick<T>(_ list: [T]?, _ variant: Int, else usual: T?) -> T? {
+        guard variant > 0, let list, variant < list.count else { return usual }
+        return list[variant]
     }
 }

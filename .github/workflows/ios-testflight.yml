@@ -100,6 +100,31 @@ jobs:
           app="$TF_ROOT/CNSNN.xcarchive/Products/Applications/CNSNN.app"
           test -d "$app/PlugIns/CNSNNWidget.appex" || { echo '::error::Widget absent de l archive.'; exit 1; }
           Scripts/check_embedded_frameworks.sh "$app"
+          # ITMS-91064 (build 53): a Meta framework manifest lists tracking domains with NSPrivacyTracking false.
+          # The app does track with Meta (after the player's yes and the iOS prompt), so mark it true; iOS then
+          # blocks those domains until the player allows tracking.
+          find "$app" -name PrivacyInfo.xcprivacy | while read -r manifest; do
+            domains=$(plutil -extract NSPrivacyTrackingDomains json -o - "$manifest" 2>/dev/null || echo '[]')
+            tracking=$(plutil -extract NSPrivacyTracking raw -o - "$manifest" 2>/dev/null || echo false)
+            echo "Manifeste ${manifest#$app/} : suivi=$tracking domaines=$domains"
+            if [ "$domains" != '[]' ] && [ "$tracking" != 'true' ]; then
+              plutil -replace NSPrivacyTracking -bool YES "$manifest"
+              echo "Corrigé : ${manifest#$app/} (NSPrivacyTracking true)" | tee -a "$GITHUB_STEP_SUMMARY"
+            fi
+            # Build 54 still had every manifest consistent: Apple's validator also throws ITMS-91064 when an
+            # EMPTY NSPrivacyTrackingDomains key is present (Apple DTS, developer forums thread 842856). The key is
+            # optional, so an empty one is removed.
+            if [ "$domains" = '[]' ] && plutil -extract NSPrivacyTrackingDomains json -o - "$manifest" >/dev/null 2>&1; then
+              plutil -remove NSPrivacyTrackingDomains "$manifest"
+              echo "Clé vide retirée : ${manifest#$app/}" | tee -a "$GITHUB_STEP_SUMMARY"
+            fi
+          done
+          # Apple TN3181: NSPrivacyTracking true with an empty domain list is invalid (builds 53 and 55 refused).
+          root_domains=$(plutil -extract NSPrivacyTrackingDomains json -o - "$app/PrivacyInfo.xcprivacy" 2>/dev/null || echo '[]')
+          if [ "$(plutil -extract NSPrivacyTracking raw -o - "$app/PrivacyInfo.xcprivacy")" = true ] && [ "$root_domains" = '[]' ]; then
+            echo "::error::PrivacyInfo.xcprivacy de l'app : suivi=true sans domaine de suivi (refusé par Apple, ITMS-91064)."; exit 1
+          fi
+          echo "Manifeste de l'app : domaines de suivi $root_domains"
           if [ -d "$app/Frameworks" ]; then
             find "$app/Frameworks" -maxdepth 1 \( -name '*.framework' -o -name '*.dylib' \) -exec codesign --force --sign - --timestamp=none {} \;
           fi
@@ -107,6 +132,20 @@ jobs:
           codesign --force --sign - --timestamp=none --entitlements App/CNSNN.entitlements "$app"
           codesign -d --entitlements - "$app" 2>/dev/null | grep -q 'group.com.poupoutch.cnsnn'
           codesign -d --entitlements - "$app" 2>/dev/null | grep -q 'applinks:cnsnn-9ctosy.web.app'
+
+      # Crashlytics needs the dSYMs to name the function where the app crashed.
+      - name: Envoyer les dSYM a Crashlytics
+        if: ${{ !inputs.diagnostic_only }}
+        run: |
+          set -euo pipefail
+          tool="$TF_ROOT/DerivedData/SourcePackages/checkouts/firebase-ios-sdk/Crashlytics/upload-symbols"
+          dsyms="$TF_ROOT/CNSNN.xcarchive/dSYMs"
+          ls "$dsyms" | tee "$TF_ROOT/logs/dsyms.log"
+          if "$tool" -gsp App/Resources/GoogleService-Info.plist -p ios "$dsyms" 2>&1 | tee -a "$TF_ROOT/logs/dsyms.log"; then
+            echo "dSYM envoyés à Crashlytics : $(ls "$dsyms" | wc -l | tr -d ' ')" | tee -a "$GITHUB_STEP_SUMMARY"
+          else
+            echo "::warning::Envoi des dSYM à Crashlytics échoué (le build continue)."
+          fi
 
       - name: Preparer le certificat et les profils
         if: ${{ !inputs.diagnostic_only }}

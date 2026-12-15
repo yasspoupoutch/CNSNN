@@ -42,6 +42,8 @@ final class ReminderOfferTests: XCTestCase {
 
     func testStepFollowsTheNotificationPermission() {
         XCTAssertEqual(ReminderOffer.step(for: .notDetermined), .systemPrompt)
+        // Quiet (provisional) notifications so far: a yes asks Apple for the audible ones.
+        XCTAssertEqual(ReminderOffer.step(for: .provisional), .systemPrompt)
         XCTAssertEqual(ReminderOffer.step(for: .authorized), .askInApp)
         XCTAssertEqual(ReminderOffer.step(for: .denied), .unavailable)
     }

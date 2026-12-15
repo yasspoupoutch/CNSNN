@@ -145,6 +145,9 @@ struct DuelTournamentCards: View {
     private var holiday: Holiday? { _ = preview; return Holiday.of(DailySchedule.key()) }
     var duel: () -> Void
     var tournament: () -> Void
+    /// 1.7.1: words still to find to open each card (0: open).
+    var duelLeft = 0
+    var tournamentLeft = 0
 
     var body: some View {
         let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 12)) : AnyLayout(HStackLayout(spacing: 12))
@@ -153,9 +156,11 @@ struct DuelTournamentCards: View {
         let crown = state.champions?.tournamentCrown(nowMs: state.tournament.nowMs)
         let mine = crown != nil && crown?.uid == (state.uid ?? state.tournament.demoUID)
         layout {
-            card(picto: .duel, tint: Palette.duelText, title: "Duel", line: "En direct, au hasard ou avec un ami", id: "duelCard", wash: holiday?.warm, action: duel)
-            card(picto: .tournament, tint: Palette.foreground, title: "Tournoi", line: status.line, id: "tournamentCard", toPlay: status.toPlay,
-                 crowned: mine, footer: crown.map(\.name), footerMine: mine, wash: holiday?.cool, action: tournament)
+            card(picto: .duel, tint: Palette.duelText, title: "Duel", line: "En direct, au hasard ou avec un ami", id: "duelCard", wash: holiday?.warm,
+                 left: duelLeft, item: .duel, action: duel)
+            card(picto: .tournament, tint: Palette.foreground, title: "Tournoi", line: tournamentLeft > 0 ? "Chaque lundi, jusqu’à 64 joueurs" : status.line, id: "tournamentCard",
+                 toPlay: tournamentLeft == 0 && status.toPlay, crowned: mine, footer: tournamentLeft > 0 ? nil : crown.map(\.name), footerMine: mine, wash: holiday?.cool,
+                 left: tournamentLeft, item: .tournament, action: tournament)
         }.fixedSize(horizontal: false, vertical: true)
         .onChange(of: state.tournament.ready ? "\(live.toPlay)\(live.line)" : "") { _, key in
             if !key.isEmpty { savedLine = "\(TournamentRules.currentWeek(nowMs: state.tournament.nowMs))|\(live.toPlay ? 1 : 0)|\(live.line)" }
@@ -220,19 +225,24 @@ struct DuelTournamentCards: View {
     }
 
     private func card(picto: Picto, tint: Color, title: String, line: String, id: String, toPlay: Bool = false, crowned: Bool = false,
-                      footer: String? = nil, footerMine: Bool = false, wash: Color? = nil, action: @escaping () -> Void) -> some View {
+                      footer: String? = nil, footerMine: Bool = false, wash: Color? = nil, left: Int = 0, item: Unlockable? = nil,
+                      action: @escaping () -> Void) -> some View {
         let shape = RoundedRectangle(cornerRadius: 26, style: .continuous)
-        return Button { Haptics.selection(); action() } label: {
+        let locked = left > 0
+        return Button { if locked { Haptics.failure() } else { Haptics.selection(); action() } } label: {
             VStack(alignment: .leading, spacing: 6) {
                 HStack(spacing: 8) {
                     PictoView(picto: picto, tint: tint, size: 22)
+                    // One line, shrunk if needed: never cut inside the word ("TOURNO / I" next to the lock, build 60).
                     Text(title.uppercased()).scaledFont(17, .heavy).tracking(1.2).foregroundStyle(Palette.foreground)
+                        .lineLimit(1).minimumScaleFactor(0.6)
                     Spacer(minLength: 0)
                     if crowned {
                         Image(systemName: "crown.fill").font(.system(size: 17, weight: .semibold)).foregroundStyle(Palette.accent)
                             .shadow(color: Palette.accent.opacity(0.6), radius: 6)
                     }
                 }
+                .opacity(locked ? 0.38 : 1).padding(.trailing, locked ? 24 : 0)
                 if toPlay {
                     HStack(spacing: 6) {
                         Circle().fill(Palette.onAccent).frame(width: 6, height: 6)
@@ -245,6 +255,9 @@ struct DuelTournamentCards: View {
                 }
                 Text(line).scaledFont(13, toPlay ? .semibold : .regular).foregroundStyle(toPlay ? Palette.foreground : Palette.duelSoft)
                     .fixedSize(horizontal: false, vertical: true)
+                    .opacity(locked ? 0.38 : 1)
+                if locked, let item { LockedFooter(left: left, total: item.words).padding(.top, 4) }
+                if let item, state.freshlyOpened.contains(item.rawValue) { FreshTag().padding(.top, 2) }
                 if let footer {
                     // Last tournament's winner, in the Mot du jour card's style: "CHAMPION · NORITCHOU", the
                     // name's vowels in gold. One line, a little smaller if needed; two only for a very long name.
@@ -272,11 +285,13 @@ struct DuelTournamentCards: View {
                         .background(shape.stroke(Palette.accent.opacity(pulse ? 0.22 : 0), lineWidth: pulse ? 8 : 0))
                 }
             }
+            .modifier(LockedLook(locked: locked))
+            .modifier(FreshLook(fresh: item.map { state.freshlyOpened.contains($0.rawValue) } ?? false))
             .contentShape(shape)
         }
         .buttonStyle(PressStyle())
         .accessibilityElement(children: .combine)
-        .accessibilityLabel(title + (toPlay ? ". À jouer" : "") + ". " + line
+        .accessibilityLabel(locked ? "\(title), verrouillé. Encore \(left) mots à trouver pour le débloquer" : title + (toPlay ? ". À jouer" : "") + ". " + line
                             + (footer.map { footerMine ? ". Vous êtes champion du dernier tournoi" : ". Champion : " + $0 } ?? ""))
         .accessibilityAddTraits(.isButton)
         .accessibilityIdentifier(id)

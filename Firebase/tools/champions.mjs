@@ -109,6 +109,30 @@ export function weekBadges(old, results, found = new Set(), frozen = new Map(), 
   return out;
 }
 
+// ---- 1.7.1 (Yasin 14 Dec): ONE badge, the one of the Mots du jour found (DailyBadge, Core/Progression.swift),
+// also beside the names in the rankings. Each Monday the finished weeks' correct results are added to each
+// player's total (meta/champions.dailyWins, uid -> words), then meta/champions.dailyBadges = uid -> level * 2 + 1
+// if the player found last week's Mot d'or (the small gold sparkle). `badges` above stays for the 1.7 apps.
+export const DAILY_TIERS = [1, 3, 7, 15, 30, 50, 75, 100, 150, 200, 250, 300, 365, 450, 550, 700, 850, 1000];
+export const DAILY_FROM_WEEK = weekIndex('2026-09-28');
+export const dailyLevel = (wins) => DAILY_TIERS.filter((t) => wins >= t).length;
+export function addDailyWins(old, results) {
+  const out = { ...(old ?? {}) };
+  for (const r of results) {
+    if (!r.userId || r.correct !== true || r.suspended === true) continue;
+    out[r.userId] = (out[r.userId] ?? 0) + 1;
+  }
+  return out;
+}
+export function dailyBadgesOf(wins, found = new Set()) {
+  const out = {};
+  for (const [uid, n] of Object.entries(wins ?? {})) {
+    const level = dailyLevel(n);
+    if (level > 0) out[uid] = level * 2 + (found.has(uid) ? 1 : 0);
+  }
+  return out;
+}
+
 // The tournament calendar, as Core/Tournament.swift.
 export const EVERYONE_PLAYS_FROM = '2026-12-07';
 export const tournamentStart = (week) => Date.parse(week + 'T08:00:00Z');
@@ -198,6 +222,16 @@ export async function run({ dryRun = false, project = PROJECT, now = Date.now() 
     }
     Object.assign(update, { badges, badgesWeek: last });
     console.log(`Badges Mot d'or : ${last - from + 1} semaine(s) comptée(s), ${Object.keys(badges).length} joueur(s) avec un badge.`);
+  }
+
+  // 1.7.1: the badge of the Mots du jour found, every finished week not added yet (the first run adds them all).
+  const dailyFrom = (state.dailyWinsWeek ?? DAILY_FROM_WEEK - 1) + 1;
+  if (dailyFrom <= last) {
+    let wins = state.dailyWins ?? {};
+    for (let week = dailyFrom; week <= last; week++) wins = addDailyWins(wins, await resultsOf(week));
+    const found = new Set((await query(token, '', 'goldResults', eq('sunday', sundayOf(last)), ['userId'])).map((g) => g.userId));
+    Object.assign(update, { dailyWins: wins, dailyWinsWeek: last, dailyBadges: dailyBadgesOf(wins, found) });
+    console.log(`Badges mots du jour : ${last - dailyFrom + 1} semaine(s) ajoutée(s), ${Object.keys(wins).length} joueur(s).`);
   }
 
   // The last tournament over: this week's once its final has ended, otherwise last week's.

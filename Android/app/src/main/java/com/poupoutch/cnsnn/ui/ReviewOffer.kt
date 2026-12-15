@@ -28,8 +28,10 @@ object ReviewPrompt {
 fun ReviewOffer(state: AppViewModel) {
     val context = LocalContext.current
     LaunchedEffect(state.reviewPending) {
-        if (!state.reviewPending) return@LaunchedEffect
+        if (!state.reviewPending || state.askedThisLaunch) return@LaunchedEffect
         delay(800)
+        if (state.askedThisLaunch) return@LaunchedEffect
+        state.askedThisLaunch = true
         // Cleared only after the pause: clearing the key first would cancel this effect at once.
         state.reviewPending = false
         state.local.reviewAskedVersion = BuildConfig.VERSION_NAME

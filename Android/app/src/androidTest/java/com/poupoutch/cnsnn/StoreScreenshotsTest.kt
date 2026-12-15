@@ -78,10 +78,9 @@ class StoreScreenshotsTest {
         if (android.os.Build.VERSION.SDK_INT >= 33) InstrumentationRegistry.getInstrumentation().uiAutomation
             .grantRuntimePermission(context.packageName, android.Manifest.permission.POST_NOTIFICATIONS)
 
-        ActivityScenario.launch(MainActivity::class.java)
-        waitFor("J’ai déjà un compte")
+        val scenario = ActivityScenario.launch(MainActivity::class.java)
         AppViewModel.testPseudo = "Alex"
-        rule.onNodeWithText("C’est parti").performClick()
+        rule.skipTutorial()
         waitFor("Bonjour,")
         rule.skipTutorial()
         shot("01-accueil")
@@ -95,10 +94,13 @@ class StoreScreenshotsTest {
         // The rules refuse an answer in the first two seconds of the game.
         Thread.sleep(2_500)
         rule.onNodeWithText("Valider").performClick()
-        waitFor("Terminer")
+        // 1.7.1: the result leads to the Phrase du jour (« Jouer la Phrase »), then back to the home page.
+        waitFor("Jouer la Phrase")
         rule.waitUntil(20_000) { !has("Validation du temps officiel…") }
         shot("03-resultat")
-        rule.onNodeWithText("Terminer").performClick()
+        rule.onNodeWithText("Jouer la Phrase").performClick()
+        Thread.sleep(1_500)
+        scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
         waitFor("Classement")
         rule.onNodeWithText("Classement").performClick()
         waitFor("Lina")

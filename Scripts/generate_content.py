@@ -18,8 +18,10 @@ ROOT = Path(__file__).resolve().parents[1]
 SHARED = ROOT / 'Shared'
 KOTLIN_CORE = ROOT / 'Android/core/src/main/kotlin/com/poupoutch/cnsnn/core'
 KOTLIN_TEST = ROOT / 'Android/core/src/test/kotlin/com/poupoutch/cnsnn/core'
-CATEGORIES = {'Général': 'general', 'Football': 'football', 'Cinéma': 'cinema', 'Géographie': 'geography', 'Animaux': 'animals', 'Objets': 'objects'}
-KOTLIN_CATEGORIES = {'general': 'GENERAL', 'football': 'FOOTBALL', 'cinema': 'CINEMA', 'geography': 'GEOGRAPHY', 'animals': 'ANIMALS', 'objects': 'OBJECTS'}
+CATEGORIES = {'Général': 'general', 'Football': 'football', 'Cinéma': 'cinema', 'Géographie': 'geography', 'Animaux': 'animals', 'Objets': 'objects',
+              'Cuisine': 'cuisine', 'Nature': 'nature', 'Corps et science': 'science', 'Sports': 'sports', 'Métiers': 'jobs', 'Verbes': 'verbs'}
+KOTLIN_CATEGORIES = {'general': 'GENERAL', 'football': 'FOOTBALL', 'cinema': 'CINEMA', 'geography': 'GEOGRAPHY', 'animals': 'ANIMALS', 'objects': 'OBJECTS',
+                     'cuisine': 'CUISINE', 'nature': 'NATURE', 'science': 'SCIENCE', 'sports': 'SPORTS', 'jobs': 'JOBS', 'verbs': 'VERBS'}
 DIFFICULTIES = {'F': 'easy', 'M': 'medium', 'D': 'hard'}
 ORDER = ['easy', 'medium', 'hard']
 

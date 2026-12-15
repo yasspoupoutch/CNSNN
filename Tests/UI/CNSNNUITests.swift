@@ -5,9 +5,6 @@ final class CNSNNUITests: XCTestCase {
         // With Noël's pictures (1.7) on the home page, the tab bar and the Défi tab: everything still works.
         app.launchArguments = ["--uitesting", "--pseudo", "Camille", "-cnsnn.previewHoliday", "noel"]
         app.launch()
-        let start = app.buttons["C’est parti"]
-        XCTAssertTrue(start.waitForExistence(timeout: 5))
-        start.tap()
         XCTAssertTrue(app.buttons["Stats"].waitForExistence(timeout:5))
         app.buttons["Stats"].tap()
         XCTAssertTrue(app.staticTexts["Statistiques"].waitForExistence(timeout:5))
@@ -57,10 +54,6 @@ final class CNSNNUITests: XCTestCase {
         let app = XCUIApplication()
         app.launchArguments = ["--uitesting"]
         app.launch()
-        let start = app.buttons["C’est parti"]
-        XCTAssertTrue(start.waitForExistence(timeout:5))
-        XCTAssertTrue(app.buttons["existing-account"].exists)
-        start.tap()
         XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Joueur'")).firstMatch.waitForExistence(timeout:5))
         // No rules sheet at launch.
         XCTAssertFalse(app.buttons["rules.accept"].waitForExistence(timeout:2))
@@ -79,18 +72,13 @@ final class CNSNNUITests: XCTestCase {
         XCTAssertFalse(app.buttons["home.choose-pseudo"].exists)
     }
 
-    /// Back from a first game (a Double sens with no pair found), the automatic pseudo is offered once:
-    /// keeping it needs nothing; changing it asks to accept the community rules first.
-    @MainActor func testPseudoOfferedAfterFirstGame() {
+    /// 1.7.1 (Yasin 13 Dec): no pseudo window after a first game any more; the name changes from the home header.
+    @MainActor func testNoPseudoWindowAfterFirstGame() {
         let app = XCUIApplication()
         app.launchArguments = ["--uitesting", "--mode-seed=42"]
         app.launch()
-        let start = app.buttons["C’est parti"]
-        XCTAssertTrue(start.waitForExistence(timeout: 5))
-        start.tap()
         let duo = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Double sens.")).firstMatch
         XCTAssertTrue(duo.waitForExistence(timeout: 5))
-        XCTAssertFalse(app.staticTexts["Votre pseudo"].exists, "Nothing asked before a first game")
         duo.tap()
         for round in 1...5 {
             let skipRound = app.buttons["Passer la manche et voir les mots"]
@@ -101,28 +89,11 @@ final class CNSNNUITests: XCTestCase {
             go.tap()
         }
         XCTAssertTrue(app.staticTexts["Partie terminée"].waitForExistence(timeout: 5))
-        // Right over the result, not back on the home page.
-        XCTAssertTrue(app.staticTexts["Votre pseudo"].waitForExistence(timeout: 5))
-        let save = app.buttons["pseudo-offer.save"]
-        XCTAssertEqual(save.label, "Garder ce pseudo")
-        XCTAssertFalse(app.buttons["pseudo-offer.accept"].exists, "No box to tick while the pseudo is kept")
-        let field = app.textFields["pseudo-offer.field"]
-        field.tap()
-        field.press(forDuration: 1.2)
-        if app.menuItems["Select All"].waitForExistence(timeout: 2) { app.menuItems["Select All"].tap() }
-        else if app.menuItems["Tout sélectionner"].exists { app.menuItems["Tout sélectionner"].tap() }
-        field.typeText(XCUIKeyboardKey.delete.rawValue)
-        field.typeText("Camille")
-        XCTAssertTrue(app.buttons["pseudo-offer.accept"].waitForExistence(timeout: 3), "Changing the pseudo asks to accept the rules")
-        XCTAssertFalse(save.isEnabled)
-        app.buttons["pseudo-offer.accept"].tap()
-        XCTAssertEqual(save.label, "Enregistrer")
-        save.tap()
-        XCTAssertFalse(app.staticTexts["Votre pseudo"].waitForExistence(timeout: 3))
+        XCTAssertFalse(app.staticTexts["Votre pseudo"].waitForExistence(timeout: 3), "No pseudo window over the result")
         let home = app.buttons["Accueil"]
         XCTAssertTrue(home.waitForExistence(timeout: 5))
         home.tap()
-        XCTAssertTrue(app.staticTexts["Camille"].firstMatch.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["home.choose-pseudo"].waitForExistence(timeout: 5), "The name still changes from home")
     }
 
     /// New install: nothing asked at launch; the ads measurement question once, back on the home page after a
@@ -132,10 +103,6 @@ final class CNSNNUITests: XCTestCase {
         app.launchArguments = ["--uitesting", "--ask-ads", "--pseudo", "Camille", "--mode-seed=42"]
         app.launch()
         let alert = app.alerts["Aider CNSNN à se faire connaître ?"]
-        let start = app.buttons["C’est parti"]
-        XCTAssertTrue(start.waitForExistence(timeout: 8))
-        XCTAssertFalse(alert.exists, "Nothing asked before playing")
-        start.tap()
         let duo = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Double sens.")).firstMatch
         XCTAssertTrue(duo.waitForExistence(timeout: 5))
         XCTAssertFalse(alert.exists, "Nothing asked before a first game")
@@ -155,6 +122,11 @@ final class CNSNNUITests: XCTestCase {
         XCTAssertFalse(alert.waitForExistence(timeout:2))
         XCTAssertTrue(app.buttons["Profil"].waitForExistence(timeout:5))
         app.buttons["Profil"].tap()
+        // 1.7.1: the setting sits in Profil > Aide, règles et confidentialité.
+        let help = app.buttons["profile.help"]
+        for _ in 0..<3 where !help.isHittable { app.swipeUp() }
+        XCTAssertTrue(help.waitForExistence(timeout: 5))
+        help.tap()
         let toggle = app.switches["profile.adMeasurement"]
         for _ in 0..<4 where !toggle.isHittable { app.swipeUp() }
         XCTAssertTrue(toggle.waitForExistence(timeout:5))
@@ -174,9 +146,6 @@ final class CNSNNUITests: XCTestCase {
         let app = XCUIApplication()
         app.launchArguments = ["--uitesting", "--mode-seed=42", "--pseudo", "Camille"]
         app.launch()
-        let start = app.buttons["C’est parti"]
-        XCTAssertTrue(start.waitForExistence(timeout: 5))
-        start.tap()
         // The 1.7 home is taller (Défi cards with their week): a tile low on the page can sit under the tab bar,
         // where a tap would land on the tab bar. Scroll it into view first, as a player would.
         func tile(_ title: String) -> XCUIElement {
@@ -253,9 +222,6 @@ final class CNSNNUITests: XCTestCase {
         let app = XCUIApplication()
         app.launchArguments = ["--uitesting", "--daily-found", "--pseudo", "Camille"]
         app.launch()
-        let start = app.buttons["C’est parti"]
-        XCTAssertTrue(start.waitForExistence(timeout: 5))
-        start.tap()
 
         let ranking = app.buttons["Classement"]
         XCTAssertTrue(ranking.waitForExistence(timeout: 5))
@@ -311,53 +277,50 @@ final class CNSNNUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Voici le mot."].waitForExistence(timeout: 5))
     }
 
-    /// First-launch tutorial: the daily card and its Jouer button (tapped through the spotlight), then TR:
-    /// TROU or AUTEUR, then Indice (tapped) with the theme and the clock. Profil > Revoir le tutoriel shows it again, and Passer closes it.
+    /// First launch (1.7.1): no welcome page, the playable tutorial opens at once. PRINTEMPS (sentence shown),
+    /// ORANGE (Indice lights the vowels and gives the sentence), AVION, then "Vous savez jouer !" opens the real daily.
+    /// Profil > Revoir le tutoriel shows it again, and Passer closes it.
     @MainActor func testTutorial() {
         let app = XCUIApplication()
-        app.launchArguments = ["--uitesting", "--tutorial", "--pseudo", "Camille"]
+        app.launchArguments = ["--uitesting", "--tutorial"]
         app.launch()
-        let start = app.buttons["C’est parti"]
-        XCTAssertTrue(start.waitForExistence(timeout: 5))
-        start.tap()
-
-        XCTAssertTrue(app.staticTexts["Le mot du jour"].waitForExistence(timeout: 5))
-        // Only Jouer, ringed in gold, goes on: it opens the real Mot du jour page.
-        XCTAssertFalse(app.buttons["Suivant"].exists)
-        let lit = app.buttons["tutorial.play"]
-        XCTAssertTrue(lit.waitForExistence(timeout: 5))
-        XCTAssertTrue(lit.isHittable)
-        lit.tap()
-        XCTAssertTrue(app.staticTexts["J’ai enlevé les voyelles"].waitForExistence(timeout: 5))
-        XCTAssertTrue(app.buttons["Indice"].exists || app.staticTexts["Indice"].exists, "The real game page is behind")
-        XCTAssertTrue(app.staticTexts["Consonnes : T, R"].exists)
-        app.buttons["Suivant"].firstMatch.tap()
-        XCTAssertTrue(app.staticTexts["Ça peut être TROU…"].waitForExistence(timeout: 5))
-        app.buttons["Retour"].firstMatch.tap()
-        XCTAssertTrue(app.staticTexts["J’ai enlevé les voyelles"].waitForExistence(timeout: 5))
-        app.buttons["Suivant"].firstMatch.tap()
-        XCTAssertTrue(app.staticTexts["Ça peut être TROU…"].waitForExistence(timeout: 5))
-        app.buttons["Suivant"].firstMatch.tap()
-        XCTAssertTrue(app.staticTexts["… ou AUTEUR…"].waitForExistence(timeout: 5))
-        app.buttons["Suivant"].firstMatch.tap()
-        XCTAssertTrue(app.staticTexts["Si vous ne trouvez pas…"].waitForExistence(timeout: 5))
-        // Indice blinks; the real button lights the word's vowels (A, E, U) on the keyboard.
-        app.buttons["Indice"].firstMatch.tap()
-        XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "A, E et U s’allument")).firstMatch.waitForExistence(timeout: 5))
-        app.buttons["À vous de jouer"].tap()
-        wait(for: [expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: app.buttons["tutorial.skip"])], timeout: 5)
+        XCTAssertTrue(app.staticTexts["« La saison des fleurs. »"].waitForExistence(timeout: 8))
+        XCTAssertTrue(app.buttons["existing-account"].exists)
+        XCTAssertTrue(app.buttons["tutorial.skip"].exists)
+        func type(_ word: String) {
+            for letter in word { app.buttons[String(letter)].firstMatch.tap() }
+            app.buttons["Valider"].firstMatch.tap()
+        }
+        type("PRINTEMPS")
+        // Found: the next word comes by itself (no "Mot suivant" screen since build 59).
+        XCTAssertTrue(app.buttons["tutorial.hint"].waitForExistence(timeout: 5))
+        // ORANGE: a wrong answer stays, then Indice gives the sentence.
+        type("RENGA")
+        XCTAssertTrue(app.buttons["tutorial.hint"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.staticTexts["« Un fruit, et une couleur. »"].exists)
+        app.buttons["tutorial.hint"].tap()
+        XCTAssertTrue(app.staticTexts["« Un fruit, et une couleur. »"].waitForExistence(timeout: 5))
+        for _ in 0..<5 { app.buttons["Effacer"].firstMatch.tap() }
+        type("ORANGE")
+        XCTAssertTrue(app.staticTexts["« Un fruit, et une couleur. »"].waitForNonExistence(timeout: 5))
+        type("AVION")
+        XCTAssertTrue(app.staticTexts["Vous savez jouer !"].waitForExistence(timeout: 5))
+        app.buttons["tutorial.daily"].tap()
         // The real daily game opens next.
         let close = app.buttons["Fermer"]
         XCTAssertTrue(close.waitForExistence(timeout: 8))
-        XCTAssertFalse(app.staticTexts["« Il a écrit le livre. »"].exists)
         close.tap()
 
         app.buttons["Profil"].tap()
+        let help = app.buttons["profile.help"]
+        for _ in 0..<3 where !help.isHittable { app.swipeUp() }
+        XCTAssertTrue(help.waitForExistence(timeout: 5))
+        help.tap()
         let again = app.buttons["profile.tutorial"]
         XCTAssertTrue(again.waitForExistence(timeout: 5))
         again.tap()
-        XCTAssertTrue(app.staticTexts["Le mot du jour"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["« La saison des fleurs. »"].waitForExistence(timeout: 5))
         app.buttons["tutorial.skip"].tap()
-        wait(for: [expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: app.staticTexts["Le mot du jour"])], timeout: 5)
+        wait(for: [expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: app.buttons["tutorial.skip"])], timeout: 5)
     }
 }

@@ -55,6 +55,14 @@ public enum GoldWord {
         return Status(played: week.filter(played.contains).count, missed: missed, weekday: weekday, week: week, frozen: frozen.intersection(week))
     }
 
+    /// 1.7.1: the player's first Mot du jour was this week, after its Monday: the days before were never theirs
+    /// to play, so the panel says when their first full week starts instead of "un jour manqué".
+    public static func joinedThisWeek(_ progress: Progress, today: String) -> Bool {
+        let days = progress.attempts.filter { $0.mode == .daily }.compactMap(\.dailyKey)
+        guard let first = days.min(), let monday = week(of: today).first else { return false }
+        return first > monday
+    }
+
     /// The reminders' words (no word, no letter, no hint: only the week).
     /// Noon: nil keeps the usual text. Evening (20h): nil means no evening reminder.
     public static func noonText(_ s: Status) -> String? {

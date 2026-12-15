@@ -24,6 +24,7 @@ import com.poupoutch.cnsnn.core.DailyScore
 import com.poupoutch.cnsnn.core.ChallengeInvite
 import com.poupoutch.cnsnn.core.ChallengeRules
 import com.poupoutch.cnsnn.core.DailySchedule
+import com.poupoutch.cnsnn.core.DailyVariant
 import com.poupoutch.cnsnn.core.DailyStanding
 import com.poupoutch.cnsnn.core.DefiKind
 import com.poupoutch.cnsnn.core.DefiSchedule
@@ -304,20 +305,46 @@ class CloudRepository(
     private fun sessionRef(uid: String, day: String) = db.collection("dailySessions").document("${uid}_$day")
     private fun resultRef(uid: String, day: String) = db.collection("dailyResults").document("${uid}_$day")
 
+    // Trap day (1.7.1): the variant this account starts with (from the puzzle), then the one its session
+    // records (authoritative: a session started without one, by an older app, plays the usual word).
+    private val puzzleVariants = java.util.concurrent.ConcurrentHashMap<String, Int>()
+    private val sessionVariants = java.util.concurrent.ConcurrentHashMap<String, Int>()
+    private suspend fun variant(day: String): Int {
+        sessionVariants[day]?.let { return it }
+        currentUid?.let { uid -> runCatching { dailySession(uid, day) } }
+        return sessionVariants[day] ?: 0
+    }
+    /** Only a trap day's documents carry the lists: any other day needs no variant (and no extra read). */
+    private suspend fun variant(day: String, list: Any?): Int = if (list == null) 0 else variant(day)
+    @Suppress("UNCHECKED_CAST")
+    private fun <T> listField(d: DocumentSnapshot, field: String): List<T>? = d.get(field) as? List<T>
+
     suspend fun dailyPuzzle(day: String): Card? {
         val d = db.collection("dailyPuzzles").document(day).get().await()
         val consonants = d.getString("consonants")?.takeIf { it.isNotEmpty() } ?: return null
         val category = Category.of(d.getString("category")) ?: return null
         val difficulty = Difficulty.of(d.getString("difficulty")) ?: return null
+        currentUid?.let { uid ->
+            val assign = (d.get("assign") as? Map<*, *>).orEmpty().mapNotNull { (k, v) -> (k as? String)?.let { key -> (v as? Number)?.let { key to it.toInt() } } }.toMap()
+            puzzleVariants[day] = DailyVariant.of(uid, d.getLong("variants")?.toInt() ?: 1, assign)
+        }
         return Card(SecretDaily.cardId(day), "", "", category, difficulty, masked = consonants)
     }
-    suspend fun dailyHint(day: String): String? = db.collection("dailyHints").document(day).get().await().getString("hint")
+    suspend fun dailyHint(day: String): String? {
+        val d = db.collection("dailyHints").document(day).get().await()
+        return DailyVariant.pick(listField<String>(d, "hints"), variant(day, d.get("hints")), d.getString("hint"))
+    }
     /** The day's vowels (WordEngine.vowels), open once the player took the first hint. Null for a day published before they existed. */
-    suspend fun dailyVowels(day: String): String? = db.collection("dailyVowels").document(day).get().await().getString("vowels")
+    suspend fun dailyVowels(day: String): String? {
+        val d = db.collection("dailyVowels").document(day).get().await()
+        val v = variant(day, d.get("variants"))
+        return if (v > 0) listField<Map<String, Any?>>(d, "variants")?.getOrNull(v)?.get("vowels") as? String else d.getString("vowels")
+    }
     suspend fun dailySecret(day: String): Card? {
         val d = db.collection("dailySecrets").document(day).get().await()
-        val word = d.getString("word") ?: return null
-        val hint = d.getString("hint") ?: return null
+        val v = variant(day, d.get("words"))
+        val word = DailyVariant.pick(listField<String>(d, "words"), v, d.getString("word")) ?: return null
+        val hint = DailyVariant.pick(listField<String>(d, "hints"), v, d.getString("hint")) ?: return null
         val category = Category.of(d.getString("category")) ?: return null
         val difficulty = Difficulty.of(d.getString("difficulty")) ?: return null
         return Card(SecretDaily.cardId(day), word, hint, category, difficulty)
@@ -329,6 +356,7 @@ class CloudRepository(
             .get(Source.SERVER).await().documents.firstOrNull() ?: return null
         val cardId = d.getString("cardId") ?: return null
         val started = d.getTimestamp("startedAt") ?: return null
+        sessionVariants[day] = d.getLong("variant")?.toInt() ?: 0
         return DailySession(day, cardId, started.toInstant(), d.getBoolean("hintUsed") ?: false, d.contains("finishedAt"),
             (d.getLong("guesses") ?: 0).toInt(), d.getString("guess"), d.getBoolean("vowelsUsed") ?: false, (d.getLong("lettersUsed") ?: 0).toInt(),
             d.getBoolean("revealed") == true)
@@ -340,6 +368,7 @@ class CloudRepository(
     suspend fun startDaily(uid: String, day: String, cardId: String, catchUp: Boolean = false): DailySession {
         val data = mutableMapOf<String, Any>("userId" to uid, "day" to day, "cardId" to cardId, "startedAt" to FieldValue.serverTimestamp(), "hintUsed" to false)
         if (catchUp) data["catchUp"] = true
+        puzzleVariants[day]?.takeIf { it > 0 }?.let { data["variant"] = it }
         val ok = awaitWrite(sessionRef(uid, day).set(data))
         if (!ok) throw CloudError(CloudError.Kind.OFFLINE)
         return dailySession(uid, day) ?: throw CloudError(CloudError.Kind.OFFLINE)
@@ -353,10 +382,17 @@ class CloudRepository(
         return dailyVowels(day) ?: ""
     }
     /** How many vowels the hints after the sentence place (the last one reveals the word): 1 for a day published before them. */
-    suspend fun dailyLetterCount(day: String): Int =
-        db.collection("dailyVowels").document(day).get().await().getLong("letters")?.toInt() ?: 1
+    suspend fun dailyLetterCount(day: String): Int {
+        val d = db.collection("dailyVowels").document(day).get().await()
+        val v = variant(day, d.get("variants"))
+        val letters = if (v > 0) listField<Map<String, Any?>>(d, "variants")?.getOrNull(v)?.get("letters") as? Number else d.getLong("letters")
+        return letters?.toInt() ?: 1
+    }
     /** The word with its first [k] vowels placed (the rules open it once the session counts k). */
-    suspend fun dailyLetters(day: String, k: Int): String? = db.collection("dailyLetters").document("${day}_$k").get().await().getString("shown")
+    suspend fun dailyLetters(day: String, k: Int): String? {
+        val d = db.collection("dailyLetters").document("${day}_$k").get().await()
+        return DailyVariant.pick(listField<String>(d, "variants"), variant(day, d.get("variants")), d.getString("shown"))
+    }
     /** Records the k-th placed vowel on the server first, then reads the word with it. */
     suspend fun revealSecretLetter(uid: String, day: String, k: Int): String? {
         if (!awaitWrite(sessionRef(uid, day).update("lettersUsed", k))) return null
@@ -382,7 +418,10 @@ class CloudRepository(
                         val next = (session.getLong("guesses") ?: 0L) + 1
                         if (next > Guesses.MAX) 0L
                         else {
-                            transaction.update(ref, mapOf("guesses" to next, "guess" to guess, "guessAt" to FieldValue.serverTimestamp()))
+                            // Every guess in order (1.7.1): a wrong word stays visible after the right one (trap day).
+                            @Suppress("UNCHECKED_CAST")
+                            val tried = (session.get("tried") as? List<String>).orEmpty() + guess
+                            transaction.update(ref, mapOf("guesses" to next, "guess" to guess, "guessAt" to FieldValue.serverTimestamp(), "tried" to tried))
                             next
                         }
                     }
@@ -463,9 +502,10 @@ class CloudRepository(
         db.collection("leaderboard").document(uid).get(source).await().data?.let { entry(uid, it) }
     /**
      * This week's ranking (Monday to Sunday): the most words found first, then the lowest total time.
-     * One number sorts it (single-field `weekRank`), as on the iPhone. 50 lines, so who played only a day or two still appears.
+     * One number sorts it (single-field `weekRank`), as on the iPhone. 25 lines (1.7.1: a player further down sees
+     * the lines around his own, see [weekAround]).
      */
-    suspend fun weekPlayers(today: String = DailySchedule.key(), limit: Int = 50): List<LeaderboardEntry> {
+    suspend fun weekPlayers(today: String = DailySchedule.key(), limit: Int = 25): List<LeaderboardEntry> {
         val week = DailyScore.weekIndex(today) ?: return emptyList()
         return visible(weekRange(week).orderBy("weekRank", Query.Direction.DESCENDING), limit).mapNotNull { d -> d.data?.let { entry(d.id, it) } }
     }
@@ -477,6 +517,18 @@ class CloudRepository(
         val mine = entry.thisWeek(today) ?: return null
         val range = weekRange(mine.week)
         return (count(range.whereGreaterThan("weekRank", mine.rank)) + 1) to count(range)
+    }
+    /**
+     * 1.7.1 (Yasin 13 Dec): for a player outside the week's top 25, the 3 lines just ahead (best first) and the
+     * 5 just behind. Two small queries on the same number as the ranking (about 10 reads). iPhone: weekAround.
+     */
+    suspend fun weekAround(entry: LeaderboardEntry, today: String = DailySchedule.key()): Pair<List<LeaderboardEntry>, List<LeaderboardEntry>> {
+        val mine = entry.thisWeek(today) ?: return emptyList<LeaderboardEntry>() to emptyList()
+        val range = weekRange(mine.week)
+        val ahead = range.whereGreaterThan("weekRank", mine.rank).orderBy("weekRank").limit(4).get().await().documents
+        val behind = range.whereLessThan("weekRank", mine.rank).orderBy("weekRank", Query.Direction.DESCENDING).limit(5).get().await().documents
+        fun lines(docs: List<DocumentSnapshot>, count: Int) = docs.filter { it.getBoolean("suspended") != true }.mapNotNull { d -> d.data?.let { entry(d.id, it) } }.take(count)
+        return lines(ahead, 2).reversed() to lines(behind, 3)
     }
     suspend fun fastestPlayers(limit: Int = 25): List<LeaderboardEntry> =
         visible(db.collection("leaderboard").whereGreaterThan("bestTimeMs", 0).orderBy("bestTimeMs"), limit).mapNotNull { d -> d.data?.let { entry(d.id, it) } }
@@ -918,7 +970,8 @@ class CloudRepository(
         val d = db.collection("meta").document("champions").get().await()
         return Champions(d.getString("weekMonday") ?: "", d.getString("weekUid") ?: "", d.getString("weekName") ?: "",
             d.getString("tournamentWeek") ?: "", d.getString("tournamentUid") ?: "", d.getString("tournamentName") ?: "",
-            (d.get("badges") as? Map<*, *>)?.mapNotNull { (k, v) -> (k as? String)?.let { key -> (v as? Number)?.let { key to it.toInt() } } }?.toMap() ?: emptyMap())
+            // 1.7.1: the badge of the Mots du jour (champions.mjs dailyBadges, level * 2 + sparkle), the only badge now.
+            (d.get("dailyBadges") as? Map<*, *>)?.mapNotNull { (k, v) -> (k as? String)?.let { key -> (v as? Number)?.let { key to it.toInt() } } }?.toMap() ?: emptyMap())
     }
 
     // ---- Le Mot d'or (core/GoldWord.kt, firestore.rules goldWords / goldResults)
@@ -1292,10 +1345,11 @@ data class GoldPuzzle(val consonants: String, val category: String, val hint: St
 
 data class Champions(val weekMonday: String, val weekUid: String, val weekName: String,
                      val tournamentWeek: String, val tournamentUid: String, val tournamentName: String,
-                     /** The Mot d'or badges, uid to code (core/GoldWord.decode). */
+                     /** 1.7.1: the badges of the Mots du jour, uid to level * 2 + 1 if last week's Mot d'or was found. */
                      val badges: Map<String, Int> = emptyMap()) {
-    /** A player's Mot d'or badge (1 Bronze … 6 Légende) and its sparkle, null without one. */
-    fun badge(uid: String): Pair<Int, Boolean>? = badges[uid]?.let { com.poupoutch.cnsnn.core.GoldWord.decode(it) }?.takeIf { it.first > 0 }
+    /** A player's badge level (1 Bronze I … 18 Légende III) and the Mot d'or sparkle, null without one. */
+    fun badge(uid: String): Pair<Int, Boolean>? = badges[uid]?.takeIf { it / 2 > 0 }
+        ?.let { minOf(it / 2, com.poupoutch.cnsnn.core.DailyBadge.tiers.size) to (it % 2 == 1) }
     /** Last week's number 1, only during the week after. */
     fun weekCrown(today: String): Pair<String, String>? {
         val week = com.poupoutch.cnsnn.core.DailyScore.weekIndex(weekMonday) ?: return null

@@ -88,7 +88,7 @@ fun ModerationContent(state: AppViewModel) {
                 Text("Proposée par " + (card.author ?: "un joueur inconnu"), fontSize = 13.sp, color = Palette.secondary)
                 OutlinedTextField(card.hint, { card = card.copy(hint = it.take(160)) }, Modifier.fillMaxWidth().padding(top = 8.dp), label = { Text("Indice") }, maxLines = 3)
                 Column(Modifier.padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    ChipRow(Category.entries, card.category, { it.label }) { card = card.copy(category = it) }
+                    ChipRow(Category.proposable, card.category, { it.label }) { card = card.copy(category = it) }
                     ChipRow(Difficulty.entries, card.difficulty, { it.label }) { card = card.copy(difficulty = it) }
                 }
                 Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {

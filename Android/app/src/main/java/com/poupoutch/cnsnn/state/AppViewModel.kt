@@ -30,8 +30,10 @@ import com.poupoutch.cnsnn.core.LeaderboardEntry
 import com.poupoutch.cnsnn.core.ModeCatalogue
 import com.poupoutch.cnsnn.core.NameFilter
 import com.poupoutch.cnsnn.core.PlayMode
+import com.poupoutch.cnsnn.core.SeenCards
 import com.poupoutch.cnsnn.core.Progress
 import com.poupoutch.cnsnn.core.recordingMode
+import com.poupoutch.cnsnn.core.hasPlayedAFirstGame
 import com.poupoutch.cnsnn.core.SecretDaily
 import com.poupoutch.cnsnn.core.SeedCards
 import com.poupoutch.cnsnn.core.Submission
@@ -93,6 +95,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     var leaderboardRequest by mutableStateOf(0)
     /** Shows the first-launch tutorial again (Profil). */
     var tutorialRequest by mutableStateOf(0)
+    /** Admin, Profil: shows the weekly result (last week's, or an example) on the home page. */
+    var weeklyResultPreview by mutableStateOf(0)
     /** This week's daily words, Monday to Sunday: found, lost, to catch up, today, coming. */
     fun dailyWeek(now: Instant = Instant.now()): List<CatchUp.Day> = CatchUp.week(DailySchedule.key(now), dailyResults(), now)
     /** The week's daily words before today: played on time, caught up, or still to catch up. */
@@ -102,6 +106,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         progress.attempts.mapNotNull { a -> a.dailyKey?.let { it to a.correct } }.reversed().toMap()
     /** Set by a found daily word while the 12h reminder was never offered; offered once back on the home page. */
     var reminderPending by mutableStateOf(false)
+    /** One question per launch at most (reminder, ad measurement or rating): two in a row after the Mot du jour
+     *  was too much (Yasin 15 Dec, build 60). The next one waits for another launch. */
+    var askedThisLaunch by mutableStateOf(false)
     /** The pseudo window showed on a game's result: nothing else is asked back on the home page. */
     var pseudoJustOffered = false
     /** A found daily word asks for Google Play's rating prompt once back on the home page (see ReviewPrompt). */
@@ -120,8 +127,52 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         isRestoring = progress.username.isEmpty() && cloud.hasCurrentUser
         com.poupoutch.cnsnn.ui.VowelTheme.chosen = com.poupoutch.cnsnn.core.VowelColor.of(local.vowelColor)
         if (saved != null) finishInterruptedSprint()
+        // 1.7.1 progression: taken once, at the first launch of a version that has it (a phone that had played keeps every mode).
+        if (local.progressionVeteran == null && !com.poupoutch.cnsnn.ui.isTesting()) local.progressionVeteran = progress.hasPlayedAFirstGame
         viewModelScope.launch { connect() }
     }
+
+    // ---- Progression (1.7.1, notes/modes-a-debloquer; iPhone: AppState's Progression extension)
+
+    /** This phone had already played before 1.7.1. Interface tests play as such a player unless [testNewPlayer]. */
+    val veteranHere: Boolean get() = if (com.poupoutch.cnsnn.ui.isTesting()) !testNewPlayer else local.progressionVeteran == true
+    val wordsFound: Int get() = com.poupoutch.cnsnn.core.Progression.wordsFound(progress)
+    fun isOpen(item: com.poupoutch.cnsnn.core.Unlockable): Boolean = com.poupoutch.cnsnn.core.Progression.isOpen(item, progress, veteranHere)
+    fun wordsLeft(item: com.poupoutch.cnsnn.core.Unlockable): Int = com.poupoutch.cnsnn.core.Progression.wordsLeft(item, progress, veteranHere)
+    /** Modes opened during this launch (their card says "NOUVEAU" until played), by Unlockable key. */
+    var freshlyOpened by mutableStateOf(setOf<String>())
+    /** 1.7.1 (Yasin, build 59): modes opened and celebrated inside a Classique game; the way home leaves them out. */
+    var unlockedInGame = setOf<String>()
+    /** Taken when a game opens (once per trip; the tutorial's words are not saved), compared on the way back. */
+    var progressionBefore: Pair<Set<String>, Int>? = null
+    /** The moments to show on the home page, first one on screen. */
+    var moments by mutableStateOf(listOf<com.poupoutch.cnsnn.core.Progression.Moment>())
+    /** Back on the home page: what opened or was reached during the trip becomes moments. */
+    fun collectMoments() {
+        // A new badge of the Mots du jour found (Bronze I on the first one): full screen, before the rest.
+        val level = com.poupoutch.cnsnn.core.DailyBadge.level(progress.dailyWins)
+        val seen = local.dailyBadgeSeen
+        if (seen >= 0 && level > seen) {
+            local.dailyBadgeSeen = level
+            if (!com.poupoutch.cnsnn.ui.isTesting()) moments = moments + com.poupoutch.cnsnn.core.Progression.Moment.DailyBadge(level)
+        }
+        val before = progressionBefore ?: run { unlockedInGame = emptySet(); return }
+        progressionBefore = null
+        val inGame = unlockedInGame
+        unlockedInGame = emptySet()
+        val found = progressionMoments(before).filterNot { it is com.poupoutch.cnsnn.core.Progression.Moment.Unlocked && it.item.key in inGame }
+        if (found.isEmpty()) return
+        for (m in found) if (m is com.poupoutch.cnsnn.core.Progression.Moment.Unlocked) {
+            freshlyOpened = freshlyOpened + m.item.key
+            if (m.item == com.poupoutch.cnsnn.core.Unlockable.DUEL) freshlyOpened = freshlyOpened + com.poupoutch.cnsnn.core.Unlockable.TOURNAMENT.key
+            if (m.item == com.poupoutch.cnsnn.core.Unlockable.SPRINT) freshlyOpened = freshlyOpened + com.poupoutch.cnsnn.core.Unlockable.DUO.key
+        }
+        moments = moments + found
+    }
+    /** What is open and reached now, taken when a game opens: what differs when it closes is celebrated. */
+    fun progressionSnapshot(): Pair<Set<String>, Int> = com.poupoutch.cnsnn.core.Progression.initialSeen(progress, veteranHere)
+    fun progressionMoments(since: Pair<Set<String>, Int>): List<com.poupoutch.cnsnn.core.Progression.Moment> =
+        com.poupoutch.cnsnn.core.Progression.pending(progress, veteranHere, since.first, since.second)
 
     val streak: Int get() = official?.currentStreak() ?: progress.streak()
 
@@ -349,6 +400,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             if (e.kind == CloudError.Kind.DELETION_PENDING) { resumeDeletion(); return } else throw e
         }
         activate(profile, preservingGuest = false)
+        // The guest's unfinished Grille or Phrase does not go on under the account (Yasin, 7 Dec).
+        local.clearDefiRuns()
         progress = progress.merged(guestPractice).copy(username = profile.username)
         persist()
         refreshAll()
@@ -505,8 +558,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     // ---- Sprint, Survie, Double sens
 
     /** Adds a finished game to the personal records (synced like the rest; never on a leaderboard). */
-    fun recordMode(mode: PlayMode, best: Map<String, Int>, add: Map<String, Int>): Set<String> {
-        val (next, beaten) = progress.recordingMode(mode, best, add, local.deviceID)
+    /** [seen]: the game's cards (Sprint, Survie), kept with the account so the next games avoid them. */
+    fun recordMode(mode: PlayMode, best: Map<String, Int>, add: Map<String, Int>, seen: List<String> = emptyList()): Set<String> {
+        val (recorded, beaten) = progress.recordingMode(mode, best, add, local.deviceID)
+        val next = if (seen.isEmpty()) recorded else recorded.copy(seenCards = SeenCards.combine(recorded.seenCards.orEmpty(), local.recent(mode), seen))
+        if (seen.isNotEmpty()) local.remember(seen, mode)
         progress = next; persist()
         notePlayed(mode.key)
         return beaten
@@ -516,7 +572,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val game = local.loadRun(PlayMode.SPRINT)?.sprint ?: return
         local.clearRun(PlayMode.SPRINT)
         game.stop()
-        recordMode(PlayMode.SPRINT, game.best, game.add)
+        recordMode(PlayMode.SPRINT, game.best, game.add, game.used)
     }
     /**
      * The score of the last Sprint on its way to the ranking. The next game's start waits for it: a
@@ -596,6 +652,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         /** The Sprint record holder alone, for the home page when the ranking was not read. */
         val sprintLeader: com.poupoutch.cnsnn.data.SprintRecord? = null,
         val myRank: Pair<Int, Int>? = null,
+        /** 1.7.1: outside the week's top 25, the 3 players just ahead and the 5 just behind (null inside it). */
+        val weekAround: Pair<List<LeaderboardEntry>, List<LeaderboardEntry>>? = null,
         /** Today's place among the players of the day's ranking: null before today's word, a null place when it was lost. */
         val dayRank: Pair<Int?, Int>? = null,
         /** The day [dayRank] was read for: yesterday's rank never shows on today's card. */
@@ -675,6 +733,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     /** "Continuer le défi" at the end of the Mot du jour: the shell opens the Défi tab. */
     var defiRequest by mutableStateOf(0)
+    /** 1.7.1: the daily reminder was tapped: straight into today's Mot du jour (home page if already played). */
+    var dailyRequest by mutableStateOf(0)
+    /** 1.7.1: the Défi game the daily word's result leads into, opened once back on the main screen. */
+    var defiAfterDaily by mutableStateOf<com.poupoutch.cnsnn.core.DefiKind?>(null)
     /** The Grille and Phrase top 25, by "grille-2026-12-07", and the player's place by the same key. */
     var defiTop by mutableStateOf<Map<String, List<com.poupoutch.cnsnn.data.DefiRank>>>(emptyMap()); private set
     var defiPlaces by mutableStateOf<Map<String, Pair<Int, Int>>>(emptyMap()); private set
@@ -917,6 +979,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         const val SPRINT_LEADER_KEEP_MS = 900_000L
         /** Interface tests: plays as a player who chose this pseudo instead of "Joueur4821". */
         @androidx.annotation.VisibleForTesting var testPseudo: String? = null
+        /** Interface tests: play as a brand-new player, with the 1.7.1 locked modes. */
+        @androidx.annotation.VisibleForTesting var testNewPlayer = false
         const val REFUSED_NAME = "Ce pseudo n’est pas autorisé. Choisissez-en un autre."
         const val SUSPENDED_TEXT = "Votre compte est suspendu par la modération : le mot du jour classé, les propositions et les signalements ne sont plus disponibles. Contactez le support depuis votre profil."
     }

@@ -134,18 +134,16 @@ class SmallScreenTest {
     private fun run() {
         val metrics = context.resources.displayMetrics
         notes.appendLine("Écran : ${(metrics.widthPixels / metrics.density).toInt()} × ${(metrics.heightPixels / metrics.density).toInt()} dp")
-        // First launch: one screen, no pseudo to type, no box to tick.
-        waitFor("J’ai déjà un compte")
-        assertOnScreen("Bouton C’est parti", bounds(rule.onNodeWithText("C’est parti")), visibleBottom())
-        assertOnScreen("Lien J’ai déjà un compte", bounds(rule.onNodeWithText("J’ai déjà un compte")), visibleBottom())
-        // The rules above the button are all visible: nothing hidden under it, no scrolling.
-        val lastRule = bounds(rule.onNodeWithText("Un mot du jour commun, et le mode Classique sans limite"))
-        val button = bounds(rule.onNodeWithText("C’est parti"))
-        assertTrue("Dernière règle cachée sous le bouton : il faut faire défiler (${lastRule.bottom} > ${button.top})", lastRule.bottom <= button.top)
-        notes.appendLine("Premier lancement : dernière règle à ${lastRule.bottom.toInt()} px, bouton à ${button.top.toInt()} px")
-        shot("01-premier-lancement")
+        // First launch (1.7.1): the playable tutorial at once, under an automatic pseudo. Its bubble, the answer
+        // line and Valider all on screen, nothing to scroll.
         AppViewModel.testPseudo = "Alex"
-        rule.onNodeWithText("C’est parti").performClick()
+        rule.waitUntil(20_000) { rule.onAllNodes(hasTestTag("tutorial.skip")).fetchSemanticsNodes().isNotEmpty() }
+        waitFor("« La saison des fleurs. »")
+        assertOnScreen("Tuto : bulle", bounds(rule.onNodeWithTag("tutorial.bubble")), visibleBottom())
+        assertOnScreen("Tuto : touche Valider", bounds(rule.onNodeWithText("Valider")), visibleBottom())
+        assertOnScreen("Tuto : J’ai déjà un compte", bounds(rule.onNodeWithTag("existing-account")), visibleBottom())
+        shot("01-tuto-mot-1")
+        rule.onNodeWithTag("tutorial.skip").performClick()
 
         waitFor("Bonjour,", 20_000)
         if (has("J’accepte")) rule.onNodeWithText("J’accepte").performClick()

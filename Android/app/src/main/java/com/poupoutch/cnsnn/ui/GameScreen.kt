@@ -144,11 +144,13 @@ import kotlin.math.sin
 
 @Composable
 fun GameScreen(state: AppViewModel, mode: GameMode, category: Category?, difficulty: Difficulty?, catchUpDay: String? = null,
-               tutorial: ((Boolean) -> Unit)? = null, close: () -> Unit) {
+               tutorial: ((Boolean) -> Unit)? = null, openAfter: ((String) -> Unit)? = null, close: () -> Unit) {
     val game: GameViewModel = viewModel()
     LaunchedEffect(Unit) { if (tutorial != null) game.loadTutorial(TUTORIAL_CARD) else game.loadOnce(mode, category, difficulty, state, catchUpDay) }
     // First-launch tutorial: this page with an example word (TR), explained step by step.
     val targets = remember { TutorialTargets() }
+    // A mode opened by the word just found (5th word: Survie…): its moment right here (Yasin, build 59).
+    InGameUnlocks(state, active = mode == GameMode.CLASSIC && tutorial == null && catchUpDay == null, openAfter = openAfter)
     val demo = remember { TutorialDemo() }
     Box(Modifier.fillMaxSize()) {
         CompositionLocalProvider(LocalTutorialTargets provides targets.takeIf { tutorial != null }, LocalTutorialDemo provides demo.takeIf { tutorial != null }) {
@@ -625,11 +627,13 @@ private fun ResultSheet(state: AppViewModel, result: Attempt, card: Card?, mode:
     Surface(Modifier.fillMaxWidth().padding(horizontal = 8.dp).navigationBarsPadding().padding(bottom = 8.dp), shape = RoundedCornerShape(40.dp),
         color = Palette.surfaceHigh, border = androidx.compose.foundation.BorderStroke(1.dp, Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.3f), Palette.border)))) {
         Column(Modifier.padding(horizontal = 22.dp, vertical = 26.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(when { revealedWord -> if (mode == GameMode.DAILY) "Voici le mot du jour." else "Voici le mot."; !result.correct -> "Pas cette fois…"; firstTry -> "Du premier coup, sans indice."; else -> "Trouvé en ${Format.clock(result.timeMs)}." },
-                style = Type.serifItalic(24), color = if (result.correct) Palette.mint else Palette.red)
+            Text(when { revealedWord -> if (mode == GameMode.DAILY) "Voici le mot du jour." else "Voici le mot."; !result.correct -> "Pas cette fois…"; firstTry -> "Du premier coup, sans indice."; else -> "Bravo ! Trouvé en ${Format.clock(result.timeMs)}." },
+                // "Bravo !" first: a far place in the ranking left only the time, nothing kind (Yasin 15 Dec, build 60).
+                style = Type.serifItalic(24), textAlign = TextAlign.Center, color = if (result.correct) Palette.mint else Palette.red)
             if (card != null) {
                 VowelReveal(card.wordFull.uppercase(), result.correct, Modifier.padding(top = 10.dp))
                 Text("« ${card.hint} »", color = Palette.secondary, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 6.dp))
+                if (mode == GameMode.CLASSIC && result.correct && !revealedWord) CategoryStarLine(state.progress, card.id, card.category)
             }
             Row(Modifier.padding(top = 18.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 if (catchUp) {
@@ -652,23 +656,24 @@ private fun ResultSheet(state: AppViewModel, result: Attempt, card: Card?, mode:
                 }
             }
             if (catchUp) { if (pending) OfficialLine(result, null, true) }
-            else if (mode == GameMode.DAILY && ranked) OfficialLine(result, standing, pending)
+            else if (mode == GameMode.DAILY && ranked) OfficialLine(result, standing, pending,
+                com.poupoutch.cnsnn.core.DailyCheer.line(state.progress, result.dailyKey ?: com.poupoutch.cnsnn.core.DailySchedule.key()))
             else if (!catchUp && result.correct && result.timeMs == state.progress.bestTimeMs)
                 Text("🏆 Votre meilleur temps", color = Palette.mint, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 12.dp))
-            // The week's way to the Mot d'or (1.6, in place of the duel prompt).
-            val goldDay = result.dailyKey
-            if (mode == GameMode.DAILY && !catchUp && state.uid != null && goldDay != null) Box(Modifier.padding(top = 18.dp)) {
-                GoldWeekPanel(state, goldDay)
-            }
+            // 1.7.1 (Yasin 13 Dec): the Mot d'or moved to the home page; here, what brings the player back tomorrow
+            // (the way to the welcome Mot d'or the first days, then the next badge, and the countdown).
+            if (mode == GameMode.DAILY && !catchUp) NextGoalPanel(state.progress.dailyWins, Modifier.padding(top = 18.dp))
             Row(Modifier.padding(top = 20.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 if (!catchUp) FilledTonalButton({ Share.result(context, result, card, mode) }, Modifier.height(56.dp), shape = RoundedCornerShape(28.dp)) {
                     Icon(Icons.Filled.Share, null, Modifier.size(18.dp)); Text("Partager", Modifier.padding(start = 8.dp))
                 }
                 val ends = mode == GameMode.DAILY
-                // 1.7: today's word leads on to the rest of the Défi du jour (Grille, Phrase) while it is not done.
-                val defiNext = ends && !catchUp && com.poupoutch.cnsnn.core.DefiProgress.done(state.progress, result.dailyKey ?: com.poupoutch.cnsnn.core.DailySchedule.key()) < 3
-                PrimaryButton(if (defiNext) "Continuer le défi" else if (ends) "Terminer" else "Mot suivant", Modifier.weight(1f).testTag("result.next")) {
-                    if (defiNext) state.defiRequest++
+                // 1.7.1 (Yasin 13 Dec): today's word leads straight into the Phrase, else the Grille, while one is left.
+                val defiNext = if (ends && !catchUp) com.poupoutch.cnsnn.core.DefiProgress.steps(state.progress, result.dailyKey ?: com.poupoutch.cnsnn.core.DailySchedule.key())
+                    .let { steps -> when { !steps[2] -> com.poupoutch.cnsnn.core.DefiKind.PHRASE; !steps[1] -> com.poupoutch.cnsnn.core.DefiKind.GRID; else -> null } } else null
+                PrimaryButton(when { defiNext == com.poupoutch.cnsnn.core.DefiKind.PHRASE -> "Jouer la Phrase"; defiNext != null -> "Jouer la Grille"; ends -> "Terminer"; else -> "Mot suivant" },
+                    Modifier.weight(1f).testTag("result.next")) {
+                    if (defiNext != null) state.defiAfterDaily = defiNext
                     // Today's word: straight to the day's ranking.
                     else if (ends && ranked && !catchUp) state.leaderboardRequest++
                     if (ends) close() else next()
@@ -692,7 +697,7 @@ private fun ResultSheet(state: AppViewModel, result: Attempt, card: Card?, mode:
 }
 
 @Composable
-private fun OfficialLine(result: Attempt, standing: DailyStanding?, pending: Boolean) {
+private fun OfficialLine(result: Attempt, standing: DailyStanding?, pending: Boolean, cheer: String = "") {
     Column(Modifier.padding(top = 12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         val rank = standing?.rank
         when {
@@ -705,7 +710,8 @@ private fun OfficialLine(result: Attempt, standing: DailyStanding?, pending: Boo
                 when (val reveal = standing.reveal) {
                     DailyStanding.Reveal.Place -> Text(Format.ordinal(rank) + " sur ${standing.players} aujourd’hui", color = Palette.secondary, fontSize = 13.sp)
                     is DailyStanding.Reveal.Beaten -> Text("Vous avez battu ${reveal.percent} % des joueurs aujourd’hui", color = Palette.secondary, fontSize = 13.sp)
-                    DailyStanding.Reveal.Bravo -> {}
+                    // Far down the ranking: his own best progress instead of a place (Yasin 15 Dec, card).
+                    DailyStanding.Reveal.Bravo -> if (cheer.isNotEmpty()) Text(cheer, color = Palette.secondary, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
                 }
             }
             standing != null && !result.correct && standing.tried > 1 ->

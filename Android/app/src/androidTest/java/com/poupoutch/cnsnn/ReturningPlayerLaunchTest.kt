@@ -60,16 +60,8 @@ class ReturningPlayerLaunchTest {
             store.loadDefiRun(com.poupoutch.cnsnn.core.DefiKind.GRID, DailySchedule.key()).copy(found = listOf(0, 0, 3, 99, -1)))
 
         ActivityScenario.launch(MainActivity::class.java).use {
-            rule.waitUntil(20_000) { rule.onAllNodes(hasText("J’ai déjà un compte")).fetchSemanticsNodes().isNotEmpty() || rule.onAllNodes(hasText("Bonjour,")).fetchSemanticsNodes().isNotEmpty() }
-            // Without an account on the emulators yet, the pseudo screen comes first: the seeded phone data must survive it.
-            if (rule.onAllNodes(hasText("J’ai déjà un compte")).fetchSemanticsNodes().isNotEmpty()) {
-                com.poupoutch.cnsnn.state.AppViewModel.testPseudo = null
-                rule.onNodeWithText("C’est parti").performClick()
-                rule.waitUntil(5_000) { rule.onAllNodes(hasTestTag("onboarding.start")).fetchSemanticsNodes().isNotEmpty() }
-                rule.onNode(androidx.compose.ui.test.hasSetTextAction()).performTextInput("Ancien")
-                rule.onNodeWithContentDescription("J’accepte les règles de la communauté et la politique de confidentialité").performClick()
-                rule.onNodeWithTag("onboarding.start").performClick()
-            }
+            // A returning player (pseudo saved on the phone): no tutorial, straight to the home page.
+            rule.skipTutorial()
             rule.waitUntil(20_000) { rule.onAllNodes(hasText("Bonjour,")).fetchSemanticsNodes().isNotEmpty() }
             if (rule.onAllNodes(hasText("J’accepte")).fetchSemanticsNodes().isNotEmpty()) rule.onNodeWithText("J’accepte").performClick()
             rule.skipTutorial()

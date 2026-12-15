@@ -42,8 +42,10 @@ enum Palette {
     static let redSoft = Color(red: 0.992, green: 0.448, blue: 0.451).opacity(0.16)
     static let tabOn = Color.white.opacity(0.17)
     static let dim = Color.black.opacity(0.42)
-    static let sheetTop = Color(red: 0.157, green: 0.165, blue: 0.212).opacity(0.55)
-    static let sheetBottom = Color(red: 0.078, green: 0.082, blue: 0.11).opacity(0.74)
+    // 1.7.1 (Yasin 13 Dec: "les fenêtres grises ne sont pas belles"): every sheet in the app's night violet,
+    // as on the home page's background (notes/modes-a-debloquer/maquette-collection-profil.png).
+    static let sheetTop = Color(red: 0.180, green: 0.149, blue: 0.376).opacity(0.92)
+    static let sheetBottom = Color(red: 0.063, green: 0.071, blue: 0.157).opacity(0.96)
     static let surface = Color(red: 0.09, green: 0.094, blue: 0.122)
     static let ink = Color(red: 0.043, green: 0.047, blue: 0.063)
     static let avatars: [Color] = [
@@ -606,11 +608,15 @@ struct HighlightedWord: View {
     var font: Font
     /// More than one line for a phrase (Phrase du jour card); a word stays on one.
     var lines: Int = 1
+    /// Watched, so a word already on screen takes the colour chosen in Profil at once (Yasin 14 Dec, build 58: the
+    /// Mot du jour kept its old vowels after choosing Corail, while the champions' names changed).
+    @AppStorage(CNSNNTheme.vowelColorKey) private var vowelKey = VowelColor.gold.rawValue
     var body: some View {
+        let vowel = Palette.vowelColor(VowelColor.of(vowelKey))
         var styled = AttributedString()
         for character in word {
             var letter = AttributedString(String(character))
-            letter.foregroundColor = Vowels.contains(character) ? Palette.vowel : Palette.foreground
+            letter.foregroundColor = Vowels.contains(character) ? vowel : Palette.foreground
             styled += letter
         }
         return Text(styled).font(font).lineLimit(lines).minimumScaleFactor(0.5)
@@ -670,5 +676,18 @@ enum Format {
     /// The week's words found out of its days so far: "5/7 jours", "1/3 jour".
     static func weekDays(_ week: DailyScore.Week, on day: String = DailySchedule.key()) -> String {
         "\(week.found)/\(DailyScore.dayOfWeek(day)) " + (week.found > 1 ? "jours" : "jour")
+    }
+}
+
+/// 1.7.1: the background of every sheet (Classique, challenges, Profil…): night violet with a glass edge on
+/// top, in place of the grey material.
+struct NightSheetBackground: View {
+    var body: some View {
+        LinearGradient(colors: [Palette.sheetTop, Palette.sheetBottom], startPoint: .top, endPoint: .bottom)
+            .overlay(alignment: .top) {
+                LinearGradient(colors: [Palette.glassHighlight.opacity(0.6), .clear], startPoint: .top, endPoint: .bottom).frame(height: 1.5)
+            }
+            .background(.ultraThinMaterial)
+            .ignoresSafeArea()
     }
 }

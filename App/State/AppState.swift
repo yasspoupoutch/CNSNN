@@ -10,6 +10,9 @@ import CNSNNCore
     var reviewPending = false
     /// Set by a found daily word while the 12h reminder was never offered; offered once that game is closed.
     var reminderPending = false
+    /// One question per launch at most (reminder, ad measurement or rating): two in a row after the Mot du jour
+    /// was too much (Yasin 15 Dec, build 60). The next one waits for another launch.
+    var askedThisLaunch = false
     /// The pseudo window showed on this game's result: nothing else is asked when the game closes.
     var pseudoJustOffered = false
     var isBusy = false
@@ -38,6 +41,8 @@ import CNSNNCore
     var renameRequest = 0
     /// Shows the first-launch tutorial again (Profil).
     var tutorialRequest = 0
+    /// Admin, Profil: shows the weekly result (last week's, or an example) on the home page.
+    var weeklyResultPreview = 0
     /// The code of a challenge link the app was opened with, waiting for the challenge sheet to join it.
     var inviteCode: String?
     /// The friend code of a friend link (…/a/CODE) the app was opened with, added once signed in.
@@ -48,6 +53,15 @@ import CNSNNCore
     var leaderboardRequest = 0
     /// Asks the shell to show the Défi tab ("Continuer le défi" on a result).
     var defiRequest = 0
+    /// 1.7.1: the daily reminder was tapped: straight into today's Mot du jour (home page if already played).
+    var dailyRequest = 0
+    /// 1.7.1: the Défi game the daily word's result leads into, opened once the daily's screen has closed.
+    var defiAfterDaily: DefiKind?
+    /// 1.7.1: modes opened during this launch (their card says "NOUVEAU" until played), by Unlockable raw value.
+    var freshlyOpened: Set<String> = []
+    /// 1.7.1 (Yasin, build 59): a mode opened during a Classique game is celebrated right there, after the word;
+    /// the way back home then leaves it out.
+    var unlockedInGame: Set<String> = []
     /// Rattrapage on this iPhone, day: found. Outside every ranking, never sent to the server.
     private var local: any ProgressRepository
     private var savingAllowed = true
@@ -60,6 +74,10 @@ import CNSNNCore
         if RuntimeFlags.isTesting, ProcessInfo.processInfo.arguments.contains("--returning-player") { Self.seedReturningPlayer(&progress); champions = Champions.saved }
         isRestoring = !RuntimeFlags.isTesting && progress.username.isEmpty && FirebaseRepository.hasSignedInUser
         AvatarSign.defisDone = DefiProgress.completedDays(progress)
+        // 1.7.1 progression: taken once, at the first launch of a version that has it (a phone that had played keeps every mode).
+        if !RuntimeFlags.isTesting, UserDefaults.standard.object(forKey: Self.veteranKey) == nil {
+            UserDefaults.standard.set(progress.hasPlayedAFirstGame, forKey: Self.veteranKey)
+        }
     }
 
     // MARK: Saving
@@ -225,11 +243,16 @@ import CNSNNCore
     private func resetToGuest() {
         ModeRunStore.clearAll()
         // A Grille or Phrase started by the account that leaves never goes on to the next one (Yasin, 5 Dec).
-        DefiKind.allCases.forEach { UserDefaults.standard.removeObject(forKey: DefiRun.key($0)) }
+        Self.clearDefiRuns()
         uid = nil; isAnonymous = true; email = nil; isAdmin = false; isSuspended = false; official = nil; challenges = []; challengesReadAt = nil; rankings = Rankings()
         ChallengeWatch.setActive(false)
         progress = CNSNNCore.Progress(); cards = SeedCards.all + ExtraCards.all
         local = LocalRepository(); persist()
+    }
+
+    /// A Grille or Phrase in progress (catch-ups too) belongs to the player who started it.
+    private static func clearDefiRuns() {
+        for kind in DefiKind.allCases { for catchUp in [false, true] { UserDefaults.standard.removeObject(forKey: DefiRun.key(kind, catchUp: catchUp)) } }
     }
 
     // MARK: Accounts
@@ -256,6 +279,9 @@ import CNSNNCore
         do { profile = try await cloud.signIn(email: email, password: password) }
         catch CloudError.deletionPending { await resumeDeletion(); return }
         try activate(profile, preservingGuest: false)
+        // The guest's unfinished Grille or Phrase does not go on under the account (Yasin, 7 Dec: Poupoutch found
+        // the guest's grid at the mystery word and its Phrase with 4 words shown).
+        Self.clearDefiRuns()
         progress = progress.merged(with: guestPractice)
         progress.username = profile.username
         persist()
@@ -435,6 +461,8 @@ import CNSNNCore
         /// The Sprint record holder alone, for the home page when the ranking was not read.
         var sprintLeader: SprintRecord?
         var myRank: (rank: Int, players: Int)?
+        /// 1.7.1: outside the week's top 25, the 3 players just ahead and the 5 just behind (nil inside it).
+        var weekAround: (ahead: [LeaderboardEntry], behind: [LeaderboardEntry])?
         /// Today's place among the players of the day's ranking: nil before today's word, a nil rank when it was lost.
         var dayRank: (rank: Int?, players: Int)?
         /// The day `dayRank` was read for: yesterday's rank never shows on today's card.
@@ -614,8 +642,13 @@ import CNSNNCore
 
     /// Adds a finished game to the personal records (never to the official leaderboard), saves it on
     /// this device and soon in the cloud. Returns the records it beat.
-    @discardableResult func recordMode(_ mode: PlayMode, best: [String: Int], add: [String: Int]) -> Set<String> {
+    /// `seen`: the game's cards (Sprint, Survie), kept with the account so the next games avoid them.
+    @discardableResult func recordMode(_ mode: PlayMode, best: [String: Int], add: [String: Int], seen: [String] = []) -> Set<String> {
         let beaten = progress.recordMode(mode, best: best, add: add, device: ModeRunStore.deviceID)
+        if !seen.isEmpty {
+            progress.seenCards = SeenCards.combine(progress.seenCards ?? [], ModeRunStore.recent(mode), seen)
+            ModeRunStore.remember(seen, mode: mode)
+        }
         persist()
         notePlayed(mode.rawValue)
         return beaten
@@ -625,7 +658,7 @@ import CNSNNCore
         guard let run = ModeRunStore.load(.sprint), var game = run.sprint else { return }
         ModeRunStore.clear(.sprint)
         game.stop()
-        recordMode(.sprint, best: game.records.best, add: game.records.add)
+        recordMode(.sprint, best: game.records.best, add: game.records.add, seen: game.used)
     }
     /// The score of the last Sprint on its way to the ranking. The next game's start waits for it: a
     /// quick « Rejouer » used to move the game's start on the server before the score got there, and
@@ -864,14 +897,14 @@ struct Champions: Codable, Equatable {
     var tournamentWeek: String
     var tournamentUid: String
     var tournamentName: String
-    /// Mot d'or badges by uid (GoldWord.decode), counted each Monday from the complete weeks.
+    /// 1.7.1 (Yasin 14 Dec): the badge of the Mots du jour by uid, level (1 Bronze I … 18 Légende III) * 2 + 1 if the
+    /// player found last week's Mot d'or (champions.mjs dailyBadges, counted each Monday).
     var badges: [String: Int]? = nil
 
-    /// A player's Mot d'or badge (1 Bronze to 6 Légende) and sparkle, nil without one.
+    /// A player's badge level and Mot d'or sparkle, nil without one.
     func badge(_ uid: String) -> (badge: Int, sparkle: Bool)? {
-        guard let code = badges?[uid] else { return nil }
-        let decoded = GoldWord.decode(code)
-        return decoded.badge > 0 ? decoded : nil
+        guard let code = badges?[uid], code / 2 > 0 else { return nil }
+        return (min(code / 2, DailyBadge.tiers.count), code % 2 == 1)
     }
     /// Last week's number 1, only during the week after.
     func weekCrown(today: String) -> (uid: String, name: String)? {
@@ -888,4 +921,24 @@ struct Champions: Codable, Equatable {
     private static let key = "cnsnn.champions"
     static var saved: Champions? { UserDefaults.standard.data(forKey: key).flatMap { try? JSONDecoder().decode(Champions.self, from: $0) } }
     func save() { if let data = try? JSONEncoder().encode(self) { UserDefaults.standard.set(data, forKey: Self.key) } }
+}
+
+// MARK: - Progression (1.7.1)
+
+extension AppState {
+    static let veteranKey = "cnsnn.progression.veteran"
+    /// This phone had already played before 1.7.1. Interface tests play as such a player, unless
+    /// `--new-player` asks for the locked modes.
+    var veteranHere: Bool {
+        if RuntimeFlags.isTesting { return !ProcessInfo.processInfo.arguments.contains("--new-player") }
+        return UserDefaults.standard.bool(forKey: Self.veteranKey)
+    }
+    var wordsFound: Int { Progression.wordsFound(progress) }
+    func isOpen(_ item: Unlockable) -> Bool { Progression.isOpen(item, progress: progress, veteranHere: veteranHere) }
+    func wordsLeft(_ item: Unlockable) -> Int { Progression.wordsLeft(item, progress: progress, veteranHere: veteranHere) }
+    /// What is open and reached now, taken when a game opens: what differs when it closes is celebrated.
+    func progressionSnapshot() -> (unlocks: Set<String>, milestone: Int) { Progression.initialSeen(progress, veteranHere: veteranHere) }
+    func progressionMoments(since snapshot: (unlocks: Set<String>, milestone: Int)) -> [Progression.Moment] {
+        Progression.pending(progress, veteranHere: veteranHere, seenUnlocks: snapshot.unlocks, seenMilestone: snapshot.milestone)
+    }
 }

@@ -60,7 +60,9 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -134,7 +136,9 @@ fun RootScreen(state: AppViewModel) {
         AnimatedContent(screen, transitionSpec = { fadeIn() togetherWith fadeOut() }, label = "root") { page ->
             when (page) {
                 0 -> LaunchScreen(loading = introDone)
-                1 -> Box(Modifier.readableWidth().fillMaxSize()) { OnboardingScreen(state) }
+                // 1.7.1: no welcome page any more. The player gets an automatic pseudo and lands straight in the
+                // playable tutorial (three words), which also offers "J’ai déjà un compte".
+                1 -> { LaunchScreen(loading = true); LaunchedEffect(Unit) { if (!state.isBusy) state.start() } }
                 else -> AppNavigation(state)
             }
         }
@@ -173,6 +177,25 @@ private fun AppNavigation(state: AppViewModel) {
         state.liveDuelRequest = null
         nav.navigate(if (start == "tournament") "tournament" else "live/$start")
     }
+    // 1.7.1 progression: what is open when a game opens, compared once back on the home page (a Défi chain keeps the first).
+    DisposableEffect(nav) {
+        val listener = androidx.navigation.NavController.OnDestinationChangedListener { _, destination, _ ->
+            val route = destination.route ?: return@OnDestinationChangedListener
+            if (route == "main") state.collectMoments()
+            else if (route != "tutorial" && state.progressionBefore == null) state.progressionBefore = state.progressionSnapshot()
+        }
+        nav.addOnDestinationChangedListener(listener)
+        onDispose { nav.removeOnDestinationChangedListener(listener) }
+    }
+    // 1.7.1: "Jouer la Phrase" / "Jouer la Grille" on the daily word's result, once the game has closed.
+    val current by nav.currentBackStackEntryAsState()
+    LaunchedEffect(current?.destination?.route, state.defiAfterDaily) {
+        val kind = state.defiAfterDaily ?: return@LaunchedEffect
+        if (current?.destination?.route != "main") return@LaunchedEffect
+        state.defiAfterDaily = null
+        delay(350)
+        nav.navigate("defi/${kind.key}")
+    }
     NavHost(nav, startDestination = "main",
         enterTransition = { slideInHorizontally { it / 3 } + fadeIn() }, exitTransition = { fadeOut() },
         popEnterTransition = { fadeIn() }, popExitTransition = { slideOutHorizontally { it / 3 } + fadeOut() }) {
@@ -201,11 +224,12 @@ private fun AppNavigation(state: AppViewModel) {
         }
         composable("tutorial") {
             // "À vous de jouer": the real daily game opens in its place.
-            GameScreen(state, GameMode.DAILY, null, null, tutorial = { play ->
+            // "Jouer le Mot du jour": the real daily game opens in its place.
+            PlayableTutorialScreen(state) { play ->
                 state.local.tutorialSeen = true
                 nav.popBackStack()
                 if (play) nav.navigate("game/${GameMode.DAILY.name}?category=&difficulty=")
-            }) { nav.popBackStack() }
+            }
         }
         composable("catchup/{day}", arguments = listOf(navArgument("day") { type = NavType.StringType })) { entry ->
             GameScreen(state, GameMode.DAILY, null, null, catchUpDay = entry.arguments?.getString("day")) { nav.popBackStack() }
@@ -232,7 +256,8 @@ private fun AppNavigation(state: AppViewModel) {
             val args = entry.arguments!!
             GameScreen(state, GameMode.valueOf(args.getString("mode")!!),
                 Category.entries.firstOrNull { it.name == args.getString("category") },
-                Difficulty.entries.firstOrNull { it.name == args.getString("difficulty") }) { nav.popBackStack() }
+                Difficulty.entries.firstOrNull { it.name == args.getString("difficulty") },
+                openAfter = { route -> nav.popBackStack(); if (route.isNotEmpty()) nav.navigate(route) }) { nav.popBackStack() }
         }
     }
 }
@@ -253,6 +278,14 @@ private fun MainShell(state: AppViewModel, play: (GameMode, Category?, Difficult
     // "Continuer le défi" at the end of the Mot du jour.
     var seenDefi by rememberSaveable { mutableStateOf(state.defiRequest) }
     LaunchedEffect(state.defiRequest) { if (state.defiRequest != seenDefi) { seenDefi = state.defiRequest; tab = Tab.DEFI } }
+    // 1.7.1: the daily reminder tapped: today's word at once (only the home page once it is played).
+    var seenDaily by rememberSaveable { mutableStateOf(0) }
+    LaunchedEffect(state.dailyRequest, state.progress.username) {
+        if (state.dailyRequest == seenDaily || state.progress.username.isEmpty()) return@LaunchedEffect
+        seenDaily = state.dailyRequest
+        tab = Tab.PLAY
+        if (!com.poupoutch.cnsnn.core.DefiProgress.dailyDone(state.progress, com.poupoutch.cnsnn.core.DailySchedule.key())) play(GameMode.DAILY, null, null)
+    }
     // 1.7: the Défi tab shown once, with a halo, to players who already knew the app.
     var defiTab by remember { mutableStateOf<androidx.compose.ui.geometry.Rect?>(null) }
     var defiIntro by rememberSaveable { mutableStateOf(false) }
@@ -279,10 +312,10 @@ private fun MainShell(state: AppViewModel, play: (GameMode, Category?, Difficult
     val targets = remember { TutorialTargets() }
     var tutorial by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(Unit) {
-        if (!state.local.tutorialSeen && state.progress.attempts.isEmpty() && state.inviteCode == null) { delay(600); tab = Tab.PLAY; tutorial = true }
+        if (!state.local.tutorialSeen && state.progress.attempts.isEmpty() && state.inviteCode == null) { delay(200); tab = Tab.PLAY; playTutorial() }
     }
     var seenTutorialRequest by rememberSaveable { mutableStateOf(state.tutorialRequest) }
-    LaunchedEffect(state.tutorialRequest) { if (state.tutorialRequest != seenTutorialRequest) { seenTutorialRequest = state.tutorialRequest; tab = Tab.PLAY; tutorial = true } }
+    LaunchedEffect(state.tutorialRequest) { if (state.tutorialRequest != seenTutorialRequest) { seenTutorialRequest = state.tutorialRequest; tab = Tab.PLAY; playTutorial() } }
     if (GoldTestHooks.demo) GoldWordDemo(state)
     Box(Modifier.fillMaxSize()) {
         CompositionLocalProvider(LocalTutorialTargets provides targets) {
@@ -328,15 +361,18 @@ private fun MainShell(state: AppViewModel, play: (GameMode, Category?, Difficult
             TutorialOverlay(targets, play = { tutorial = false; playTutorial() }, skip = { state.local.tutorialSeen = true; tutorial = false })
         }
     }
-    // The pseudo was just offered on the game's result: the reminder waits for a later return (one question at a time).
-    val pseudoThisVisit = rememberSaveable { state.pseudoJustOffered.also { state.pseudoJustOffered = false } }
+    // 1.7.1 (Yasin 13 Dec): no pseudo window any more; day 1 = the reminder at the first return home,
+    // the ad question at the next one.
+    val reminderFirst = !state.askedThisLaunch && state.progress.hasPlayedAFirstGame && (state.reminderPending || (!isTesting() && state.local.reminderOfferDue))
     // New players only, once, back on the home page after a game (never at launch, never with another question):
     // may the app tell Meta that its ads brought a player? (ads/AdMeasurement.kt; audit 6 Dec, Yasin)
     val context = LocalContext.current
     var askAds by remember { mutableStateOf(false) }
-    LaunchedEffect(state.progress.hasPlayedAFirstGame, pseudoThisVisit) {
-        if (!pseudoThisVisit && state.progress.hasPlayedAFirstGame && com.poupoutch.cnsnn.ads.AdMeasurement.shouldAsk(context)) {
-            delay(600); askAds = true
+    LaunchedEffect(state.progress.hasPlayedAFirstGame, reminderFirst, state.moments.isEmpty()) {
+        if (!state.askedThisLaunch && !reminderFirst && state.moments.isEmpty() && state.progress.hasPlayedAFirstGame && com.poupoutch.cnsnn.ads.AdMeasurement.shouldAsk(context)) {
+            delay(600)
+            if (state.askedThisLaunch) return@LaunchedEffect
+            state.askedThisLaunch = true; askAds = true
         }
     }
     if (askAds) {
@@ -346,8 +382,46 @@ private fun MainShell(state: AppViewModel, play: (GameMode, Category?, Difficult
             confirmButton = { TextButton({ answer(true) }) { Text("Oui, d’accord") } },
             dismissButton = { TextButton({ answer(false) }, Modifier.testTag("ads.no")) { Text("Non merci") } })
     }
-    ReminderOffer(state, paused = pseudoThisVisit || askAds || com.poupoutch.cnsnn.ads.AdMeasurement.shouldAsk(context))
+    ReminderOffer(state, due = reminderFirst, paused = askAds || state.moments.isNotEmpty())
     ReviewOffer(state)
+    // A new Mot d'or badge (Monday's update of meta/champions): its moment, once (the first value is taken silently).
+    val myBadge = state.champions?.let { c -> state.uid?.let { c.badge(it)?.first ?: 0 } }
+    LaunchedEffect(myBadge) {
+        val badge = myBadge ?: return@LaunchedEffect
+        if (isTesting()) return@LaunchedEffect
+        val seen = state.local.badgeSeen
+        if (seen < 0 || badge < seen) { state.local.badgeSeen = badge; return@LaunchedEffect }
+        // 1.7.1 (Yasin 13 Dec): the badges now count the Mots du jour found (Moment.DailyBadge); the Mot d'or
+        // weeks' badge is only recorded, no more moment for it.
+        if (badge > seen) state.local.badgeSeen = badge
+    }
+    // The badge known at launch is the starting point: only the ones reached from now on are celebrated.
+    LaunchedEffect(Unit) {
+        if (state.local.dailyBadgeSeen < 0) state.local.dailyBadgeSeen = com.poupoutch.cnsnn.core.DailyBadge.level(state.progress.dailyWins)
+    }
+    // 1.7.1: Monday's weekly result, once, or the admin's preview.
+    WeeklyResultPresenter(state) { play(GameMode.DAILY, null, null) }
+    // 1.7.1: a mode opened, a milestone or a badge reached (notes/modes-a-debloquer), one at a time.
+    state.moments.firstOrNull()?.let { moment ->
+        if (moment is com.poupoutch.cnsnn.core.Progression.Moment.DailyBadge) {
+            DailyBadgeReveal(moment.level) { state.moments = state.moments.drop(1) }
+            return@let
+        }
+        val item = (moment as? com.poupoutch.cnsnn.core.Progression.Moment.Unlocked)?.item
+        ProgressionMoment(moment, state.wordsFound,
+            play = item?.let { unlocked -> {
+                state.moments = emptyList()
+                state.freshlyOpened = state.freshlyOpened - unlocked.key
+                when (unlocked) {
+                    com.poupoutch.cnsnn.core.Unlockable.SURVIVAL -> playMode(PlayMode.SURVIVAL)
+                    com.poupoutch.cnsnn.core.Unlockable.SPRINT -> playMode(PlayMode.SPRINT)
+                    com.poupoutch.cnsnn.core.Unlockable.DUO -> playMode(PlayMode.DUO)
+                    com.poupoutch.cnsnn.core.Unlockable.DUEL -> { tab = Tab.PLAY; state.challengeRequest++ }
+                    com.poupoutch.cnsnn.core.Unlockable.TOURNAMENT -> state.liveDuelRequest = "tournament"
+                }
+            } },
+            close = { state.moments = state.moments.drop(1) })
+    }
 }
 
 /**
@@ -356,17 +430,10 @@ private fun MainShell(state: AppViewModel, play: (GameMode, Category?, Difficult
  * `ready`: the result is on screen (after the found word's celebration or the Sprint record).
  */
 @Composable
+@Suppress("UNUSED_PARAMETER")
 fun PseudoOfferOnResult(state: AppViewModel, ready: Boolean) {
-    var showing by rememberSaveable { mutableStateOf(false) }
-    val due = ready && state.progress.pseudoOfferDue(state.local.pseudoOfferedTo == state.progress.username)
-    LaunchedEffect(due) {
-        if (!due) return@LaunchedEffect
-        delay(900)
-        state.local.pseudoOfferedTo = state.progress.username
-        state.pseudoJustOffered = true
-        showing = true
-    }
-    if (showing) PseudoOffer(state) { showing = false }
+    // 1.7.1 (Yasin 13 Dec): no pseudo window any more, the automatic pseudo changes from the home header
+    // or Profil. Kept as a no-op so the game screens' call sites stay unchanged.
 }
 
 /**
@@ -444,15 +511,18 @@ private fun PseudoOffer(state: AppViewModel, close: () -> Unit) {
  * Accepted or not, it is never asked again; it stays in Profil.
  */
 @Composable
-private fun ReminderOffer(state: AppViewModel, paused: Boolean = false) {
+private fun ReminderOffer(state: AppViewModel, due: Boolean, paused: Boolean = false) {
     val context = LocalContext.current
     // Kept across rotation and process death: the question is asked only once.
     var asking by rememberSaveable { mutableStateOf(false) }
-    fun turnOn() { state.local.reminderMinutes = Reminders.DEFAULT_MINUTES; state.local.remindersEnabled = true; state.refreshGlance(force = true) }
+    // The hour the player just played, not noon (1.7.1): that is when the habit already is.
+    val minutes = remember { com.poupoutch.cnsnn.core.ReminderTime.minutes() }
+    fun turnOn() { state.local.reminderMinutes = minutes; state.local.remindersEnabled = true; state.refreshGlance(force = true) }
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted -> if (granted) turnOn() }
-    LaunchedEffect(state.reminderPending, paused) {
-        if (!state.reminderPending || paused) return@LaunchedEffect
+    LaunchedEffect(due, paused) {
+        if (!due || paused) return@LaunchedEffect
         delay(800)
+        state.askedThisLaunch = true
         // Cleared only now: clearing the key before the pause cancelled this effect at once, so the
         // offer never showed (and was marked as made). Leaving the home page during the pause keeps it pending.
         state.reminderPending = false
@@ -469,7 +539,7 @@ private fun ReminderOffer(state: AppViewModel, paused: Boolean = false) {
     }
     if (asking) AlertDialog({ asking = false },
         title = { Text("On vous prévient chaque jour ?") },
-        text = { Text("Un petit rappel à midi pour le mot du jour (sauf si vous l’avez déjà joué), pour garder votre série et débloquer le Mot d’or du dimanche. Vous pourrez changer l’heure dans Profil.") },
+        text = { Text("Un petit rappel vers ${com.poupoutch.cnsnn.core.ReminderTime.label(minutes)} pour le mot du jour (sauf si vous l’avez déjà joué), pour garder votre série et gagner vos badges. Vous pourrez changer l’heure dans Profil.") },
         confirmButton = { TextButton({ accept() }) { Text("Oui, me le rappeler") } },
         dismissButton = { TextButton({ asking = false }) { Text("Non merci") } })
 }
@@ -532,7 +602,7 @@ private fun Bullet(text: String) {
 
 /** Signs in to an existing account from the first launch, so a returning player (new phone, reinstall) finds their profile instead of creating a second one. */
 @Composable
-private fun SignInDialog(state: AppViewModel, close: () -> Unit) {
+internal fun SignInDialog(state: AppViewModel, close: () -> Unit) {
     var email by rememberSaveable { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
@@ -637,8 +707,10 @@ fun AvatarPicker(selection: Int, select: (Int) -> Unit, modifier: Modifier = Mod
 
 @Composable
 fun PrimaryButton(text: String, modifier: Modifier = Modifier, enabled: Boolean = true, onClick: () -> Unit) {
-    Button(onClick, modifier.fillMaxWidth().height(56.dp), enabled = enabled, shape = RoundedCornerShape(28.dp)) {
-        Text(text, fontWeight = FontWeight.Bold, fontSize = 17.sp)
+    // One line, centred, a little smaller if needed: "Jouer la / Phrase" wrapped and sat to the left (S9, build 60).
+    Button(onClick, modifier.fillMaxWidth().height(56.dp), enabled = enabled, shape = RoundedCornerShape(28.dp),
+        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 14.dp)) {
+        OneLineTitle(text, 17, FontWeight.Bold, 0f)
     }
 }
 

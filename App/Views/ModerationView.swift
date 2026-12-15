@@ -30,7 +30,7 @@ struct ModerationView: View {
                             .textFieldStyle(.roundedBorder)
                         HStack {
                             Picker("Catégorie", selection: $card.category) {
-                                ForEach(CNSNNCore.Category.allCases) { Text($0.rawValue).tag($0) }
+                                ForEach(CNSNNCore.Category.proposable) { Text($0.rawValue).tag($0) }
                             }
                             Picker("Difficulté", selection: $card.difficulty) {
                                 ForEach(Difficulty.allCases) { Text($0.rawValue).tag($0) }

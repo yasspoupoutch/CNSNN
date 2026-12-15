@@ -16,6 +16,7 @@ import com.poupoutch.cnsnn.ui.CnsnnTheme
 import com.poupoutch.cnsnn.ui.RootScreen
 
 class MainActivity : ComponentActivity() {
+    companion object { const val OPEN_DAILY = "open.daily" }
     private val state: AppViewModel by viewModels()
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -33,6 +34,8 @@ class MainActivity : ComponentActivity() {
 
     /** A challenge link: the challenge sheet joins it as soon as the player is connected. A friend link adds that friend. */
     private fun openInvite(intent: Intent?) {
+        // 1.7.1: the daily reminder, tapped: straight into today's word.
+        if (intent?.getBooleanExtra(OPEN_DAILY, false) == true) { intent.removeExtra(OPEN_DAILY); state.dailyRequest++; return }
         val link = intent?.takeIf { it.action == Intent.ACTION_VIEW }?.dataString ?: return
         FriendInvite.code(link)?.let { state.friendInviteCode = it; return }
         ChallengeInvite.code(link)?.let { state.inviteCode = it }

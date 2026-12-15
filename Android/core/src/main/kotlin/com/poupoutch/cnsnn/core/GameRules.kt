@@ -139,7 +139,7 @@ object CardPicker {
 
     /** Cards matching the filters, preferring those not seen recently. */
     fun candidates(cards: List<Card>, category: Category?, difficulty: Difficulty?, recent: List<String>): List<Card> {
-        val eligible = cards.filter { it.status == ReviewStatus.APPROVED && (category == null || it.category == category) && (difficulty == null || it.difficulty == difficulty) }
+        val eligible = cards.filter { it.status == ReviewStatus.APPROVED && (category == null || category.includes(it.category)) && (difficulty == null || it.difficulty == difficulty) }
         val seen = recent.toHashSet()
         val fresh = eligible.filter { it.id !in seen }
         if (fresh.isNotEmpty()) return fresh
@@ -289,4 +289,29 @@ object CatchUp {
     }
     /** Missed days still to play, open now or later today. */
     fun toPlay(days: List<Day>): Int = days.count { it.status == Status.Open || it.status is Status.Later }
+}
+
+/**
+ * Trap day of the Mot du jour (1.7.1, Yasin 11 Dec): everyone sees the same consonants, but each account has
+ * its own word, so a word whispered by someone else is refused. Variant 0 is the usual word (older apps all
+ * play it); the others are read at their index in the day's lists. Same as firestore.rules uidBucket /
+ * variantOf, Firebase/tools/daily.mjs and iOS Core/GameRules.swift DailyVariant.
+ */
+object DailyVariant {
+    /** The account's variant: named by hand in [assign], else from the uid's last character. */
+    fun of(uid: String, variants: Int, assign: Map<String, Int> = emptyMap()): Int {
+        if (variants <= 1) return 0
+        assign[uid]?.let { if (it in 0 until variants) return it }
+        return bucket(uid) % variants
+    }
+    /** 0 for 0-9 A-K, 1 for L-Z a-f, 2 for g-z (the uid's last character). */
+    fun bucket(uid: String): Int = when (uid.lastOrNull()) {
+        null -> 0
+        in '0'..'9', in 'A'..'K' -> 0
+        in 'L'..'Z', in 'a'..'f' -> 1
+        else -> 2
+    }
+    /** Element [variant] of a list read from Firestore, else the usual value. */
+    fun <T> pick(list: List<T>?, variant: Int, usual: T?): T? =
+        if (variant > 0 && list != null && variant < list.size) list[variant] else usual
 }

@@ -29,6 +29,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -80,6 +81,7 @@ import com.poupoutch.cnsnn.core.TournamentRules
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -426,7 +428,7 @@ private fun DuelChoice(icon: ImageVector, title: String, line: String, modifier:
  * wears the crown of the last tournament's winner.
  */
 @Composable
-fun DuelTournamentCards(state: AppViewModel, duel: () -> Unit, tournament: () -> Unit) {
+fun DuelTournamentCards(state: AppViewModel, duel: () -> Unit, tournament: () -> Unit, duelLeft: Int = 0, tournamentLeft: Int = 0) {
     val store = state.tournament
     val live = tournamentStatus(state)
     val week = TournamentRules.currentWeek(store.nowMs)
@@ -447,21 +449,25 @@ fun DuelTournamentCards(state: AppViewModel, duel: () -> Unit, tournament: () ->
     // A holiday: Duel warm, Tournoi cool (notes/grille-6x6/fetes/noel-saint-valentin-images.png).
     val holiday = Holiday.of(com.poupoutch.cnsnn.core.DailySchedule.key())
     @Composable fun card(picto: Picto, tint: Color, title: String, line: String, tag: String, modifier: Modifier, play: Boolean, crownMe: Boolean,
-                         foot: String?, open: () -> Unit) {
+                         foot: String?, open: () -> Unit, item: com.poupoutch.cnsnn.core.Unlockable, left: Int) {
         val wash = holiday?.let { if (tag == "duelCard") it.warm else it.cool }
         val shape = RoundedCornerShape(26.dp)
+        val locked = left > 0
+        val fresh = item.key in state.freshlyOpened
         val glow = if (play) Modifier.goldHalo(pulse, 26.dp) else Modifier
-        Surface({ haptics.selection(); open() }, modifier.then(glow).testTag(tag), shape = shape, color = Color.Transparent,
-            border = if (play) BorderStroke(2.dp, Palette.accent) else Duel.border) {
+        androidx.compose.foundation.layout.Box(modifier) {
+        Surface({ if (locked) haptics.retry() else { haptics.selection(); open() } }, Modifier.fillMaxSize().then(glow).lockedLook(locked, 26.dp).testTag(tag), shape = shape, color = Color.Transparent,
+            border = when { play || fresh -> BorderStroke(2.dp, Palette.accent); locked -> null; else -> Duel.border }) {
             Column(Modifier.fillMaxSize().then(if (wash != null) Modifier.background(wash.copy(alpha = 0.55f)) else Modifier).background(Duel.surface)
                 .then(if (play) Modifier.background(Palette.accent.copy(alpha = 0.12f * pulse)) else Modifier)
                 .padding(horizontal = 16.dp, vertical = 14.dp)
-                .semantics(mergeDescendants = true) { contentDescription = title + (if (play) ". À jouer" else "") + ". $line" +
+                .semantics(mergeDescendants = true) { contentDescription = if (locked) "$title, verrouillé. Encore $left mots à trouver pour le débloquer"
+                    else title + (if (play) ". À jouer" else "") + ". $line" +
                     (foot?.let { if (crownMe) ". Vous êtes champion du dernier tournoi" else ". Champion : $it" } ?: "") },
                 verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(Modifier.alpha(if (locked) 0.38f else 1f).padding(end = if (locked) 22.dp else 0.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     PictoIcon(picto, tint, 22.dp)
-                    Text(title.uppercase(), fontSize = 17.sp, fontWeight = FontWeight.Black, letterSpacing = 1.2.sp, modifier = Modifier.weight(1f))
+                    OneLineTitle(title.uppercase(), 17, FontWeight.Black, 1.2f, Modifier.weight(1f))
                     if (crownMe) Icon(CrownIcon, null, Modifier.size(20.dp), tint = Palette.accent)
                 }
                 if (play) {
@@ -473,22 +479,30 @@ fun DuelTournamentCards(state: AppViewModel, duel: () -> Unit, tournament: () ->
                     }
                 }
                 Text(line, fontSize = 13.sp, fontWeight = if (play) FontWeight.SemiBold else FontWeight.Normal,
-                    color = if (play) Palette.foreground else Duel.soft)
+                    color = if (play) Palette.foreground else Duel.soft, modifier = Modifier.alpha(if (locked) 0.38f else 1f))
+                if (locked) LockedFooter(left, item.words, Modifier.padding(top = 4.dp))
+                if (fresh) FreshBadge(Modifier.padding(top = 2.dp))
                 // Last tournament's winner, in the Mot du jour card's style: "CHAMPION · NORITCHOU", the name's
                 // vowels in gold. One line, a little smaller if needed; two only for a very long name.
                 if (foot != null) ChampionFooter(foot)
             }
         }
+        if (locked) LockPicto(modifier = Modifier.align(Alignment.TopEnd).padding(14.dp))
+        }
     }
+    val tLine = if (tournamentLeft > 0) "Chaque lundi, jusqu’à 64 joueurs" else tournamentLine
+    val tPlay = tournamentLeft == 0 && toPlay
+    val tFoot = if (tournamentLeft > 0) null else footer
+    val D = com.poupoutch.cnsnn.core.Unlockable.DUEL; val T = com.poupoutch.cnsnn.core.Unlockable.TOURNAMENT
     if (LocalDensity.current.fontScale > 1.5f) {
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            card(Picto.DUEL, Duel.text, "Duel", "En direct, au hasard ou avec un ami", "duelCard", Modifier.fillMaxWidth(), false, false, null, duel)
-            card(Picto.TOURNAMENT, Palette.foreground, "Tournoi", tournamentLine, "tournamentCard", Modifier.fillMaxWidth(), toPlay, crowned, footer, tournament)
+            card(Picto.DUEL, Duel.text, "Duel", "En direct, au hasard ou avec un ami", "duelCard", Modifier.fillMaxWidth(), false, false, null, duel, D, duelLeft)
+            card(Picto.TOURNAMENT, Palette.foreground, "Tournoi", tLine, "tournamentCard", Modifier.fillMaxWidth(), tPlay, crowned, tFoot, tournament, T, tournamentLeft)
         }
     } else {
         Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            card(Picto.DUEL, Duel.text, "Duel", "En direct, au hasard ou avec un ami", "duelCard", Modifier.weight(1f).fillMaxHeight(), false, false, null, duel)
-            card(Picto.TOURNAMENT, Palette.foreground, "Tournoi", tournamentLine, "tournamentCard", Modifier.weight(1f).fillMaxHeight(), toPlay, crowned, footer, tournament)
+            card(Picto.DUEL, Duel.text, "Duel", "En direct, au hasard ou avec un ami", "duelCard", Modifier.weight(1f).fillMaxHeight(), false, false, null, duel, D, duelLeft)
+            card(Picto.TOURNAMENT, Palette.foreground, "Tournoi", tLine, "tournamentCard", Modifier.weight(1f).fillMaxHeight(), tPlay, crowned, tFoot, tournament, T, tournamentLeft)
         }
     }
 }

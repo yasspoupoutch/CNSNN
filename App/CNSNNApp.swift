@@ -1,4 +1,5 @@
 import SwiftUI
+import UserNotifications
 import CNSNNCore
 
 @main struct CNSNNApp: App {
@@ -9,7 +10,11 @@ import CNSNNCore
         if !RuntimeFlags.isTesting { FirebaseRepository.configureIfPresent(); AdMeasurement.apply() }
         // UI test of the ads question: start as a fresh install.
         if ProcessInfo.processInfo.arguments.contains("--ask-ads") { UserDefaults.standard.removeObject(forKey: AdMeasurement.key) }
-        _state = State(initialValue: AppState())
+        let state = AppState()
+        _state = State(initialValue: state)
+        // 1.7.1: a tapped daily reminder opens the Mot du jour itself, not just the app.
+        NotificationRouter.shared.state = state
+        UNUserNotificationCenter.current().delegate = NotificationRouter.shared
     }
     var body: some Scene {
         WindowGroup {
@@ -31,7 +36,7 @@ import CNSNNCore
             // Another device may have saved games meanwhile: merge them in.
             // Rankings on screen read again too (the list shown re-reads when the version moves).
             // Anonymous attendance: counted on return, sent on leaving.
-            if phase == .active { state.noteOpen(); state.refreshGlance(force: true); state.rankingsVersion += 1; Task { await state.returnToApp() } }
+            if phase == .active { state.noteOpen(); Task { await Reminders.startQuiet(); state.refreshGlance(force: true) }; state.rankingsVersion += 1; Task { await state.returnToApp() } }
             if phase == .background { ChallengeWatch.schedule(); state.sendUsage() }
         }
         // Friend challenges: a short check when iOS grants a background refresh (see ChallengeWatch).
@@ -40,5 +45,19 @@ import CNSNNCore
     private func open(_ url: URL) {
         if let code = FriendInvite.code(in: url.absoluteString) { state.friendInviteCode = code }
         else if let code = ChallengeInvite.code(in: url.absoluteString) { state.inviteCode = code }
+    }
+}
+
+/// 1.7.1 (Yasin 13 Dec): the daily reminder, tapped, opens today's Mot du jour; other notifications (friend
+/// challenges) keep opening the app as before. Banners still show when the app is open.
+final class NotificationRouter: NSObject, UNUserNotificationCenterDelegate {
+    static let shared = NotificationRouter()
+    @MainActor weak var state: AppState?
+    func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse) async {
+        guard response.notification.request.identifier.hasPrefix(Reminders.dailyPrefix) else { return }
+        await MainActor.run { state?.dailyRequest += 1 }
+    }
+    func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification) async -> UNNotificationPresentationOptions {
+        [.banner, .sound]
     }
 }

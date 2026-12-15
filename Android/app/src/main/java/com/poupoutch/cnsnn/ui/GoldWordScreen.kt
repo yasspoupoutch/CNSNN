@@ -1,6 +1,19 @@
 package com.poupoutch.cnsnn.ui
 
+import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import kotlinx.coroutines.delay
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.background
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -44,6 +57,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Brush
@@ -68,38 +83,36 @@ import com.poupoutch.cnsnn.data.Diagnostics
 import com.poupoutch.cnsnn.state.AppViewModel
 import kotlinx.coroutines.launch
 
-/** The square "C_" badge of the Mot d'or (notes/design/mot-dor/badges-c.png), as App/Views/GoldWordViews.swift. */
+/**
+ * The Mot d'or badge, Bronze to Légende. 1.7.1 (Yasin 14 Dec, build 58): the round medals of the badges (DailyBadgeImage,
+ * the first level of each metal) instead of the old square "C_"; the week's Mot d'or found shows as a small gold
+ * sparkle drawn in the app's style, no emoji. As App/Views/GoldWordViews.swift.
+ */
 @Composable
 fun GoldBadge(badge: Int, sparkle: Boolean = false, size: Dp = 22.dp, modifier: Modifier = Modifier) {
-    val colors = when (badge) {
-        1 -> listOf(Color(0xFFE3A373), Color(0xFF995A2E), Color(0xFF5E3317))
-        2 -> listOf(Color(0xFFF5F5F7), Color(0xFFA8B0BA), Color(0xFF636B73))
-        3 -> listOf(Color(0xFFFFE399), Palette.accent, Color(0xFFB57A12))
-        4 -> listOf(Color(0xFFE8FAF7), Color(0xFF9ED9CF), Color(0xFF4F8A87))
-        5 -> listOf(Color(0xFFB8F2FF), Color(0xFFD9C7FF), Color(0xFF80E8FF))
-        else -> listOf(Color(0xFF4A3B9C), Color(0xFF1A1230), Color(0xFF0A0814))
-    }
-    val letter = when (badge) {
-        1 -> Color(0xFFFFF2E6); 2 -> Color(0xFF2B3036); 3 -> Color(0xFF3B2605)
-        4 -> Color(0xFF123B38); 5 -> Color(0xFF0F1C33); else -> Palette.accent
-    }
-    val dash = if (badge == 4 || badge >= 6) Palette.mint else letter
-    val shape = RoundedCornerShape(size * 0.27f)
-    val name = GoldWord.badgeNames[(badge.coerceIn(1, 6)) - 1]
+    val metal = badge.coerceIn(1, 6)
+    val name = GoldWord.badgeNames[metal - 1]
     Box(modifier.size(size).semantics { contentDescription = "Badge Mot d’or $name" + if (sparkle) ", Mot d’or trouvé" else "" }) {
-        Box(Modifier.fillMaxSize()
-            .then(if (badge >= 5) Modifier.shadow(size * 0.2f, shape, ambientColor = if (badge >= 6) Palette.accent else Color.Cyan, spotColor = if (badge >= 6) Palette.accent else Color.Cyan) else Modifier)
-            .background(Brush.linearGradient(colors), shape)
-            .background(Brush.linearGradient(listOf(Color.White.copy(alpha = 0.35f), Color.Transparent, Color.Transparent)), shape)
-            .border(maxOf(1.dp, size * 0.03f), if (badge >= 6) Palette.accent else Color.White.copy(alpha = 0.35f), shape),
-            contentAlignment = Alignment.Center) {
-            Row(verticalAlignment = Alignment.Bottom, modifier = Modifier.offset(x = -size * 0.04f, y = -size * 0.03f)) {
-                Text("C", style = Type.wordmark((size.value * 0.6f).toInt().coerceAtLeast(8)), color = letter)
-                Box(Modifier.padding(start = size * 0.02f, bottom = size * 0.16f).width(size * 0.22f).height(maxOf(1.5.dp, size * 0.07f))
-                    .background(dash, RoundedCornerShape(50)))
-            }
+        androidx.compose.foundation.Image(androidx.compose.ui.res.painterResource(dailyBadgeImages[(metal - 1) * 3]), null, Modifier.size(size))
+        if (sparkle) SparklePicto(size * 0.5f, Modifier.align(Alignment.TopEnd).offset(x = size * 0.22f, y = -size * 0.22f))
+    }
+}
+
+/** A four-pointed gold sparkle, in place of the ✨ emoji (Yasin 14 Dec: "ça fait bizarre"). */
+@Composable
+fun SparklePicto(size: Dp, modifier: Modifier = Modifier) {
+    androidx.compose.foundation.Canvas(modifier.size(size)) {
+        val w = this.size.width; val r = w / 2; val k = w * 0.12f; val cx = w / 2; val cy = w / 2
+        val star = androidx.compose.ui.graphics.Path().apply {
+            moveTo(cx, cy - r)
+            quadraticBezierTo(cx + k, cy - k, cx + r, cy)
+            quadraticBezierTo(cx + k, cy + k, cx, cy + r)
+            quadraticBezierTo(cx - k, cy + k, cx - r, cy)
+            quadraticBezierTo(cx - k, cy - k, cx, cy - r)
+            close()
         }
-        if (sparkle) Text("✨", fontSize = (size.value * 0.5f).sp, modifier = Modifier.align(Alignment.TopEnd).offset(x = size * 0.3f, y = -size * 0.3f))
+        drawCircle(Palette.accent.copy(alpha = 0.25f), r * 0.9f)
+        drawPath(star, Palette.accent)
     }
 }
 
@@ -124,6 +137,23 @@ fun GoldWeekPanel(state: AppViewModel, today: String) {
     }
     val played = state.progress.attempts.filter { it.mode == GameMode.DAILY && it.onTime }.mapNotNull { it.dailyKey }.toSet()
     val dim = Color(0xFF454752)
+    val newcomer = GoldWord.joinedThisWeek(state.progress, today)
+    // 1.7.1 (Yasin: "des animations plutôt que du texte"): the week fills day by day, then the gift jumps.
+    val reduceMotion = rememberReduceMotion()
+    val animate = !reduceMotion && !isTesting()
+    var reveal by remember { mutableIntStateOf(if (animate) 0 else 7) }
+    val giftJump = remember { androidx.compose.animation.core.Animatable(0f) }
+    LaunchedEffect(Unit) {
+        if (!animate) return@LaunchedEffect
+        kotlinx.coroutines.delay(350)
+        for (i in 1..7) {
+            reveal = i
+            if (status.week.getOrNull(i - 1)?.let { it in played } == true) haptics.selection()
+            kotlinx.coroutines.delay(120)
+        }
+        giftJump.animateTo(1f, androidx.compose.animation.core.spring(dampingRatio = 0.4f, stiffness = 600f))
+        giftJump.animateTo(0f, androidx.compose.animation.core.spring(dampingRatio = 0.5f, stiffness = 300f))
+    }
     Surface(Modifier.fillMaxWidth().testTag("result.gold"), shape = RoundedCornerShape(26.dp), color = Palette.fill1) {
         Column(Modifier.padding(16.dp)) {
             Kicker("VERS LE MOT D’OR", color = Palette.accent)
@@ -131,16 +161,25 @@ fun GoldWeekPanel(state: AppViewModel, today: String) {
                 Box(Modifier.fillMaxWidth().padding(horizontal = 18.dp).height(2.dp).background(dim))
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                     for (i in 0 until 7) {
-                        val isPlayed = status.week.getOrNull(i)?.let { it in played } == true
-                        val isFrozen = status.week.getOrNull(i)?.let { it in status.frozen } == true
+                        val wasPlayed = status.week.getOrNull(i)?.let { it in played } == true
+                        val isPlayed = wasPlayed && i < reveal
+                        val isFrozen = status.week.getOrNull(i)?.let { it in status.frozen } == true && i < reveal
+                        val before = newcomer && i < status.weekday - 1 && !wasPlayed
+                        val pop by androidx.compose.animation.core.animateFloatAsState(if (isPlayed || !wasPlayed) 1f else 0.8f,
+                            androidx.compose.animation.core.spring(dampingRatio = 0.6f, stiffness = 500f), label = "day")
                         Box(Modifier.size(44.dp), contentAlignment = Alignment.Center) {
                             if (i == 6) {
-                                Box(Modifier.size(36.dp).background(Palette.surface, CircleShape).border(2.dp, Palette.accent, CircleShape), contentAlignment = Alignment.Center) {
+                                Box(Modifier.size(36.dp).graphicsLayer {
+                                    val j = giftJump.value; translationY = -10.dp.toPx() * j; scaleX = 1f + 0.15f * j; scaleY = 1f + 0.15f * j
+                                }.background(Palette.surface, CircleShape).border(2.dp, Palette.accent, CircleShape), contentAlignment = Alignment.Center) {
                                     PictoIcon(Picto.GIFT, Palette.foreground, 24.dp)
                                 }
                             } else {
                                 if (i == status.weekday - 1) Box(Modifier.size(44.dp).border(2.dp, Palette.accent, CircleShape))
-                                Box(Modifier.size(36.dp).background(if (isPlayed) Palette.accent else dim, CircleShape), contentAlignment = Alignment.Center) {
+                                // A newcomer's days before their first one: an empty dashed ring, not a missed day.
+                                Box(Modifier.size(36.dp).graphicsLayer { scaleX = pop; scaleY = pop }
+                                    .then(if (before) Modifier.dashedRing(Palette.tertiary) else Modifier.background(if (isPlayed) Palette.accent else dim, CircleShape)),
+                                    contentAlignment = Alignment.Center) {
                                     if (isPlayed) Text("✓", color = Palette.background, fontWeight = FontWeight.Black, fontSize = 16.sp)
                                     else if (isFrozen) Text("❄", color = Palette.foreground, fontWeight = FontWeight.Bold, fontSize = 16.sp)
                                 }
@@ -152,7 +191,7 @@ fun GoldWeekPanel(state: AppViewModel, today: String) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 for (letter in listOf("L", "M", "M", "J", "V", "S", "D")) Text(letter, Modifier.width(44.dp), fontSize = 12.sp, color = Palette.tertiary, textAlign = TextAlign.Center)
             }
-            Text(line(status, found), Modifier.padding(top = 10.dp), fontSize = 15.sp, color = Palette.secondary)
+            Text(line(status, found, newcomer), Modifier.padding(top = 10.dp), fontSize = 15.sp, color = Palette.secondary)
             // Item 1 of the 1.6 retention plan: when the next word comes, the reminder if it is off, the freezes in stock.
             Row(Modifier.fillMaxWidth().padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text("Prochain mot dans ${countdown(now)}", Modifier.weight(1f), fontSize = 13.sp, color = Palette.tertiary)
@@ -176,16 +215,28 @@ fun GoldWeekPanel(state: AppViewModel, today: String) {
     if (playing) GoldWordDialog(state, status.sunday, status.week, onFound = { found = true }, close = { playing = false })
 }
 
+private fun Modifier.dashedRing(color: Color): Modifier = drawBehind {
+    val w = 1.5.dp.toPx()
+    drawCircle(color, radius = size.minDimension / 2 - w / 2,
+        style = androidx.compose.ui.graphics.drawscope.Stroke(w, pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(4.dp.toPx(), 4.dp.toPx()))))
+}
+
 /** "5 h 12" or "12 min" until the next local midnight. */
 internal fun countdown(now: java.time.Instant): String {
     val minutes = maxOf(1L, java.time.Duration.between(now, com.poupoutch.cnsnn.core.DailySchedule.nextDay(now)).toMinutes())
     return if (minutes >= 60) "%d h %02d".format(minutes / 60, minutes % 60) else "$minutes min"
 }
 
-private fun line(s: GoldWord.Status, found: Boolean): androidx.compose.ui.text.AnnotatedString = androidx.compose.ui.text.buildAnnotatedString {
+private fun line(s: GoldWord.Status, found: Boolean, newcomer: Boolean = false): androidx.compose.ui.text.AnnotatedString = androidx.compose.ui.text.buildAnnotatedString {
     when {
-        found -> append("Mot d’or trouvé ! Votre badge brillera toute la semaine prochaine ✨")
+        found -> append("Mot d’or trouvé ! Votre badge brillera toute la semaine prochaine.")
         s.unlocked -> append("7 jours sur 7 : votre cadeau est là, le Mot d’or.")
+        // Wording to confirm with Yasin (1.7.1): no "jour manqué" for a player who arrived mid-week.
+        newcomer && s.missed -> {
+            append("Votre première semaine complète commence lundi : 7 jours sur 7, et le ")
+            pushStyle(androidx.compose.ui.text.SpanStyle(color = Palette.accent, fontWeight = FontWeight.SemiBold)); append("Mot d’or"); pop()
+            append(" est à vous.")
+        }
         s.missed -> append("Un jour manqué cette semaine : le prochain Mot d’or, c’est dimanche prochain.")
         s.weekday < 7 -> {
             append("Jour ${s.weekday}/7 : revenez demain pour le jour ${s.weekday + 1}. Dimanche, un cadeau vous attend : le ")
@@ -209,7 +260,8 @@ fun GoldWordDemo(state: AppViewModel) {
 
 /** The Mot d'or itself, like the game screen (notes/mot-dor/fenetre-mot-dor.png): no clock, as many guesses as needed. */
 @Composable
-private fun GoldWordDialog(state: AppViewModel, sunday: String, days: List<String>, onFound: () -> Unit, close: () -> Unit) {
+internal fun GoldWordDialog(state: AppViewModel, sunday: String, days: List<String>, onFound: () -> Unit, close: () -> Unit,
+                            welcome: com.poupoutch.cnsnn.core.Card? = null) {
     val haptics = rememberHaptics()
     val scope = rememberCoroutineScope()
     var puzzle by remember { mutableStateOf<GoldPuzzle?>(null) }
@@ -226,6 +278,13 @@ private fun GoldWordDialog(state: AppViewModel, sunday: String, days: List<Strin
     val hintAvailable = hints < 2 || hints - 2 < letterSteps
     /** Takes hint number n (1 vowels, 2 sentence, 3… a placed step); a Sunday without published vowels goes to the sentence. */
     suspend fun take(n: Int) {
+        if (welcome != null) {
+            // 1.7.1 welcome Mot d'or: the player's own built-in word, all hints computed on the phone.
+            val placed = WordEngine.placedVowels(welcome.wordFull)
+            if (n == 1) { vowels = WordEngine.vowels(welcome.wordFull); letterSteps = placed.steps.size }
+            else if (n >= 3) shown = placed.steps.getOrNull(n - 3) ?: return
+            hints = n; return
+        }
         when {
             n == 1 -> {
                 val v = state.cloud.goldVowels(sunday)
@@ -240,8 +299,9 @@ private fun GoldWordDialog(state: AppViewModel, sunday: String, days: List<Strin
     var found by remember { mutableStateOf(false) }
     var mistakes by remember { mutableIntStateOf(0) }
     LaunchedEffect(sunday) {
-        if (GoldTestHooks.demo) { puzzle = GoldPuzzle("SLDT", "Métiers", "Il monte la garde."); loading = false; return@LaunchedEffect }
-        puzzle = runCatching { state.cloud.goldPuzzle(sunday) }.getOrNull()
+        if (welcome != null) puzzle = GoldPuzzle(WordEngine.consonants(welcome.wordFull), welcome.category.label, welcome.hint)
+        else if (GoldTestHooks.demo) { puzzle = GoldPuzzle("SLDT", "Métiers", "Il monte la garde."); loading = false; return@LaunchedEffect }
+        else puzzle = runCatching { state.cloud.goldPuzzle(sunday) }.getOrNull()
         loading = false
         val saved = state.local.goldHints(sunday)
         if (saved > 0 && puzzle != null) runCatching {
@@ -252,6 +312,12 @@ private fun GoldWordDialog(state: AppViewModel, sunday: String, days: List<Strin
     }
     fun edit(change: (TypedAnswer) -> TypedAnswer) { if (!busy) { typed = change(typed); message = null } }
     fun submit() {
+        if (welcome != null) {
+            if (busy || WordEngine.normalize(typed.text).length < 3) return
+            if (WordEngine.normalize(typed.text) == WordEngine.normalize(welcome.wordFull)) { haptics.success(); found = true; message = null; onFound() }
+            else { haptics.retry(); mistakes++; message = "Ce n’est pas le mot. Essayez encore !" }
+            return
+        }
         val uid = state.uid ?: return
         if (busy || WordEngine.normalize(typed.text).length < 3) return
         busy = true; message = null
@@ -273,7 +339,7 @@ private fun GoldWordDialog(state: AppViewModel, sunday: String, days: List<Strin
                     IconButton(close, Modifier.align(Alignment.CenterStart)) { Icon(Icons.Filled.Close, "Fermer") }
                     Column(Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally) {
                         Text("Mot d’or", fontWeight = FontWeight.SemiBold, fontSize = 16.sp, color = Palette.accent)
-                        Text("Dimanche · essais illimités", fontSize = 12.sp, color = Palette.tertiary)
+                        Text(if (welcome != null) "De bienvenue · essais illimités" else "Dimanche · essais illimités", fontSize = 12.sp, color = Palette.tertiary)
                     }
                     Box(Modifier.align(Alignment.CenterEnd).padding(end = 12.dp).background(Palette.accent.copy(alpha = 0.14f), RoundedCornerShape(50))
                         .padding(horizontal = 14.dp, vertical = 6.dp)) { PictoIcon(Picto.GIFT, Palette.foreground, 24.dp) }
@@ -281,21 +347,29 @@ private fun GoldWordDialog(state: AppViewModel, sunday: String, days: List<Strin
                 val p = puzzle
                 when {
                     p != null -> {
-                        Box(Modifier.padding(top = 40.dp).padding(horizontal = 24.dp), contentAlignment = Alignment.Center) {
+                        // Yasin's S9, 14 Dec (build 58): with the sentence shown, the keyboard's last row was crushed
+                        // and Valider out of reach. The top part now takes only the room left above the keyboard
+                        // (and scrolls if it must), with smaller letters on a short screen; the keyboard keeps its size.
+                        val short = androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp < 780
+                        Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()), horizontalAlignment = Alignment.CenterHorizontally) {
+                        Box(Modifier.padding(top = if (short) 16.dp else 40.dp).padding(horizontal = 24.dp), contentAlignment = Alignment.Center) {
                             val letters = shown ?: p.consonants
-                            GoldShimmerLetters(letters, if (letters.length > 5) 64 else 88,
+                            GoldShimmerLetters(letters, if (short) (if (letters.length > 5) 48 else 64) else if (letters.length > 5) 64 else 88,
                                 Modifier.semantics { contentDescription = (if (shown == null) "Consonnes : " else "Lettres : ") + WordEngine.spoken(letters) })
                         }
-                        Box(Modifier.padding(top = 22.dp).width(36.dp).height(1.5.dp).background(Palette.tertiary))
-                        if (hints >= 2 || found) Text("« ${p.hint} »", Modifier.padding(horizontal = 24.dp).padding(top = 22.dp), style = Type.serifItalic(20), textAlign = TextAlign.Center)
+                        Box(Modifier.padding(top = if (short) 12.dp else 22.dp).width(36.dp).height(1.5.dp).background(Palette.tertiary))
+                        if (hints >= 2 || found) Text("« ${p.hint} »", Modifier.padding(horizontal = 24.dp).padding(top = if (short) 12.dp else 22.dp), style = Type.serifItalic(20), textAlign = TextAlign.Center)
                         Text("Thème : " + p.category, Modifier.padding(top = 10.dp), fontSize = 12.sp, color = Palette.tertiary)
                         if (message == null && hints == 1 && !found)
                             Text("Les voyelles du mot s’allument sur le clavier", Modifier.padding(top = 6.dp), fontSize = 12.sp, color = Palette.accent)
                         message?.let { Text(it, Modifier.padding(top = 6.dp, start = 24.dp, end = 24.dp), fontSize = 12.sp, color = Palette.secondary, textAlign = TextAlign.Center) }
-                        Spacer(Modifier.weight(1f))
+                        }
                         if (found) {
+                            if (welcome != null) Text(welcome.wordFull.uppercase(), Modifier.padding(bottom = 10.dp), style = Type.serif(40), color = Palette.foreground)
                             Text("Bravo, vous avez trouvé le Mot d’or !", Modifier.padding(horizontal = 24.dp), style = Type.serifItalic(26), color = Palette.accent, textAlign = TextAlign.Center)
-                            Text("Votre badge brillera d’une étincelle ✨ toute la semaine prochaine.", Modifier.padding(24.dp, 8.dp), fontSize = 15.sp, color = Palette.secondary, textAlign = TextAlign.Center)
+                            // Wording to confirm with Yasin (1.7.1).
+                            Text(if (welcome != null) "Le prochain vous attend le dimanche, après une semaine complète de mots du jour."
+                                else "Votre badge brillera d’une étincelle toute la semaine prochaine.", Modifier.padding(24.dp, 8.dp), fontSize = 15.sp, color = Palette.secondary, textAlign = TextAlign.Center)
                             Spacer(Modifier.weight(1f))
                             PrimaryButton("Terminer", Modifier.padding(24.dp)) { close() }
                         } else {
@@ -321,6 +395,125 @@ private fun GoldWordDialog(state: AppViewModel, sunday: String, days: List<Strin
                     else -> { Spacer(Modifier.weight(1f)); Text("Le Mot d’or n’est pas disponible pour le moment.", Modifier.padding(24.dp), fontSize = 15.sp, color = Palette.secondary); Spacer(Modifier.weight(1f)) }
                 }
             }
+        }
+    }
+}
+
+/**
+ * 1.7.1 (Yasin 13 Dec): the Mot d'or waits on the home page, in a gift: the welcome one from the 3rd Mot du jour found
+ * (WelcomeGold, the player's own word), the Sunday one after a full week. Yasin 14 Dec (build 57): no block of its own
+ * under the week (the card grew too much): the gift takes the place of a day of the week row, the day it was earned,
+ * and the line under the row says to touch it. The gift drops in with a gold glow the first time, then sways now and
+ * then until it is opened. iPhone: GoldGiftWeek.
+ */
+class GiftSlot(val welcome: Boolean, val open: () -> Unit, val cell: @Composable () -> Unit,
+               /** Still to earn (Yasin 15 Dec): the gift waits, dimmed, on the day it will open, `ahead` days after today. */
+               val ahead: Int? = null,
+               /** The line shown under the week after a tap on a gift still to earn. */
+               val note: AnnotatedString? = null) {
+    val caption: AnnotatedString get() = buildAnnotatedString {
+        append("Touchez le cadeau : ")
+        withStyle(SpanStyle(color = Palette.accent, fontWeight = FontWeight.Bold)) { append(if (welcome) "Mot d’or de bienvenue" else "Mot d’or du dimanche") }
+    }
+}
+
+@Composable
+fun GoldGiftWeek(state: AppViewModel, today: String, content: @Composable (GiftSlot?) -> Unit) {
+    val haptics = rememberHaptics()
+    val reduceMotion = rememberReduceMotion()
+    var welcomeDone by remember { mutableStateOf(state.local.welcomeGoldDone) }
+    val welcome = remember(state.progress.dailyWins, welcomeDone, state.uid) {
+        if (com.poupoutch.cnsnn.core.WelcomeGold.isOpen(state.progress.dailyWins, welcomeDone,
+            com.poupoutch.cnsnn.core.Progression.isVeteran(state.progress, state.veteranHere)))
+            com.poupoutch.cnsnn.core.WelcomeGold.card(state.uid ?: state.progress.username) else null
+    }
+    val lost = state.progress.attempts.any { it.mode == GameMode.DAILY && it.dailyKey == today && it.onTime && !it.correct }
+    val status = GoldWord.status(state.progress, today, state.official?.frozenDays(today, lost).orEmpty())
+    var sundayFound by remember(status.sunday) { mutableStateOf(true) }
+    LaunchedEffect(status.sunday, status.unlocked) {
+        val uid = state.uid
+        if (status.unlocked && uid != null) sundayFound = state.cloud.goldFound(uid, status.sunday)
+    }
+    var playing by remember { mutableStateOf(false) }
+    val sunday = welcome == null && status.unlocked && !sundayFound
+    val drop = remember { Animatable(0f) }
+    val glow = remember { Animatable(0f) }
+    val sway = remember { Animatable(0f) }
+    val shown = welcome != null || sunday
+    LaunchedEffect(if (shown) welcome?.id ?: "sunday" else "none") {
+        if (!shown || reduceMotion || isTesting()) return@LaunchedEffect
+        if (!state.local.welcomeGoldAnnounced) {
+            state.local.welcomeGoldAnnounced = true
+            drop.snapTo(1f); delay(400)
+            launch { drop.animateTo(0f, spring(dampingRatio = 0.5f, stiffness = Spring.StiffnessLow)) }
+            haptics.success()
+            glow.animateTo(1f, tween(300)); delay(500); glow.animateTo(0f, tween(1200))
+        }
+        while (true) {
+            delay(4000)
+            for (angle in listOf(-12f, 10f, -6f, 0f)) sway.animateTo(angle, tween(120))
+        }
+    }
+    // The gift still to earn (Yasin 15 Dec: "je devrais le voir"), dimmed on the day it will open; a tap says how
+    // many days are left. A new player: on the day of the 3rd Mot du jour found. Everyone else: on Sunday, while
+    // the week is still complete. iPhone: GoldGiftWeek.locked.
+    var lockedTapped by remember { mutableStateOf(false) }
+    LaunchedEffect(lockedTapped) { if (lockedTapped) { delay(3000); lockedTapped = false } }
+    val locked: GiftSlot? = run {
+        val found = state.progress.dailyWins
+        val playedToday = state.progress.attempts.any { it.mode == GameMode.DAILY && it.dailyKey == today }
+        val veteran = com.poupoutch.cnsnn.core.Progression.isVeteran(state.progress, state.veteranHere)
+        val needed = com.poupoutch.cnsnn.core.WelcomeGold.WORDS_NEEDED
+        val left: Int; val ahead: Int; val line: String
+        if (!veteran && !welcomeDone && found < needed) {
+            left = needed - found
+            ahead = left - (if (playedToday) 0 else 1)
+            line = if (left == 1) "Trouvez encore 1 mot du jour" else "Trouvez encore $left mots du jour"
+        } else {
+            if (status.missed || status.unlocked || (status.weekday == 7 && playedToday)) return@run null
+            left = status.left
+            ahead = 7 - status.weekday
+            line = if (left == 1) "Jouez encore 1 jour" else "Jouez encore $left jours de suite"
+        }
+        if (left <= 0) return@run null
+        GiftSlot(!veteran && !welcomeDone, open = { haptics.selection(); lockedTapped = true }, cell = {
+            Box(Modifier.size(30.dp).background(Palette.accent.copy(alpha = 0.14f), RoundedCornerShape(10.dp))
+                .border(1.dp, Palette.accent.copy(alpha = 0.45f), RoundedCornerShape(10.dp)).testTag("gold.gift.locked"),
+                contentAlignment = Alignment.Center) {
+                PictoIcon(Picto.GIFT, Palette.accent.copy(alpha = 0.8f), 20.dp, gold = Palette.accent.copy(alpha = 0.8f))
+            }
+        }, ahead = ahead, note = if (!lockedTapped) null else buildAnnotatedString {
+            append("$line pour obtenir le ")
+            withStyle(SpanStyle(color = Palette.accent, fontWeight = FontWeight.Bold)) { append("Mot d’or") }
+        })
+    }
+    val slot = if (!shown) locked else GiftSlot(welcome != null, open = { haptics.selection(); playing = true }, cell = {
+        // The day's tile in gold with the app's gift picto, the size of the week's other days.
+        Box(Modifier.size(30.dp).graphicsLayer { rotationZ = sway.value; translationY = -30.dp.toPx() * drop.value }
+            .shadow((6 + 10 * glow.value).dp, RoundedCornerShape(10.dp), ambientColor = Palette.accent, spotColor = Palette.accent)
+            .background(Palette.accent, RoundedCornerShape(10.dp)).testTag("gold.gift"), contentAlignment = Alignment.Center) {
+            PictoIcon(Picto.GIFT, Palette.onAccent, 22.dp, gold = Palette.onAccent)
+        }
+    })
+    content(slot)
+    if (playing) {
+        if (welcome != null) GoldWordDialog(state, "welcome", emptyList(), welcome = welcome, onFound = {
+            // Found: the gift goes away for good; a player whose reminder is off is offered it once more (Yasin 13 Dec).
+            state.local.welcomeGoldDone = true
+            if (!state.local.remindersEnabled && !state.local.reminderReoffered) { state.local.reminderReoffered = true; state.reminderPending = true }
+        }, close = { playing = false; welcomeDone = state.local.welcomeGoldDone })
+        else GoldWordDialog(state, status.sunday, status.week, onFound = { sundayFound = true }, close = { playing = false })
+    }
+}
+
+/** The gift on its own line, for a card without the week row (no account yet). */
+@Composable
+fun GoldGiftRow(state: AppViewModel, today: String) {
+    GoldGiftWeek(state, today) { gift ->
+        if (gift != null && gift.ahead == null) Row(Modifier.fillMaxWidth().padding(top = 14.dp).clickable(onClick = gift.open),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+            gift.cell()
+            Text(gift.caption, fontSize = 13.sp, color = Palette.secondary, modifier = Modifier.weight(1f))
         }
     }
 }

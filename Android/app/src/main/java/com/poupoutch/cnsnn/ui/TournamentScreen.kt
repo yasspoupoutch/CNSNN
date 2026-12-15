@@ -137,7 +137,7 @@ fun TournamentScreen(state: AppViewModel, play: (Int) -> Unit, close: () -> Unit
             }
             Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 12.dp).widthIn(max = 560.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                if (uid != null && store.currentLoaded && store.currentMine) Mine(store, uid, play)
+                if (uid != null && store.currentLoaded && store.currentMine) Mine(state, store, uid, play)
                 // Next week.
                 val deadline = TournamentRules.deadlineMs(store.nextWeek)?.let(TournamentText::day) ?: "lundi 9 h"
                 DuelCard {
@@ -169,7 +169,7 @@ private fun DuelCard(content: @Composable ColumnScope.() -> Unit) {
 }
 
 @Composable
-private fun Mine(store: TournamentStore, uid: String, play: (Int) -> Unit) {
+private fun Mine(state: AppViewModel, store: TournamentStore, uid: String, play: (Int) -> Unit) {
     val bracket = store.bracket()
     val total = bracket.rounds.size
     DuelCard {
@@ -183,7 +183,11 @@ private fun Mine(store: TournamentStore, uid: String, play: (Int) -> Unit) {
                 val end = TournamentRules.roundEndMs(store.currentWeek, round) ?: 0
                 val run = store.run(round, uid)
                 Kicker(TournamentFormat.roundName(round, total), Duel.text)
-                Text("Contre $other", fontSize = 19.sp, fontWeight = FontWeight.Bold)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("Contre $other", fontSize = 19.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f, fill = false))
+                    val opp = match.opponents(uid).mapNotNull { (it as? TournamentBracket.Slot.Player)?.player }.singleOrNull()
+                    opp?.let { state.champions?.badge(it.uid) }?.let { TappableBadge(it.first, it.second, 22.dp, Modifier.padding(start = 6.dp)) }
+                }
                 if (others.size > 1) Text("Match à 3 : le plus rapide des trois passe.", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = Duel.soft)
                 val score = run?.scoreMs
                 if (match.decided) {

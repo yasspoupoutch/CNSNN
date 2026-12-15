@@ -17,7 +17,7 @@ PUBLISH = '--publish' in sys.argv[5:]
 SUBMIT = '--submit' in sys.argv[5:]
 APPLY = SUBMIT or '--apply' in sys.argv[5:]
 API = 'https://api.appstoreconnect.apple.com'
-EDITABLE = {'PREPARE_FOR_SUBMISSION', 'DEVELOPER_REJECTED', 'REJECTED', 'METADATA_REJECTED'}
+EDITABLE = {'PREPARE_FOR_SUBMISSION', 'DEVELOPER_REJECTED', 'REJECTED', 'METADATA_REJECTED', 'INVALID_BINARY'}
 # Age rating: nothing sensitive in CNSNN. Players do create content (usernames shown in rankings,
 # cards proposed then moderated), with reporting and blocking. No chat, no ads, no web browser.
 FREQUENCY_NONE = ['alcoholTobaccoOrDrugUseOrReferences', 'contests', 'gamblingSimulated', 'gunsOrOtherWeapons',
@@ -57,7 +57,7 @@ def call(method, path, body=None):
             return json.loads(raw) if raw else {}
     except urllib.error.HTTPError as err:
         errors = json.loads(err.read() or b'{}').get('errors', [])
-        detail = '; '.join(f"{e.get('code')} {e.get('title')} {e.get('detail', '')}" for e in errors)
+        detail = '; '.join(f"{e.get('code')} {e.get('title')} {e.get('detail', '')} {json.dumps(e.get('meta', {}))[:1500]}" for e in errors)
         print(f'::warning::{method} {path} -> {err.code} {detail}')
         return None
 
@@ -94,6 +94,13 @@ print(f"Publication : {version['attributes'].get('releaseType')}")
 if APPLY and version['attributes'].get('releaseType') != 'AFTER_APPROVAL' and call('PATCH', f"/v1/appStoreVersions/{version['id']}", {'data': {
         'type': 'appStoreVersions', 'id': version['id'], 'attributes': {'releaseType': 'AFTER_APPROVAL'}}}) is not None:
     print('Publication automatique dès la validation d’Apple.')
+# Phased release (Yasin, 7 Dec): 1 %, 2 %, 5 %, 10 %, 20 %, 50 %, 100 % over 7 days, pausable if Crashlytics shows a problem.
+phased = (call('GET', f"/v1/appStoreVersions/{version['id']}/appStoreVersionPhasedRelease") or {}).get('data')
+print(f"Sortie progressive : {phased['attributes'].get('phasedReleaseState') if phased else 'non'}")
+if APPLY and phased is None and call('POST', '/v1/appStoreVersionPhasedReleases', {'data': {
+        'type': 'appStoreVersionPhasedReleases', 'attributes': {'phasedReleaseState': 'INACTIVE'},
+        'relationships': {'appStoreVersion': {'data': {'type': 'appStoreVersions', 'id': version['id']}}}}}) is not None:
+    print('Sortie progressive sur 7 jours activée (démarre à la publication).')
 
 # Build.
 current = (call('GET', f"/v1/appStoreVersions/{version['id']}/build") or {}).get('data')
@@ -166,9 +173,24 @@ attached = (call('GET', f"/v1/appStoreVersions/{version['id']}/build") or {}).ge
 if not attached:
     sys.exit('::error::Aucune build attachée : rien envoyé.')
 print(f"Envoi de la version {version['attributes']['versionString']} (build {attached['attributes']['version']}) à Apple.")
+every = call('GET', f"/v1/reviewSubmissions?filter[app]={app['id']}&filter[platform]=IOS&limit=5") or {'data': []}
+print('Soumissions : ' + ', '.join(f"{x['id'][:8]} {x['attributes'].get('state')}" for x in every['data']))
 open_subs = call('GET', f"/v1/reviewSubmissions?filter[app]={app['id']}&filter[platform]=IOS"
-                        f"&filter[state]=READY_FOR_REVIEW&include=items") or {'data': []}
-sub = open_subs['data'][0] if open_subs['data'] else None
+                        f"&filter[state]=READY_FOR_REVIEW,UNRESOLVED_ISSUES&include=items") or {'data': []}
+# A version sent back by Apple (invalid binary) stays in its old submission, now UNRESOLVED_ISSUES, which Apple
+# then refuses to resend for hours ("not ready", 7 Dec). Cancel it, then send the version in a fresh one.
+for old in [x for x in open_subs['data'] if x['attributes'].get('state') == 'UNRESOLVED_ISSUES']:
+    gone = call('PATCH', f"/v1/reviewSubmissions/{old['id']}", {'data': {
+        'type': 'reviewSubmissions', 'id': old['id'], 'attributes': {'canceled': True}}})
+    print(f"Ancienne soumission {old['id'][:8]} annulée : {(gone or {}).get('data', {}).get('attributes', {}).get('state')}")
+    if gone is not None:
+        for _ in range(20):
+            time.sleep(15)
+            now = (call('GET', f"/v1/reviewSubmissions/{old['id']}") or {}).get('data', {}).get('attributes', {}).get('state')
+            if now in ('CANCELED', 'COMPLETE', None): break
+        print(f"État : {now}")
+ready = [x for x in open_subs['data'] if x['attributes'].get('state') == 'READY_FOR_REVIEW']
+sub = ready[0] if ready else None
 if sub is None:
     sub = (call('POST', '/v1/reviewSubmissions', {'data': {
         'type': 'reviewSubmissions', 'attributes': {'platform': 'IOS'},

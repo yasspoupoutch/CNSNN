@@ -336,4 +336,31 @@ final class ModeRecordsTests: XCTestCase {
         XCTAssertEqual(progress.level, 1)
         XCTAssertTrue(progress.attempts.isEmpty)
     }
+
+    func testSeenCardsFollowTheAccount() throws {
+        // Newest last, a card seen again moves to the end, the oldest fall past the limit.
+        XCTAssertEqual(SeenCards.combine(["a", "b"], ["c", "a"], ["d"]), ["b", "c", "a", "d"])
+        let many = (0..<(SeenCards.limit + 5)).map { "c\($0)" }
+        XCTAssertEqual(SeenCards.combine(many), Array(many.suffix(SeenCards.limit)))
+        // Another phone's cards join this one's at sign-in, and an older copy without them still reads.
+        var phone = Progress(); phone.seenCards = ["x", "y"]
+        var cloud = Progress(); cloud.seenCards = ["z", "x"]
+        XCTAssertEqual(phone.merged(with: cloud).seenCards, ["z", "x", "y"])
+        XCTAssertEqual(phone.merged(with: Progress()).seenCards, ["x", "y"])
+        XCTAssertEqual(Progress().merged(with: cloud).seenCards, ["z", "x"])
+        XCTAssertNil(Progress().merged(with: Progress()).seenCards)
+        let decoded = try JSONDecoder().decode(Progress.self, from: JSONEncoder().encode(phone))
+        XCTAssertEqual(decoded.seenCards, ["x", "y"])
+    }
+
+    func testSportsAlsoPlaysFootballAndEveryChoiceHasCards() {
+        let football = Card(id: "f", wordFull: "Penalty", hint: "Un duel à onze mètres.", category: .football, difficulty: .easy)
+        let tennis = Card(id: "t", wordFull: "Tennis", hint: "Un sport de raquette.", category: .sports, difficulty: .easy)
+        XCTAssertEqual(Set(CardPicker.candidates(cards: [football, tennis], category: .sports, difficulty: nil, recent: []).map(\.id)), ["f", "t"])
+        XCTAssertEqual(CardPicker.candidates(cards: [football, tennis], category: .football, difficulty: nil, recent: []).map(\.id), ["f"])
+        XCTAssertFalse(Category.choices.contains(.football))
+        XCTAssertTrue(Category.proposable.allSatisfy { [.general, .football, .cinema, .geography, .animals, .objects].contains($0) })
+        let pool = SeedCards.all + ExtraCards.all
+        for choice in Category.choices { XCTAssertGreaterThanOrEqual(pool.filter { choice.includes($0.category) }.count, 100, choice.rawValue) }
+    }
 }

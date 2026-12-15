@@ -240,6 +240,8 @@ struct GridGameView: View {
         .animation(CNSNNTheme.ease, value: finished)
         .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
         .task {
+            // Played from the home page: the Défi tab needs no discovery any more (Yasin 15 Dec, build 60).
+            UserDefaults.standard.set(true, forKey: DefiIntroOverlay.seenKey)
             run = DefiRun.load(.grid, day: day, catchUp: catchUpDay != nil).keeping(grid.words.count)
             // Screen test only (CNSNNScreenshotTests.testDefiFit): every word found, to check the mystery-word screen.
             if RuntimeFlags.isTesting, ProcessInfo.processInfo.arguments.contains("--grid-solved") { run.found = Array(grid.words.indices) }
@@ -324,8 +326,10 @@ struct GridGameView: View {
                         // compact list, 5 Dec, notes/grille-6x6/grille-plus-grande-A-B.png).
                         let size: CGFloat = compact ? 12.5 : 13.5
                         // One line and ONE size for every clue (Yasin, 6 Dec: mixed sizes "gâche tout"): the whole list
-                        // shrinks together until its longest clue fits, down to 80 %, and only beyond that a clue ends with "…".
-                        Text(word.clue).scaledFont(size * clueScale).lineLimit(1)
+                        // shrinks together until its longest clue fits, down to 80 %; beyond that, a clue still too long goes on
+                        // two lines rather than ending with "…" (Yasin, 9 Dec: clues cut on iPhone 12 Pro / 15 Pro).
+                        Text(word.clue).scaledFont(size * clueScale).lineLimit(clueScale > 0.8 ? 1 : 2)
+                            .fixedSize(horizontal: false, vertical: true)
                             .background {
                                 ViewThatFits(in: .horizontal) {
                                     Text(word.clue).scaledFont(size * clueScale).lineLimit(1).hidden()
@@ -569,6 +573,8 @@ struct PhraseGameView: View {
         .animation(CNSNNTheme.ease, value: finished)
         .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
         .task {
+            // Played from the home page: the Défi tab needs no discovery any more (Yasin 15 Dec, build 60).
+            UserDefaults.standard.set(true, forKey: DefiIntroOverlay.seenKey)
             run = DefiRun.load(.phrase, day: day, catchUp: catchUpDay != nil)
             loaded = true
         }

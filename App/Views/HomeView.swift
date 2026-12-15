@@ -42,7 +42,6 @@ struct HomeView: View {
     private var startedDailyCard: Card? {
         state.progress.dailyStarted[todayKey].flatMap { state.card(id: $0) }
     }
-    private var level: (number: Int, into: Int) { (state.progress.level, state.progress.levelInto) }
 
     var body: some View {
         ScrollView {
@@ -69,14 +68,14 @@ struct HomeView: View {
             if let route = pending { pending = nil; play(route) }
         }) {
             classicSheet.presentationDetents([.large]).presentationDragIndicator(.visible)
-                .presentationBackground(.ultraThinMaterial)
+                .presentationBackground { NightSheetBackground() }
         }
         .sheet(isPresented: $showChallenges, onDismiss: {
             if let route = pending { pending = nil; play(route) }
         }) {
             ChallengeSheet(play: { pending = GameRoute(mode: .classic, challenge: $0) }, live: { pending = GameRoute(mode: .classic, live: $0) })
                 .presentationDetents([.large]).presentationDragIndicator(.visible)
-                .presentationBackground(.ultraThinMaterial)
+                .presentationBackground { NightSheetBackground() }
         }
         .confirmationDialog(catchUpChoice.map { "Rattraper le mot du " + Format.weekday($0) + " ?" } ?? "",
                             isPresented: Binding(get: { catchUpChoice != nil }, set: { if !$0 { catchUpChoice = nil } }),
@@ -148,13 +147,7 @@ struct HomeView: View {
                 }
             }
             Spacer(minLength: 12)
-            let streak = state.official?.currentStreak() ?? state.progress.streak()
-            HStack(spacing: 8) {
-                PictoView(picto: .streak, tint: Palette.secondary, size: 17, gold: streak > 0 ? Palette.accent : Palette.secondary)
-                Text("\(streak) jour\(streak > 1 ? "s" : "")").scaledFont(14, .semibold).monospacedDigit()
-            }
-            .padding(.horizontal, 14).frame(minHeight: 36).glassCapsule()
-            .accessibilityElement(children: .combine).accessibilityLabel("Série quotidienne : \(streak) jours")
+            StreakPill(streak: state.official?.currentStreak() ?? state.progress.streak())
             AvatarView(name: state.progress.username, colorIndex: avatar, size: 40, sign: sign)
         }.padding(.horizontal, 2).padding(.top, 6).padding(.bottom, 4)
     }
@@ -402,6 +395,8 @@ struct HomeView: View {
             if state.cloud != nil || ScreenshotDemo.isActive {
                 Rectangle().fill(Palette.line).frame(height: 1).padding(.top, 16).padding(.bottom, 12)
                 weekRow
+            } else {
+                GoldGiftRow(today: todayKey)
             }
         }.glassCard(radius: 32, padding: 20)
         .overlay {
@@ -472,24 +467,35 @@ struct HomeView: View {
     private var weekRow: some View {
         let days = state.dailyWeek().map { day in playedElsewhere[day.key].map { CatchUp.Day(key: day.key, status: .played(found: $0)) } ?? day }
         let letters = ["L", "M", "M", "J", "V", "S", "D"]
-        return VStack(alignment: .leading, spacing: 8) {
-            HStack {
-                ForEach(Array(days.enumerated()), id: \.element.id) { index, day in
-                    Button { tap(day) } label: {
-                        VStack(spacing: 4) {
-                            weekCell(day.status)
-                            Text(letters[index]).scaledFont(11, day.status == .today ? .bold : .regular)
-                                .foregroundStyle(day.status == .today ? Palette.foreground : Palette.tertiary)
-                        }.frame(maxWidth: .infinity).contentShape(Rectangle())
+        // The Mot d'or's gift sits on the day it was earned: the last day found this week (else today).
+        let earnedIndex = days.lastIndex { $0.status == .played(found: true) } ?? days.firstIndex { $0.status == .today } ?? 0
+        let todayIndex = days.firstIndex { $0.key == todayKey } ?? 0
+        return GoldGiftWeek(today: todayKey) { gift in
+            // A gift still to earn waits on the day it will open (Yasin 15 Dec); past Sunday, it does not show.
+            let giftIndex = gift?.ahead.map { todayIndex + $0 } ?? earnedIndex
+            VStack(alignment: .leading, spacing: 8) {
+                HStack {
+                    ForEach(Array(days.enumerated()), id: \.element.id) { index, day in
+                        let hasGift = gift != nil && index == giftIndex && giftIndex < days.count
+                        // A gift still to earn on today's own cell: the tap still plays the day.
+                        Button { if let gift, hasGift, !(gift.ahead == 0 && playable(day.status)) { gift.open() } else { tap(day) } } label: {
+                            VStack(spacing: 4) {
+                                if let gift, hasGift { gift.cell } else { weekCell(day.status) }
+                                Text(letters[index]).scaledFont(11, day.status == .today ? .bold : .regular)
+                                    .foregroundStyle(day.status == .today ? Palette.foreground : Palette.tertiary)
+                            }.frame(maxWidth: .infinity).contentShape(Rectangle())
+                        }
+                        .buttonStyle(PressStyle(scale: 0.92))
+                        .allowsHitTesting(hasGift || playable(day.status))
+                        .accessibilityLabel(hasGift ? (gift?.ahead != nil ? "Mot d’or, à gagner" : gift?.welcome == true ? "Mot d’or de bienvenue, à ouvrir" : "Mot d’or du dimanche, à ouvrir")
+                                            : Format.day(day.key) + " : " + spoken(day.status))
+                        .accessibilityIdentifier(hasGift ? (gift?.ahead != nil ? "gold.gift.locked" : "gold.gift") : "week.\(day.key)")
                     }
-                    .buttonStyle(PressStyle(scale: 0.92))
-                    .allowsHitTesting(playable(day.status))
-                    .accessibilityLabel(Format.day(day.key) + " : " + spoken(day.status))
-                    .accessibilityIdentifier("week.\(day.key)")
                 }
+                // "Touchez le cadeau" only the day it was won; the days after, the week's usual line (Yasin 14 Dec).
+                (gift?.note ?? (gift?.ahead == nil && days.indices.contains(giftIndex) && days[giftIndex].key == todayKey ? gift?.caption : nil) ?? weekLine(days)).scaledFont(12).foregroundStyle(Palette.tertiary).lineLimit(2)
+                    .frame(maxWidth: .infinity, alignment: .center)
             }
-            weekLine(days).scaledFont(12).foregroundStyle(Palette.tertiary).lineLimit(2)
-                .frame(maxWidth: .infinity, alignment: .center)
         }
     }
 
@@ -609,22 +615,37 @@ struct HomeView: View {
             if let featured = state.featuredChallenge(), featured.state != .waiting {
                 ChallengeTile(open: { showChallenges = true }, play: { play(GameRoute(mode: .classic, challenge: $0)) })
             }
-            DuelTournamentCards(duel: { showChallenges = true }, tournament: { play(GameRoute(mode: .classic, tournament: true)) })
+            // 1.7.1 (notes/modes-a-debloquer): while something is still locked, Classique and the modes come first,
+            // Duel and Tournoi last; once all is open, the usual order.
+            let anyLocked = Unlockable.allCases.contains { !state.isOpen($0) }
+            if !anyLocked { duelTournament }
             LazyVGrid(columns: columns, spacing: 12) {
                 ModeTile(picto: .classic, tint: Palette.foreground, title: "Classique", tagline: "Jouez sans limite.",
-                         detail: Format.wordsFound(state.progress.correctAnswers), inProgress: false) {
+                         detail: Format.wordsFound(state.wordsFound), inProgress: false) {
                     showClassic = true
                 }
-                ForEach(PlayMode.allCases) { mode in
+                ForEach(anyLocked ? [PlayMode.survival, .sprint, .duo] : PlayMode.allCases) { mode in
+                    let item = Unlockable.allCases.first { $0.mode == mode }
+                    let left = item.map { state.wordsLeft($0) } ?? 0
                     ModeTile(picto: mode.picto, tint: mode.tint, title: mode.title, tagline: mode.tagline,
                              detail: recordLine(mode), inProgress: savedRuns.contains(mode),
                              crowned: mode == .sprint && state.uid != nil && state.sprintLeader?.uid == state.uid,
-                             wash: mode == .sprint ? holiday?.cool : nil, gift: mode == .sprint ? holiday : nil) {
+                             wash: mode == .sprint ? holiday?.cool : nil, gift: mode == .sprint ? holiday : nil,
+                             lock: left > 0 ? (left, item?.words ?? 0) : nil,
+                             fresh: item.map { state.freshlyOpened.contains($0.rawValue) } ?? false) {
+                        if let item { state.freshlyOpened.remove(item.rawValue) }
                         play(GameRoute(mode: .classic, play: mode))
                     }
                 }
             }
+            if anyLocked { duelTournament }
         }
+    }
+
+    private var duelTournament: some View {
+        DuelTournamentCards(duel: { state.freshlyOpened.remove(Unlockable.duel.rawValue); showChallenges = true },
+                            tournament: { state.freshlyOpened.remove(Unlockable.tournament.rawValue); play(GameRoute(mode: .classic, tournament: true)) },
+                            duelLeft: state.wordsLeft(.duel), tournamentLeft: state.wordsLeft(.tournament))
     }
 
     private func recordLine(_ mode: PlayMode) -> String {
@@ -638,21 +659,16 @@ struct HomeView: View {
             HStack(alignment: .firstTextBaseline) {
                 SectionKicker(text: "Classique", color: Palette.secondary)
                 Spacer()
-                Text(Format.wordsFound(state.progress.correctAnswers)).scaledFont(13).foregroundStyle(Palette.tertiary)
             }
             Text("Jouez sans limite").scaledFont(24, .bold).tracking(-0.2).padding(.top, 10)
-            HStack {
-                Text("Niveau \(level.number)")
-                Spacer()
-                Text("\(ClassicLevel.wordsPerLevel - level.into) mots avant le niveau \(level.number + 1)")
-            }.scaledFont(13).foregroundStyle(Palette.secondary).padding(.top, 16)
-            ProgressBar(value: Double(level.into) / Double(ClassicLevel.wordsPerLevel), color: Palette.foreground).padding(.top, 8)
+            // 1.7.1: the word milestones (every mode) in place of the old Classique levels.
+            MilestoneLine(words: state.wordsFound).padding(.top, 16)
             // Every choice is shown at once, so players see they can pick a theme or a level.
             VStack(alignment: .leading, spacing: 10) {
                 SectionKicker(text: "Catégorie", color: Palette.secondary)
                 FlowLayout(spacing: 8, centred: false) {
                     Chip(title: "Toutes", selected: category == nil) { category = nil }
-                    ForEach(CNSNNCore.Category.allCases) { item in
+                    ForEach(CNSNNCore.Category.choices) { item in
                         Chip(title: item.rawValue, selected: category == item) { category = item }
                     }
                 }
@@ -702,40 +718,55 @@ struct ModeTile: View {
     /// A holiday: the card's wash, and its gift in the bottom right corner (Sprint at Noël).
     var wash: Color? = nil
     var gift: Holiday? = nil
+    /// 1.7.1: still locked, words left out of the words needed (notes/modes-a-debloquer).
+    var lock: (left: Int, total: Int)? = nil
+    /// Just opened (this launch): a gold edge and "NOUVEAU" until it is played.
+    var fresh = false
     var action: () -> Void
     var body: some View {
-        Button { Haptics.selection(); action() } label: {
+        Button { if lock == nil { Haptics.selection(); action() } else { Haptics.failure() } } label: {
             VStack(alignment: .leading, spacing: 0) {
                 HStack(spacing: 8) {
                     PictoView(picto: picto, tint: tint, size: 24)
+                    // One line, shrunk if needed: never cut inside the word ("Survi / e" next to "En cours", build 60).
                     Text(title).scaledFont(18, .bold).tracking(-0.2).foregroundStyle(Palette.foreground)
-                        .fixedSize(horizontal: false, vertical: true)
+                        .lineLimit(1).minimumScaleFactor(0.65)
                     Spacer(minLength: 0)
                     if crowned {
                         Image(systemName: "crown.fill").font(.system(size: 16, weight: .semibold)).foregroundStyle(Palette.accent)
                             .accessibilityLabel("Vous détenez le record")
                     }
-                    if inProgress {
-                        Text("En cours").scaledFont(11, .semibold).foregroundStyle(Palette.mint)
-                            .padding(.horizontal, 8).frame(minHeight: 22)
-                            .background(Capsule().fill(Palette.mint.opacity(0.12)))
-                    }
                 }
+                .opacity(lock == nil ? 1 : 0.38).padding(.trailing, lock == nil ? 0 : 24)
                 Text(tagline).scaledFont(13).foregroundStyle(Palette.secondary)
                     .fixedSize(horizontal: false, vertical: true).padding(.top, 8)
+                    .opacity(lock == nil ? 1 : 0.38)
                 Spacer(minLength: 10)
-                Text(detail).scaledFont(12, .medium).foregroundStyle(Palette.tertiary)
-                    .fixedSize(horizontal: false, vertical: true)
+                if let lock {
+                    LockedFooter(left: lock.left, total: lock.total)
+                } else if fresh {
+                    FreshTag()
+                } else if inProgress {
+                    // In the footer, not next to the title where it squeezed the name (build 60).
+                    Text("En cours").scaledFont(11, .semibold).foregroundStyle(Palette.mint)
+                        .padding(.horizontal, 8).frame(minHeight: 22)
+                        .background(Capsule().fill(Palette.mint.opacity(0.12)))
+                } else {
+                    Text(detail).scaledFont(12, .medium).foregroundStyle(Palette.tertiary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
             }
             .frame(maxWidth: .infinity, minHeight: 112, alignment: .topLeading)
             .glassPanel(radius: 26, padding: 16)
             .background { if let wash { RoundedRectangle(cornerRadius: 26, style: .continuous).fill(wash.opacity(0.5)) } }
             .overlay(alignment: .bottomTrailing) { if let gift { HolidayPicture(holiday: gift, spot: .gift, width: 54).offset(x: 10, y: 12) } }
+            .modifier(LockedLook(locked: lock != nil))
+            .modifier(FreshLook(fresh: fresh))
             .contentShape(RoundedRectangle(cornerRadius: 26, style: .continuous))
         }
         .buttonStyle(PressStyle())
         .accessibilityElement(children: .combine)
-        .accessibilityLabel("\(title). \(tagline) \(detail)" + (crowned ? ". Vous détenez le record" : "") + (inProgress ? ". Partie en cours" : ""))
+        .accessibilityLabel(lock.map { "\(title), verrouillé. Encore \($0.left) mots à trouver pour le débloquer" } ?? "\(title). \(tagline) \(detail)" + (crowned ? ". Vous détenez le record" : "") + (inProgress ? ". Partie en cours" : ""))
         .accessibilityAddTraits(.isButton)
     }
 }

@@ -224,3 +224,11 @@ val CrownIcon: androidx.compose.ui.graphics.vector.ImageVector by lazy {
         fill = androidx.compose.ui.graphics.SolidColor(Color.Black),
     ).build()
 }
+
+/** A card's name on one line, shrunk step by step until it fits, never cut inside the word ("TOURNO / I", build 60). */
+@Composable
+fun OneLineTitle(text: String, sizeSp: Int, weight: FontWeight, spacingSp: Float, modifier: Modifier = Modifier) {
+    var size by androidx.compose.runtime.saveable.rememberSaveable(text) { androidx.compose.runtime.mutableIntStateOf(sizeSp) }
+    Text(text, fontSize = size.sp, fontWeight = weight, letterSpacing = spacingSp.sp, maxLines = 1, softWrap = false, modifier = modifier,
+        onTextLayout = { if (it.hasVisualOverflow && size > 10) size -= 1 })
+}

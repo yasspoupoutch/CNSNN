@@ -26,12 +26,8 @@ class AppFlowTest {
     @get:Rule val rule = createAndroidComposeRule<MainActivity>()
 
     @Test fun onboardingThenClassicGame() {
-        rule.waitUntil(15_000) { rule.onAllNodes(hasText("J’ai déjà un compte")).fetchSemanticsNodes().isNotEmpty() || rule.onAllNodes(hasText("Bonjour,")).fetchSemanticsNodes().isNotEmpty() }
-        if (rule.onAllNodes(hasText("J’ai déjà un compte")).fetchSemanticsNodes().isNotEmpty()) {
-            // First launch: no pseudo to type, no box to tick.
-            AppViewModel.testPseudo = "Testeur"
-            rule.onNodeWithText("C’est parti").performClick()
-        }
+        AppViewModel.testPseudo = "Testeur"
+        rule.skipTutorial()
         rule.waitUntil(20_000) { rule.onAllNodes(hasText("Bonjour,")).fetchSemanticsNodes().isNotEmpty() }
         // A player from before the rules accepts them once.
         if (rule.onAllNodes(hasText("J’accepte")).fetchSemanticsNodes().isNotEmpty()) rule.onNodeWithText("J’accepte").performClick()
@@ -98,10 +94,17 @@ class AppFlowTest {
         rule.waitUntil(5_000) { rule.onAllNodes(hasText("Pas cette fois…")).fetchSemanticsNodes().isNotEmpty() }
         rule.onNodeWithText("Mot suivant").assertIsDisplayed()
         rule.onNodeWithText("Retour à l’accueil").performClick()
-        rule.waitUntil(5_000) { rule.onAllNodes(hasText("1 mot trouvé")).fetchSemanticsNodes().isNotEmpty() || rule.onAllNodes(hasText("0 mot trouvé")).fetchSemanticsNodes().isNotEmpty() }
+        // 1.7.1: words found in every mode (other tests may have played Sprint or Survie on this emulator).
+        rule.waitUntil(5_000) { rule.onAllNodes(hasText(" trouvé", substring = true)).fetchSemanticsNodes().isNotEmpty() }
+        // A milestone reached on the way back has its moment first.
+        if (rule.onAllNodes(hasText("Continuer")).fetchSemanticsNodes().isNotEmpty()) rule.onNodeWithText("Continuer").performClick()
         // Profil > Proposer un mot opens the form full screen.
         rule.onNodeWithText("Profil").performClick()
         rule.onNodeWithTag("profile.propose").performScrollTo().performClick()
+        // A player under the automatic pseudo accepts the community rules first (1.7.1: the pseudo is given at launch,
+        // sometimes before the test sets its own).
+        rule.waitUntil(5_000) { rule.onAllNodes(hasText("Les mots validés par l’équipe rejoignent le jeu.")).fetchSemanticsNodes().isNotEmpty() || rule.onAllNodes(hasText("J’accepte")).fetchSemanticsNodes().isNotEmpty() }
+        if (rule.onAllNodes(hasText("J’accepte")).fetchSemanticsNodes().isNotEmpty()) rule.onNodeWithText("J’accepte").performClick()
         rule.waitUntil(5_000) { rule.onAllNodes(hasText("Les mots validés par l’équipe rejoignent le jeu.")).fetchSemanticsNodes().isNotEmpty() }
         rule.onNodeWithContentDescription("Fermer").performClick()
         // Profil > Mes amis (1.7): the player's own code shows up, ready to share, with the field for a friend's.
