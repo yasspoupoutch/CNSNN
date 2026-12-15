@@ -32,7 +32,7 @@ const users = (await db.collection('users').select('createdAt', 'username').get(
 const created = new Map(users.map((u) => [u.id, paris(u.get('createdAt')?.toDate?.() ?? u.createTime.toDate())]));
 const active = new Map(); // day -> Set(uid)
 const mark = (uid, day) => { if (!uid || !day || day > today) return; if (!active.has(day)) active.set(day, new Set()); active.get(day).add(uid); };
-const dailies = (await db.collection('dailyResults').select('userId', 'username', 'day', 'correct', 'revealed', 'catchUp', 'timeMs', 'finishedAt', 'suspended').get()).docs.map((d) => d.data());
+const dailies = (await db.collection('dailyResults').select('userId', 'username', 'day', 'correct', 'revealed', 'catchUp', 'timeMs', 'finishedAt', 'suspended', 'usedHint', 'usedVowels', 'usedLetters', 'wrongAnswers').get()).docs.map((d) => d.data());
 for (const r of dailies) mark(r.userId, r.finishedAt?.toDate ? paris(r.finishedAt.toDate()) : r.day);
 const defiEvents = []; // {uid, t, k}: Grille / Phrase done, for the "before leaving" section
 for (const [c, f] of [['gridResults', 'uid'], ['phraseResults', 'uid']]) for (const d of (await db.collection(c).select(f, 'day', 'at').get()).docs) {
@@ -114,7 +114,8 @@ const cohort = users.filter((u) => cohortDays.includes(created.get(u.id))).map((
   ev.sort((a, b) => a.t - b.t);
   const back = [...active.entries()].some(([d, set]) => d > c && set.has(uid));
   const cl = ev.filter((e) => e.k.startsWith('classic'));
-  return { back, ev, last: ev.at(-1)?.k ?? 'rien', minutes: ev.length > 1 ? (ev.at(-1).t - ev[0].t) / 60000 : 0,
+  const d0 = dailies.find((r) => r.userId === uid && !r.catchUp && r.finishedAt?.toMillis && on(r.finishedAt.toMillis()));
+  return { back, ev, d0, last: ev.at(-1)?.k ?? 'rien', minutes: ev.length > 1 ? (ev.at(-1).t - ev[0].t) / 60000 : 0,
     daily: ev.find((e) => e.k.startsWith('daily'))?.k ?? null, cl: cl.length, clOk: cl.filter((e) => e.k === 'classic_ok').length,
     grille: ev.some((e) => e.k === 'grille'), phrase: ev.some((e) => e.k === 'phrase'), duel: ev.some((e) => e.k === 'duel'),
     modes: p.sprint + p.survival + p.duo > 0 };
@@ -141,6 +142,16 @@ const before = [
 const lastLabels = { rien: 'Rien joué', daily_open: 'Mot du jour ouvert, pas fini', daily_ok: 'Mot du jour trouvé', daily_giveup: 'Mot du jour : a abandonné', daily_ko: 'Mot du jour raté',
   classic_ok: 'Mot Classique trouvé', classic_ko: 'Mot Classique raté', grille: 'Grille du jour', phrase: 'Phrase du jour', duel: 'Duel' };
 const lastRows = Object.entries(lastLabels).map(([k, n]) => ({ n, a: pc(gone, (x) => x.last === k), b: pc(stay, (x) => x.last === k) })).filter((r) => r.a || r.b).sort((x, y) => y.a - x.a);
+// Was the first daily word too easy? Return rate by how the sign-up day's daily word went.
+const f0 = cohort.filter((x) => x.d0?.correct && !x.d0.revealed);
+const helped = (r) => r.usedHint || r.usedVowels || r.usedLetters;
+const easyRows = [
+  ['Trouvé en moins de 15 s', f0.filter((x) => x.d0.timeMs < 15000)], ['Trouvé en 15 à 60 s', f0.filter((x) => x.d0.timeMs >= 15000 && x.d0.timeMs < 60000)],
+  ['Trouvé en 1 à 3 min', f0.filter((x) => x.d0.timeMs >= 60000 && x.d0.timeMs < 180000)], ['Trouvé en plus de 3 min', f0.filter((x) => x.d0.timeMs >= 180000)],
+  ['Trouvé sans aucune aide', f0.filter((x) => !helped(x.d0))], ['Trouvé avec indice(s)', f0.filter((x) => helped(x.d0))],
+  ['Trouvé sans aucune erreur', f0.filter((x) => !x.d0.wrongAnswers)], ['Trouvé après 1 ou 2 erreurs', f0.filter((x) => x.d0.wrongAnswers >= 1 && x.d0.wrongAnswers <= 2)],
+  ['Trouvé après 3 erreurs ou plus', f0.filter((x) => x.d0.wrongAnswers >= 3)], ['Pas trouvé ou abandonné', cohort.filter((x) => x.d0 && !(x.d0.correct && !x.d0.revealed))],
+];
 const leaveText = gone.length ? `${gone.length} des ${cohort.length} nouveaux comptes (lundi→samedi) ne sont pas revenus. Leur dernière action le 1er jour : ${lastRows.slice(0, 3).map((r) => `${r.n.toLowerCase()} ${r.a} %`).join(', ')}.` : '';
 
 // ---- Charts: static SVG, one measure each, hover tooltips through <title>.
@@ -212,6 +223,9 @@ ${modes.map((m) => `<tr><td>${m.n} <span class="note">(${m.u})</span></td><td cl
 ${before.map(([n, f]) => `<tr><td>${esc(n)}</td><td class="n">${f(gone)}</td><td class="n">${f(stay)}</td></tr>`).join('')}</table></div>
 <div class="card"><table><tr><th>Où ils s’arrêtent (dernière action du 1er jour)</th><th class="n">Partis</th><th class="n">Revenus</th></tr>
 ${lastRows.map((r) => `<tr><td>${esc(r.n)}</td><td class="n">${r.a} %</td><td class="n">${r.b} %</td></tr>`).join('')}</table></div>
+<div class="card"><table><tr><th>Mot du jour du 1er jour : trop facile ?</th><th class="n">Joueurs</th><th class="n">Revenus</th></tr>
+${easyRows.map(([n, l]) => `<tr><td>${esc(n)}</td><td class="n">${l.length}</td><td class="n">${pc(l, (x) => x.back)} %</td></tr>`).join('')}</table>
+<p class="note">Si « trop facile » faisait fuir, les joueurs rapides et sans aide reviendraient moins. Moins de 30 joueurs dans une ligne : ne pas en tirer de conclusion.</p></div>
 <p class="note">Ce que les données ne disent pas : l’écran exact où ils ferment l’appli, et le tuto (gardé seulement sur le téléphone ; il finit sur le vrai mot du jour, d’où le « ≈ »). Sprint, Survie et Double sens n’ont pas de date : compté s’ils y ont joué au moins une fois, donc pour les revenus ça inclut les jours suivants (à ne pas comparer).</p>
 
 <h2>Triche possible</h2><p class="sub">Ce n’est jamais une preuve : c’est toi qui décides.</p>
