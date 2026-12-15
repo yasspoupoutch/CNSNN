@@ -17,7 +17,7 @@ class ProgressionTest {
             DailyCheer.line(Progress().copy(attempts = listOf(daily("2026-12-13", 30_000), daily("2026-12-14", 60_000), daily("2026-12-15", 20_000))), "2026-12-15"))
         assertEquals("0:20 plus vite qu’hier",
             DailyCheer.line(Progress().copy(attempts = listOf(daily("2026-12-13", 10_000), daily("2026-12-14", 60_000), daily("2026-12-15", 40_000))), "2026-12-15"))
-        assertEquals("3e mot du jour trouvé, encore 4 pour le badge Argent I",
+        assertEquals("3e mot du jour trouvé, encore 4 pour le badge Bronze III",
             DailyCheer.line(Progress().copy(attempts = listOf(daily("2026-12-13", 10_000), daily("2026-12-14", 20_000), daily("2026-12-15", 40_000))), "2026-12-15"))
         assertEquals("1er mot du jour trouvé, encore 2 pour le badge Bronze II",
             DailyCheer.line(Progress().copy(attempts = listOf(daily("2026-12-15", 40_000))), "2026-12-15"))
