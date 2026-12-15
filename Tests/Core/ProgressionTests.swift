@@ -10,6 +10,20 @@ final class ProgressionTests: XCTestCase {
         return p
     }
 
+    func testDailyCheer() {
+        func daily(_ day: String, _ ms: Int) -> Attempt { Attempt(cardID: day, mode: .daily, correct: true, timeMs: ms, points: 0, date: now, dailyKey: day) }
+        var p = CNSNNCore.Progress()
+        p.attempts = [daily("2026-12-13", 30_000), daily("2026-12-14", 60_000), daily("2026-12-15", 20_000)]
+        XCTAssertEqual(DailyCheer.line(p, today: "2026-12-15"), "Votre meilleur temps sur un mot du jour !")
+        p.attempts = [daily("2026-12-13", 10_000), daily("2026-12-14", 60_000), daily("2026-12-15", 40_000)]
+        XCTAssertEqual(DailyCheer.line(p, today: "2026-12-15"), "0:20 plus vite qu’hier")
+        p.attempts = [daily("2026-12-13", 10_000), daily("2026-12-14", 20_000), daily("2026-12-15", 40_000)]
+        XCTAssertEqual(DailyCheer.line(p, today: "2026-12-15"), "3e mot du jour trouvé, encore 4 pour le badge Argent I")
+        p.attempts = [daily("2026-12-15", 40_000)]
+        XCTAssertEqual(DailyCheer.line(p, today: "2026-12-15"), "1er mot du jour trouvé, encore 2 pour le badge Bronze II")
+        XCTAssertEqual(DailyCheer.previous("2026-03-01"), "2026-02-28")
+    }
+
     func testNewPlayerOpensModesWithWords() {
         let four = found(4)
         XCTAssertFalse(Progression.isOpen(.survival, progress: four, veteranHere: false))

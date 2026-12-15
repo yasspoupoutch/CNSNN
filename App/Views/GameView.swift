@@ -557,7 +557,9 @@ private struct ResultSheet: View {
                 switch standing.reveal {
                 case .place: Text(Format.ordinal(rank) + " sur \(standing.players) aujourd’hui").scaledFont(13).foregroundStyle(Palette.secondary)
                 case .beaten(let beaten): Text("Vous avez battu \(beaten) % des joueurs aujourd’hui").scaledFont(13).foregroundStyle(Palette.secondary)
-                case .bravo: EmptyView()
+                // Far down the ranking: his own best progress instead of a place (Yasin 15 Dec, card).
+                case .bravo: Text(DailyCheer.line(state.progress, today: result.dailyKey ?? DailySchedule.key()))
+                    .scaledFont(13, .semibold).foregroundStyle(Palette.secondary).multilineTextAlignment(.center)
                 }
             }.accessibilityElement(children: .combine)
         } else if let standing, !result.correct, standing.tried > 1 {

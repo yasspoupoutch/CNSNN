@@ -116,6 +116,30 @@ object DailyBadge {
 }
 
 /**
+ * 1.7.1 (Yasin 15 Dec, card): under the time, for a player far down the day's ranking (no place shown), the best
+ * true progress of his own: his best time on a Mot du jour, faster than yesterday, else his count and the next
+ * badge. Always positive, computed on the phone. iPhone: DailyCheer.
+ */
+object DailyCheer {
+    fun line(progress: Progress, today: String): String {
+        val won = progress.attempts.filter { it.mode == GameMode.DAILY && it.correct && it.catchUp != true && it.dailyKey != null }
+        fun time(a: Attempt) = a.scoreMs ?: a.timeMs
+        won.firstOrNull { it.dailyKey == today }?.let { mine ->
+            val before = won.filter { it.dailyKey!! < today }
+            val best = before.minOfOrNull { time(it) }
+            if (best != null && time(mine) < best) return "Votre meilleur temps sur un mot du jour !"
+            val yesterday = before.firstOrNull { it.dailyKey == java.time.LocalDate.parse(today).minusDays(1).toString() }
+            if (yesterday != null && time(yesterday) > time(mine)) return "${clock(time(yesterday) - time(mine))} plus vite qu’hier"
+        }
+        val found = progress.dailyWins
+        val count = if (found == 1) "1er mot du jour trouvé" else "${found}e mot du jour trouvé"
+        val next = DailyBadge.next(found) ?: return count
+        return count + ", encore ${next.second - found} pour le badge " + DailyBadge.name(next.first)
+    }
+    private fun clock(ms: Int): String { val s = maxOf(1, ms / 1000); return "%d:%02d".format(s / 60, s % 60) }
+}
+
+/**
  * 1.7.1 (Yasin 13 Dec): a welcome Mot d'or for every player at the 3rd Mot du jour found, whatever the day he
  * started (his own hard word, not the Sunday one), then the Sunday Mot d'or after a full week. iPhone: WelcomeGold.
  */

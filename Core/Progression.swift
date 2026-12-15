@@ -145,6 +145,37 @@ public enum DailyBadge {
     }
 }
 
+/// 1.7.1 (Yasin 15 Dec, card): under the time, for a player far down the day's ranking (no place shown), the
+/// best true progress of his own: his best time on a Mot du jour, faster than yesterday, else his count and the
+/// next badge. Always positive, computed on the phone. Android: DailyCheer in core/Progression.kt.
+public enum DailyCheer {
+    public static func line(_ progress: Progress, today: String) -> String {
+        let won = progress.attempts.filter { $0.mode == .daily && $0.correct && $0.catchUp != true && $0.dailyKey != nil }
+        let time = { (a: Attempt) in a.scoreMs ?? a.timeMs }
+        if let mine = won.first(where: { $0.dailyKey == today }) {
+            let before = won.filter { $0.dailyKey! < today }
+            if let best = before.map(time).min(), time(mine) < best { return "Votre meilleur temps sur un mot du jour !" }
+            if let yesterday = before.first(where: { $0.dailyKey == previous(today) }), time(yesterday) > time(mine) {
+                return "\(clock(time(yesterday) - time(mine))) plus vite qu’hier"
+            }
+        }
+        let found = progress.dailyWins
+        let count = found == 1 ? "1er mot du jour trouvé" : "\(found)e mot du jour trouvé"
+        guard let next = DailyBadge.next(found: found) else { return count }
+        return count + ", encore \(next.need - found) pour le badge " + DailyBadge.name(next.level)
+    }
+    static func previous(_ key: String) -> String {
+        var utc = Calendar(identifier: .gregorian)
+        utc.timeZone = TimeZone(identifier: "UTC")!
+        let parts = key.split(separator: "-").compactMap { Int($0) }
+        guard parts.count == 3, let day = utc.date(from: DateComponents(year: parts[0], month: parts[1], day: parts[2])),
+              let before = utc.date(byAdding: .day, value: -1, to: day) else { return "" }
+        let c = utc.dateComponents([.year, .month, .day], from: before)
+        return String(format: "%04d-%02d-%02d", c.year!, c.month!, c.day!)
+    }
+    static func clock(_ ms: Int) -> String { let s = max(1, ms / 1000); return String(format: "%d:%02d", s / 60, s % 60) }
+}
+
 /// 1.7.1 (Yasin 13 Dec): a welcome Mot d'or for every player at the 3rd Mot du jour found, whatever the
 /// day he started (his own hard word, not the Sunday one), then the Sunday Mot d'or after a full week.
 public enum WelcomeGold {

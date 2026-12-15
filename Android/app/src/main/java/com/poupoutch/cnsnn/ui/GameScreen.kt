@@ -656,7 +656,8 @@ private fun ResultSheet(state: AppViewModel, result: Attempt, card: Card?, mode:
                 }
             }
             if (catchUp) { if (pending) OfficialLine(result, null, true) }
-            else if (mode == GameMode.DAILY && ranked) OfficialLine(result, standing, pending)
+            else if (mode == GameMode.DAILY && ranked) OfficialLine(result, standing, pending,
+                com.poupoutch.cnsnn.core.DailyCheer.line(state.progress, result.dailyKey ?: com.poupoutch.cnsnn.core.DailySchedule.key()))
             else if (!catchUp && result.correct && result.timeMs == state.progress.bestTimeMs)
                 Text("🏆 Votre meilleur temps", color = Palette.mint, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 12.dp))
             // 1.7.1 (Yasin 13 Dec): the Mot d'or moved to the home page; here, what brings the player back tomorrow
@@ -696,7 +697,7 @@ private fun ResultSheet(state: AppViewModel, result: Attempt, card: Card?, mode:
 }
 
 @Composable
-private fun OfficialLine(result: Attempt, standing: DailyStanding?, pending: Boolean) {
+private fun OfficialLine(result: Attempt, standing: DailyStanding?, pending: Boolean, cheer: String = "") {
     Column(Modifier.padding(top = 12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         val rank = standing?.rank
         when {
@@ -709,7 +710,8 @@ private fun OfficialLine(result: Attempt, standing: DailyStanding?, pending: Boo
                 when (val reveal = standing.reveal) {
                     DailyStanding.Reveal.Place -> Text(Format.ordinal(rank) + " sur ${standing.players} aujourd’hui", color = Palette.secondary, fontSize = 13.sp)
                     is DailyStanding.Reveal.Beaten -> Text("Vous avez battu ${reveal.percent} % des joueurs aujourd’hui", color = Palette.secondary, fontSize = 13.sp)
-                    DailyStanding.Reveal.Bravo -> {}
+                    // Far down the ranking: his own best progress instead of a place (Yasin 15 Dec, card).
+                    DailyStanding.Reveal.Bravo -> if (cheer.isNotEmpty()) Text(cheer, color = Palette.secondary, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
                 }
             }
             standing != null && !result.correct && standing.tried > 1 ->
