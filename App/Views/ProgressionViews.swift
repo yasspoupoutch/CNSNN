@@ -849,6 +849,10 @@ struct GiftSlot {
     let welcome: Bool
     let open: () -> Void
     let cell: AnyView
+    /// Still to earn (Yasin 15 Dec): the gift waits, dimmed, on the day it will open, `ahead` days after today.
+    var ahead: Int? = nil
+    /// The line shown under the week after a tap on a gift still to earn.
+    var note: Text? = nil
     var caption: Text {
         Text("Touchez le cadeau : ") + Text(welcome ? "Mot d’or de bienvenue" : "Mot d’or du dimanche").foregroundColor(Palette.accent).bold()
     }
@@ -869,6 +873,7 @@ struct GoldGiftWeek<Content: View>: View {
     @State private var drop: CGFloat = 1
     @State private var glow = 0.0
     @State private var sway = 0.0
+    @State private var lockedTapped = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var welcome: Card? {
@@ -886,9 +891,9 @@ struct GoldGiftWeek<Content: View>: View {
         let sunday = welcome == nil && status.unlocked && !sundayFound
         let slot: GiftSlot? = (welcome != nil || sunday)
             ? GiftSlot(welcome: welcome != nil, open: { Haptics.selection(); opened = welcome; playing = true }, cell: AnyView(giftCell))
-            : nil
+            : locked
         content(slot)
-            .task(id: slot == nil ? "none" : (welcome?.id ?? "sunday")) { if slot != nil { await animate() } }
+            .task(id: slot == nil || slot?.ahead != nil ? "none" : (welcome?.id ?? "sunday")) { if slot != nil && slot?.ahead == nil { await animate() } }
             .fullScreenCover(isPresented: $playing) {
                 if let opened {
                     GoldWordView(sunday: "welcome", days: [], welcome: opened) { welcomeFound() }
@@ -900,6 +905,41 @@ struct GoldGiftWeek<Content: View>: View {
                 guard status.unlocked, let cloud = state.cloud, let uid = state.uid else { return }
                 sundayFound = await cloud.goldFound(uid: uid, sunday: status.sunday)
             }
+    }
+
+    /// The gift still to earn (Yasin 15 Dec: "je devrais le voir"), dimmed on the day it will open; a tap says
+    /// how many days are left. A new player: on the day of the 3rd Mot du jour found. Everyone else: on Sunday,
+    /// while the week is still complete.
+    private var locked: GiftSlot? {
+        let found = state.progress.dailyWins
+        let playedToday = state.progress.attempts.contains { $0.mode == .daily && $0.dailyKey == today }
+        let veteran = Progression.isVeteran(state.progress, veteranHere: state.veteranHere)
+        let left: Int, ahead: Int, line: String
+        if !veteran && !welcomeDone && found < WelcomeGold.wordsNeeded {
+            left = WelcomeGold.wordsNeeded - found
+            ahead = left - (playedToday ? 0 : 1)
+            line = left == 1 ? "Trouvez encore 1 mot du jour" : "Trouvez encore \(left) mots du jour"
+        } else {
+            let week = status
+            guard !week.missed, !week.unlocked, week.weekday < 7 || !playedToday else { return nil }
+            left = week.left
+            ahead = 7 - week.weekday
+            line = left == 1 ? "Jouez encore 1 jour" : "Jouez encore \(left) jours de suite"
+        }
+        guard left > 0 else { return nil }
+        return GiftSlot(welcome: !veteran && !welcomeDone, open: {
+            Haptics.selection()
+            withAnimation(.easeOut(duration: 0.2)) { lockedTapped = true }
+            Task { try? await Task.sleep(for: .seconds(3)); withAnimation(.easeIn(duration: 0.3)) { lockedTapped = false } }
+        }, cell: AnyView(lockedCell), ahead: ahead,
+           note: lockedTapped ? Text(line + " pour obtenir le ") + Text("Mot d’or").foregroundColor(Palette.accent).bold() : nil)
+    }
+
+    private var lockedCell: some View {
+        RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Palette.accent.opacity(0.14)).frame(width: 30, height: 30)
+            .overlay { RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(Palette.accent.opacity(0.45), lineWidth: 1) }
+            .overlay { PictoView(picto: .gift, tint: Palette.accent.opacity(0.8), size: 20, gold: Palette.accent.opacity(0.8)) }
+            .accessibilityIdentifier("gold.gift.locked")
     }
 
     /// The day's tile in gold with the app's gift picto, the size of the week's other days.
@@ -946,7 +986,7 @@ struct GoldGiftRow: View {
     let today: String
     var body: some View {
         GoldGiftWeek(today: today) { gift in
-            if let gift {
+            if let gift, gift.ahead == nil {
                 Button(action: gift.open) {
                     HStack(spacing: 14) {
                         gift.cell.frame(width: 52, height: 52)

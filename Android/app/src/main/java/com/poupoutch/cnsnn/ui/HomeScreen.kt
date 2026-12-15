@@ -531,22 +531,26 @@ private fun WeekRow(state: AppViewModel, today: String, playToday: () -> Unit, c
     }
     val letters = listOf("L", "M", "M", "J", "V", "S", "D")
     // The Mot d'or's gift sits on the day it was earned: the last day found this week (else today).
-    val giftIndex = days.indexOfLast { (it.status as? CatchUp.Status.Played)?.found == true }.takeIf { it >= 0 }
+    val earnedIndex = days.indexOfLast { (it.status as? CatchUp.Status.Played)?.found == true }.takeIf { it >= 0 }
         ?: days.indexOfFirst { it.status == CatchUp.Status.Today }.coerceAtLeast(0)
+    val todayIndex = days.indexOfFirst { it.key == today }.coerceAtLeast(0)
     GoldGiftWeek(state, today) { gift ->
+    // A gift still to earn waits on the day it will open (Yasin 15 Dec); past Sunday, it does not show.
+    val giftIndex = gift?.ahead?.let { todayIndex + it } ?: earnedIndex
     Column {
         Row {
             days.forEachIndexed { index, day ->
                 val status = day.status
                 val hasGift = gift != null && index == giftIndex
-                val action: (() -> Unit)? = if (hasGift) gift!!.open else when (status) {
+                // A gift still to earn on today's own cell: the tap still plays the day.
+                val action: (() -> Unit)? = if (hasGift && !(gift!!.ahead == 0 && status == CatchUp.Status.Today)) gift.open else when (status) {
                     CatchUp.Status.Open -> { { catchUp(day.key) } }
                     CatchUp.Status.Today -> playToday
                     else -> null
                 }
                 Column(Modifier.weight(1f).then(if (action != null) Modifier.clickable(onClickLabel = if (hasGift) "Ouvrir" else "Jouer", onClick = action) else Modifier)
                     .testTag("week.${day.key}").semantics(mergeDescendants = true) {
-                        contentDescription = if (hasGift) (if (gift!!.welcome) "Mot d’or de bienvenue, à ouvrir" else "Mot d’or du dimanche, à ouvrir")
+                        contentDescription = if (hasGift) (if (gift!!.ahead != null) "Mot d’or, à gagner" else if (gift.welcome) "Mot d’or de bienvenue, à ouvrir" else "Mot d’or du dimanche, à ouvrir")
                             else Format.day(day.key) + " : " + spoken(status)
                     },
                     horizontalAlignment = Alignment.CenterHorizontally) {
@@ -576,7 +580,7 @@ private fun WeekRow(state: AppViewModel, today: String, playToday: () -> Unit, c
             }
         }
         // "Touchez le cadeau" only the day it was won; the days after, the week's usual line (Yasin 14 Dec).
-        Text((if (days.getOrNull(giftIndex)?.key == today) gift?.caption else null) ?: weekLine(days), fontSize = 12.sp, color = Palette.tertiary, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(top = 8.dp))
+        Text(gift?.note ?: (if (gift?.ahead == null && days.getOrNull(giftIndex)?.key == today) gift?.caption else null) ?: weekLine(days), fontSize = 12.sp, color = Palette.tertiary, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(top = 8.dp))
     }
     }
 }

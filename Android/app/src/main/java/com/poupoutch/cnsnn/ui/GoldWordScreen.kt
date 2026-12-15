@@ -406,7 +406,11 @@ internal fun GoldWordDialog(state: AppViewModel, sunday: String, days: List<Stri
  * and the line under the row says to touch it. The gift drops in with a gold glow the first time, then sways now and
  * then until it is opened. iPhone: GoldGiftWeek.
  */
-class GiftSlot(val welcome: Boolean, val open: () -> Unit, val cell: @Composable () -> Unit) {
+class GiftSlot(val welcome: Boolean, val open: () -> Unit, val cell: @Composable () -> Unit,
+               /** Still to earn (Yasin 15 Dec): the gift waits, dimmed, on the day it will open, `ahead` days after today. */
+               val ahead: Int? = null,
+               /** The line shown under the week after a tap on a gift still to earn. */
+               val note: AnnotatedString? = null) {
     val caption: AnnotatedString get() = buildAnnotatedString {
         append("Touchez le cadeau : ")
         withStyle(SpanStyle(color = Palette.accent, fontWeight = FontWeight.Bold)) { append(if (welcome) "Mot d’or de bienvenue" else "Mot d’or du dimanche") }
@@ -450,7 +454,40 @@ fun GoldGiftWeek(state: AppViewModel, today: String, content: @Composable (GiftS
             for (angle in listOf(-12f, 10f, -6f, 0f)) sway.animateTo(angle, tween(120))
         }
     }
-    val slot = if (!shown) null else GiftSlot(welcome != null, open = { haptics.selection(); playing = true }) {
+    // The gift still to earn (Yasin 15 Dec: "je devrais le voir"), dimmed on the day it will open; a tap says how
+    // many days are left. A new player: on the day of the 3rd Mot du jour found. Everyone else: on Sunday, while
+    // the week is still complete. iPhone: GoldGiftWeek.locked.
+    var lockedTapped by remember { mutableStateOf(false) }
+    LaunchedEffect(lockedTapped) { if (lockedTapped) { delay(3000); lockedTapped = false } }
+    val locked: GiftSlot? = run {
+        val found = state.progress.dailyWins
+        val playedToday = state.progress.attempts.any { it.mode == GameMode.DAILY && it.dailyKey == today }
+        val veteran = com.poupoutch.cnsnn.core.Progression.isVeteran(state.progress, state.veteranHere)
+        val needed = com.poupoutch.cnsnn.core.WelcomeGold.wordsNeeded
+        val left: Int; val ahead: Int; val line: String
+        if (!veteran && !welcomeDone && found < needed) {
+            left = needed - found
+            ahead = left - (if (playedToday) 0 else 1)
+            line = if (left == 1) "Trouvez encore 1 mot du jour" else "Trouvez encore $left mots du jour"
+        } else {
+            if (status.missed || status.unlocked || (status.weekday == 7 && playedToday)) return@run null
+            left = status.left
+            ahead = 7 - status.weekday
+            line = if (left == 1) "Jouez encore 1 jour" else "Jouez encore $left jours de suite"
+        }
+        if (left <= 0) return@run null
+        GiftSlot(!veteran && !welcomeDone, open = { haptics.selection(); lockedTapped = true }, cell = {
+            Box(Modifier.size(30.dp).background(Palette.accent.copy(alpha = 0.14f), RoundedCornerShape(10.dp))
+                .border(1.dp, Palette.accent.copy(alpha = 0.45f), RoundedCornerShape(10.dp)).testTag("gold.gift.locked"),
+                contentAlignment = Alignment.Center) {
+                PictoIcon(Picto.GIFT, Palette.accent.copy(alpha = 0.8f), 20.dp, gold = Palette.accent.copy(alpha = 0.8f))
+            }
+        }, ahead = ahead, note = if (!lockedTapped) null else buildAnnotatedString {
+            append("$line pour obtenir le ")
+            withStyle(SpanStyle(color = Palette.accent, fontWeight = FontWeight.Bold)) { append("Mot d’or") }
+        })
+    }
+    val slot = if (!shown) locked else GiftSlot(welcome != null, open = { haptics.selection(); playing = true }) {
         // The day's tile in gold with the app's gift picto, the size of the week's other days.
         Box(Modifier.size(30.dp).graphicsLayer { rotationZ = sway.value; translationY = -30.dp.toPx() * drop.value }
             .shadow((6 + 10 * glow.value).dp, RoundedCornerShape(10.dp), ambientColor = Palette.accent, spotColor = Palette.accent)
@@ -473,7 +510,7 @@ fun GoldGiftWeek(state: AppViewModel, today: String, content: @Composable (GiftS
 @Composable
 fun GoldGiftRow(state: AppViewModel, today: String) {
     GoldGiftWeek(state, today) { gift ->
-        if (gift != null) Row(Modifier.fillMaxWidth().padding(top = 14.dp).clickable(onClick = gift.open),
+        if (gift != null && gift.ahead == null) Row(Modifier.fillMaxWidth().padding(top = 14.dp).clickable(onClick = gift.open),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
             gift.cell()
             Text(gift.caption, fontSize = 13.sp, color = Palette.secondary, modifier = Modifier.weight(1f))

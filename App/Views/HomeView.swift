@@ -468,13 +468,17 @@ struct HomeView: View {
         let days = state.dailyWeek().map { day in playedElsewhere[day.key].map { CatchUp.Day(key: day.key, status: .played(found: $0)) } ?? day }
         let letters = ["L", "M", "M", "J", "V", "S", "D"]
         // The Mot d'or's gift sits on the day it was earned: the last day found this week (else today).
-        let giftIndex = days.lastIndex { $0.status == .played(found: true) } ?? days.firstIndex { $0.status == .today } ?? 0
+        let earnedIndex = days.lastIndex { $0.status == .played(found: true) } ?? days.firstIndex { $0.status == .today } ?? 0
+        let todayIndex = days.firstIndex { $0.key == todayKey } ?? 0
         return GoldGiftWeek(today: todayKey) { gift in
+            // A gift still to earn waits on the day it will open (Yasin 15 Dec); past Sunday, it does not show.
+            let giftIndex = gift?.ahead.map { todayIndex + $0 } ?? earnedIndex
             VStack(alignment: .leading, spacing: 8) {
                 HStack {
                     ForEach(Array(days.enumerated()), id: \.element.id) { index, day in
-                        let hasGift = gift != nil && index == giftIndex
-                        Button { if let gift, hasGift { gift.open() } else { tap(day) } } label: {
+                        let hasGift = gift != nil && index == giftIndex && giftIndex < days.count
+                        // A gift still to earn on today's own cell: the tap still plays the day.
+                        Button { if let gift, hasGift, !(gift.ahead == 0 && playable(day.status)) { gift.open() } else { tap(day) } } label: {
                             VStack(spacing: 4) {
                                 if let gift, hasGift { gift.cell } else { weekCell(day.status) }
                                 Text(letters[index]).scaledFont(11, day.status == .today ? .bold : .regular)
@@ -483,13 +487,13 @@ struct HomeView: View {
                         }
                         .buttonStyle(PressStyle(scale: 0.92))
                         .allowsHitTesting(hasGift || playable(day.status))
-                        .accessibilityLabel(hasGift ? (gift?.welcome == true ? "Mot d’or de bienvenue, à ouvrir" : "Mot d’or du dimanche, à ouvrir")
+                        .accessibilityLabel(hasGift ? (gift?.ahead != nil ? "Mot d’or, à gagner" : gift?.welcome == true ? "Mot d’or de bienvenue, à ouvrir" : "Mot d’or du dimanche, à ouvrir")
                                             : Format.day(day.key) + " : " + spoken(day.status))
-                        .accessibilityIdentifier(hasGift ? "gold.gift" : "week.\(day.key)")
+                        .accessibilityIdentifier(hasGift ? (gift?.ahead != nil ? "gold.gift.locked" : "gold.gift") : "week.\(day.key)")
                     }
                 }
                 // "Touchez le cadeau" only the day it was won; the days after, the week's usual line (Yasin 14 Dec).
-                ((days.indices.contains(giftIndex) && days[giftIndex].key == todayKey ? gift?.caption : nil) ?? weekLine(days)).scaledFont(12).foregroundStyle(Palette.tertiary).lineLimit(2)
+                (gift?.note ?? (gift?.ahead == nil && days.indices.contains(giftIndex) && days[giftIndex].key == todayKey ? gift?.caption : nil) ?? weekLine(days)).scaledFont(12).foregroundStyle(Palette.tertiary).lineLimit(2)
                     .frame(maxWidth: .infinity, alignment: .center)
             }
         }
