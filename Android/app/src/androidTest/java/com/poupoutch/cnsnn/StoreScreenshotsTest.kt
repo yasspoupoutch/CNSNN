@@ -5,6 +5,7 @@ import android.graphics.Bitmap
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isSelectable
@@ -104,7 +105,7 @@ class StoreScreenshotsTest {
         rule.onNodeWithText("Jouer la Phrase").performClick()
         Thread.sleep(1_500)
         scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
-        waitFor("Classement")
+        waitFor("Bonjour,")
 
         // The Défi tab: the Mot du jour found, the Grille and the Phrase to play.
         rule.onNode(hasText("Défi") and isSelectable()).performClick()
@@ -120,8 +121,9 @@ class StoreScreenshotsTest {
 
         // Today's ranking.
         rule.onNode(hasText("Jouer") and isSelectable()).performClick()
-        waitFor("Classement")
-        rule.onNodeWithText("Classement").performClick()
+        waitFor("Bonjour,")
+        // The ranking icon on the Mot du jour card (a picture: its name is its description).
+        rule.onAllNodes(hasContentDescription("Classement"))[0].performClick()
         waitFor("Lina")
         shot("05-classement")
 
