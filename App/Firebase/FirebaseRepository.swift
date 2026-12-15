@@ -663,10 +663,10 @@ enum DailyGuesses {
     /// the 5 just behind. Two small queries on the same number as the ranking (about 10 reads).
     func weekAround(_ entry: LeaderboardEntry, day: String) async throws -> (ahead: [LeaderboardEntry], behind: [LeaderboardEntry]) {
         guard let week = entry.thisWeek(on: day), let board = weekBoard(day) else { return ([], []) }
-        let ahead = try await board.whereField("weekRank", isGreaterThan: week.rank).order(by: "weekRank").limit(to: 5).getDocuments().documents
-        let behind = try await board.whereField("weekRank", isLessThan: week.rank).order(by: "weekRank", descending: true).limit(to: 7).getDocuments().documents
+        let ahead = try await board.whereField("weekRank", isGreaterThan: week.rank).order(by: "weekRank").limit(to: 4).getDocuments().documents
+        let behind = try await board.whereField("weekRank", isLessThan: week.rank).order(by: "weekRank", descending: true).limit(to: 5).getDocuments().documents
         let lines = { (docs: [QueryDocumentSnapshot], count: Int) in Array(docs.filter(Self.visible).compactMap { Self.entry(uid: $0.documentID, $0.data()) }.prefix(count)) }
-        return (lines(ahead, 3).reversed(), lines(behind, 5))
+        return (lines(ahead, 2).reversed(), lines(behind, 3))
     }
     func fastestPlayers(limit: Int = 25) async throws -> [LeaderboardEntry] {
         let docs = try await db.collection("leaderboard").whereField("bestTimeMs", isGreaterThan: 0).order(by: "bestTimeMs").limit(to: limit + 10).getDocuments().documents

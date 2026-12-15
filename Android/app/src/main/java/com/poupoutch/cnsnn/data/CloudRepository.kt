@@ -525,10 +525,10 @@ class CloudRepository(
     suspend fun weekAround(entry: LeaderboardEntry, today: String = DailySchedule.key()): Pair<List<LeaderboardEntry>, List<LeaderboardEntry>> {
         val mine = entry.thisWeek(today) ?: return emptyList<LeaderboardEntry>() to emptyList()
         val range = weekRange(mine.week)
-        val ahead = range.whereGreaterThan("weekRank", mine.rank).orderBy("weekRank").limit(5).get().await().documents
-        val behind = range.whereLessThan("weekRank", mine.rank).orderBy("weekRank", Query.Direction.DESCENDING).limit(7).get().await().documents
+        val ahead = range.whereGreaterThan("weekRank", mine.rank).orderBy("weekRank").limit(4).get().await().documents
+        val behind = range.whereLessThan("weekRank", mine.rank).orderBy("weekRank", Query.Direction.DESCENDING).limit(5).get().await().documents
         fun lines(docs: List<DocumentSnapshot>, count: Int) = docs.filter { it.getBoolean("suspended") != true }.mapNotNull { d -> d.data?.let { entry(d.id, it) } }.take(count)
-        return lines(ahead, 3).reversed() to lines(behind, 5)
+        return lines(ahead, 2).reversed() to lines(behind, 3)
     }
     suspend fun fastestPlayers(limit: Int = 25): List<LeaderboardEntry> =
         visible(db.collection("leaderboard").whereGreaterThan("bestTimeMs", 0).orderBy("bestTimeMs"), limit).mapNotNull { d -> d.data?.let { entry(d.id, it) } }
