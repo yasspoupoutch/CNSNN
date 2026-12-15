@@ -240,6 +240,8 @@ struct GridGameView: View {
         .animation(CNSNNTheme.ease, value: finished)
         .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
         .task {
+            // Played from the home page: the Défi tab needs no discovery any more (Yasin 15 Dec, build 60).
+            UserDefaults.standard.set(true, forKey: DefiIntroOverlay.seenKey)
             run = DefiRun.load(.grid, day: day, catchUp: catchUpDay != nil).keeping(grid.words.count)
             // Screen test only (CNSNNScreenshotTests.testDefiFit): every word found, to check the mystery-word screen.
             if RuntimeFlags.isTesting, ProcessInfo.processInfo.arguments.contains("--grid-solved") { run.found = Array(grid.words.indices) }
@@ -571,6 +573,8 @@ struct PhraseGameView: View {
         .animation(CNSNNTheme.ease, value: finished)
         .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
         .task {
+            // Played from the home page: the Défi tab needs no discovery any more (Yasin 15 Dec, build 60).
+            UserDefaults.standard.set(true, forKey: DefiIntroOverlay.seenKey)
             run = DefiRun.load(.phrase, day: day, catchUp: catchUpDay != nil)
             loaded = true
         }

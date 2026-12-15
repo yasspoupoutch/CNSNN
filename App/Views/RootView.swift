@@ -135,6 +135,7 @@ struct MainShell: View {
         .onChange(of: tab) { _, page in
             if page == .defi { defiIntroSeen = true; showDefiIntro = false }
         }
+        .onChange(of: defiIntroSeen) { _, seen in if seen { showDefiIntro = false } }
         // "Continuer le défi" at the end of the Mot du jour.
         .onChange(of: state.defiRequest) { _, _ in tab = .defi }
         // 1.7.1: the daily reminder tapped: today's word at once (only the home page once it is played).

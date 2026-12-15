@@ -569,6 +569,8 @@ fun GridGameScreen(state: AppViewModel, next: (DefiKind?) -> Unit, catchUpDay: S
     // A missed day of this week, caught up, or today.
     val day = remember { catchUpDay ?: DailySchedule.key() }
     val grid = remember(day) { DefiSchedule.grid(day) }
+    // Played from the home page: the Défi tab needs no discovery any more (Yasin 15 Dec, build 60).
+    LaunchedEffect(Unit) { state.local.defiIntroSeen = true }
     var tutorial by remember { mutableStateOf(!state.local.gridTutorialSeen && state.defiResult(DefiKind.GRID, day) == null && !isTesting()) }
     // A run saved by another version of the app (other grid that day): only the words this grid has, once each.
     var run by remember { mutableStateOf(state.local.loadDefiRun(DefiKind.GRID, day, catchUpDay != null).let { r -> r.copy(found = r.found.filter { it in grid.words.indices }.distinct()) }
@@ -775,6 +777,8 @@ fun PhraseGameScreen(state: AppViewModel, next: (DefiKind?) -> Unit, catchUpDay:
     // A missed day of this week, caught up, or today.
     val day = remember { catchUpDay ?: DailySchedule.key() }
     val phrase = remember(day) { DefiSchedule.phrase(day) }
+    // Played from the home page: the Défi tab needs no discovery any more (Yasin 15 Dec, build 60).
+    LaunchedEffect(Unit) { state.local.defiIntroSeen = true }
     var run by remember { mutableStateOf(state.local.loadDefiRun(DefiKind.PHRASE, day, catchUpDay != null)) }
     var answer by remember { mutableStateOf("") }
     var wrong by remember { mutableStateOf(false) }
