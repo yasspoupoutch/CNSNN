@@ -283,7 +283,7 @@ private fun momentTitle(moment: Progression.Moment): String = when (moment) {
     is Progression.Moment.DailyBadge -> "Badge " + com.poupoutch.cnsnn.core.DailyBadge.name(moment.level)
 }
 private fun momentSubtitle(moment: Progression.Moment, wordsFound: Int): String = when (moment) {
-    is Progression.Moment.Unlocked -> "${Format.number(wordsFound)} mots trouvés"
+    is Progression.Moment.Unlocked -> if (wordsFound == 1) "1 mot trouvé" else "${Format.number(wordsFound)} mots trouvés"
     is Progression.Moment.Milestone -> Progression.nextMilestone(moment.words)?.let { "Prochain palier : ${Format.number(it)} mots" } ?: "Le dernier palier !"
     is Progression.Moment.Badge -> if (moment.badge >= 6) "Le plus haut badge du Mot d’or"
         else "Prochain : " + GoldWord.badgeNames[moment.badge] + " à ${GoldWord.badgeWeeks[moment.badge]} semaines complètes"

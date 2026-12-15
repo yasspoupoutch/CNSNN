@@ -281,7 +281,7 @@ struct ProgressionMomentView: View {
     }
     private var subtitle: String {
         switch moment {
-        case .unlocked: "\(Format.number(wordsFound)) mots trouvés"
+        case .unlocked: wordsFound == 1 ? "1 mot trouvé" : "\(Format.number(wordsFound)) mots trouvés"
         case .milestone(let words): Progression.nextMilestone(words: words).map { "Prochain palier : \(Format.number($0)) mots" } ?? "Le dernier palier !"
         case .badge(let badge): badge >= 6 ? "Le plus haut badge du Mot d’or" : "Prochain : " + GoldWord.badgeNames[badge] + " à \(GoldWord.badgeWeeks[badge]) semaines complètes"
         case .dailyBadge(let level): DailyBadgeRevealView.nextText(level)
