@@ -558,7 +558,8 @@ struct PlayableTutorialView: View {
                 answer.append(letter); Haptics.key()
             }, delete: { wrong = false; if !answer.isEmpty { answer.removeLast() } },
                clear: { answer = "" }, submit: submit)
-            .padding(.horizontal, 6).padding(.bottom, 6)
+            // The keyboard reaches 14 pt past its sides (made for the game's 16 pt margins): 6 left it off the screen.
+            .padding(.horizontal, 16).padding(.bottom, 6)
         }
         .animation(CNSNNTheme.ease, value: bubbleText)
     }
