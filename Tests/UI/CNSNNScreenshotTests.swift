@@ -493,6 +493,22 @@ final class CNSNNScreenshotTests: XCTestCase {
 
     /// Build 59 feedback (Yasin 15 Dec): the badge coin (turning, front, under the finger), the buttons of the
     /// moments, the tutorial laid out from the top and its short "Bravo".
+    /// 1.7.1 (build 60 feedback): a new player's home: locked cards on one line, "NOUVEAU"/"En cours" in the footer,
+    /// the Mot d'or gift still to earn in the week.
+    @MainActor func testNewPlayerHome() {
+        continueAfterFailure = true
+        let app = XCUIApplication()
+        app.launchArguments = ["--uitesting", "--screenshots", "--pseudo", "Camille", "--new-player"]
+        app.launch()
+        XCTAssertTrue(app.buttons["Classement"].waitForExistence(timeout: 10))
+        capture("57-accueil-nouveau-haut", settle: 1.5)
+        app.swipeUp()
+        capture("58-accueil-nouveau-modes", settle: 1)
+        let gift = app.descendants(matching: .any)["gold.gift.locked"].firstMatch
+        app.swipeDown()
+        if gift.waitForExistence(timeout: 3) { gift.tap(); capture("59-cadeau-a-gagner", settle: 0.5) }
+    }
+
     @MainActor func testMomentsAndTutorial() {
         continueAfterFailure = true
         let app = XCUIApplication()
