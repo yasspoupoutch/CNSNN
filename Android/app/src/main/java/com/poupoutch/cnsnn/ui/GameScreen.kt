@@ -627,8 +627,9 @@ private fun ResultSheet(state: AppViewModel, result: Attempt, card: Card?, mode:
     Surface(Modifier.fillMaxWidth().padding(horizontal = 8.dp).navigationBarsPadding().padding(bottom = 8.dp), shape = RoundedCornerShape(40.dp),
         color = Palette.surfaceHigh, border = androidx.compose.foundation.BorderStroke(1.dp, Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.3f), Palette.border)))) {
         Column(Modifier.padding(horizontal = 22.dp, vertical = 26.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(when { revealedWord -> if (mode == GameMode.DAILY) "Voici le mot du jour." else "Voici le mot."; !result.correct -> "Pas cette fois…"; firstTry -> "Du premier coup, sans indice."; else -> "Trouvé en ${Format.clock(result.timeMs)}." },
-                style = Type.serifItalic(24), color = if (result.correct) Palette.mint else Palette.red)
+            Text(when { revealedWord -> if (mode == GameMode.DAILY) "Voici le mot du jour." else "Voici le mot."; !result.correct -> "Pas cette fois…"; firstTry -> "Du premier coup, sans indice."; else -> "Bravo ! Trouvé en ${Format.clock(result.timeMs)}." },
+                // "Bravo !" first: a far place in the ranking left only the time, nothing kind (Yasin 15 Dec, build 60).
+                style = Type.serifItalic(24), textAlign = TextAlign.Center, color = if (result.correct) Palette.mint else Palette.red)
             if (card != null) {
                 VowelReveal(card.wordFull.uppercase(), result.correct, Modifier.padding(top = 10.dp))
                 Text("« ${card.hint} »", color = Palette.secondary, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 6.dp))

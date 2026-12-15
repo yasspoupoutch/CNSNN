@@ -568,7 +568,8 @@ private struct ResultSheet: View {
     private var kicker: String {
         if revealedWord { return mode == .daily ? "Voici le mot du jour." : "Voici le mot." }
         guard result.correct else { return "Pas cette fois…" }
-        return firstTry ? "Du premier coup, sans indice." : "Trouvé en \(Format.clock(result.timeMs))."
+        // "Bravo !" first: a far place in the ranking left only the time, nothing kind (Yasin 15 Dec, build 60).
+        return firstTry ? "Du premier coup, sans indice." : "Bravo ! Trouvé en \(Format.clock(result.timeMs))."
     }
 
     private func tile(_ value: String, _ label: String, _ color: Color) -> some View {
