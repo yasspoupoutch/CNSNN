@@ -6,7 +6,7 @@ Retrouver un mot à partir de ses seules consonnes. Un jeu de mots français sur
 - **Android** : [CNSNN sur Google Play](https://play.google.com/store/apps/details?id=com.poupoutch.cnsnn), gratuit, Android 8 ou plus récent.
 - **Site** : https://cnsnn-9ctosy.web.app
 
-Version actuelle : **1.7**, la même sur iOS et sur Android.
+Version actuelle : **1.7.1**, la même sur iOS et sur Android.
 
 ## Captures
 
@@ -16,6 +16,14 @@ Les captures des fiches App Store et Google Play sont prises dans l'app elle-mê
 |---|---|---|
 | ![Une partie](https://github.com/yasspoupoutch/CNSNN/raw/store-screenshots/ios/dark/01-partie.png) | ![Le défi du jour](https://github.com/yasspoupoutch/CNSNN/raw/store-screenshots/ios/dark/02-defi.png) | ![Un duel](https://github.com/yasspoupoutch/CNSNN/raw/store-screenshots/ios/dark/03-duel.png) |
 | ![La grille du jour](https://github.com/yasspoupoutch/CNSNN/raw/store-screenshots/ios/dark/04-grille.png) | ![Le classement](https://github.com/yasspoupoutch/CNSNN/raw/store-screenshots/ios/dark/05-classement.png) | ![L'accueil](https://github.com/yasspoupoutch/CNSNN/raw/store-screenshots/ios/dark/06-accueil.png) |
+
+## Nouveautés de la 1.7.1
+
+- **Tutoriel jouable** : au premier lancement, on joue tout de suite trois mots de plus en plus difficiles, et le troisième apprend à utiliser l'indice.
+- **Badges** : un seul badge, qui monte avec le nombre de mots du jour trouvés, visible aussi dans les classements. Un **Mot d'or de bienvenue** au troisième mot du jour trouvé.
+- **Modes à débloquer** au fil des mots trouvés (Survie, puis Sprint et Double sens, puis Duel et Tournoi), avec une animation et un son.
+- **Collection de catégories**, résultat de la semaine en animation et un Profil plus clair.
+- Plus de 1 400 nouvelles cartes et de nouvelles catégories.
 
 ## Nouveautés de la 1.7
 
@@ -56,7 +64,7 @@ Les captures des fiches App Store et Google Play sont prises dans l'app elle-mê
 - **Résultat** : « Vous êtes le numéro 1 ! », ou Top 1 %, 5 %, 10 %, 25 % ou 50 % du jour, avec le rang (« 3e sur 120 aujourd'hui »).
 - **Classements** : aujourd'hui (temps), semaine (les mots du jour manqués se rattrapent), Grille et Phrase du jour, Sprint, et **amis** (ajout par code de 6 caractères depuis Profil, classés sur le mot du jour).
 - **Défi du jour** (onglet Défi) : Mot, Grille et Phrase du jour, les mêmes pour tout le monde.
-- **Classique** : plus de 4 800 cartes intégrées et les cartes de la communauté approuvées, six catégories et trois difficultés, sans répéter les cartes récentes.
+- **Classique** : plusieurs milliers de cartes intégrées et les cartes de la communauté approuvées, de nombreuses catégories et trois difficultés, sans répéter les cartes récentes.
 - **Sprint** : 90 secondes, un mot après l'autre. Points selon la difficulté × combo (×1 à ×5) ; une erreur ou un mot passé remet le combo à ×1, passer coûte 5 secondes. Le chrono ne s'arrête jamais (verrouiller le téléphone ne fait pas gagner de temps) ; un Sprint interrompu par la fermeture de l'app est compté tel quel.
 - **Survie** : 3 vies. Une erreur ou un mot passé coûte une vie ; une vie regagnée tous les 10 mots (3 au plus). Un niveau tous les 5 mots, avec de plus en plus de mots difficiles. Partie sauvegardée après chaque mot : on la reprend plus tard ou on l'abandonne.
 - **Double sens** : 5 manches de deux mots aux mêmes consonnes (FRN : FARINE et FREIN), chacun avec son indice. Score selon les réponses, les erreurs et le temps.
@@ -68,7 +76,7 @@ Les captures des fiches App Store et Google Play sont prises dans l'app elle-mê
 - **Propositions de cartes** : doublons impossibles (l'identifiant est le mot normalisé), 30 s entre deux propositions, 10 par 24 h, statuts en attente, approuvée ou refusée, signalements.
 - **Fréquentation** (administrateurs, Profil → Fréquentation) : par jour, téléphones qui ont ouvert l’app ou joué, nouveaux appareils, parties par mode. Des totaux anonymes (`stats/{jour}`), sans nom ni identifiant ; environ une écriture par téléphone et par jour.
 - **Modération** (administrateurs) : approuver ou refuser une carte, corriger son indice, sa catégorie ou sa difficulté, voir son auteur, traiter les signalements.
-- **Tutoriel de démarrage** : au premier lancement, l'accueil s'assombrit autour du mot du jour (bouton Jouer qui pulse), puis montre un exemple fixe (TR : TROU… ou AUTEUR…), jamais le vrai mot du jour, puis « Si vous ne trouvez pas… prenez un indice ! » (le bouton Indice clignote, le toucher révèle l’indice et AUTEUR), avec le thème et le chrono. 5 étapes. « Revoir le tutoriel » dans Profil.
+- **Tutoriel jouable** : au premier lancement, trois mots à jouer (PRINTEMPS avec son indice, ORANGE où l'on apprend l'indice, AVION), puis « Vous savez jouer ! ». Jamais le vrai mot du jour. « Passer » et « J'ai déjà un compte » dès le premier écran, « Revoir le tutoriel » dans Profil.
 - **Rappel quotidien** : notification locale à l'heure choisie dans Profil, plus un rappel le soir si la série est en jeu.
 - **Widget** écran d'accueil (petit et moyen) : mot du jour à jouer, trouvé ou raté, série et temps avant le prochain mot.
 - **Design** Liquid Glass : effets natifs sur iOS 26, matériaux système sur iOS 17 à 25. Retours haptiques, Dynamic Type, cibles de 44 pt. Les réglages « Réduire les animations » et « Réduire la transparence » sont respectés.
