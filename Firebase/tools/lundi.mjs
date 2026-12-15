@@ -1,7 +1,7 @@
 // Monday report (read-only key CNSNN_SA_JSON), as a visual HTML page for Yasin plus a short text.
 //   node tools/lundi.mjs [out.html]   (default out: rapport-lundi.html in the current folder)
 // Page: unique players per week since the start, active players and new accounts per day, then quota
-// estimate, modes this week vs last, possible cheating on the daily word, new pseudos to check.
+// estimate, modes this week vs last, what new players did before leaving, possible cheating, new pseudos.
 // Cost: ~1 read per user + per progress doc + per daily/grid/phrase result (about 7-8k at 1 000 accounts).
 // Exit 3 = postponed (today already looks heavy; reads reset at 9h Paris). Never prints emails or keys.
 import { writeFileSync } from 'node:fs';
@@ -34,11 +34,21 @@ const active = new Map(); // day -> Set(uid)
 const mark = (uid, day) => { if (!uid || !day || day > today) return; if (!active.has(day)) active.set(day, new Set()); active.get(day).add(uid); };
 const dailies = (await db.collection('dailyResults').select('userId', 'username', 'day', 'correct', 'revealed', 'catchUp', 'timeMs', 'finishedAt', 'suspended').get()).docs.map((d) => d.data());
 for (const r of dailies) mark(r.userId, r.finishedAt?.toDate ? paris(r.finishedAt.toDate()) : r.day);
-for (const [c, f] of [['gridResults', 'uid'], ['phraseResults', 'uid']]) for (const d of (await db.collection(c).select(f, 'day').get()).docs) mark(d.get(f), d.get('day'));
+const defiEvents = []; // {uid, t, k}: Grille / Phrase done, for the "before leaving" section
+for (const [c, f] of [['gridResults', 'uid'], ['phraseResults', 'uid']]) for (const d of (await db.collection(c).select(f, 'day', 'at').get()).docs) {
+  mark(d.get(f), d.get('day'));
+  if (d.get('at')?.toMillis) defiEvents.push({ uid: d.get(f), t: d.get('at').toMillis(), k: c === 'gridResults' ? 'grille' : 'phrase' });
+}
+const prog = new Map(); // uid -> what the player's saved progress tells (Classique words, daily started, mode games)
 for (let i = 0; i < users.length; i += 300) {
   const docs = await db.getAll(...users.slice(i, i + 300).map((u) => db.doc(`users/${u.id}/private/progress`)), { fieldMask: ['json'] });
   docs.forEach((d, k) => { let j = {}; try { j = JSON.parse(d.get('json') ?? '{}'); } catch { /* unreadable */ }
-    for (const a of j.attempts ?? []) if (typeof a.date === 'number') mark(users[i + k].id, paris(new Date((a.date + 978307200) * 1000))); });
+    for (const a of j.attempts ?? []) if (typeof a.date === 'number') mark(users[i + k].id, paris(new Date((a.date + 978307200) * 1000)));
+    const games = (key) => Object.values(j.modes?.[key]?.counts?.games ?? {}).reduce((x, y) => x + y, 0);
+    prog.set(users[i + k].id, {
+      classic: (j.attempts ?? []).filter((a) => a.mode === 'classic' && typeof a.date === 'number').map((a) => ({ t: (a.date + 978307200) * 1000, ok: !!a.correct })),
+      started: j.dailyStartedAt ?? {}, sprint: games('sprint'), survival: games('survival'), duo: games('duo'),
+    }); });
 }
 const first = [...created.values()].sort()[0];
 const days = []; for (let d = first; d <= today; d = shift(d, 1)) days.push(d);
@@ -82,6 +92,56 @@ const cheats = [...[...byFast].filter(([, n]) => n >= 2).map(([u, n]) => `${u} :
 const newUsers = users.filter((u) => created.get(u.id) >= lastWeek[0] && created.get(u.id) <= lastWeek[6]).map((u) => u.get('username')).filter(Boolean);
 const named = newUsers.filter((u) => !/^Joueur[0-9]{4,5}$/.test(u));
 const flagged = named.filter((u) => suspect.some((w) => simplified(u).includes(w)));
+
+// 6. What the new players did before leaving. Cohort: accounts created Monday -> Saturday of last week
+// (Sunday's had no full day to come back). "Revenu" = played again any day after the sign-up day.
+// Only the sign-up day is compared, for both groups. The tutorial is only stored on the phone, not online:
+// it ends on the real daily word, so "a fait le mot du jour" is the closest sign of a finished tutorial.
+const cohortDays = lastWeek.slice(0, 6);
+const duels = (await db.collection('duels').where('createdAt', '>=', new Date(shift(lastWeek[0], -1) + 'T00:00:00Z')).select('from', 'to', 'createdAt').get()).docs;
+const cohort = users.filter((u) => cohortDays.includes(created.get(u.id))).map((u) => {
+  const c = created.get(u.id), uid = u.id, ev = [];
+  const on = (t) => paris(new Date(t)) === c;
+  for (const r of dailies) if (r.userId === uid && r.finishedAt?.toMillis && on(r.finishedAt.toMillis()))
+    ev.push({ t: r.finishedAt.toMillis(), k: r.correct && !r.revealed ? 'daily_ok' : r.revealed ? 'daily_giveup' : 'daily_ko' });
+  for (const e of defiEvents) if (e.uid === uid && on(e.t)) ev.push(e);
+  for (const d of duels) { const t = d.get('createdAt')?.toMillis?.(); if (t && on(t) && (d.get('from') === uid || d.get('to') === uid)) ev.push({ t, k: 'duel' }); }
+  const p = prog.get(uid) ?? { classic: [], started: {}, sprint: 0, survival: 0, duo: 0 };
+  for (const a of p.classic) if (on(a.t)) ev.push({ t: a.t, k: a.ok ? 'classic_ok' : 'classic_ko' });
+  const dailyDone = ev.some((e) => e.k.startsWith('daily'));
+  const st = p.started[c];
+  if (!dailyDone && typeof st === 'number') ev.push({ t: (st + 978307200) * 1000, k: 'daily_open' });
+  ev.sort((a, b) => a.t - b.t);
+  const back = [...active.entries()].some(([d, set]) => d > c && set.has(uid));
+  const cl = ev.filter((e) => e.k.startsWith('classic'));
+  return { back, ev, last: ev.at(-1)?.k ?? 'rien', minutes: ev.length > 1 ? (ev.at(-1).t - ev[0].t) / 60000 : 0,
+    daily: ev.find((e) => e.k.startsWith('daily'))?.k ?? null, cl: cl.length, clOk: cl.filter((e) => e.k === 'classic_ok').length,
+    grille: ev.some((e) => e.k === 'grille'), phrase: ev.some((e) => e.k === 'phrase'), duel: ev.some((e) => e.k === 'duel'),
+    modes: p.sprint + p.survival + p.duo > 0 };
+});
+const gone = cohort.filter((x) => !x.back), stay = cohort.filter((x) => x.back);
+const pc = (list, f) => (list.length ? Math.round((100 * list.filter(f).length) / list.length) : 0);
+const med = (arr) => { const a = [...arr].sort((x, y) => x - y); return a.length ? a[Math.floor((a.length - 1) / 2)] : 0; };
+const rate = (list) => { const t = list.reduce((s, x) => s + x.cl, 0); return t ? Math.round((100 * list.reduce((s, x) => s + x.clOk, 0)) / t) : 0; };
+const before = [
+  ['N’ont rien joué du tout', (l) => `${pc(l, (x) => !x.ev.length)} %`],
+  ['Ont fini le mot du jour (≈ tuto fini)', (l) => `${pc(l, (x) => x.daily && x.daily !== 'daily_open')} %`],
+  ['… et l’ont trouvé', (l) => `${pc(l, (x) => x.daily === 'daily_ok')} %`],
+  ['Ont ouvert le mot du jour sans le finir', (l) => `${pc(l, (x) => x.daily === 'daily_open')} %`],
+  ['Ont joué au moins 1 mot Classique', (l) => `${pc(l, (x) => x.cl > 0)} %`],
+  ['Mots Classique joués (médiane)', (l) => `${med(l.map((x) => x.cl))}`],
+  ['Mots Classique trouvés', (l) => `${rate(l)} %`],
+  ['Dernier mot Classique raté', (l) => `${pc(l.filter((x) => x.cl), (x) => x.ev.filter((e) => e.k.startsWith('classic')).at(-1).k === 'classic_ko')} %`],
+  ['Grille du jour', (l) => `${pc(l, (x) => x.grille)} %`],
+  ['Phrase du jour', (l) => `${pc(l, (x) => x.phrase)} %`],
+  ['Duel', (l) => `${pc(l, (x) => x.duel)} %`],
+  ['Sprint, Survie ou Double sens (une fois au moins)', (l) => `${pc(l, (x) => x.modes)} %`],
+  ['Temps entre la 1re et la dernière action (médiane)', (l) => `${Math.round(med(l.filter((x) => x.ev.length).map((x) => x.minutes)))} min`],
+];
+const lastLabels = { rien: 'Rien joué', daily_open: 'Mot du jour ouvert, pas fini', daily_ok: 'Mot du jour trouvé', daily_giveup: 'Mot du jour : a abandonné', daily_ko: 'Mot du jour raté',
+  classic_ok: 'Mot Classique trouvé', classic_ko: 'Mot Classique raté', grille: 'Grille du jour', phrase: 'Phrase du jour', duel: 'Duel' };
+const lastRows = Object.entries(lastLabels).map(([k, n]) => ({ n, a: pc(gone, (x) => x.last === k), b: pc(stay, (x) => x.last === k) })).filter((r) => r.a || r.b).sort((x, y) => y.a - x.a);
+const leaveText = gone.length ? `${gone.length} des ${cohort.length} nouveaux comptes (lundi→samedi) ne sont pas revenus. Leur dernière action le 1er jour : ${lastRows.slice(0, 3).map((r) => `${r.n.toLowerCase()} ${r.a} %`).join(', ')}.` : '';
 
 // ---- Charts: static SVG, one measure each, hover tooltips through <title>.
 function bars(rows, key, label, color, { h = 220, labelEvery = 1, highlight } = {}) {
@@ -146,6 +206,14 @@ ${alerts.length ? `<div class="alert"><b>À regarder :</b> ${alerts.map(esc).joi
 <div class="card"><table><tr><th>Mode</th><th class="n">Semaine dernière</th><th class="n">Évolution</th></tr>
 ${modes.map((m) => `<tr><td>${m.n} <span class="note">(${m.u})</span></td><td class="n">${m.a}</td><td class="n ${m.a >= m.b ? 'up' : 'down'}">${change(m.a, m.b)}</td></tr>`).join('')}
 <tr><td>Grille du jour</td><td class="n">${grid}</td><td class="n"></td></tr><tr><td>Phrase du jour</td><td class="n">${phrase}</td><td class="n"></td></tr></table></div>
+<h2>Ce que faisaient les joueurs avant de partir</h2>
+<p class="sub">Nouveaux comptes du ${fr(cohortDays[0])} au ${fr(cohortDays[5])} (${cohort.length}) : ${gone.length} partis après le 1er jour, ${stay.length} revenus. On compare seulement leur 1er jour.</p>
+<div class="card"><table><tr><th>Le 1er jour</th><th class="n">Partis</th><th class="n">Revenus</th></tr>
+${before.map(([n, f]) => `<tr><td>${esc(n)}</td><td class="n">${f(gone)}</td><td class="n">${f(stay)}</td></tr>`).join('')}</table></div>
+<div class="card"><table><tr><th>Où ils s’arrêtent (dernière action du 1er jour)</th><th class="n">Partis</th><th class="n">Revenus</th></tr>
+${lastRows.map((r) => `<tr><td>${esc(r.n)}</td><td class="n">${r.a} %</td><td class="n">${r.b} %</td></tr>`).join('')}</table></div>
+<p class="note">Ce que les données ne disent pas : l’écran exact où ils ferment l’appli, et le tuto (gardé seulement sur le téléphone ; il finit sur le vrai mot du jour, d’où le « ≈ »). Sprint, Survie et Double sens n’ont pas de date : compté s’ils y ont joué au moins une fois, donc pour les revenus ça inclut les jours suivants (à ne pas comparer).</p>
+
 <h2>Triche possible</h2><p class="sub">Ce n’est jamais une preuve : c’est toi qui décides.</p>
 <div class="card" style="padding:12px 16px">${cheats.length ? `<ul>${cheats.map((c) => `<li>${esc(c)}</li>`).join('')}</ul>` : 'Rien de suspect cette semaine.'}</div>
 <h2>Pseudos</h2>
@@ -155,4 +223,5 @@ ${modes.map((m) => `<tr><td>${m.n} <span class="note">(${m.u})</span></td><td cl
 writeFileSync(out, html);
 console.log(`Semaine du ${last.w} : ${last.a} joueurs (avant ${prev.a}), ${last.n} nouveaux comptes, pic ${peak}/jour, quota ~${quotaPct} %.`);
 console.log('Alertes : ' + (alerts.length ? alerts.join(' ') : 'aucune'));
+if (leaveText) console.log('Avant de partir : ' + leaveText);
 console.log('Page : ' + out);
