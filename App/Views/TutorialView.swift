@@ -472,7 +472,7 @@ struct PlayableTutorialView: View {
                 if index == 0 && foundMs == nil && !ended {
                     Button("J’ai déjà un compte") { signingIn = true }.scaledFont(13, .semibold).foregroundStyle(Palette.secondary)
                         .accessibilityIdentifier("existing-account")
-                } else { Color.clear }
+                } else { Color.clear.frame(height: 1) }
             }.frame(maxWidth: .infinity, alignment: .leading)
             HStack(spacing: 6) {
                 ForEach(0..<PlayableTutorial.words.count, id: \.self) { i in
@@ -482,7 +482,7 @@ struct PlayableTutorialView: View {
             }
             .accessibilityElement().accessibilityLabel("Mot \(index + 1) sur \(PlayableTutorial.words.count)")
             Group {
-                if ended { Color.clear }
+                if ended { Color.clear.frame(height: 1) }
                 else if index == 0 {
                     Button("Passer") { finish(false) }.scaledFont(14, .semibold).padding(.horizontal, 14).frame(minHeight: 36).glassCapsule()
                         .accessibilityIdentifier("tutorial.skip")
@@ -492,9 +492,12 @@ struct PlayableTutorialView: View {
                             .scaledFont(14, .bold).monospacedDigit().padding(.horizontal, 13).frame(minHeight: 36).glassCapsule()
                             .accessibilityLabel("Chrono")
                     }
-                } else { Color.clear }
+                } else { Color.clear.frame(height: 1) }
             }.frame(maxWidth: .infinity, alignment: .trailing)
-        }.frame(minHeight: 44)
+        }
+        // A bare Color.clear (no button on the left from the 2nd word) took all the height it was offered and pushed the
+        // whole game down: the gap above the chrono Yasin saw on build 59.
+        .frame(minHeight: 44, maxHeight: 44)
     }
 
     private var bubbleText: String { stuck && hints == 0 ? (word.stuckBubble ?? word.bubble) : word.bubble }
