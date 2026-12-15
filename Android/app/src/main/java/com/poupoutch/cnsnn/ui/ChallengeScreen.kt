@@ -467,7 +467,7 @@ fun DuelTournamentCards(state: AppViewModel, duel: () -> Unit, tournament: () ->
                 verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Row(Modifier.alpha(if (locked) 0.38f else 1f).padding(end = if (locked) 22.dp else 0.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     PictoIcon(picto, tint, 22.dp)
-                    Text(title.uppercase(), fontSize = 17.sp, fontWeight = FontWeight.Black, letterSpacing = 1.2.sp, modifier = Modifier.weight(1f))
+                    OneLineTitle(title.uppercase(), 17, FontWeight.Black, 1.2f, Modifier.weight(1f))
                     if (crownMe) Icon(CrownIcon, null, Modifier.size(20.dp), tint = Palette.accent)
                 }
                 if (play) {

@@ -233,7 +233,9 @@ struct DuelTournamentCards: View {
             VStack(alignment: .leading, spacing: 6) {
                 HStack(spacing: 8) {
                     PictoView(picto: picto, tint: tint, size: 22)
+                    // One line, shrunk if needed: never cut inside the word ("TOURNO / I" next to the lock, build 60).
                     Text(title.uppercased()).scaledFont(17, .heavy).tracking(1.2).foregroundStyle(Palette.foreground)
+                        .lineLimit(1).minimumScaleFactor(0.6)
                     Spacer(minLength: 0)
                     if crowned {
                         Image(systemName: "crown.fill").font(.system(size: 17, weight: .semibold)).foregroundStyle(Palette.accent)

@@ -724,17 +724,13 @@ struct ModeTile: View {
             VStack(alignment: .leading, spacing: 0) {
                 HStack(spacing: 8) {
                     PictoView(picto: picto, tint: tint, size: 24)
+                    // One line, shrunk if needed: never cut inside the word ("Survi / e" next to "En cours", build 60).
                     Text(title).scaledFont(18, .bold).tracking(-0.2).foregroundStyle(Palette.foreground)
-                        .fixedSize(horizontal: false, vertical: true)
+                        .lineLimit(1).minimumScaleFactor(0.65)
                     Spacer(minLength: 0)
                     if crowned {
                         Image(systemName: "crown.fill").font(.system(size: 16, weight: .semibold)).foregroundStyle(Palette.accent)
                             .accessibilityLabel("Vous détenez le record")
-                    }
-                    if inProgress {
-                        Text("En cours").scaledFont(11, .semibold).foregroundStyle(Palette.mint)
-                            .padding(.horizontal, 8).frame(minHeight: 22)
-                            .background(Capsule().fill(Palette.mint.opacity(0.12)))
                     }
                 }
                 .opacity(lock == nil ? 1 : 0.38).padding(.trailing, lock == nil ? 0 : 24)
@@ -744,6 +740,11 @@ struct ModeTile: View {
                 Spacer(minLength: 10)
                 if let lock {
                     LockedFooter(left: lock.left, total: lock.total)
+                } else if inProgress {
+                    // In the footer, not next to the title where it squeezed the name (build 60).
+                    Text("En cours").scaledFont(11, .semibold).foregroundStyle(Palette.mint)
+                        .padding(.horizontal, 8).frame(minHeight: 22)
+                        .background(Capsule().fill(Palette.mint.opacity(0.12)))
                 } else {
                     Text(detail).scaledFont(12, .medium).foregroundStyle(Palette.tertiary)
                         .fixedSize(horizontal: false, vertical: true)

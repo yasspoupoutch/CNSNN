@@ -317,14 +317,16 @@ private fun ModeTile(picto: Picto, tint: Color, title: String, tagline: String, 
             // Pictogram and name on one line; no text is ever cut: the card grows instead.
             Row(Modifier.alpha(dim).padding(end = if (locked) 22.dp else 0.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                 PictoIcon(picto, tint, 22.dp)
-                Text(title, fontSize = 16.sp, fontWeight = FontWeight.Bold, lineHeight = 19.sp, modifier = Modifier.weight(1f))
+                // One line, shrunk if needed: never cut inside the word ("Survi / e", build 60).
+                OneLineTitle(title, 16, FontWeight.Bold, 0f, Modifier.weight(1f))
                 if (crowned) Icon(CrownIcon, null, Modifier.size(18.dp), tint = Palette.accent)
-                if (inProgress) Text("En cours", fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = Palette.mint,
-                    modifier = Modifier.background(Palette.mint.copy(alpha = 0.12f), RoundedCornerShape(50)).padding(horizontal = 8.dp, vertical = 3.dp))
             }
             Text(tagline, fontSize = 12.sp, lineHeight = 16.sp, color = Palette.secondary, modifier = Modifier.padding(top = 6.dp).alpha(dim))
             Spacer(Modifier.weight(1f).heightIn(min = 8.dp))
             if (lock != null) LockedFooter(lock.first, lock.second)
+            // "En cours" in the footer, not next to the name where it squeezed it (build 60).
+            else if (inProgress) Text("En cours", fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = Palette.mint,
+                modifier = Modifier.background(Palette.mint.copy(alpha = 0.12f), RoundedCornerShape(50)).padding(horizontal = 8.dp, vertical = 3.dp))
             else Text(detail, fontSize = 12.sp, lineHeight = 15.sp, fontWeight = FontWeight.Medium, color = Palette.tertiary)
         }
     }
