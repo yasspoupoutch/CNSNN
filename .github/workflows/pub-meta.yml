@@ -1,0 +1,76 @@
+name: CNSNN - Images pub Meta
+
+# Sends the store images made for the Meta ad campaign (Store/meta/):
+#   - iPhone: a custom product page "Meta" (iPhone + iPad screenshots), sent to App Review. Its link
+#     (…?ppid=…) is printed in the run summary: it is the destination of the Meta ad. The main
+#     App Store listing does not change.
+#   - Android: the phone screenshots of the main Google Play listing (texts stay those of Store/).
+
+on:
+  workflow_dispatch:
+    inputs:
+      iphone:
+        description: Page produit iPhone « Meta »
+        type: boolean
+        default: true
+      soumettre:
+        description: Envoyer la page iPhone en vérification
+        type: boolean
+        default: true
+      android:
+        description: Captures de la fiche Google Play
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cnsnn-pub-meta
+  cancel-in-progress: false
+
+jobs:
+  iphone:
+    name: Page produit iPhone Meta
+    if: inputs.iphone
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - name: Créer la page et envoyer les captures
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+          SUBMIT: ${{ inputs.soumettre && '--submit' || '' }}
+        run: |
+          set -euo pipefail
+          python3 -m pip install --quiet --break-system-packages cryptography 2>/dev/null || python3 -m pip install --quiet cryptography
+          key="$RUNNER_TEMP/AuthKey.p8"
+          printf '%s' "$ASC_KEY_P8" > "$key"; chmod 600 "$key"
+          trap 'rm -f "$key"' EXIT
+          python3 Scripts/asc_cpp.py "$ASC_KEY_ID" "$ASC_ISSUER_ID" "$key" com.poupoutch.cnsnn Meta \
+            Store/meta/ios Store/meta/ipad $SUBMIT | tee -a "$GITHUB_STEP_SUMMARY"
+
+  android:
+    name: Captures Google Play
+    if: inputs.android
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Envoyer la fiche avec les nouvelles captures
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+        run: |
+          set -euo pipefail
+          printf '%s' "$FIREBASE_SERVICE_ACCOUNT" > "$RUNNER_TEMP/sa.json"
+          trap 'rm -f "$RUNNER_TEMP/sa.json"' EXIT
+          GOOGLE_APPLICATION_CREDENTIALS="$RUNNER_TEMP/sa.json" node Store/google-play/play.mjs fiche Store/meta/android
