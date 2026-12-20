@@ -379,6 +379,14 @@ struct GoldWordView: View {
     }
 
     private func submit() async {
+        // 1 or 2 letters (TU, Yasin 20 Dec): no Mot d'or is that short, so it is refused here like a wrong word
+        // instead of doing nothing (Android: GoldWordDialog.submit).
+        let length = WordEngine.normalize(answer).count
+        if !busy, length > 0, length < 3 {
+            Haptics.failure(); message = "Ce n’est pas le mot. Essayez encore !"
+            withAnimation(.linear(duration: 0.4)) { shakes += 1 }
+            return
+        }
         if let welcome {
             guard !busy, WordEngine.normalize(answer).count >= 3 else { return }
             if WordEngine.normalize(answer) == WordEngine.normalize(welcome.wordFull) {
