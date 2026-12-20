@@ -272,13 +272,13 @@ service cloud.firestore {
     && s.guessAt == request.time
     && (!('guessAt' in old) || request.time > old.guessAt + duration.value(1, 's'));
   }
-  // A win names the last registered guess (which must be the word), no sooner than 2 s after the start.
+  // A win names the last registered guess (which must be the word), no sooner than 1.5 s after the start.
   // The wrong answers are the registered guesses, so "sans faute" cannot be forged either.
   function finishes(old, s) {
    let guesses = old.get('guesses', 0);
    return s.wrongAnswers is int && (s.correct
     ? s.get('answer', '') == old.get('guess', null) && s.wrongAnswers == guesses - 1
-      && request.time > old.startedAt + duration.value(2, 's') && provesAnswer(old.day, old.get('variant', 0), s)
+      && request.time > old.startedAt + duration.value(1500, 'ms') && provesAnswer(old.day, old.get('variant', 0), s)
     : !('answer' in s) && s.wrongAnswers == guesses
       // The last hint reveals the word: only after the sentence and every other vowel placed.
       && (!('revealed' in s) || (s.revealed == true && old.hintUsed == true && old.get('lettersUsed', 0) == letterCount(old.day, old.get('variant', 0)) - 1)));
