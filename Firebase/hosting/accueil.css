@@ -139,8 +139,6 @@ footer{padding:40px 0;font-size:14px;color:var(--fg3);display:flex;justify-conte
 .badge img{height:48px;width:auto}.rail .badge img{height:36px}.storeline .badge img{height:42px}
 .stores{align-items:center}.end .stores{justify-content:flex-start}
 @media (max-width:760px){.stores{justify-content:center}#appli .stores{flex-direction:row;flex-wrap:wrap}.badge img{height:44px}}
-/* App screenshot: show the top of the screen in real iPhone proportions, cut off softly at the bottom */
-.phone{position:relative;overflow:hidden}
-.phone img{height:auto;aspect-ratio:368/600;object-fit:cover;object-position:top}
-.phone::after{content:"";position:absolute;left:12px;right:12px;bottom:12px;height:22%;border-radius:0 0 42px 42px;background:linear-gradient(transparent,#1b1a19);pointer-events:none}
-@media (max-width:760px){.phone{width:210px}.phone::after{left:9px;right:9px;bottom:9px;border-radius:0 0 30px 30px}}
+/* App screenshot: the whole screen, never cut; smaller on a phone so it doesn't look stretched */
+.phone img{height:auto}
+@media (max-width:760px){.phone{width:180px;border-radius:32px;padding:8px}.phone img{border-radius:25px}}
