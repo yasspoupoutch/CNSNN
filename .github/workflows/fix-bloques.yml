@@ -35,4 +35,4 @@ jobs:
           arg=''; [ "$mode" = appliquer ] && arg='--apply'
           export GOOGLE_APPLICATION_CREDENTIALS="$RUNNER_TEMP/sa.json"
           node tools/fix-bloques.mjs $arg
-          [ -n "$arg" ] && node tools/fix-bloques.mjs | head -3 || true
+          if [ -n "$arg" ]; then echo "Vérification :"; node tools/fix-bloques.mjs; fi
