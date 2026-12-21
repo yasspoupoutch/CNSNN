@@ -63,7 +63,7 @@ function renameBatch(uid,from,to,db=user(uid)){
  return b;
 }
 const patch=async(path,data)=>env.withSecurityRulesDisabled(async c=>{await updateDoc(doc(c.firestore(),path),data);});
-// Starts the clock, then moves the start 10 s back: a win needs at least 2 s of play.
+// Starts the clock, then moves the start 10 s back: a win needs at least 1.5 s of play.
 async function startDaily(uid='alice',day=parisKey(),{backdate=true}={}){
  await assertSucceeds(setDoc(doc(user(uid),`dailySessions/${uid}_${day}`),{userId:uid,day,cardId:'daily-e-001',startedAt:serverTimestamp(),hintUsed:false}));
  if(backdate) await patch(`dailySessions/${uid}_${day}`,{startedAt:Timestamp.fromMillis(Date.now()-10000)});
@@ -216,6 +216,18 @@ test('a new player can look for a session that does not exist yet',async()=>{
  await startDaily('alice',day,{backdate:false});
  assert.equal((await getDocs(query(collection(user(),'dailySessions'),where('userId','==','alice'),where('day','==',day)))).size,1);
  await assertFails(getDocs(query(collection(user('bob'),'dailySessions'),where('userId','==','alice'),where('day','==',day))));
+});
+// 20 Dec 2026: JEU typed right away was refused as wrong. A win needs 1.5 s of play, no more.
+test('daily win: refused before 1.5 s of play, accepted from 1.7 s',async()=>{
+ await signUp(); const day=parisKey(); const path=`dailySessions/alice_${day}`;
+ await seed(`dailySecrets/${day}`,{answer:'JEU'});
+ await startDaily('alice',day,{backdate:false});
+ await patch(path,{startedAt:Timestamp.fromMillis(Date.now()-1000)});
+ await guess('alice',day,'JEU',{backdate:false});
+ const win={finishedAt:serverTimestamp(),correct:true,wrongAnswers:0,answer:'JEU'};
+ await assertFails(updateDoc(doc(user(),path),win));
+ await patch(path,{startedAt:Timestamp.fromMillis(Date.now()-1700)});
+ await assertSucceeds(updateDoc(doc(user(),path),win));
 });
 test('daily session needs a profile',async()=>{ await assertFails(setDoc(doc(user(),`dailySessions/alice_${parisKey()}`),{userId:'alice',day:parisKey(),cardId:'x',startedAt:serverTimestamp(),hintUsed:false})); });
 // The website (mot-du-jour.html): a visitor without a profile plays today's word, never ranked.
