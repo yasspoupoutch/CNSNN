@@ -13,6 +13,8 @@ const TO = process.env.FIX_TO || '09:00';
 const T = Number(process.env.FIX_SECONDS || 15) * 1000;
 const NO_PENALTY = process.env.FIX_NO_PENALTY === '1';
 const APPLY = process.argv.includes('--apply');
+// Explicit sessions (first characters of their id), whatever their start or finish: FIX_IDS=xIf7Nx,NNZy9v
+const IDS = (process.env.FIX_IDS || '').split(',').map((x) => x.trim()).filter(Boolean);
 
 initializeApp({ credential: process.env.CNSNN_SA_JSON ? cert(JSON.parse(process.env.CNSNN_SA_JSON)) : applicationDefault() });
 const db = getFirestore();
@@ -37,10 +39,14 @@ const targets = [];
 for (const d of sessions.docs) {
   const s = d.data();
   if (s.web || s.catchUp || (s.variant ?? 0) !== 0) continue;
-  const h = hm(s.startedAt);
-  if (h < FROM || h >= TO) continue;
   const time = s.finishedAt ? s.finishedAt.toMillis() - s.startedAt.toMillis() : null;
-  if (s.finishedAt && s.correct === true && time < 600000) continue; // finished normally
+  if (IDS.length) {
+    if (!IDS.some((p) => d.id.startsWith(p)) || (s.correct === true && time === T)) continue;
+  } else {
+    const h = hm(s.startedAt);
+    if (h < FROM || h >= TO) continue;
+    if (s.finishedAt && s.correct === true && time < 600000) continue; // finished normally
+  }
   targets.push({ id: d.id, s });
 }
 console.log(`${DAY} : ${sessions.size} sessions, ${targets.length} joueurs à corriger, mot ${ANSWER.length} lettres, ${T / 1000} s${NO_PENALTY ? ' sans pénalité' : ' + indices pris'}${APPLY ? '' : ' (APERÇU, rien écrit)'}`);

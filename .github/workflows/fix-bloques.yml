@@ -32,6 +32,7 @@ jobs:
           mode=$(sed -n 1p ../Run/fix-bloques.txt | tr -d '[:space:]')
           export FIX_SECONDS=$(sed -n 2p ../Run/fix-bloques.txt | tr -d '[:space:]')
           export FIX_NO_PENALTY=$(sed -n 3p ../Run/fix-bloques.txt | tr -d '[:space:]')
+          export FIX_IDS=$(sed -n 4p ../Run/fix-bloques.txt | tr -d '[:space:]')
           arg=''; [ "$mode" = appliquer ] && arg='--apply'
           export GOOGLE_APPLICATION_CREDENTIALS="$RUNNER_TEMP/sa.json"
           node tools/fix-bloques.mjs $arg
