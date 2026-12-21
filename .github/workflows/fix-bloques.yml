@@ -1,0 +1,37 @@
+name: CNSNN - Mot du jour bloqué (21 déc)
+
+# One-off (Yasin, 21 Dec 2026): counts the Mot du jour of the players blocked by the Firestore quota
+# as found. Runs on a push changing Run/fix-bloques.txt on this branch: line 1 = "apercu" or
+# "appliquer", line 2 = seconds given.
+on:
+  push:
+    branches: ['claude/project-thread-iud7ye']
+    paths: ['Run/fix-bloques.txt']
+
+jobs:
+  fix:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: Firebase
+    env:
+      FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+      - run: npm ci || npm install --no-audit --no-fund
+      - name: Corriger
+        run: |
+          set -euo pipefail
+          printf '%s' "$FIREBASE_SERVICE_ACCOUNT" > "$RUNNER_TEMP/sa.json"
+          mode=$(sed -n 1p ../Run/fix-bloques.txt | tr -d '[:space:]')
+          export FIX_SECONDS=$(sed -n 2p ../Run/fix-bloques.txt | tr -d '[:space:]')
+          export FIX_NO_PENALTY=$(sed -n 3p ../Run/fix-bloques.txt | tr -d '[:space:]')
+          arg=''; [ "$mode" = appliquer ] && arg='--apply'
+          GOOGLE_APPLICATION_CREDENTIALS="$RUNNER_TEMP/sa.json" node tools/fix-bloques.mjs $arg
+          [ -n "$arg" ] && node tools/fix-bloques.mjs | head -3 || true
