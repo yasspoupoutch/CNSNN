@@ -16,6 +16,11 @@ initializeApp({ credential: cert(sa), projectId: sa.project_id });
 const db = getFirestore();
 const out = process.argv[2] ?? 'rapport-lundi.html';
 mkdirSync(dirname(out), { recursive: true });
+// Must END before 9h Paris (it uses yesterday's leftover quota; at 9h the players get a fresh quota).
+// From 8h45 to 9h: start nothing (exit 4 = no read done, try again after 9h05).
+const hm = new Date().toLocaleTimeString('en-GB', { timeZone: 'Europe/Paris', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+if (hm >= '08:45' && hm < '09:00') { console.log(`TROP PRÈS DE 9H (${hm}) : rien lu. Relancer après 9h05.`); process.exit(4); }
+const pause = (ms) => new Promise((r) => setTimeout(r, ms)); // spreads the reads to avoid rate-limit bursts
 const paris = (d) => d.toLocaleDateString('sv-SE', { timeZone: 'Europe/Paris' });
 const shift = (day, n) => { const d = new Date(day + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
 const monday = (day) => shift(day, -((new Date(day + 'T12:00:00Z').getUTCDay() + 6) % 7));
@@ -30,10 +35,12 @@ const todayPlayers = await count(db.collection('dailyResults').where('day', '=='
 if (todayPlayers * READS_PER_PLAYER > 40000) { console.log(`REPORTÉ : déjà ~${todayPlayers * READS_PER_PLAYER} lectures estimées aujourd'hui.`); process.exit(3); }
 
 // 2. Activity since the start: a day of play = a daily word, a Classique word, a Grille or a Phrase.
+await pause(300);
 const users = (await db.collection('users').select('createdAt', 'username').get()).docs;
 const created = new Map(users.map((u) => [u.id, paris(u.get('createdAt')?.toDate?.() ?? u.createTime.toDate())]));
 const active = new Map(); // day -> Set(uid)
 const mark = (uid, day) => { if (!uid || !day || day > today) return; if (!active.has(day)) active.set(day, new Set()); active.get(day).add(uid); };
+await pause(300);
 const dailies = (await db.collection('dailyResults').select('userId', 'username', 'day', 'correct', 'revealed', 'catchUp', 'timeMs', 'finishedAt', 'suspended', 'usedHint', 'usedVowels', 'usedLetters', 'wrongAnswers').get()).docs.map((d) => d.data());
 for (const r of dailies) mark(r.userId, r.finishedAt?.toDate ? paris(r.finishedAt.toDate()) : r.day);
 const defiEvents = []; // {uid, t, k}: Grille / Phrase done, for the "before leaving" section
@@ -43,6 +50,7 @@ for (const [c, f] of [['gridResults', 'uid'], ['phraseResults', 'uid']]) for (co
 }
 const prog = new Map(); // uid -> what the player's saved progress tells (Classique words, daily started, mode games)
 for (let i = 0; i < users.length; i += 300) {
+  if (i) await pause(400);
   const docs = await db.getAll(...users.slice(i, i + 300).map((u) => db.doc(`users/${u.id}/private/progress`)), { fieldMask: ['json'] });
   docs.forEach((d, k) => { let j = {}; try { j = JSON.parse(d.get('json') ?? '{}'); } catch { /* unreadable */ }
     for (const a of j.attempts ?? []) if (typeof a.date === 'number') mark(users[i + k].id, paris(new Date((a.date + 978307200) * 1000)));
