@@ -13,12 +13,16 @@ public enum ChallengeRules {
     /// 2 easy, 2 medium and 1 hard word, in that order.
     public static let levels: [[Int]] = [[100, 0, 0], [100, 0, 0], [0, 100, 0], [0, 100, 0], [0, 0, 100]]
 
+    /// The cards both players are sure to have: a card unknown to the other phone's version would leave
+    /// its screen empty (Shared/cartes-duel.txt).
+    public static let pool: [Card] = ModeCatalogue.cards.filter { DuelCards.ids.contains($0.id) }
+
     /// The words of a new challenge, drawn from the public catalogue (never the secret daily words).
     public static func draw(seed: UInt64, recent: [String] = []) -> [String] {
         var random = ModeRandom(seed: seed)
         var used: [String] = []
         for weights in levels {
-            guard let card = ModePicker.next(pool: ModeCatalogue.cards, weights: weights, used: Set(used), recent: Set(recent), random: &random) else { break }
+            guard let card = ModePicker.next(pool: pool, weights: weights, used: Set(used), recent: Set(recent), random: &random) else { break }
             used.append(card.id)
         }
         return used

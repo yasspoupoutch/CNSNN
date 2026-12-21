@@ -34,10 +34,10 @@ object ModeVectors {
         DuoCase(77uL, listOf("duo-menton-monotone", "duo-province-provence", "duo-langue-long", "duo-creature-critere", "duo-profit-prefet"), listOf(DuoStep("skip@500000", 0, 0, 0, 0, 500000, 99499, false), DuoStep("next@500000", 1, 0, 0, 0, 500000, 99499, false), DuoStep("ko@500001", 1, 0, 0, 1, 500001, 99499, false), DuoStep("skip@500002", 1, 0, 0, 1, 500002, 99499, false), DuoStep("next@500002", 2, 0, 0, 1, 500002, 99499, false), DuoStep("skip@500003", 2, 0, 0, 1, 500003, 99499, false), DuoStep("next@500003", 3, 0, 0, 1, 500003, 99499, false), DuoStep("skip@500004", 3, 0, 0, 1, 500004, 99499, false), DuoStep("next@500004", 4, 0, 0, 1, 500004, 99499, false), DuoStep("a@900000", 4, 1, 0, 1, 900000, 99099, false), DuoStep("skip@900000", 4, 1, 0, 1, 900000, 99099, true)))
     )
     val challenge = listOf(
-        ChallengeCase(0uL, listOf(), listOf("seed-042", "seed-celeste", "seed-patiner", "seed-tourcoing", "seed-empire")),
-        ChallengeCase(42uL, listOf(), listOf("seed-035", "seed-tesla", "seed-madmax", "seed-fortnite", "seed-addisabeba")),
-        ChallengeCase(9223372036854775813uL, listOf(), listOf("seed-mercedes", "seed-lesaventuresdetintin", "seed-tigresse", "seed-zigzaguer", "seed-tacher")),
-        ChallengeCase(18446744073709551615uL, listOf(), listOf("seed-126", "seed-cordeasauter", "seed-stuartlittle", "seed-gigoter", "seed-ouganda")),
-        ChallengeCase(42uL, listOf("seed-035", "seed-tesla", "seed-madmax"), listOf("seed-satellite", "seed-profiter", "seed-lalaland", "seed-temoignage", "seed-addisabeba"))
+        ChallengeCase(0uL, listOf(), listOf("seed-cohabitation", "seed-verluisant", "seed-alphabet", "seed-serbie", "seed-tiroir")),
+        ChallengeCase(42uL, listOf(), listOf("seed-mathematicien", "seed-pression", "seed-playmobil", "seed-poitrine", "seed-murene")),
+        ChallengeCase(9223372036854775813uL, listOf(), listOf("seed-gourmandise", "seed-petitesouris", "seed-luberon", "seed-magicien", "seed-echafaudage")),
+        ChallengeCase(18446744073709551615uL, listOf(), listOf("seed-hollywood", "seed-pommedeterre", "seed-cyclone", "seed-toronto", "seed-lin")),
+        ChallengeCase(42uL, listOf("seed-mathematicien", "seed-pression", "seed-playmobil"), listOf("seed-tomcruise", "seed-rentrer", "seed-fable", "seed-boxer", "seed-murene"))
     )
 }

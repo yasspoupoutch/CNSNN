@@ -1573,6 +1573,7 @@ enum CloudError: LocalizedError {
     case inviteTaken
     case inviteExpired
     case duelGone
+    case duelUpdate
     case usernameTaken
     case usernameInvalid
     case serverFull
@@ -1636,6 +1637,7 @@ enum CloudError: LocalizedError {
         case .inviteIsYours: "C’est votre propre défi. Envoyez le lien à un ami !"
         case .inviteTaken: "Quelqu’un a déjà rejoint ce défi. Demandez un nouveau lien."
         case .inviteExpired: "Ce défi a expiré : on a 48 h pour le rejoindre. Demandez un nouveau lien."
+        case .duelUpdate: "Votre adversaire a une autre version de l’appli : ce duel ne peut pas se jouer. Mettez CNSNN à jour, puis relancez un duel."
         case .duelGone: "Ce duel n’existe plus : votre ami l’a annulé ou il a expiré. Demandez-lui un nouveau code."
         case .usernameTaken: "Ce pseudo est déjà pris. Choisissez-en un autre."
         case .usernameInvalid: "Ce pseudo ne peut pas contenir de « / ». Choisissez-en un autre."

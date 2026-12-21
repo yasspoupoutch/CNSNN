@@ -222,6 +222,12 @@ class LiveDuelViewModel : ViewModel() {
     private fun apply(fresh: LiveDuel, state: AppViewModel) {
         duel = fresh
         if (fresh.isOpen) { phase = Phase.Waiting; return }
+        if (game == null && ChallengeRules.cards(fresh.cardIds) == null) {
+            // Words from another app version: no game to show. Leave (the other one wins) and say why.
+            leave(state)
+            phase = Phase.Failed(CloudError.Kind.DUEL_UPDATE.message)
+            return
+        }
         phase = Phase.Live
         if (game == null) ChallengeRules.cards(fresh.cardIds)?.let {
             // Someone was found (or the friend arrived): the screen plays a little chime before the 3-2-1.

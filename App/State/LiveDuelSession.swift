@@ -208,6 +208,12 @@ import CNSNNCore
     private func apply(_ fresh: LiveDuel, state: AppState) {
         duel = fresh
         if fresh.isOpen { phase = .waiting; return }
+        if game == nil, ChallengeRules.cards(fresh.cardIds) == nil {
+            // Words from another app version: no game to show. Leave (the other one wins) and say why.
+            leave(state: state)
+            phase = .failed(CloudError.duelUpdate.errorDescription ?? "")
+            return
+        }
         phase = .live
         if game == nil, let cards = ChallengeRules.cards(fresh.cardIds) {
             // Someone was found (or the friend arrived): a little chime before the 3-2-1.
