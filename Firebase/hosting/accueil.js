@@ -1,308 +1,152 @@
-// Home page: the website on a computer, the app's home screen on a phone, and the Mot du jour in both.
-// The game is the same as in the apps (CloudRepository.kt / FirebaseRepository.swift): the session is
-// timed by the server, every guess is counted before it is checked, and a win is accepted only if it
-// names the word (firestore.rules). A visitor plays with an anonymous account and no profile
-// (`web: true`): never ranked, today only. Nothing is read and no account is made before a tap.
-import { initializeApp } from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-app.js';
-import { getAuth, signInAnonymously, connectAuthEmulator } from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js';
-import {
-  getFirestore, connectFirestoreEmulator, doc, getDoc, setDoc, updateDoc, collection, query, where, limit, getDocs, runTransaction, serverTimestamp,
-} from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js';
-import { normalize, dayKey, formatTime, hintCost, highlightVowels } from './mot-du-jour-core.mjs';
+// Home page: Mot du jour Web (the site's own word, different from the app's), Classique trial (20 fixed
+// words), floating vowels, store links. Runs entirely in the browser: no Firebase, no account, no ranking.
+import { START, WORDS } from './mots-web.js';
 
 const $ = (id) => document.getElementById(id);
-const MAX_GUESSES = 20;
-const APP_STORE = 'https://apps.apple.com/app/id6823569042';
-const PLAY = 'https://play.google.com/store/apps/details?id=com.poupoutch.cnsnn';
-const phone = matchMedia('(max-width: 760px)');
-const ua = navigator.userAgent;
-const iOS = /iPhone|iPad|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-const android = /android/i.test(ua);
+const V = /[AEIOUY]/;
+const norm = (s) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().replace(/[^A-Z]/g, '');
+const cons = (w) => [...w].filter((c) => !V.test(c)).join('');
+const fmt = (s) => Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
+const rm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const small = innerWidth < 760;
 
-let db, auth, uid, day, session = null, puzzle = {}, letterCount = 1, busy = false, clock = null, offsetMs = 0, nextTimer = null;
-const state = { vowels: '', sentence: '', shown: '', word: '' };
+// ---- Paris day ----
+const parisParts = (d = new Date()) => Object.fromEntries(new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(d).map((p) => [p.type, p.value]));
+const p0 = parisParts();
+const today = `${p0.year}-${p0.month}-${p0.day}`;
+const dayIndex = Math.round((Date.UTC(+p0.year, +p0.month - 1, +p0.day) - Date.UTC(...START.split('-').map((n, i) => +n - (i === 1 ? 1 : 0)))) / 864e5);
+const yesterday = (() => { const d = new Date(Date.UTC(+p0.year, +p0.month - 1, +p0.day) - 864e5); return d.toISOString().slice(0, 10); })();
+$('date').textContent = '· ' + new Intl.DateTimeFormat('fr-FR', { timeZone: 'Europe/Paris', weekday: 'long', day: 'numeric', month: 'long' }).format(new Date());
 
-const say = (text = '') => { $('status').textContent = text; };
-const show = (id) => { for (const s of ['intro', 'play', 'done']) $(s).hidden = s !== id; };
-
-// ---- Layout: the game sits in the website's hero on a computer, full screen over the app on a phone.
-function layout() {
-  const input = $('answer');
-  if (phone.matches) {
-    document.body.append($('game'));
-    // The page's own keyboard, as in the app: the phone's keyboard stays closed.
-    input.readOnly = true; input.setAttribute('inputmode', 'none');
-  } else {
-    $('deskSlot').append($('game'));
-    document.body.classList.remove('playing');
-    input.readOnly = false; input.removeAttribute('inputmode');
-  }
-}
-phone.addEventListener('change', layout);
-layout();
-
-// ---- Firebase, only when needed. The emulators are for the tests (tests/web-daily.e2e.mjs).
-async function connect() {
-  if (db) return;
-  const config = await (await fetch('/__/firebase/init.json')).json();
-  const app = initializeApp(config);
-  db = getFirestore(app); auth = getAuth(app);
-  if (location.hostname === 'localhost' && new URLSearchParams(location.search).has('emulateurs')) {
-    connectFirestoreEmulator(db, '127.0.0.1', 8080); connectAuthEmulator(auth, 'http://127.0.0.1:9099', { disableWarnings: true });
-  }
-  await auth.authStateReady();
-}
-const ref = () => doc(db, 'dailySessions', `${uid}_${day}`);
-// A query, not a direct read: the rules refuse to read a session that does not exist yet.
-async function mySession() {
-  const q = query(collection(db, 'dailySessions'), where('userId', '==', uid), where('day', '==', day), limit(1));
-  const d = (await getDocs(q)).docs[0];
-  if (!d) return null;
-  const s = d.data();
-  return { ...s, startedAt: s.startedAt.toMillis(), finishedAt: s.finishedAt?.toMillis() };
-}
-
-// ---- Clock: from the server start, plus the hints' time, as in the app.
-const tick = () => { $('chrono').textContent = formatTime(Date.now() + offsetMs - session.startedAt + hintCost(session)); };
-
-// ---- The app's AZERTY keyboard (phone); the vowels light up in gold after the first hint.
-function drawKeyboard() {
-  const k = $('keyboard'); k.innerHTML = '';
-  ['AZERTYUIOP', 'QSDFGHJKLM', 'WXCVBN'].forEach((row, i) => {
-    const line = document.createElement('div'); line.className = 'keys' + (i === 2 ? ' row3' : '');
-    for (const c of row) line.append(key(c, c, state.vowels.includes(c) ? 'vowel' : ''));
-    if (i === 2) line.append(key('⌫', 'back', 'wide', 'Effacer'));
-    k.append(line);
-  });
-  const last = document.createElement('div'); last.className = 'keys';
-  last.append(key('espace', ' ', 'space'), key('Valider', 'go', 'go'));
-  k.append(last);
-}
-function key(label, value, kind = '', aria) {
-  const b = document.createElement('button'); b.type = 'button'; b.className = 'key ' + kind; b.textContent = label;
-  if (aria) b.setAttribute('aria-label', aria);
-  b.addEventListener('click', () => press(value));
-  return b;
-}
-function press(value) {
-  const input = $('answer');
-  if ($('play').hidden || busy) return;
-  if (value === 'go') return submit();
-  input.value = value === 'back' ? input.value.slice(0, -1) : (input.value + value).slice(0, 40);
-}
-// A computer keyboard on a phone-sized window (tablets with keyboards): typed into the same field.
-document.addEventListener('keydown', (e) => {
-  if (!phone.matches || !document.body.classList.contains('playing') || $('play').hidden || e.metaKey || e.ctrlKey || e.altKey) return;
-  if (e.key === 'Enter') { e.preventDefault(); press('go'); }
-  else if (e.key === 'Backspace') { e.preventDefault(); press('back'); }
-  else if (e.key === ' ' || e.key === '-') { e.preventDefault(); press(' '); }
-  else if (e.key.length === 1) { const c = normalize(e.key); if (c.length === 1) { e.preventDefault(); press(c); } }
-});
-$('answerForm').addEventListener('submit', (e) => { e.preventDefault(); submit(); });
-
-// ---- Board: the consonants, or the word with the placed vowels.
-function drawBoard() {
-  $('board').innerHTML = highlightVowels(state.shown || puzzle.consonants);
-  $('sentence').hidden = !state.sentence; $('sentence').textContent = state.sentence ? `«\u00a0${state.sentence}\u00a0»` : '';
-  $('theme').textContent = puzzle.category ? `Thème : ${puzzle.category}` : '';
-  const used = session.lettersUsed || 0;
-  $('hint').textContent = !session.vowelsUsed && !session.hintUsed ? 'Voyelles +30 s'
-    : !session.hintUsed ? 'Phrase +30 s'
-    : used < letterCount - 1 ? 'Lettre +30 s' : 'Voir le mot';
-}
-async function readPuzzle() {
-  const p = (await getDoc(doc(db, 'dailyPuzzles', day))).data();
-  if (!p?.consonants) throw new Error('puzzle');
-  puzzle = { consonants: p.consonants, category: p.category, difficulty: p.difficulty };
-  $('level').textContent = p.difficulty ?? '';
-}
-async function loadLetters() {
-  letterCount = (await getDoc(doc(db, 'dailyVowels', day))).data()?.letters ?? 1;
-  const k = session.lettersUsed || 0;
-  if (k > 0) state.shown = (await getDoc(doc(db, 'dailyLetters', `${day}_${k}`))).data()?.shown ?? '';
-}
-
-// ---- Start: anonymous account, today's puzzle, the server-timed session (or the one already open).
-async function start() {
-  $('start').disabled = true; $('todayPlay').disabled = true; say('');
-  try {
-    await connect();
-    uid = (auth.currentUser ?? (await signInAnonymously(auth)).user).uid;
-    day = dayKey();
-    await readPuzzle();
-    session = await mySession();
-    if (!session) {
-      await setDoc(ref(), { userId: uid, day, cardId: `secret-${day}`, startedAt: serverTimestamp(), hintUsed: false, web: true });
-      session = await mySession();
-      // The server started the clock just now: follow its time, whatever this device's clock says.
-      offsetMs = session.startedAt - Date.now();
-    }
-    if (session.finishedAt) return await finished();
-    // Hints already taken (page reloaded): read what they opened.
-    if (session.vowelsUsed || session.hintUsed) state.vowels = (await getDoc(doc(db, 'dailyVowels', day))).data()?.vowels ?? '';
-    if (session.hintUsed) {
-      state.sentence = (await getDoc(doc(db, 'dailyHints', day))).data()?.hint ?? '';
-      await loadLetters();
-    }
-    show('play'); $('chrono').hidden = false; drawBoard(); drawKeyboard();
-    clearInterval(clock); clock = setInterval(tick, 250); tick();
-    if (!phone.matches) $('answer').focus();
-  } catch (error) {
-    console.error(error);
-    const text = error?.message === 'puzzle' ? 'Le mot du jour arrive, réessayez dans un instant.' : 'Pas de connexion. Vérifiez le réseau puis réessayez.';
-    $('introNote').textContent = text; $('todayFoot').textContent = text;
-    show('intro');
-  } finally { $('start').disabled = false; $('todayPlay').disabled = false; }
-}
-
-// ---- Hints, in the apps' order: vowels, sentence, vowels placed one by one, then the word.
-async function hint() {
-  if (busy) return;
-  busy = true; say('');
-  try {
-    if (!session.vowelsUsed && !session.hintUsed) {
-      await updateDoc(ref(), { vowelsUsed: true }); session.vowelsUsed = true;
-      state.vowels = (await getDoc(doc(db, 'dailyVowels', day))).data()?.vowels ?? '';
-      drawKeyboard();
-      if (!phone.matches && state.vowels) say(`Voyelles du mot : ${[...state.vowels].join(' ')}`);
-    } else if (!session.hintUsed) {
-      await updateDoc(ref(), { hintUsed: true }); session.hintUsed = true;
-      state.sentence = (await getDoc(doc(db, 'dailyHints', day))).data()?.hint ?? '';
-      await loadLetters();
-    } else if ((session.lettersUsed || 0) < letterCount - 1) {
-      const k = (session.lettersUsed || 0) + 1;
-      await updateDoc(ref(), { lettersUsed: k }); session.lettersUsed = k;
-      state.shown = (await getDoc(doc(db, 'dailyLetters', `${day}_${k}`))).data()?.shown ?? state.shown;
-    } else {
-      await updateDoc(ref(), { finishedAt: serverTimestamp(), correct: false, wrongAnswers: session.guesses || 0, revealed: true });
-      return await finished();
-    }
-    drawBoard();
-  } catch (error) { console.error(error); say('Pas de connexion. Réessayez.'); }
-  finally { busy = false; }
-}
-
-// ---- A guess: counted on the server first, then a win is tried; the rules refuse a wrong word.
-async function submit() {
-  const guess = normalize($('answer').value);
-  if (!guess || busy || !session) return;
-  busy = true; say('');
-  try {
-    const count = await runTransaction(db, async (t) => {
-      const s = await t.get(ref());
-      if (!s.exists() || s.data().finishedAt) return -1;
-      const next = (s.data().guesses ?? 0) + 1;
-      if (next > MAX_GUESSES) return 0;
-      t.update(ref(), { guesses: next, guess, guessAt: serverTimestamp() });
-      return next;
+// ---- Floating vowels: one-way slow rise, each in its own lane ----
+{
+  const lanes = small ? [2, 62, 30, 78, 10, 50, 70, 20] : [1, 80, 14, 90, 6, 72, 20, 86, 3, 76, 12, 94];
+  const L = 'AEIOUÉOAEIUE'.split('').slice(0, lanes.length);
+  const items = L.map((c, i) => ({ c, x: lanes[i], y: i / L.length, s: small ? 70 + (i * 29) % 70 : 120 + (i * 53) % 160, o: small ? 0.15 : 0.09 + ((i * 7) % 4) / 100, sp: small ? 38 + (i * 11) % 16 : 45 + (i * 13) % 20, r: ((i * 29) % 40) - 20, rs: (i % 2 ? 1 : -1) * (4 + (i % 4) * 2) }));
+  const vw = $('vw');
+  vw.innerHTML = items.map((v) => `<b style="left:${v.x}%;top:0;font-size:${v.s}px;opacity:${v.o}"><i>${v.c}</i></b>`).join('');
+  const els = [...vw.children];
+  const t0 = performance.now();
+  const frame = (now) => {
+    const t = rm ? 0 : (now - t0) / 1000, H = innerHeight, y = scrollY;
+    els.forEach((e, i) => {
+      const v = items[i], span = H + v.s * 1.2;
+      let p = (v.y * span - t * v.sp - y * 0.15) % span; if (p < 0) p += span;
+      e.style.transform = `translate3d(0,${p - v.s}px,0) rotate(${v.r + t * v.rs}deg)`;
     });
-    if (count === -1) return await finished();
-    if (count === 0) { say('Plus d’essai aujourd’hui : les indices peuvent montrer le mot.'); return; }
-    session.guesses = count;
-    try {
-      await updateDoc(ref(), { finishedAt: serverTimestamp(), correct: true, wrongAnswers: count - 1, answer: guess });
-      return await finished();
-    } catch (error) {
-      if (error?.code !== 'permission-denied') throw error;
-      const input = $('answer');
-      input.classList.remove('shake'); void input.offsetWidth; input.classList.add('shake');
-      if (navigator.vibrate) navigator.vibrate(60);
-      input.value = '';
-      say(count === 1 ? 'Ce n’est pas ça. Essayez encore !' : `Ce n’est pas ça (${count} essais).`);
-    }
-  } catch (error) {
-    console.error(error);
-    say(error?.code === 'permission-denied' ? 'Doucement : une réponse par seconde.' : 'Pas de connexion. Réessayez.');
-  } finally { busy = false; }
+    if (!rm) requestAnimationFrame(frame);
+  };
+  requestAnimationFrame(frame);
+  let raf = 0;
+  const onScroll = () => { raf = 0; const past = scrollY > innerHeight * 0.6; $('rail').classList.toggle('on', past); $('bar').classList.toggle('on', past); if (rm) frame(performance.now()); };
+  addEventListener('scroll', () => { if (!raf) raf = requestAnimationFrame(onScroll); }, { passive: true });
+  onScroll();
+  document.addEventListener('focusin', (e) => { if (e.target.tagName === 'INPUT') $('bar').classList.add('typing'); });
+  document.addEventListener('focusout', () => $('bar').classList.remove('typing'));
+  // Logo: CNSNN, then the gold vowels drop in -> CONSONNE.
+  const lg = $('logo');
+  if (!rm) { lg.classList.add('pre'); setTimeout(() => { lg.classList.add('go'); lg.classList.remove('pre'); }, 900); }
+  // Android: the bottom bar goes to Google Play.
+  if (/Android/i.test(navigator.userAgent)) $('install').href = 'https://play.google.com/store/apps/details?id=com.poupoutch.cnsnn&referrer=utm_source%3Dsite%26utm_medium%3Dweb%26utm_campaign%3Dbarre';
 }
 
-// ---- The end: the word (open once the game is over), time and hints, then the apps.
-function summaryOf(s) {
-  if (!s.correct) return { time: '', line: 'Retentez votre chance demain.' };
-  const time = formatTime(s.finishedAt - s.startedAt + hintCost(s));
-  const errors = s.wrongAnswers > 0 ? (s.wrongAnswers === 1 ? '1 erreur' : `${s.wrongAnswers} erreurs`) : 'sans faute';
-  return { time, line: `${time} · ${errors}` };
-}
-async function finished() {
-  clearInterval(clock);
-  session = await mySession();
-  const secret = (await getDoc(doc(db, 'dailySecrets', day))).data();
-  state.word = (secret?.word ?? secret?.answer ?? '').toUpperCase();
-  if (!state.sentence && secret?.hint) state.sentence = secret.hint;
-  show('done'); $('chrono').hidden = true;
-  $('word').innerHTML = highlightVowels(state.word);
-  $('doneLabel').textContent = session.correct ? 'Trouvé !' : 'C’était…';
-  $('summary').textContent = summaryOf(session).line;
-  $('doneSentence').hidden = !state.sentence; $('doneSentence').textContent = state.sentence ? `«\u00a0${state.sentence}\u00a0»` : '';
-  $('doneStores').innerHTML = storeLinks().map(([href, label]) => `<a href="${href}">${label}</a>`).join('');
-  clearInterval(nextTimer); nextWord(); nextTimer = setInterval(nextWord, 30000);
-  drawToday();
-}
-function nextWord() {
-  const now = new Date(); const midnight = new Date(now); midnight.setHours(24, 0, 0, 0);
-  const min = Math.ceil((midnight - now) / 60000);
-  const text = `Nouveau mot dans ${Math.floor(min / 60)} h ${String(min % 60).padStart(2, '0')}`;
-  $('next').textContent = text;
-  if (session?.finishedAt) $('todayFoot').textContent = text;
+// Store badges come from Apple and Google: if one can't load, show its name as a plain button.
+for (const img of document.querySelectorAll('.badge img')) {
+  const fallback = () => { img.parentNode.classList.add('fb'); img.replaceWith(img.alt); };
+  if (img.complete && !img.naturalWidth) fallback(); else img.addEventListener('error', fallback);
 }
 
-// ---- The app's Mot du jour card (phone home screen).
-function drawToday() {
-  const done = !!session?.finishedAt;
-  $('todayFound').hidden = !(done && session.correct);
-  if (done) {
-    const { time } = summaryOf(session);
-    $('todayWord').innerHTML = highlightVowels(state.word);
-    const errors = !session.wrongAnswers ? 'sans faute' : session.wrongAnswers === 1 ? '1 erreur' : `${session.wrongAnswers} erreurs`;
-    $('todaySide').innerHTML = time ? `<div class="time">${time}</div><div class="sub2">${errors}</div>` : '';
-    $('todayPlay').textContent = 'Voir le classement dans l’appli';
-  } else if (session) {
-    $('todayWord').textContent = puzzle.consonants ?? '';
-    $('todaySide').innerHTML = '';
-    $('todayFoot').textContent = 'Partie en cours : le chrono tourne.';
-    $('todayPlay').textContent = 'Reprendre';
+// ---- Found animation: vowels land in gold, the word tenses, its letters burst ----
+function reveal(board, word, done) {
+  board.innerHTML = [...word].map((c, i) => (V.test(c) ? `<s class="v" style="animation-delay:${rm ? 0 : i * 90}ms">${c}</s>` : `<s>${c}</s>`)).join('');
+  setTimeout(() => {
+    if (!rm) { board.classList.add('tense'); setTimeout(() => { board.classList.remove('tense'); burst(board); }, 350); }
+    done?.();
+  }, rm ? 0 : word.length * 90 + 500);
+}
+function burst(board) {
+  const r = board.getBoundingClientRect(), letters = board.textContent;
+  for (let i = 0; i < 36; i++) {
+    const e = document.createElement('span');
+    e.className = 'conf'; e.setAttribute('aria-hidden', 'true');
+    e.textContent = letters[i % letters.length];
+    e.style.color = V.test(e.textContent) ? 'var(--gold)' : i % 6 === 0 ? 'var(--mint)' : 'var(--ivory)';
+    e.style.fontSize = 18 + Math.random() * 34 + 'px';
+    const x0 = r.left + Math.random() * r.width, y0 = r.top + r.height / 2, a = Math.random() * Math.PI * 2, d = 120 + Math.random() * 320;
+    document.body.append(e);
+    e.animate([{ transform: `translate(${x0}px,${y0}px)`, opacity: 1 }, { transform: `translate(${x0 + Math.cos(a) * d}px,${y0 + Math.sin(a) * d * 0.6 + 220}px) rotate(${(Math.random() - 0.5) * 720}deg)`, opacity: 0 }], { duration: 1100 + Math.random() * 600, easing: 'cubic-bezier(.15,.7,.3,1)' }).onfinish = () => e.remove();
   }
 }
-$('todayPlay').addEventListener('click', () => {
-  if (session?.finishedAt) return sheet('Le classement', 'Votre temps entre au classement du jour quand vous jouez dans l’appli CNSNN, gratuite sur iPhone et Android.');
-  document.body.classList.add('playing');
-  if ($('play').hidden) start();
-});
-$('close').addEventListener('click', () => { document.body.classList.remove('playing'); drawToday(); });
-$('start').addEventListener('click', start);
-$('hint').addEventListener('click', hint);
+const shake = (a) => { a.classList.remove('no'); void a.offsetWidth; a.classList.add('no'); };
 
-// ---- Everything else is in the app: a sheet with the store of this phone first.
-function storeLinks() {
-  if (iOS) return [[APP_STORE, 'Ouvrir l’App Store']];
-  if (android) return [[PLAY, 'Ouvrir Google Play']];
-  return [[APP_STORE, 'App Store'], [PLAY, 'Google Play']];
+// ---- Mot du jour Web ----
+async function todaysWord() {
+  const i = ((dayIndex % WORDS.length) + WORDS.length) % WORDS.length;
+  const raw = Uint8Array.from(atob(WORDS[i]), (c) => c.charCodeAt(0));
+  const key = await crypto.subtle.importKey('raw', await crypto.subtle.digest('SHA-256', new TextEncoder().encode('cnsnn-web:' + i)), 'AES-GCM', false, ['decrypt']);
+  const plain = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: raw.slice(0, 12) }, key, raw.slice(12));
+  return JSON.parse(new TextDecoder().decode(plain));
 }
-function sheet(title, text) {
-  $('sheetTitle').textContent = title; $('sheetText').textContent = text;
-  $('sheetButtons').innerHTML = storeLinks().map(([href, label], i) => `<a class="${i ? 'alt' : ''}" href="${href}">${label}</a>`).join('');
-  $('sheet').hidden = false; $('sheetBg').hidden = false;
-}
-const closeSheet = () => { $('sheet').hidden = true; $('sheetBg').hidden = true; };
-$('sheetClose').addEventListener('click', closeSheet);
-$('sheetBg').addEventListener('click', closeSheet);
-for (const b of document.querySelectorAll('.app [data-mode]')) {
-  const mode = b.dataset.mode;
-  b.addEventListener('click', () => sheet(mode, ['Stats', 'Amis', 'Profil'].includes(mode)
-    ? 'Vos statistiques, vos amis et votre profil sont dans l’appli CNSNN, gratuite sur iPhone et Android.'
-    : `${mode} se joue dans l’appli CNSNN, gratuite sur iPhone et Android.`));
-}
+const store = { get() { try { return JSON.parse(localStorage.getItem('cnsnnWeb') || '{}'); } catch { return {}; } }, set(o) { try { localStorage.setItem('cnsnnWeb', JSON.stringify(o)); } catch {} } };
 
-// ---- A returning visitor (same browser): show today's game as it stands, without making any account.
-(async () => {
-  try {
-    await connect();
-    if (!auth.currentUser) return;
-    uid = auth.currentUser.uid; day = dayKey();
-    const s = await mySession();
-    if (!s) return;
-    await readPuzzle();
-    session = s;
-    if (s.finishedAt) await finished(); else drawToday();
-  } catch (error) { console.error(error); }
-})();
+todaysWord().then(({ w, c }) => {
+  const clue = `« ${c} »`;
+  const vowels = [...w].filter((x) => V.test(x));
+  let t0 = 0, pen = 0, tick = 0, hint = 0, over = false;
+  const el = () => (t0 ? Math.floor((Date.now() - t0) / 1000) : 0) + pen;
+  const draw = () => {
+    const shown = hint >= 3 ? hint - 2 : 0;
+    let k = 0;
+    $('b1').innerHTML = [...w].map((x) => (!V.test(x) ? `<s>${x}</s>` : k++ < shown ? `<s style="color:var(--gold)">${x}</s>` : '')).join('');
+    $('chips').innerHTML = hint >= 1 ? [...new Set(vowels)].map((v) => `<span>${v}</span>`).join('') : '';
+    $('clue').textContent = hint >= 2 ? clue : '';
+    $('h1').textContent = hint === 0 ? 'Indice : les voyelles +30 s' : hint === 1 ? 'Indice : la phrase +30 s' : hint - 2 < vowels.length - 1 ? 'Indice : placer une voyelle +30 s' : 'Voir le mot';
+  };
+  const start = () => { if (!t0 && !over) { t0 = Date.now(); tick = setInterval(() => ($('t1').textContent = fmt(el())), 250); } };
+  const finish = (ok, s, h, animate = true) => {
+    over = true; clearInterval(tick);
+    $('playing').hidden = true; $('clue').textContent = clue; $('chips').innerHTML = '';
+    const show = () => {
+      $('done').hidden = false;
+      $('dt').textContent = ok ? `Trouvé en ${fmt(s)} !` : `Le mot était ${w}.`;
+      const o = store.get();
+      let n = o.n || 0;
+      if (o.last !== today) { n = o.last === yesterday ? n + 1 : 1; store.set({ last: today, n, res: { day: today, ok, s, h } }); }
+      $('streak').textContent = n + (n > 1 ? ' jours' : ' jour');
+      const text = `CNSNN · Mot du jour Web\n${ok ? 'Trouvé en ' + fmt(s) : 'Pas trouvé'} · ${h ? h + (h > 1 ? ' indices' : ' indice') : 'sans indice'}\nhttps://jeuconsonne.fr`;
+      $('share').onclick = async () => {
+        try { if (navigator.share) { await navigator.share({ text }); return; } } catch (e) { if (e.name === 'AbortError') return; }
+        try { await navigator.clipboard.writeText(text); $('shareOk').textContent = 'Résultat copié, collez-le où vous voulez.'; } catch { $('shareOk').textContent = text; }
+      };
+      const cd = () => { const p = parisParts(); const left = (23 - +p.hour) * 60 + (59 - +p.minute); $('cd').textContent = `${Math.floor(left / 60)} h ${String(left % 60).padStart(2, '0')}`; if (parisParts().day !== p0.day) location.reload(); };
+      cd(); setInterval(cd, 30000);
+    };
+    if (animate) reveal($('b1'), w, show); else { $('b1').innerHTML = [...w].map((x) => `<s${V.test(x) ? ' style="color:var(--gold)"' : ''}>${x}</s>`).join(''); show(); }
+  };
+  // Already played today in this browser: show the result directly.
+  const saved = store.get();
+  if (saved.last === today && saved.res?.day === today) { finish(saved.res.ok, saved.res.s, saved.res.h, false); return; }
+  draw();
+  $('a1').addEventListener('input', start);
+  $('h1').onclick = () => { start(); if (hint >= 2 && hint - 2 >= vowels.length - 1) { finish(false, el(), hint); return; } hint++; pen += 30; $('t1').textContent = fmt(el()); draw(); };
+  $('f1').onsubmit = (e) => { e.preventDefault(); start(); if (norm($('a1').value) === w) finish(true, el(), hint); else shake($('a1')); };
+}).catch(() => { $('b1').textContent = 'CNSNN'; $('playing').hidden = true; $('clue').textContent = 'Le mot du jour n’a pas pu se charger. Rechargez la page.'; });
+
+// ---- Classique trial: always the same 20 words ----
+{
+  const C = [['CROCODILE', 'Animaux'], ['BANANE', 'Fruits'], ['GUITARE', 'Musique'], ['CHOCOLAT', 'Cuisine'], ['MONTAGNE', 'Nature'], ['ORDINATEUR', 'Objets'], ['PAPILLON', 'Animaux'], ['BIBLIOTHEQUE', 'Lieux'], ['TELEPHONE', 'Objets'], ['FROMAGE', 'Cuisine'], ['ELEPHANT', 'Animaux'], ['BOULANGERIE', 'Lieux'], ['HELICOPTERE', 'Transports'], ['ANANAS', 'Fruits'], ['VOLCAN', 'Nature'], ['CHAUSSETTE', 'Vêtements'], ['DICTIONNAIRE', 'Objets'], ['TOMATE', 'Légumes'], ['ASTRONAUTE', 'Métiers'], ['PARACHUTE', 'Loisirs']];
+  let ci = 0, found = 0, busy = false;
+  const draw = () => {
+    $('prog').innerHTML = C.map((_, i) => `<i class="${i < ci ? 'on' : ''}"></i>`).join('');
+    $('pc').textContent = `${found} trouvé${found > 1 ? 's' : ''} · ${ci} joué${ci > 1 ? 's' : ''} sur 20`;
+    if (ci >= C.length) { $('clPlay').hidden = true; $('clEnd').hidden = false; $('ce').textContent = `Vous en avez trouvé ${found} sur 20. Des milliers d’autres mots, le classement et les défis entre amis vous attendent dans l’appli.`; return; }
+    $('cn').textContent = `Mot ${ci + 1}`; $('cc').textContent = C[ci][1];
+    $('b2').innerHTML = [...cons(C[ci][0])].map((c) => `<s>${c}</s>`).join(''); $('a2').value = '';
+  };
+  const next = () => { ci++; busy = false; draw(); };
+  $('f2').onsubmit = (e) => { e.preventDefault(); if (busy) return; if (norm($('a2').value) === C[ci][0]) { busy = true; found++; reveal($('b2'), C[ci][0], () => setTimeout(next, rm ? 300 : 900)); } else shake($('a2')); };
+  $('h2').onclick = () => { const w = C[ci][0]; $('b2').innerHTML = [...cons(w)].map((c) => `<s>${c}</s>`).join('') + `<span style="font-size:.3em;color:var(--gold);letter-spacing:.2em;margin-left:.4em">${[...new Set([...w].filter((c) => V.test(c)))].join(' ')}</span>`; };
+  $('s2').onclick = () => { if (busy) return; busy = true; reveal($('b2'), C[ci][0], () => setTimeout(next, rm ? 300 : 900)); };
+  $('again').onclick = () => { ci = 0; found = 0; $('clPlay').hidden = false; $('clEnd').hidden = true; draw(); };
+  draw();
+}
