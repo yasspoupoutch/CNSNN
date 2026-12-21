@@ -1,6 +1,8 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url><loc>https://jeuconsonne.fr/</loc></url>
+  <url><loc>https://jeuconsonne.fr/consonnes</loc><lastmod>2026-12-21</lastmod></url>
+  <url><loc>https://jeuconsonne.fr/mots-sans-voyelles</loc><lastmod>2026-12-21</lastmod></url>
   <url><loc>https://jeuconsonne.fr/regles</loc></url>
   <url><loc>https://jeuconsonne.fr/confidentialite</loc></url>
 </urlset>
