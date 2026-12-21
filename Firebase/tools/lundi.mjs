@@ -208,22 +208,23 @@ const trend = last.a > prev.a * 1.1 ? 'ça monte' : last.a < prev.a * 0.9 ? 'ça
 const alerts = [quotaPct >= 80 && `Quota : un jour à ${quotaPct} % des lectures gratuites.`, cheats.length && 'Triche possible à regarder (en bas).', flagged.length && `${flagged.length} pseudo(s) à vérifier.`].filter(Boolean);
 
 // 7. Locked modes (1.7.1: Survie after 5 Classique words found, Sprint/Double sens 10, Duel/Tournoi 15).
-// Compares sign-up cohorts before 1.7.1 (1-14 Dec) and after it reached everyone (from 19 Dec, Android 100 %
-// and iOS released to all that day). 15-18 Dec = mixed versions, left out. No app version per player:
+// Compares sign-ups since Saturday 19 Dec (1.7.1 for everyone: Android 100 %, iOS released to all) with the
+// week before (12-18 Dec; 1.7.1 was already at 20 % on Android from 15 Dec), as Yasin asked. J+1 only for days
+// whose next day is over. No app version per player:
 // "after" includes people still on an old version. Only day 0 (sign-up day) and J+1 are compared.
 const lockRows = (() => {
-  const grp = (from, to) => users.filter((u) => { const c = created.get(u.id); return c >= from && c <= to && c <= shift(today, -2); }).map((u) => {
+  const grp = (from, to) => users.filter((u) => { const c = created.get(u.id); return c >= from && c <= to && c < today; }).map((u) => {
     const c = created.get(u.id), p = prog.get(u.id) ?? { classic: [], sprint: 0, survival: 0, duo: 0 };
     const found = p.classic.filter((a) => a.ok && paris(new Date(a.t)) === c).length;
     const played = p.classic.filter((a) => paris(new Date(a.t)) === c).length;
-    return { found, played, j1: !!active.get(shift(c, 1))?.has(u.id), modes: p.sprint + p.survival + p.duo > 0 };
+    return { found, played, j1: c <= shift(today, -2) ? !!active.get(shift(c, 1))?.has(u.id) : null, modes: p.sprint + p.survival + p.duo > 0 };
   });
   const sum = (g) => { const n = g.length || 1, pc = (f) => Math.round((100 * g.filter(f).length) / n);
-    return { n: g.length, j1: pc((x) => x.j1), med: g.length ? [...g.map((x) => x.played)].sort((a, b) => a - b)[Math.floor(g.length / 2)] : 0,
+    const k = g.filter((x) => x.j1 !== null); return { n: g.length, nj1: k.length, j1: k.length ? Math.round((100 * k.filter((x) => x.j1).length) / k.length) : '–', med: g.length ? [...g.map((x) => x.played)].sort((a, b) => a - b)[Math.floor(g.length / 2)] : 0,
       r5: pc((x) => x.found >= 5), r10: pc((x) => x.found >= 10), r15: pc((x) => x.found >= 15), modes: pc((x) => x.modes), zero: pc((x) => x.played === 0) }; };
-  return { before: sum(grp('2026-12-01', '2026-12-14')), after: sum(grp('2026-12-19', '2099-12-31')) };
+  return { before: sum(grp('2026-12-12', '2026-12-18')), after: sum(grp('2026-12-19', '2099-12-31')) };
 })();
-const lockLine = `Modes verrouillés : J+1 ${lockRows.before.j1} % avant la 1.7.1 (${lockRows.before.n} comptes) contre ${lockRows.after.j1} % après (${lockRows.after.n} comptes) ; atteignent 5 mots le 1er jour ${lockRows.before.r5} % → ${lockRows.after.r5} %.`;
+const lockLine = `Modes verrouillés : J+1 ${lockRows.before.j1} % semaine du 12 (${lockRows.before.n} comptes) contre ${lockRows.after.j1} % depuis samedi 19 (${lockRows.after.nj1} comptes) ; atteignent 5 mots le 1er jour ${lockRows.before.r5} % → ${lockRows.after.r5} %.`;
 
 const html = `<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Rapport CNSNN du lundi</title>
@@ -279,17 +280,17 @@ ${easyRows.map(([n, l]) => `<tr><td>${esc(n)}</td><td class="n">${l.length}</td>
 <h2>Pseudos</h2>
 <div class="card" style="padding:12px 16px">${newUsers.length} nouveaux comptes, ${named.length} pseudos choisis. À vérifier : ${flagged.length ? flagged.map(esc).join(', ') : 'aucun'}.<p class="note">Le filtre signale aussi des faux positifs. Ne renomme rien sans ton accord.</p></div>
 <p class="note">Quota estimé à ${READS_PER_PLAYER} lectures par joueur : Google ne donne le chiffre exact qu’aux comptes payants.</p>
-<h2>Modes verrouillés : bonne ou mauvaise idée ?</h2><p class="sub">Depuis la 1.7.1, Survie s’ouvre à 5 mots Classique trouvés, Sprint et Double sens à 10, Duel et Tournoi à 15. Nouveaux comptes avant (1–14 déc.) contre après la sortie pour tous (depuis le 19 déc.).</p>
-<div class="card"><table><tr><th>Le 1er jour</th><th class="n">Avant 1.7.1</th><th class="n">Après</th></tr>
+<h2>Modes verrouillés : bonne ou mauvaise idée ?</h2><p class="sub">Depuis la 1.7.1, Survie s’ouvre à 5 mots Classique trouvés, Sprint et Double sens à 10, Duel et Tournoi à 15. Nouveaux comptes depuis samedi 19 déc. (1.7.1 pour tous) contre la semaine d’avant (12–18 déc.).</p>
+<div class="card"><table><tr><th>Le 1er jour</th><th class="n">12–18 déc.</th><th class="n">Depuis le 19</th></tr>
 <tr><td>Nouveaux comptes comparés</td><td class="n">${lockRows.before.n}</td><td class="n">${lockRows.after.n}</td></tr>
-<tr><td>Reviennent le lendemain (J+1)</td><td class="n">${lockRows.before.j1} %</td><td class="n">${lockRows.after.j1} %</td></tr>
+<tr><td>Reviennent le lendemain (J+1)</td><td class="n">${lockRows.before.j1} %</td><td class="n">${lockRows.after.j1} %<br><span class="note">sur ${lockRows.after.nj1} comptes</span></td></tr>
 <tr><td>Mots Classique joués (médiane)</td><td class="n">${lockRows.before.med}</td><td class="n">${lockRows.after.med}</td></tr>
 <tr><td>Aucun mot Classique</td><td class="n">${lockRows.before.zero} %</td><td class="n">${lockRows.after.zero} %</td></tr>
 <tr><td>Atteignent 5 mots trouvés (Survie)</td><td class="n">${lockRows.before.r5} %</td><td class="n">${lockRows.after.r5} %</td></tr>
 <tr><td>Atteignent 10 (Sprint, Double sens)</td><td class="n">${lockRows.before.r10} %</td><td class="n">${lockRows.after.r10} %</td></tr>
 <tr><td>Atteignent 15 (Duel, Tournoi)</td><td class="n">${lockRows.before.r15} %</td><td class="n">${lockRows.after.r15} %</td></tr>
 <tr><td>Ont déjà joué Sprint, Survie ou Double sens</td><td class="n">${lockRows.before.modes} %</td><td class="n">${lockRows.after.modes} %</td></tr>
-</table><p class="note" style="margin:6px">Limites : très peu de jours « après » (à revoir chaque lundi), aucune version d’appli enregistrée par joueur (certains « après » ont encore l’ancienne version), le tuto 1.7.1 fait jouer 3 mots Classique (ça gonfle les mots du 1er jour « après »), les pubs Meta ont commencé le 19 déc. (autre public), et la dernière ligne compte toute la vie du compte (avantage aux plus anciens).</p></div>
+</table><p class="note" style="margin:6px">Limites : c’est une tendance sur très peu de jours (à revoir chaque lundi), la semaine d’avant avait déjà un peu de 1.7.1 sur Android aucune version d’appli enregistrée par joueur (certains « après » ont encore l’ancienne version), le tuto 1.7.1 fait jouer 3 mots Classique (ça gonfle les mots du 1er jour « après »), les pubs Meta ont commencé le 19 déc. (autre public), et la dernière ligne compte toute la vie du compte (avantage aux plus anciens).</p></div>
 </main></body></html>`;
 writeFileSync(out, html);
 console.log(`Semaine du ${last.w} : ${last.a} joueurs (avant ${prev.a}), ${last.n} nouveaux comptes, pic ${peak}/jour, quota ~${quotaPct} %.`);
