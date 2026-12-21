@@ -175,6 +175,10 @@ struct DailySessionState {
 
 enum DailyGuesses {
     static let max = 20
+    /// The rules accept a win only 1.5 s after the server start (`finishes`); a little margin for the trip.
+    static let earliestWinMs = 1_800
+    /// A refused win this early may only be the phone's clock running behind the server's: try once more.
+    static let earlyWinRetryMs = 6_000
 }
 
 @MainActor final class FirebaseRepository {

@@ -339,6 +339,11 @@ import CNSNNCore
         guard secret, result == nil, left <= 5 else { return nil }
         return left == 1 ? "Plus qu’un essai" : "Plus que \(left) essais"
     }
+    /// Waits until the server's 1.5 s minimum after the start has passed (rules `finishes`).
+    private func waitForEarliestWin() async {
+        let wait = DailyGuesses.earliestWinMs - elapsedMs
+        if wait > 0 { try? await Task.sleep(nanoseconds: UInt64(wait) * 1_000_000) }
+    }
     /// The guess is first counted on the server (20 a day), then sent as the finish of the session:
     /// accepted only if it is the word.
     private func submitSecret(state: AppState) async {
@@ -357,7 +362,17 @@ import CNSNNCore
             return
         }
         do {
-            guard try await cloud.finishDaily(uid: uid, day: dailyKey, correct: true, wrongAnswers: count - 1, answer: guess) else {
+            // The rules accept a win only 1.5 s after the server start: a very quick right answer waits for
+            // it, then gets one more try if the phone's clock runs behind (instead of being shown as wrong).
+            await waitForEarliestWin()
+            let accepted: Bool
+            do {
+                accepted = try await cloud.finishDaily(uid: uid, day: dailyKey, correct: true, wrongAnswers: count - 1, answer: guess)
+            } catch let error where CloudError.code(error) == .permissionDenied && elapsedMs < DailyGuesses.earlyWinRetryMs {
+                try? await Task.sleep(nanoseconds: 2_000_000_000)
+                accepted = try await cloud.finishDaily(uid: uid, day: dailyKey, correct: true, wrongAnswers: count - 1, answer: guess)
+            }
+            guard accepted else {
                 // Not confirmed in time. If it was right, the server keeps it and the next opening shows the result.
                 notice = "Connexion trop lente. Vérifiez le réseau puis réessayez."; return
             }

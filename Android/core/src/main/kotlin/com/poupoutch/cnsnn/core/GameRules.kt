@@ -229,6 +229,10 @@ object CommunityRules {
 /** The Mot du jour allows 20 guesses, each counted by the server before it is checked. */
 object Guesses {
     const val MAX = 20
+    /** The rules accept a win only 1.5 s after the server start (`finishes`); a little margin for the trip. */
+    const val EARLIEST_WIN_MS = 1_800
+    /** A refused win this early may only be the phone's clock running behind the server's: try once more. */
+    const val EARLY_WIN_RETRY_MS = 6_000
     /** "Plus que 3 essais" once 5 or fewer remain, null before. */
     fun remainingText(used: Int): String? {
         val left = MAX - used
