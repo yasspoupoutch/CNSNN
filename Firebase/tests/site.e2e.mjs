@@ -14,7 +14,7 @@ if (shots) await mkdir(shots, { recursive: true });
 const root = new URL('../hosting/', import.meta.url);
 // Same Content-Security-Policy as tools/hosting.mjs puts on the home page, so a blocked script or style fails here too.
 const csp = (await readFile(new URL('../tools/hosting.mjs', import.meta.url), 'utf8')).match(/'Content-Security-Policy': "([^"]+)"/)[1];
-const types = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.jpg': 'image/jpeg', '.ttf': 'font/ttf' };
+const types = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.jpg': 'image/jpeg', '.ttf': 'font/ttf', '.svg': 'image/svg+xml' };
 const server = createServer(async (req, res) => {
   const path = new URL(req.url, 'http://x').pathname;
   try {

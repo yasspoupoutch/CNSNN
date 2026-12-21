@@ -115,7 +115,7 @@ const version = await call('POST', `${api}/sites/${site}/versions`, {
     headers: [
       { glob: '**', headers: { 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'strict-origin-when-cross-origin', 'X-Frame-Options': 'DENY', 'Strict-Transport-Security': 'max-age=31536000', 'Permissions-Policy': 'camera=(), microphone=(), geolocation=(), payment=(), usb=(), interest-cohort=()', 'Cross-Origin-Opener-Policy': 'same-origin' } },
       // Home page: no Firebase, no third-party script. Only the official store badges come from outside.
-      ...['/', '/index.html'].map((glob) => ({ glob, headers: { 'Content-Security-Policy': "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://tools.applemarketingtools.com https://play.google.com; font-src 'self'; connect-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; upgrade-insecure-requests" } })),
+      ...['/', '/index.html'].map((glob) => ({ glob, headers: { 'Content-Security-Policy': "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; upgrade-insecure-requests" } })),
       { glob: '/cnsnn.apk', headers: { 'Content-Type': 'application/vnd.android.package-archive', 'Cache-Control': 'no-cache' } },
       { glob: '/fonts/**', headers: { 'Cache-Control': 'public, max-age=31536000' } },
       { glob: '/.well-known/assetlinks.json', headers: { 'Content-Type': 'application/json' } },
