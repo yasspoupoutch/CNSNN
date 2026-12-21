@@ -1,0 +1,26 @@
+{
+  "_": "TikTok LIVE history (Paris time, from Yasin's TikTok screenshots 21 Dec 2026). Short test lives (<15 min, <300 likes) left out. Add new lives here: date = day the live STARTED.",
+  "lives": [
+    {"date": "2026-11-25", "start": "23:15", "end": "01:29", "likes": 27500},
+    {"date": "2026-11-26", "start": "22:26", "end": "00:12", "likes": 23500},
+    {"date": "2026-11-27", "start": "22:41", "end": "00:16", "likes": 21418, "note": "2 lives (22:41-23:05 et 23:14-00:16), live limité par TikTok"},
+    {"date": "2026-11-28", "start": "22:43", "end": "00:18", "likes": 17800},
+    {"date": "2026-11-29", "start": "20:37", "end": "22:36", "likes": 20600},
+    {"date": "2026-11-30", "start": "22:33", "end": "00:10", "likes": 13900},
+    {"date": "2026-12-01", "start": "22:33", "end": "23:19", "likes": 2793},
+    {"date": "2026-12-04", "start": "22:42", "end": "00:01", "likes": 1730},
+    {"date": "2026-12-05", "start": "19:55", "end": "20:47", "likes": 4833},
+    {"date": "2026-12-07", "start": "22:51", "end": "01:29", "likes": 12800},
+    {"date": "2026-12-09", "start": "23:15", "end": "00:14", "likes": 8930},
+    {"date": "2026-12-11", "start": "22:43", "end": "23:48", "likes": 23800},
+    {"date": "2026-12-15", "start": "23:49", "end": "00:55", "likes": 15600},
+    {"date": "2026-12-16", "start": "22:21", "end": "23:50", "likes": 19000},
+    {"date": "2026-12-17", "start": "22:38", "end": "00:07", "likes": 9036},
+    {"date": "2026-12-20", "start": "23:08", "end": "00:34", "likes": 6635, "note": "titre « On trouve les mots sans voyelles »"}
+  ],
+  "events": [
+    {"from": "2026-11-22", "label": "Google Ads Android (pub jouable)"},
+    {"from": "2026-12-19", "label": "Meta Ads Android 5 €/j + iPhone 3 €/j"},
+    {"from": "2026-12-21", "label": "Nouveau site jeuconsonne.fr"}
+  ]
+}
