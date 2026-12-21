@@ -134,6 +134,13 @@ footer{padding:40px 0;font-size:14px;color:var(--fg3);display:flex;justify-conte
 .badge.fb{height:46px;padding:0 20px;border-radius:12px;border:1px solid var(--line);font-weight:600;font-size:15px}
 .rail .badge,.rail .badge img{height:38px;margin:6px auto 0}.storeline .badge,.storeline .badge img{height:40px}
 .vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
-.badge.gp img{height:68px;margin:-11px -9px}.rail .badge.gp img{height:54px;margin:-8px -7px}.storeline .badge.gp img{height:58px;margin:-9px -8px}
 .rail .badge{display:flex;justify-content:center}
 .rail .badge.fb{height:auto;padding:7px 8px;font-size:12px;line-height:1.25;margin-top:6px}
+.badge img{height:48px;width:auto}.rail .badge img{height:36px}.storeline .badge img{height:42px}
+.stores{align-items:center}.end .stores{justify-content:flex-start}
+@media (max-width:760px){.stores{justify-content:center}#appli .stores{flex-direction:row;flex-wrap:wrap}.badge img{height:44px}}
+/* App screenshot: show the top of the screen in real iPhone proportions, cut off softly at the bottom */
+.phone{position:relative;overflow:hidden}
+.phone img{height:auto;aspect-ratio:368/600;object-fit:cover;object-position:top}
+.phone::after{content:"";position:absolute;left:12px;right:12px;bottom:12px;height:22%;border-radius:0 0 42px 42px;background:linear-gradient(transparent,#1b1a19);pointer-events:none}
+@media (max-width:760px){.phone{width:210px}.phone::after{left:9px;right:9px;bottom:9px;border-radius:0 0 30px 30px}}

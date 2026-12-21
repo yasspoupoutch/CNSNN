@@ -50,7 +50,7 @@ $('date').textContent = '· ' + new Intl.DateTimeFormat('fr-FR', { timeZone: 'Eu
   if (/Android/i.test(navigator.userAgent)) $('install').href = 'https://play.google.com/store/apps/details?id=com.poupoutch.cnsnn&referrer=utm_source%3Dsite%26utm_medium%3Dweb%26utm_campaign%3Dbarre';
 }
 
-// Store badges come from Apple and Google: if one can't load, show its name as a plain button.
+// Store badges (served by this site): if one can't load, show its name as a plain button.
 for (const img of document.querySelectorAll('.badge img')) {
   const fallback = () => { img.parentNode.classList.add('fb'); img.replaceWith(img.alt); };
   if (img.complete && !img.naturalWidth) fallback(); else img.addEventListener('error', fallback);
@@ -127,7 +127,7 @@ todaysWord().then(({ w, c }) => {
   const saved = store.get();
   if (saved.last === today && saved.res?.day === today) { finish(saved.res.ok, saved.res.s, saved.res.h, false); return; }
   draw();
-  $('a1').addEventListener('input', start);
+  start(); // the clock runs from the moment the page shows the word
   $('h1').onclick = () => { start(); if (hint >= 2 && hint - 2 >= vowels.length - 1) { finish(false, el(), hint); return; } hint++; pen += 30; $('t1').textContent = fmt(el()); draw(); };
   $('f1').onsubmit = (e) => { e.preventDefault(); start(); if (norm($('a1').value) === w) finish(true, el(), hint); else shake($('a1')); };
 }).catch(() => { $('b1').textContent = 'CNSNN'; $('playing').hidden = true; $('clue').textContent = 'Le mot du jour n’a pas pu se charger. Rechargez la page.'; });
