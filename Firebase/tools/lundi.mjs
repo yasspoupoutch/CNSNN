@@ -4,7 +4,8 @@
 // estimate, modes this week vs last, what new players did before leaving, possible cheating, new pseudos.
 // Cost: ~1 read per user + per progress doc + per daily/grid/phrase result (about 7-8k at 1 000 accounts).
 // Exit 3 = postponed (today already looks heavy; reads reset at 9h Paris). Never prints emails or keys.
-import { writeFileSync } from 'node:fs';
+import { writeFileSync, mkdirSync } from 'node:fs';
+import { dirname } from 'node:path';
 import { initializeApp, cert } from 'firebase-admin/app';
 import { getFirestore } from 'firebase-admin/firestore';
 import { suspect, simplified } from './name-filter.mjs';
@@ -14,6 +15,7 @@ if (!sa?.client_email) { console.error('CNSNN_SA_JSON absente ou illisible'); pr
 initializeApp({ credential: cert(sa), projectId: sa.project_id });
 const db = getFirestore();
 const out = process.argv[2] ?? 'rapport-lundi.html';
+mkdirSync(dirname(out), { recursive: true });
 const paris = (d) => d.toLocaleDateString('sv-SE', { timeZone: 'Europe/Paris' });
 const shift = (day, n) => { const d = new Date(day + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
 const monday = (day) => shift(day, -((new Date(day + 'T12:00:00Z').getUTCDay() + 6) % 7));
