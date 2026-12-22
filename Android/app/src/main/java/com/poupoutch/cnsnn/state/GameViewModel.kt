@@ -140,7 +140,7 @@ class GameViewModel : ViewModel() {
             }
         } else {
             card = testCardId?.let { id -> state.cards.firstOrNull { it.id == id } }
-                ?: CardPicker.candidates(state.cards, category, difficulty, state.progress.recentCards).randomOrNull()
+                ?: CardPicker.deal(state.cards, category, difficulty, state.progress).randomOrNull()
         }
     }
 

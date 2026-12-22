@@ -5,6 +5,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.time.Instant
 
 /** The scenarios of Scripts/generate_content.py, replayed step by step: the iPhone replays the same ones. */
 class ModeVectorsTest {
@@ -397,5 +398,20 @@ class ModeRecordsTest {
         assertTrue(Category.proposable.none { it in listOf(Category.CUISINE, Category.NATURE, Category.SCIENCE, Category.SPORTS, Category.JOBS, Category.VERBS) })
         val pool = SeedCards.all + ExtraCards.all
         for (choice in Category.choices) assertTrue(choice.label, pool.count { choice.includes(it.category) } >= 100)
+    }
+
+    /** 1.7.2: the first 10 Classique words found are easy ones, unless a level was chosen. */
+    @Test fun beginnerGetsEasyWords() {
+        val easy = Card("e", "Chat", "Il miaule.", Category.GENERAL, Difficulty.EASY)
+        val hard = Card("h", "Guanaco", "Un cousin du lama.", Category.GENERAL, Difficulty.HARD)
+        var p = Progress()
+        assertEquals(listOf("e"), CardPicker.deal(listOf(easy, hard), null, null, p).map { it.id })
+        assertEquals(listOf("h"), CardPicker.deal(listOf(easy, hard), null, Difficulty.HARD, p).map { it.id })
+        assertEquals(listOf("h"), CardPicker.deal(listOf(hard), null, null, p).map { it.id })
+        // Daily words don't count, Classique ones do.
+        p = p.copy(attempts = (0 until 10).map { Attempt(cardID = "d$it", mode = GameMode.DAILY, correct = true, timeMs = 1000, date = Instant.EPOCH) })
+        assertEquals(listOf("e"), CardPicker.deal(listOf(easy, hard), null, null, p).map { it.id })
+        p = p.copy(attempts = p.attempts + (0 until 10).map { Attempt(cardID = "c$it", mode = GameMode.CLASSIC, correct = true, timeMs = 1000, date = Instant.EPOCH) })
+        assertEquals(setOf("e", "h"), CardPicker.deal(listOf(easy, hard), null, null, p).map { it.id }.toSet())
     }
 }

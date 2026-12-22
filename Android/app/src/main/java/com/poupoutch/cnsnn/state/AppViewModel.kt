@@ -748,6 +748,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     var dailyRequest by mutableStateOf(0)
     /** 1.7.1: the Défi game the daily word's result leads into, opened once back on the main screen. */
     var defiAfterDaily by mutableStateOf<com.poupoutch.cnsnn.core.DefiKind?>(null)
+    /** 1.7.2: "Jouer un mot en Classique" (a new player's Mot du jour or Défi result): a Classique game opens next. */
+    var classicAfterGame by mutableStateOf(false)
+    /** 1.7.2: fewer than 10 Classique words found: the results offer Classique, and its words are easy ones. */
+    val isClassicBeginner: Boolean get() = com.poupoutch.cnsnn.core.CardPicker.classicWordsFound(progress) < com.poupoutch.cnsnn.core.CardPicker.BEGINNER_WORDS
     /** The Grille and Phrase top 25, by "grille-2026-12-07", and the player's place by the same key. */
     var defiTop by mutableStateOf<Map<String, List<com.poupoutch.cnsnn.data.DefiRank>>>(emptyMap()); private set
     var defiPlaces by mutableStateOf<Map<String, Pair<Int, Int>>>(emptyMap()); private set

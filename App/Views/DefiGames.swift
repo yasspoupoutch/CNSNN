@@ -816,6 +816,12 @@ struct DefiResultView: View {
                             .accessibilityIdentifier("defi.result.next")
                     }
                 }.padding(.top, 10)
+                if stepsLeft > 0, state.isClassicBeginner {
+                    // 1.7.2 (Yasin 22 Dec): a new player who stops the défi here still gets Classique offered.
+                    Button("Jouer un mot en Classique") { Haptics.selection(); state.classicAfterGame = true; next(false) }
+                        .scaledFont(15, .semibold).foregroundStyle(Palette.accent).hitTarget()
+                        .accessibilityIdentifier("defi.result.classic")
+                }
             }
             .frame(maxWidth: .infinity)
             .glassCard(radius: 34, padding: 22)

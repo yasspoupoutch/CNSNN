@@ -57,6 +57,10 @@ import CNSNNCore
     var dailyRequest = 0
     /// 1.7.1: the Défi game the daily word's result leads into, opened once the daily's screen has closed.
     var defiAfterDaily: DefiKind?
+    /// 1.7.2: "Jouer un mot en Classique" (a new player's Mot du jour or Défi result): a Classique game opens next.
+    var classicAfterGame = false
+    /// 1.7.2: fewer than 10 Classique words found: the results offer Classique, and its words are easy ones.
+    var isClassicBeginner: Bool { CardPicker.classicWordsFound(progress) < CardPicker.beginnerWords }
     /// 1.7.1: modes opened during this launch (their card says "NOUVEAU" until played), by Unlockable raw value.
     var freshlyOpened: Set<String> = []
     /// 1.7.1 (Yasin, build 59): a mode opened during a Classique game is celebrated right there, after the word;

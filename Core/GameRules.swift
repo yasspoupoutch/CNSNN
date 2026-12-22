@@ -178,6 +178,20 @@ public enum CardPicker {
         guard let oldest = eligible.min(by: { (recent.firstIndex(of: $0.id) ?? -1) < (recent.firstIndex(of: $1.id) ?? -1) }) else { return [] }
         return [oldest]
     }
+
+    /// 1.7.2 (Yasin 22 Dec): a new player's first Classique words are easy ones, unless a level was chosen,
+    /// because the new players who miss their first words almost never come back (21 % against 42 %).
+    public static let beginnerWords = 10
+    public static func classicWordsFound(_ progress: Progress) -> Int {
+        progress.attempts.filter { $0.correct && $0.mode == .classic }.count
+    }
+    public static func deal(cards: [Card], category: Category?, difficulty: Difficulty?, progress: Progress) -> [Card] {
+        if difficulty == nil, classicWordsFound(progress) < beginnerWords {
+            let easy = candidates(cards: cards, category: category, difficulty: .easy, recent: progress.recentCards)
+            if !easy.isEmpty { return easy }
+        }
+        return candidates(cards: cards, category: category, difficulty: difficulty, recent: progress.recentCards)
+    }
 }
 
 /// Rattrapage: the daily words of the week (Monday to yesterday) a player missed can be played later.

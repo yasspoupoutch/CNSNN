@@ -189,6 +189,12 @@ private fun AppNavigation(state: AppViewModel) {
     }
     // 1.7.1: "Jouer la Phrase" / "Jouer la Grille" on the daily word's result, once the game has closed.
     val current by nav.currentBackStackEntryAsState()
+    LaunchedEffect(current?.destination?.route, state.classicAfterGame) {
+        if (!state.classicAfterGame || current?.destination?.route != "main") return@LaunchedEffect
+        state.classicAfterGame = false
+        delay(350)
+        nav.navigate("game/${GameMode.CLASSIC.name}?category=&difficulty=")
+    }
     LaunchedEffect(current?.destination?.route, state.defiAfterDaily) {
         val kind = state.defiAfterDaily ?: return@LaunchedEffect
         if (current?.destination?.route != "main") return@LaunchedEffect

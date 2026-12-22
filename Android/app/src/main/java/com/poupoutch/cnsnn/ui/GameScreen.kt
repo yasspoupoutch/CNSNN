@@ -689,8 +689,12 @@ private fun ResultSheet(state: AppViewModel, result: Attempt, card: Card?, mode:
             else {
                 Text(if (pending) "Votre partie est gardée sur ce téléphone et sera validée au retour du réseau." else "Votre défi du jour est enregistré. À demain !",
                     style = MaterialTheme.typography.bodySmall, color = Palette.tertiary, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 14.dp))
+                // 1.7.2 (Yasin 22 Dec): half the new players stopped after the Mot du jour without one Classique word.
+                if (state.isClassicBeginner) TextButton({ state.classicAfterGame = true; close() }, Modifier.testTag("result.classic")) {
+                    Text("Jouer un mot en Classique", color = Palette.accent, fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
+                }
                 // The form lives in Profil: this keeps it in sight once a day.
-                TextButton({ state.proposeRequest++; close() }, Modifier.testTag("result.propose")) { Text("Une idée de mot ? Proposez-la", color = Palette.secondary, fontWeight = FontWeight.SemiBold) }
+                else TextButton({ state.proposeRequest++; close() }, Modifier.testTag("result.propose")) { Text("Une idée de mot ? Proposez-la", color = Palette.secondary, fontWeight = FontWeight.SemiBold) }
             }
         }
     }

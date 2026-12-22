@@ -905,6 +905,10 @@ private fun DefiResultCard(state: AppViewModel, kind: DefiKind, answer: String, 
                 if (left > 0) Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     TonalButton("Plus tard", Modifier.weight(1f)) { next(false) }
                     PrimaryButton("Continuer le défi", Modifier.weight(1.4f).testTag("defi.result.next")) { next(true) }
+                }
+                // 1.7.2 (Yasin 22 Dec): a new player who stops the défi here still gets Classique offered.
+                if (left > 0 && catchUpDay == null && state.isClassicBeginner) TextButton({ state.classicAfterGame = true; next(false) }, Modifier.testTag("defi.result.classic")) {
+                    Text("Jouer un mot en Classique", color = Palette.accent, fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
                 } else if (catchUpDay == null) Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     // 1.7.2 (Yasin 22 Dec): the day's défi done, Classique comes next, so a new player
                     // doesn't leave after the Mot du jour, the Phrase and the Grille without one Classique word.
