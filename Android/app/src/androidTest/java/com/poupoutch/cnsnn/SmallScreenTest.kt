@@ -272,7 +272,8 @@ class SmallScreenTest {
         WRONG.forEach { word ->
             word.forEach { rule.onNodeWithContentDescription(it.toString()).performClick() }
             rule.onNodeWithText("Valider").performClick()
-            rule.waitUntil(10_000) { has(word) }
+            // 1.7.2: a guess in the first seconds waits for the server's 1.5 s minimum (and may be tried twice).
+            rule.waitUntil(15_000) { has(word) && !has("Vérification…") }
             // The server takes one guess per second.
             Thread.sleep(1_500)
         }
