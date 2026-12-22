@@ -97,7 +97,8 @@ jobs:
     name: Compiler et tester CNSNN
     if: ${{ !inputs.lancement }}
     runs-on: xcode-27
-    timeout-minutes: 45
+    # 22 Dec 2026: the Debug build of Firebase alone passed 35 min on the xcode-27 runner (cancelled at 45).
+    timeout-minutes: 100
     defaults:
       run:
         shell: bash
