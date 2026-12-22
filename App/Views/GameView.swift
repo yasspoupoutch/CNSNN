@@ -483,10 +483,13 @@ private struct ResultSheet: View {
                     }.buttonStyle(GlassPillStyle(height: 54))
                 }
                 // 1.7.1 (Yasin 13 Dec): today's word leads straight into the Phrase, else the Grille, while one is left.
-                let defiNext = mode == .daily && !catchUp ? Self.defiLeft(state.progress, day: result.dailyKey ?? state.defiToday) : nil
-                Button(defiNext == .phrase ? "Jouer la Phrase" : defiNext == .grid ? "Jouer la Grille" : mode == .daily ? "Terminer" : "Mot suivant") {
+                // 1.7.2 (Yasin 22 Dec): a new player (fewer than 10 Classique words) just continues into Classique.
+                let beginner = mode == .daily && !catchUp && state.isClassicBeginner
+                let defiNext = mode == .daily && !catchUp && !beginner ? Self.defiLeft(state.progress, day: result.dailyKey ?? state.defiToday) : nil
+                Button(beginner ? "Continuer" : defiNext == .phrase ? "Jouer la Phrase" : defiNext == .grid ? "Jouer la Grille" : mode == .daily ? "Terminer" : "Mot suivant") {
                     Haptics.selection()
-                    if let defiNext { state.defiAfterDaily = defiNext }
+                    if beginner { state.classicAfterGame = true }
+                    else if let defiNext { state.defiAfterDaily = defiNext }
                     // Today's word: straight to the day's ranking.
                     else if mode == .daily && ranked && !catchUp { state.leaderboardRequest += 1 }
                     if mode == .daily { close() } else { next() }
@@ -503,17 +506,10 @@ private struct ResultSheet: View {
             } else {
                 Text(pending ? "Votre partie est gardée sur cet iPhone et sera validée au retour du réseau." : "Votre défi du jour est enregistré. À demain !")
                     .scaledFont(13).foregroundStyle(Palette.tertiary).multilineTextAlignment(.center).padding(.top, 14)
-                if state.isClassicBeginner {
-                    // 1.7.2 (Yasin 22 Dec): half the new players stopped after the Mot du jour without one Classique word.
-                    Button("Jouer un mot en Classique") { Haptics.selection(); state.classicAfterGame = true; close() }
-                        .scaledFont(15, .semibold).foregroundStyle(Palette.accent).hitTarget().padding(.top, 6)
-                        .accessibilityIdentifier("result.classic")
-                } else {
-                    // The form lives in Profil: this keeps it in sight once a day.
-                    Button("Une idée de mot ? Proposez-la") { Haptics.selection(); state.proposeRequest += 1; close() }
-                        .scaledFont(13, .semibold).foregroundStyle(Palette.secondary).hitTarget().padding(.top, 6)
-                        .accessibilityIdentifier("result.propose")
-                }
+                // The form lives in Profil: this keeps it in sight once a day.
+                Button("Une idée de mot ? Proposez-la") { Haptics.selection(); state.proposeRequest += 1; close() }
+                    .scaledFont(13, .semibold).foregroundStyle(Palette.secondary).hitTarget().padding(.top, 6)
+                    .accessibilityIdentifier("result.propose")
             }
         }
         .padding(.horizontal, 22).padding(.vertical, 26)

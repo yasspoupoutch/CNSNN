@@ -310,9 +310,9 @@ class SmallScreenTest {
         rule.waitUntil(20_000) { has("Voici le mot du jour.") }
         Thread.sleep(2_500)
         shot("16-mot-du-jour-revele")
-        // 1.7.2 (Yasin 22 Dec): a new player (no Classique word found yet) is offered Classique on the result.
-        rule.waitUntil(20_000) { rule.onAllNodes(hasTestTag("result.classic")).fetchSemanticsNodes().isNotEmpty() }
-        runCatching { rule.onNodeWithTag("result.classic").performScrollTo() }
+        // 1.7.2 (Yasin 22 Dec): a new player (no Classique word found yet) just continues into Classique.
+        rule.waitUntil(20_000) { has("Continuer") && rule.onAllNodes(hasTestTag("result.next")).fetchSemanticsNodes().isNotEmpty() }
+        runCatching { rule.onNodeWithTag("result.next").performScrollTo() }
         Thread.sleep(800)
         shot("17-mot-du-jour-fin-jouer-en-classique")
     }
