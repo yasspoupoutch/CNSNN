@@ -400,7 +400,7 @@ class ModeRecordsTest {
         for (choice in Category.choices) assertTrue(choice.label, pool.count { choice.includes(it.category) } >= 100)
     }
 
-    /** 1.7.2: the first 10 Classique words found are easy ones, unless a level was chosen. */
+    /** 1.7.2: the first 5 Classique words found are easy ones, unless a level was chosen. */
     @Test fun beginnerGetsEasyWords() {
         val easy = Card("e", "Chat", "Il miaule.", Category.GENERAL, Difficulty.EASY)
         val hard = Card("h", "Guanaco", "Un cousin du lama.", Category.GENERAL, Difficulty.HARD)

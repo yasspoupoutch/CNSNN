@@ -181,7 +181,7 @@ public enum CardPicker {
 
     /// 1.7.2 (Yasin 22 Dec): a new player's first Classique words are easy ones, unless a level was chosen,
     /// because the new players who miss their first words almost never come back (21 % against 42 %).
-    public static let beginnerWords = 10
+    public static let beginnerWords = 5
     public static func classicWordsFound(_ progress: Progress) -> Int {
         progress.attempts.filter { $0.correct && $0.mode == .classic }.count
     }

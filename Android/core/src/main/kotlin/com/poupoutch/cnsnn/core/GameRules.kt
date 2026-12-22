@@ -150,7 +150,7 @@ object CardPicker {
      * 1.7.2 (Yasin 22 Dec): a new player's first Classique words are easy ones, unless a level was chosen,
      * because the new players who miss their first words almost never come back (21 % against 42 %).
      */
-    const val BEGINNER_WORDS = 10
+    const val BEGINNER_WORDS = 5
     fun classicWordsFound(progress: Progress): Int = progress.attempts.count { it.correct && it.mode == GameMode.CLASSIC }
     fun deal(cards: List<Card>, category: Category?, difficulty: Difficulty?, progress: Progress): List<Card> {
         if (difficulty == null && classicWordsFound(progress) < BEGINNER_WORDS) {

@@ -483,7 +483,7 @@ private struct ResultSheet: View {
                     }.buttonStyle(GlassPillStyle(height: 54))
                 }
                 // 1.7.1 (Yasin 13 Dec): today's word leads straight into the Phrase, else the Grille, while one is left.
-                // 1.7.2 (Yasin 22 Dec): a new player (fewer than 10 Classique words) just continues into Classique.
+                // 1.7.2 (Yasin 22 Dec): a new player (fewer than 5 Classique words) just continues into Classique.
                 let beginner = mode == .daily && !catchUp && state.isClassicBeginner
                 let defiNext = mode == .daily && !catchUp && !beginner ? Self.defiLeft(state.progress, day: result.dailyKey ?? state.defiToday) : nil
                 Button(beginner ? "Continuer" : defiNext == .phrase ? "Jouer la Phrase" : defiNext == .grid ? "Jouer la Grille" : mode == .daily ? "Terminer" : "Mot suivant") {

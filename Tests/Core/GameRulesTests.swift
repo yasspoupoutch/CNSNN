@@ -85,7 +85,7 @@ final class GameRulesTests: XCTestCase {
   XCTAssertEqual(CardPicker.candidates(cards:cards,category:nil,difficulty:nil,recent:[cards[0].id]).count,2)
   XCTAssertTrue(CardPicker.candidates(cards:[],category:nil,difficulty:nil,recent:[]).isEmpty)
  }
- /// 1.7.2: the first 10 Classique words found are easy ones, unless a level was chosen.
+ /// 1.7.2: the first 5 Classique words found are easy ones, unless a level was chosen.
  func testBeginnerGetsEasyWords() {
   let easy = Card(id: "e", wordFull: "Chat", hint: "Il miaule.", category: .general, difficulty: .easy)
   let hard = Card(id: "h", wordFull: "Guanaco", hint: "Un cousin du lama.", category: .general, difficulty: .hard)
