@@ -241,12 +241,16 @@ final class CNSNNScreenshotTests: XCTestCase {
         XCTAssertTrue(app.buttons["Valider"].waitForExistence(timeout: 10))
         assertKeyboardOnScreen(app)
         capture("04-sprint", settle: 2)
+        // 1.7.2 (Yasin 22 Dec): 3 words passed, then the end card shows each one with its hint.
+        let pass = app.buttons["Passer ce mot, 5 secondes de pénalité"]
+        for _ in 0..<3 where pass.waitForExistence(timeout: 5) { pass.tap(); sleep(1) }
         app.buttons["Quitter"].tap()
         let stop = app.buttons["Arrêter le sprint"]
         XCTAssertTrue(stop.waitForExistence(timeout: 5))
         stop.tap()
         let home = app.buttons["Accueil"]
         XCTAssertTrue(home.waitForExistence(timeout: 10))
+        capture("04b-sprint-fin-indices", settle: 3)
         home.tap()
 
         // 5. Profil.
