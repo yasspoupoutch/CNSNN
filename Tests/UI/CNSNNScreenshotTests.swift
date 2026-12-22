@@ -338,6 +338,17 @@ final class CNSNNScreenshotTests: XCTestCase {
         tab.tap()
         sleep(1)
         capture("33-defi-fini")
+        // 3. 1.7.2 (Yasin 22 Dec): the whole défi done, its result leads into Classique.
+        let gridRow = app.descendants(matching: .any)["defi.done.1"]
+        XCTAssertTrue(gridRow.waitForExistence(timeout: 10))
+        gridRow.tap()
+        let next = app.buttons["defi.result.next"]
+        XCTAssertTrue(next.waitForExistence(timeout: 10))
+        XCTAssertEqual(next.label, "Jouer en Classique")
+        capture("34-fin-defi-jouer-en-classique")
+        next.tap()
+        sleep(2)
+        capture("35-classique-apres-defi")
     }
 
     /// The end of a Grille: the place counted up in the middle of the screen, the result card blurred behind
