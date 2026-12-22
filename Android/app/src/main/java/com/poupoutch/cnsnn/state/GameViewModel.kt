@@ -25,6 +25,7 @@ import com.poupoutch.cnsnn.core.WordEngine
 import com.poupoutch.cnsnn.data.CloudError
 import com.poupoutch.cnsnn.data.Diagnostics
 import com.poupoutch.cnsnn.data.CloudRepository
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.time.Duration
 import java.time.Instant
@@ -368,9 +369,18 @@ class GameViewModel : ViewModel() {
                 lastGuess = guess
                 // A secret word is checked by the server only; a known one is checked here first.
                 if (secret || WordEngine.matches(answer, shown.wordFull)) {
-                    val confirmed = try { state.cloud.finishDaily(uid, day, true, count - 1, guess) } catch (e: Exception) { Diagnostics.report(e);
-                        if (CloudError.code(e) != CloudError.Code.PERMISSION_DENIED) throw e
-                        null
+                    // The rules accept a win only 1.5 s after the server start: a very quick right answer waits
+                    // for it, then gets one more try if the phone's clock runs behind (instead of a "Pas encore").
+                    (Guesses.EARLIEST_WIN_MS - elapsedMs).let { if (it > 0) delay(it.toLong()) }
+                    val confirmed = try { state.cloud.finishDaily(uid, day, true, count - 1, guess) } catch (e: Exception) {
+                        if (CloudError.code(e) != CloudError.Code.PERMISSION_DENIED) { Diagnostics.report(e); throw e }
+                        if (elapsedMs < Guesses.EARLY_WIN_RETRY_MS) {
+                            delay(2_000)
+                            try { state.cloud.finishDaily(uid, day, true, count - 1, guess) } catch (e2: Exception) {
+                                if (CloudError.code(e2) != CloudError.Code.PERMISSION_DENIED) { Diagnostics.report(e2); throw e2 }
+                                null
+                            }
+                        } else null
                     }
                     if (confirmed == false) {
                         // Not confirmed in time. If it was right, the server keeps it and the next opening shows the result.
