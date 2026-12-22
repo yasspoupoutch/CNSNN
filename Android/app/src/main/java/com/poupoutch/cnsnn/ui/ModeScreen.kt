@@ -264,17 +264,17 @@ private fun MissedList(game: ModeViewModel) {
     val words = missedWords(game)
     if (words.isEmpty()) return
     val used = game.sprint?.used ?: game.survival?.used ?: emptyList<String>()
-    Column(Modifier.padding(top = 8.dp).testTag("mode.result.missed"), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Text(if (words.size > 1) "Les réponses manquées" else "La réponse manquée", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = Palette.tertiary)
+    Column(Modifier.padding(top = 8.dp).testTag("mode.result.missed"), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text(if (words.size > 1) "Les réponses manquées" else "La réponse manquée", fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = Palette.tertiary)
         words.takeLast(3).forEach { word ->
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Text(word.uppercase(), fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Palette.secondary, textAlign = TextAlign.Center)
+                Text(word.uppercase(), fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Palette.secondary, textAlign = TextAlign.Center)
                 com.poupoutch.cnsnn.core.ModeCatalogue.hint(word, used)?.let {
-                    Text("« $it »", style = Type.serifItalic(14), color = Palette.tertiary, textAlign = TextAlign.Center, maxLines = 2)
+                    Text("« $it »", style = Type.serifItalic(12), color = Palette.tertiary, textAlign = TextAlign.Center, maxLines = 2)
                 }
             }
         }
-        if (words.size > 3) Text("et ${words.size - 3} autre${if (words.size > 4) "s" else ""}", fontSize = 12.sp, color = Palette.tertiary)
+        if (words.size > 3) Text("et ${words.size - 3} autre${if (words.size > 4) "s" else ""}", fontSize = 11.sp, color = Palette.tertiary)
     }
 }
 

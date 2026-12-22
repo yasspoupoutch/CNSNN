@@ -938,17 +938,17 @@ private struct ModeResultView: View {
     @ViewBuilder private var missedList: some View {
         let words = missedWords
         if !words.isEmpty {
-            VStack(spacing: 6) {
-                Text(words.count > 1 ? "Les réponses manquées" : "La réponse manquée").scaledFont(12, .semibold).foregroundStyle(Palette.tertiary)
+            VStack(spacing: 4) {
+                Text(words.count > 1 ? "Les réponses manquées" : "La réponse manquée").scaledFont(11, .semibold).foregroundStyle(Palette.tertiary)
                 ForEach(Array(words.suffix(3).enumerated()), id: \.offset) { _, word in
                     VStack(spacing: 1) {
-                        Text(word.uppercased()).scaledFont(14, .bold).foregroundStyle(Palette.secondary)
+                        Text(word.uppercased()).scaledFont(12, .bold).foregroundStyle(Palette.secondary)
                         if let hint = ModeCatalogue.hint(for: word, used: usedCards) {
-                            Text("« " + hint + " »").font(Typo.serifItalic(14)).foregroundStyle(Palette.tertiary).lineLimit(2).minimumScaleFactor(0.8)
+                            Text("« " + hint + " »").font(Typo.serifItalic(12)).foregroundStyle(Palette.tertiary).lineLimit(2).minimumScaleFactor(0.8)
                         }
                     }.multilineTextAlignment(.center).accessibilityElement(children: .combine)
                 }
-                if words.count > 3 { Text("et \(words.count - 3) autre\(words.count > 4 ? "s" : "")").scaledFont(12).foregroundStyle(Palette.tertiary) }
+                if words.count > 3 { Text("et \(words.count - 3) autre\(words.count > 4 ? "s" : "")").scaledFont(11).foregroundStyle(Palette.tertiary) }
             }.padding(.top, 8).accessibilityIdentifier("mode.result.missed")
         }
     }
