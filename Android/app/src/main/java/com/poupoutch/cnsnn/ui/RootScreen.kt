@@ -212,8 +212,10 @@ private fun AppNavigation(state: AppViewModel) {
                 nav.popBackStack()
                 if (following != null) nav.navigate("defi/${following.key}")
             }
-            if (kind == com.poupoutch.cnsnn.core.DefiKind.PHRASE.key) PhraseGameScreen(state, next) { nav.popBackStack() }
-            else GridGameScreen(state, next) { nav.popBackStack() }
+            // 1.7.2: the whole défi done, "Jouer en Classique" opens a Classique game (all themes) in its place.
+            val classic = { nav.popBackStack(); nav.navigate("game/${GameMode.CLASSIC.name}?category=&difficulty=") }
+            if (kind == com.poupoutch.cnsnn.core.DefiKind.PHRASE.key) PhraseGameScreen(state, next, playClassic = classic) { nav.popBackStack() }
+            else GridGameScreen(state, next, playClassic = classic) { nav.popBackStack() }
         }
         // A missed Grille or Phrase of this week ("grille/2026-12-08" from the home card's week), 5 minutes more.
         composable("defi/{kind}/{day}", arguments = listOf(navArgument("kind") { type = NavType.StringType }, navArgument("day") { type = NavType.StringType })) { entry ->
