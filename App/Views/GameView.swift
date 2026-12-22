@@ -486,7 +486,7 @@ private struct ResultSheet: View {
                 // 1.7.2 (Yasin 22 Dec): a new player (fewer than 5 Classique words) just continues into Classique.
                 let beginner = mode == .daily && !catchUp && state.isClassicBeginner
                 let defiNext = mode == .daily && !catchUp && !beginner ? Self.defiLeft(state.progress, day: result.dailyKey ?? state.defiToday) : nil
-                Button(beginner ? "Continuer" : defiNext == .phrase ? "Jouer la Phrase" : defiNext == .grid ? "Jouer la Grille" : mode == .daily ? "Terminer" : "Mot suivant") {
+                Button(Self.nextTitle(beginner: beginner, defiNext: defiNext, daily: mode == .daily)) {
                     Haptics.selection()
                     if beginner { state.classicAfterGame = true }
                     else if let defiNext { state.defiAfterDaily = defiNext }
@@ -523,6 +523,15 @@ private struct ResultSheet: View {
     }
 
     /// The Défi step still to play today, the Phrase first (nil once both are done).
+    /// The result's main button (a plain function: the chained conditions were slow to type-check).
+    static func nextTitle(beginner: Bool, defiNext: DefiKind?, daily: Bool) -> String {
+        if beginner { return "Continuer" }
+        switch defiNext {
+        case .phrase: return "Jouer la Phrase"
+        case .grid: return "Jouer la Grille"
+        default: return daily ? "Terminer" : "Mot suivant"
+        }
+    }
     static func defiLeft(_ progress: CNSNNCore.Progress, day: String) -> DefiKind? {
         let steps = DefiProgress.steps(progress, day: day)
         return !steps[2] ? .phrase : !steps[1] ? .grid : nil
