@@ -39,6 +39,11 @@ class ModeRandom private constructor(private var state: Long, @Suppress("unused"
 /** The verified built-in cards played in Sprint and Survie, in the same order as on the iPhone. */
 object ModeCatalogue {
     val cards: List<Card> by lazy { (SeedCards.all + ExtraCards.all).sortedBy { it.id } }
+    /** 1.7.2 (Yasin 22 Dec): the hint of a word played in this game, shown with the missed answers at the end. */
+    fun hint(word: String, used: List<String>): String? {
+        val ids = used.toHashSet()
+        return cards.firstOrNull { it.id in ids && it.wordFull == word }?.hint
+    }
 }
 
 object ModePicker {

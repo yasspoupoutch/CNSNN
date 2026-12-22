@@ -198,6 +198,9 @@ class SmallScreenTest {
         rule.onNodeWithContentDescription("Quitter").performClick()
         rule.onNodeWithText("Arrêter").performClick()
         waitFor("Accueil")
+        // 1.7.2 (Yasin 22 Dec): the missed words with their hint on the end card.
+        Thread.sleep(2_500)
+        shot("07b-sprint-fin-indices")
         rule.onNodeWithText("Accueil").performClick()
         waitFor("Bonjour,")
 
