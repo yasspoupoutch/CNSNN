@@ -38,7 +38,7 @@ class CloudError(val kind: Kind) : Exception(kind.message) {
         DUEL_GONE("Ce duel n’existe plus : votre ami l’a annulé ou il a expiré. Demandez-lui un nouveau code."),
         USERNAME_TAKEN("Ce pseudo est déjà pris. Choisissez-en un autre."),
         USERNAME_INVALID("Ce pseudo ne peut pas contenir de « / ». Choisissez-en un autre."),
-        SERVER_FULL("Beaucoup de joueurs aujourd’hui : le serveur gratuit de CNSNN est plein."),
+        SERVER_FULL("Beaucoup de joueurs en ce moment : le serveur de CNSNN est saturé."),
     }
 
     enum class Code { EMAIL_IN_USE, WRONG_CREDENTIALS, WEAK_PASSWORD, INVALID_EMAIL, RECENT_LOGIN, NETWORK, TOO_MANY, PERMISSION_DENIED, UNAVAILABLE, SERVER_FULL, OTHER }
@@ -82,9 +82,11 @@ class CloudError(val kind: Kind) : Exception(kind.message) {
             }
         }
 
-        /** The full-server notice, with the hour the free quota starts again. */
-        fun serverFull(now: Instant = Instant.now()): String =
-            Kind.SERVER_FULL.message + " Le mot du jour classé et les classements reviennent à " + quotaResetText(now) + ". Les autres modes restent jouables."
+        /** How long the app waits after a full-server refusal before it tries again by itself. */
+        const val SERVER_FULL_PAUSE_MS = 3 * 60_000L
+        /** The full-server notice: a short pause, then the app tries again by itself. */
+        fun serverFull(): String =
+            Kind.SERVER_FULL.message + " Le mot du jour classé et les classements reviennent dans quelques minutes. Les autres modes restent jouables."
         /** Firestore's free daily quota starts again at midnight in California (9 h in Paris most of the year). */
         fun quotaReset(now: Instant = Instant.now()): Instant =
             now.atZone(ZoneId.of("America/Los_Angeles")).toLocalDate().plusDays(1).atStartOfDay(ZoneId.of("America/Los_Angeles")).toInstant()

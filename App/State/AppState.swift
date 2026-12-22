@@ -432,13 +432,25 @@ import CNSNNCore
         } catch { note(error) }
     }
 
-    /// Set when Firestore refused a request because the free daily quota is used up: until it starts
-    /// again, the app says so once instead of failing everywhere, and reads nothing more.
+    /// Set when Firestore refused a request as overloaded (RESOURCE_EXHAUSTED): for a few minutes the app
+    /// says so once instead of failing everywhere and reads nothing more, then it tries again by itself.
     var serverFullUntil: Date?
     var isServerFull: Bool { serverFullUntil.map { Date() < $0 } ?? false }
+    @ObservationIgnored private var serverFullRetry: Task<Void, Never>?
+    private func pauseForFullServer() {
+        serverFullUntil = Date().addingTimeInterval(CloudError.serverFullPause)
+        serverFullRetry?.cancel()
+        serverFullRetry = Task { [weak self] in
+            try? await Task.sleep(nanoseconds: UInt64(CloudError.serverFullPause * 1_000_000_000))
+            guard let self, !Task.isCancelled else { return }
+            self.serverFullUntil = nil
+            // A launch refused by the full server connects again; otherwise the next action simply retries.
+            if self.cloud != nil, self.uid == nil, !self.progress.username.isEmpty { await self.connectIfConfigured() }
+        }
+    }
     func note(_ error: Error, file: String = #fileID, line: Int = #line, function: String = #function) {
         Diagnostics.report(error, file: file, line: line, function: function)
-        if CloudError.code(error) == .serverFull { serverFullUntil = CloudError.quotaReset() }
+        if CloudError.code(error) == .serverFull { pauseForFullServer() }
     }
     private var syncedAt: Date?
     /// Back in the app: the progress is merged again after a while (changes made here are saved at once),

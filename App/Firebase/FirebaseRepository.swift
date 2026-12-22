@@ -1643,9 +1643,11 @@ enum CloudError: LocalizedError {
         case .duelGone: "Ce duel n’existe plus : votre ami l’a annulé ou il a expiré. Demandez-lui un nouveau code."
         case .usernameTaken: "Ce pseudo est déjà pris. Choisissez-en un autre."
         case .usernameInvalid: "Ce pseudo ne peut pas contenir de « / ». Choisissez-en un autre."
-        case .serverFull: "Beaucoup de joueurs aujourd’hui : le serveur gratuit de CNSNN est plein. Le mot du jour classé et les classements reviennent à " + Self.quotaResetText() + ". Les autres modes restent jouables."
+        case .serverFull: "Beaucoup de joueurs en ce moment : le serveur de CNSNN est saturé. Le mot du jour classé et les classements reviennent dans quelques minutes. Les autres modes restent jouables."
         }
     }
+    /// How long the app waits after a full-server refusal before it tries again by itself.
+    static let serverFullPause: TimeInterval = 180
     /// Firestore's free daily quota starts again at midnight in California (9 h in Paris most of the year).
     static func quotaReset(after now: Date = Date()) -> Date {
         var california = Calendar(identifier: .gregorian)

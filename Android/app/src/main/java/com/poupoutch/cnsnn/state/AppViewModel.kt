@@ -523,15 +523,26 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /**
-     * Set when Firestore refused a request because the free daily quota is used up: until it starts
-     * again, the app says so once instead of failing everywhere, and reads nothing more.
+     * Set when Firestore refused a request as overloaded (RESOURCE_EXHAUSTED): for a few minutes the app
+     * says so once instead of failing everywhere and reads nothing more, then it tries again by itself.
      */
     var serverFullUntil by mutableStateOf(0L); private set
     val isServerFull: Boolean get() = System.currentTimeMillis() < serverFullUntil
+    private var serverFullRetry: Job? = null
+    private fun pauseForFullServer() {
+        serverFullUntil = System.currentTimeMillis() + CloudError.SERVER_FULL_PAUSE_MS
+        serverFullRetry?.cancel()
+        serverFullRetry = viewModelScope.launch {
+            delay(CloudError.SERVER_FULL_PAUSE_MS)
+            serverFullUntil = 0L
+            // A launch refused by the full server connects again; otherwise the next action simply retries.
+            if (uid == null && progress.username.isNotEmpty() && !isBusy) connect()
+        }
+    }
     fun note(error: Throwable) {
         Diagnostics.report(error)
         val code = CloudError.code(error)
-        if (code == CloudError.Code.SERVER_FULL) serverFullUntil = CloudError.quotaReset().toEpochMilli()
+        if (code == CloudError.Code.SERVER_FULL) pauseForFullServer()
         // Failures the app expects (full quota, a pseudo taken, offline seen by the app) are not a stuck phone.
         else if (error !is CloudError && code != CloudError.Code.TOO_MANY) CloudHealth.failed(getApplication(), error)
     }
