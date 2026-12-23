@@ -933,25 +933,33 @@ private struct ModeResultView: View {
         }
         return words
     }
-    private var usedCards: [String] { session.sprint?.used ?? session.survival?.used ?? [] }
+    private var usedCards: [String] {
+        if let sprint = session.sprint { return sprint.used }
+        return session.survival?.used ?? []
+    }
     /// 1.7.2 (Yasin 22 Dec): each missed word with its hint, the last 3 (the card has no room for more).
     @ViewBuilder private var missedList: some View {
         let words = missedWords
         if !words.isEmpty {
             VStack(spacing: 4) {
                 Text(words.count > 1 ? "Les réponses manquées" : "La réponse manquée").scaledFont(11, .semibold).foregroundStyle(Palette.tertiary)
-                ForEach(Array(words.suffix(3).enumerated()), id: \.offset) { _, word in
-                    VStack(spacing: 1) {
-                        Text(word.uppercased()).scaledFont(12, .bold).foregroundStyle(Palette.secondary)
-                        if let hint = ModeCatalogue.hint(for: word, used: usedCards) {
-                            Text("« " + hint + " »").font(Typo.serifItalic(12)).foregroundStyle(Palette.tertiary).lineLimit(2).minimumScaleFactor(0.8)
-                        }
-                    }.multilineTextAlignment(.center).accessibilityElement(children: .combine)
-                }
-                if words.count > 3 { Text("et \(words.count - 3) autre\(words.count > 4 ? "s" : "")").scaledFont(11).foregroundStyle(Palette.tertiary) }
+                ForEach(Array(words.suffix(3).enumerated()), id: \.offset) { _, word in missedRow(word) }
+                if words.count > 3 { Text(Self.othersText(words.count - 3)).scaledFont(11).foregroundStyle(Palette.tertiary) }
             }.padding(.top, 8).accessibilityIdentifier("mode.result.missed")
         }
     }
+
+    private func missedRow(_ word: String) -> some View {
+        let hint: String? = ModeCatalogue.hint(for: word, used: usedCards)
+        return VStack(spacing: 1) {
+            Text(word.uppercased()).scaledFont(12, .bold).foregroundStyle(Palette.secondary)
+            if let hint {
+                Text("« \(hint) »").font(Typo.serifItalic(12)).foregroundStyle(Palette.tertiary).lineLimit(2).minimumScaleFactor(0.8)
+            }
+        }
+        .multilineTextAlignment(.center).accessibilityElement(children: .combine)
+    }
+    private static func othersText(_ count: Int) -> String { count > 1 ? "et \(count) autres" : "et 1 autre" }
 
     @ViewBuilder private var recordLine: some View {
         if session.improved(mainKey) && sprintShow && !celebrate {

@@ -255,7 +255,9 @@ struct GridGameView: View {
 
     private func finish(_ continueDefi: Bool) {
         let phraseLeft = catchUpDay == nil && state.defiResult(.phrase, day: day) == nil
-        next(continueDefi ? (phraseLeft ? GameRoute(mode: .classic, defi: .phrase) : DefiResultView.afterDefi(state.progress, day: day)) : nil)
+        var route: GameRoute? = nil
+        if continueDefi { route = phraseLeft ? GameRoute(mode: .classic, defi: .phrase) : DefiResultView.afterDefi(state.progress, day: day) }
+        next(route)
         dismiss()
     }
 
@@ -582,7 +584,9 @@ struct PhraseGameView: View {
 
     private func finish(_ continueDefi: Bool) {
         let gridLeft = catchUpDay == nil && state.defiResult(.grid, day: day) == nil
-        next(continueDefi ? (gridLeft ? GameRoute(mode: .classic, defi: .grid) : DefiResultView.afterDefi(state.progress, day: day)) : nil)
+        var route: GameRoute? = nil
+        if continueDefi { route = gridLeft ? GameRoute(mode: .classic, defi: .grid) : DefiResultView.afterDefi(state.progress, day: day) }
+        next(route)
         dismiss()
     }
 
@@ -778,7 +782,8 @@ struct DefiResultView: View {
     private var day: String { catchUpDay ?? state.defiToday }
     /// Once the whole day's défi is done, "Jouer en Classique" starts a Classique game (all themes).
     static func afterDefi(_ progress: CNSNNCore.Progress, day: String) -> GameRoute? {
-        DefiProgress.done(progress, day: day) == 3 ? GameRoute(mode: .classic) : nil
+        if DefiProgress.done(progress, day: day) == 3 { return GameRoute(mode: .classic) }
+        return nil
     }
     var body: some View {
         let stepsLeft = catchUpDay != nil ? 0 : 3 - DefiProgress.done(state.progress, day: day)
@@ -800,28 +805,8 @@ struct DefiResultView: View {
                 Text(catchUpDay.map { "Rattrapé pour le " + Format.weekday($0) + ", 5 min comprises" }
                      ?? (stepsLeft == 0 ? "Défi du jour terminé, bravo !" : "Encore \(stepsLeft) sur 3 pour finir le défi du jour"))
                     .scaledFont(14, .semibold).foregroundStyle(stepsLeft == 0 ? Palette.mint : Palette.secondary).padding(.top, 4)
-                HStack(spacing: 10) {
-                    if stepsLeft > 0 {
-                        Button("Plus tard") { next(false) }.buttonStyle(GlassPillStyle(height: 54))
-                        Button("Continuer le défi") { Haptics.selection(); next(true) }.buttonStyle(PrimaryPillStyle(height: 54)).layoutPriority(1)
-                            .accessibilityIdentifier("defi.result.next")
-                    } else if catchUpDay == nil {
-                        // 1.7.2 (Yasin 22 Dec): the day's défi done, Classique comes next, so a new player
-                        // doesn't leave after the Mot du jour, the Phrase and the Grille without one Classique word.
-                        Button("Terminer") { next(false) }.buttonStyle(GlassPillStyle(height: 54))
-                        Button("Jouer en Classique") { Haptics.selection(); next(true) }.buttonStyle(PrimaryPillStyle(height: 54)).layoutPriority(1)
-                            .accessibilityIdentifier("defi.result.next")
-                    } else {
-                        Button("Terminer") { next(false) }.buttonStyle(PrimaryPillStyle(height: 54))
-                            .accessibilityIdentifier("defi.result.next")
-                    }
-                }.padding(.top, 10)
-                if stepsLeft > 0, state.isClassicBeginner {
-                    // 1.7.2 (Yasin 22 Dec): a new player who stops the défi here still gets Classique offered.
-                    Button("Jouer un mot en Classique") { Haptics.selection(); state.classicAfterGame = true; next(false) }
-                        .scaledFont(15, .semibold).foregroundStyle(Palette.accent).hitTarget()
-                        .accessibilityIdentifier("defi.result.classic")
-                }
+                buttons(stepsLeft: stepsLeft).padding(.top, 10)
+                if stepsLeft > 0, state.isClassicBeginner { classicLink }
             }
             .frame(maxWidth: .infinity)
             .glassCard(radius: 34, padding: 22)
@@ -837,6 +822,35 @@ struct DefiResultView: View {
             }
         }
         .task { await state.refreshDefiPlace(kind, day: day) }
+    }
+    /// The end buttons, in their own view so the body type-checks quickly (1.7.2).
+    @ViewBuilder private func buttons(stepsLeft: Int) -> some View {
+        HStack(spacing: 10) {
+            if stepsLeft > 0 {
+                Button("Plus tard") { next(false) }.buttonStyle(GlassPillStyle(height: 54))
+                Button("Continuer le défi") { Haptics.selection(); next(true) }.buttonStyle(PrimaryPillStyle(height: 54)).layoutPriority(1)
+                    .accessibilityIdentifier("defi.result.next")
+            } else if catchUpDay == nil {
+                // 1.7.2 (Yasin 22 Dec): the day's défi done, Classique comes next, so a new player
+                // doesn't leave after the Mot du jour, the Phrase and the Grille without one Classique word.
+                Button("Terminer") { next(false) }.buttonStyle(GlassPillStyle(height: 54))
+                Button("Jouer en Classique") { Haptics.selection(); next(true) }.buttonStyle(PrimaryPillStyle(height: 54)).layoutPriority(1)
+                    .accessibilityIdentifier("defi.result.next")
+            } else {
+                Button("Terminer") { next(false) }.buttonStyle(PrimaryPillStyle(height: 54))
+                    .accessibilityIdentifier("defi.result.next")
+            }
+        }
+    }
+    /// 1.7.2 (Yasin 22 Dec): a new player who stops the défi here still gets Classique offered.
+    private var classicLink: some View {
+        Button("Jouer un mot en Classique") {
+            Haptics.selection()
+            state.classicAfterGame = true
+            next(false)
+        }
+        .scaledFont(15, .semibold).foregroundStyle(Palette.accent).hitTarget()
+        .accessibilityIdentifier("defi.result.classic")
     }
     private func stat(_ value: String, _ label: String) -> some View {
         VStack(spacing: 2) {
