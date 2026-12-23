@@ -122,7 +122,7 @@ jobs:
         run: Scripts/ci_ios.sh simulator
 
       - name: Télécharger les dépendances Firebase avec Swift Package Manager
-        timeout-minutes: 15
+        timeout-minutes: 30
         run: Scripts/ci_ios.sh resolve
 
       - name: Compiler l'application et tous les tests une seule fois (sans signature Apple)
