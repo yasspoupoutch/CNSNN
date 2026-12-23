@@ -34,6 +34,31 @@ export function recentMondays(now = Date.now()) {
   return [-3, -2, -1, 0, 1].map((w) => new Date(monday + w * 7 * 86_400_000).toISOString().slice(0, 10));
 }
 
+/** Gives the player a new pseudo everywhere it is copied (see the header). The pseudo must be free. */
+export async function renamePlayer(db, uid, name) {
+  const batch = db.batch();
+  const now = FieldValue.serverTimestamp();
+  batch.update(db.doc(`users/${uid}`), { username: name, updatedAt: now });
+  batch.set(db.doc(`usernames/${name.toLowerCase()}`), { uid, createdAt: now });
+  for (const r of (await db.collection('usernames').where('uid', '==', uid).get()).docs) batch.delete(r.ref);
+  const optional = [db.doc(`leaderboard/${uid}`), db.doc(`sprintRecords/${uid}`), ...recentMondays().map((w) => db.doc(`tournaments/${w}/players/${uid}`))];
+  for (const ref of optional) {
+    const doc = await ref.get();
+    if (doc.exists) batch.update(ref, ref.path.startsWith('tournaments/') ? { name } : { username: name });
+  }
+  for (const r of (await db.collection('dailyResults').where('userId', '==', uid).get()).docs) batch.update(r.ref, { username: name });
+  for (const r of (await db.collection('friendCodes').where('uid', '==', uid).get()).docs) batch.update(r.ref, { username: name });
+  // Friendships go both ways: each friend's list holds this player under the friend's own profile.
+  for (const f of (await db.collection(`users/${uid}/friends`).get()).docs) {
+    const back = db.doc(`users/${f.id}/friends/${uid}`);
+    if ((await back.get()).exists) batch.update(back, { username: name });
+  }
+  const champions = await db.doc('meta/champions').get();
+  if (champions.get('weekUid') === uid) batch.update(champions.ref, { weekName: name });
+  if (champions.get('tournamentUid') === uid) batch.update(champions.ref, { tournamentName: name });
+  await batch.commit();
+}
+
 async function main() {
   const [command, file] = process.argv.slice(2);
   initializeApp({ credential: applicationDefault(), projectId: 'cnsnn-9ctosy' });
@@ -63,27 +88,7 @@ async function main() {
     do name = replacementName(); while (taken.has(name.toLowerCase()) || (await db.doc(`usernames/${name.toLowerCase()}`).get()).exists);
     taken.add(name.toLowerCase());
 
-    const batch = db.batch();
-    const now = FieldValue.serverTimestamp();
-    batch.update(db.doc(`users/${uid}`), { username: name, updatedAt: now });
-    batch.set(db.doc(`usernames/${name.toLowerCase()}`), { uid, createdAt: now });
-    for (const r of (await db.collection('usernames').where('uid', '==', uid).get()).docs) batch.delete(r.ref);
-    const optional = [db.doc(`leaderboard/${uid}`), db.doc(`sprintRecords/${uid}`), ...recentMondays().map((w) => db.doc(`tournaments/${w}/players/${uid}`))];
-    for (const ref of optional) {
-      const doc = await ref.get();
-      if (doc.exists) batch.update(ref, ref.path.startsWith('tournaments/') ? { name } : { username: name });
-    }
-    for (const r of (await db.collection('dailyResults').where('userId', '==', uid).get()).docs) batch.update(r.ref, { username: name });
-    for (const r of (await db.collection('friendCodes').where('uid', '==', uid).get()).docs) batch.update(r.ref, { username: name });
-    // Friendships go both ways: each friend's list holds this player under the friend's own profile.
-    for (const f of (await db.collection(`users/${uid}/friends`).get()).docs) {
-      const back = db.doc(`users/${f.id}/friends/${uid}`);
-      if ((await back.get()).exists) batch.update(back, { username: name });
-    }
-    const champions = await db.doc('meta/champions').get();
-    if (champions.get('weekUid') === uid) batch.update(champions.ref, { weekName: name });
-    if (champions.get('tournamentUid') === uid) batch.update(champions.ref, { tournamentName: name });
-    await batch.commit();
+    await renamePlayer(db, uid, name);
     console.log(`${uid.slice(0, 6)} : « ${old} » -> ${name}`);
   }
 }
