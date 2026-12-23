@@ -78,8 +78,10 @@ PY
 
   build-for-testing)
     simulator_debug
+    # Warn about slow type-checking in our code (CI log), to find what makes the build hang.
     xcodebuild build-for-testing "${project[@]}" "${sim[@]}" \
       -resultBundlePath "$CI_ROOT/build.xcresult" "${unsigned[@]}" \
+      OTHER_SWIFT_FLAGS='$(inherited) -Xfrontend -warn-long-function-bodies=300 -Xfrontend -warn-long-expression-type-checking=300' \
       2>&1 | tee "$CI_ROOT/logs/build.log"
     ;;
 
