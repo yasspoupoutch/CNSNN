@@ -9,7 +9,9 @@ struct LiveDuelView: View {
     @Environment(AppState.self) private var state
     @Environment(\.dismiss) private var dismiss
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var session: LiveDuelSession
+    @State private var height: CGFloat = 800
     @State private var confirmQuit = false
     @State private var shakes: CGFloat = 0
     @State private var showPassed = false
@@ -28,10 +30,11 @@ struct LiveDuelView: View {
             AmbientBackground(dimmed: session.phase == .live)
             TimelineView(.periodic(from: .now, by: 0.25)) { _ in
                 VStack(spacing: 0) {
-                    topBar
+                    if !folded { topBar }
                     content
                 }.padding(.horizontal, 16).padding(.top, 4).padding(.bottom, 6).readableWidth()
             }
+            .background { GeometryReader { geo in Color.clear.onAppear { height = geo.size.height }.onChange(of: geo.size.height) { _, h in height = h } } }
         }
         .environment(\.colorScheme, .dark)
         .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
@@ -75,14 +78,22 @@ struct LiveDuelView: View {
         return duel.theirs(uid)
     }
 
+    /// A short iPhone (SE), or bigger letters on a small one.
+    private var short: Bool { height < (typeSize >= .xLarge ? 740 : 660) }
+    /// While playing on a short iPhone, the title gives its place to the face to face, or the word would have none.
+    private var folded: Bool { short && (duelState == .playing || duelState == .finished) }
+
+    private var quitButton: some View {
+        CircleIconButton(symbol: "xmark", label: "Quitter") {
+            switch duelState {
+            case .countdown?, .playing?: confirmQuit = true
+            default: session.leave(state: state); dismiss()
+            }
+        }
+    }
     private var topBar: some View {
         HStack {
-            CircleIconButton(symbol: "xmark", label: "Quitter") {
-                switch duelState {
-                case .countdown?, .playing?: confirmQuit = true
-                default: session.leave(state: state); dismiss()
-                }
-            }
+            quitButton
             Spacer()
         }
         .overlay {
@@ -256,30 +267,38 @@ struct LiveDuelView: View {
         .padding(.horizontal, 6)
     }
 
-    /// While playing: face to face, the words found by each, my word's number and the chrono.
+    /// While playing: face to face, the words found by each, my word's number and the chrono. On a short iPhone it is
+    /// one low line that also holds the cross and, for a moment, "X vient de marquer !".
     private func versus(_ duel: LiveDuel, uid: String, game: ChallengeGame) -> some View {
         let mine = duel.mine(uid), other = duel.theirs(uid)
         let chrono = duel.mode == .chrono
         let found = max(game.found, mine.found)
         let left = duel.leftMs(now: session.nowMs)
-        return HStack(spacing: 0) {
-            DuelFace(side: mine, name: "Vous", size: 46, emote: session.myShownEmote, emoteOnLeft: false)
+        let low = folded
+        let news: String? = !low ? nil : justScored ? "\(other.name) vient de marquer !" : other.quit ? "\(other.name) est parti" : other.finished && !chrono ? "\(other.name) a fini" : nil
+        let clock = chrono ? ChallengeFormat.time(left)
+            : "MOT \(min(game.index + 1, ChallengeRules.words)) / \(ChallengeRules.words)  ·  \(ChallengeFormat.time(game.scoreMs(elapsed: session.elapsedMs)))"
+        let card = HStack(spacing: 0) {
+            DuelFace(side: mine, name: low ? "" : "Vous", size: low ? 36 : 46, emote: session.myShownEmote, emoteOnLeft: false)
             VStack(spacing: 2) {
                 HStack(spacing: 10) {
                     DuelScore(value: found, ahead: found >= other.found)
                     Text("–").scaledFont(24).foregroundStyle(Palette.duelFaint)
                     DuelScore(value: other.found, ahead: other.found > found)
                 }
-                Text(chrono ? ChallengeFormat.time(left)
-                     : "MOT \(min(game.index + 1, ChallengeRules.words)) / \(ChallengeRules.words)  ·  \(ChallengeFormat.time(game.scoreMs(elapsed: session.elapsedMs)))")
-                    .scaledFont(chrono ? 18 : 12, .bold).monospacedDigit().tracking(0.6).lineLimit(1).minimumScaleFactor(0.7)
-                    .foregroundStyle(chrono && left <= 10_000 ? Palette.accent : Palette.duelBlueText)
+                Text(news ?? clock)
+                    .scaledFont(chrono && news == nil ? (low ? 15 : 18) : low ? 11 : 12, .bold).monospacedDigit().tracking(news == nil ? 0.6 : 0).lineLimit(1).minimumScaleFactor(0.7)
+                    .foregroundStyle(low && justScored || chrono && left <= 10_000 ? Palette.accent : Palette.duelBlueText)
             }.frame(maxWidth: .infinity)
-            DuelFace(side: other, name: other.quit ? "parti" : other.finished && !chrono ? "a fini" : other.name, size: 46, emote: session.theirShownEmote, emoteOnLeft: true)
+            DuelFace(side: other, name: low ? "" : other.quit ? "parti" : other.finished && !chrono ? "a fini" : other.name, size: low ? 36 : 46, emote: session.theirShownEmote, emoteOnLeft: true)
         }
-        .padding(.horizontal, 6).padding(.vertical, 8).modifier(DuelBlueSurface()).padding(.top, 4)
+        .padding(.horizontal, 6).padding(.vertical, low ? 4 : 8).modifier(DuelBlueSurface())
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Vous \(found), \(other.name) \(other.found)" + (other.quit ? ", a quitté" : other.finished ? ", a fini" : ""))
+        return HStack(spacing: 8) {
+            if low { quitButton }
+            card
+        }.padding(.top, low ? 0 : 4)
     }
 
     private func board(_ game: ChallengeGame, chrono: Bool) -> some View {
@@ -298,13 +317,13 @@ struct LiveDuelView: View {
         return VStack(spacing: 0) {
             ScrollView {
                 VStack(spacing: 0) {
-                    faces(duel, uid: uid, size: 92, winner: winner) { side in
+                    faces(duel, uid: uid, size: short ? 72 : 92, winner: winner) { side in
                         Text(score(side, duel)).font(Typo.wordmark(25)).lineLimit(1).minimumScaleFactor(0.6)
                             .foregroundStyle(side.uid == winner ? Palette.mint : Palette.duelFaint).padding(.top, 2)
-                    }.padding(.top, 18)
+                    }.padding(.top, short ? 0 : 18) // On a short iPhone the emotes stay in sight above the buttons.
                     Text(title(result, me: me, other: other, chrono: duel.mode == .chrono)).font(Typo.serifItalic(result == .lost ? 30 : 42))
                         .foregroundStyle(result == .won ? Palette.mint : result == .lost ? Palette.foreground : Palette.duelBlueText)
-                        .multilineTextAlignment(.center).padding(.top, 18).accessibilityIdentifier("duelResult")
+                        .multilineTextAlignment(.center).padding(.top, short ? 6 : 18).accessibilityIdentifier("duelResult")
                     if other.quit { Text("\(other.name) a quitté le duel.").scaledFont(13).foregroundStyle(Palette.duelFaint).padding(.top, 4) }
                     gained(duel, result: result, other: other)
                     if !game.missed.isEmpty {
@@ -313,10 +332,10 @@ struct LiveDuelView: View {
                             .scaledFont(13).foregroundStyle(Palette.tertiary).multilineTextAlignment(.center).padding(.horizontal, 16).padding(.top, 12)
                     }
                     if !other.quit && !me.quit {
-                        emotes(58).padding(.top, 24)
-                        Text("Envoyez une réaction à \(other.name)").scaledFont(12).foregroundStyle(Palette.duelFaint).padding(.top, 8)
+                        emotes(short ? 46 : 58).padding(.top, short ? 6 : 24)
+                        Text("Envoyez une réaction à \(other.name)").scaledFont(12).foregroundStyle(Palette.duelFaint).padding(.top, short ? 4 : 8)
                     }
-                }.frame(maxWidth: .infinity).padding(.bottom, 16)
+                }.frame(maxWidth: .infinity).padding(.bottom, short ? 8 : 16)
             }
             .scrollIndicators(.hidden).scrollBounceBehavior(.basedOnSize)
             next(duel, uid: uid, result: result, other: other)
@@ -367,7 +386,7 @@ struct LiveDuelView: View {
                 }
             }
         }
-        .frame(minHeight: 74, alignment: .top).padding(.top, 14)
+        .frame(minHeight: 74, alignment: .top).padding(.top, short ? 4 : 14)
         .animation(reduceMotion ? nil : CNSNNTheme.spring, value: gain)
     }
     private func standingLine(_ standing: DuelStanding, total: Int, won: Bool) -> String {

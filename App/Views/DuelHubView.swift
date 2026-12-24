@@ -147,7 +147,7 @@ struct DuelHubView: View {
             tile("Défier un ami", "En direct ou en 48 h", id: "liveFriend", chip: "NOUVEAU · CHRONO 1 MIN") {
                 Image(systemName: "person.2.fill").font(.system(size: 19, weight: .semibold)).foregroundStyle(Palette.duelBlueText)
             } action: { open(.friend) }
-            tile("Classement", "Top \(DuelBolts.top) et vos amis", id: "duelRanking") { PictoView(picto: .tournament, tint: Palette.duelBlueText, size: 24) } action: { open(.ranking) }
+            tile("Classement", "Top \(DuelBolts.top) et vos amis", id: "duelRanking") { PictoView(picto: .ranking, tint: Palette.duelBlueText, size: 24) } action: { open(.ranking) }
         }.fixedSize(horizontal: false, vertical: true)
         goingList
         lastDuels
@@ -492,7 +492,7 @@ private struct DuelPodium: View {
                 Text("\(ranks[index])").font(Typo.wordmark(23)).foregroundStyle(top ? Palette.accent : Palette.duelBlueText)
                 Text(line.tally).scaledFont(10).foregroundStyle(Palette.duelFaint).lineLimit(1).minimumScaleFactor(0.7)
             }
-            .frame(maxWidth: .infinity).frame(height: height)
+            .frame(maxWidth: .infinity).frame(minHeight: height)
             .background(UnevenRoundedRectangle(topLeadingRadius: 16, topTrailingRadius: 16, style: .continuous)
                 .fill(LinearGradient(colors: [tint.opacity(0.32), tint.opacity(0.07)], startPoint: .top, endPoint: .bottom)))
             .padding(.top, 7)

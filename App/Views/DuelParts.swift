@@ -61,7 +61,7 @@ struct DuelFace<Below: View>: View {
                     .animation(reduceMotion ? .easeOut(duration: 0.2) : .spring(response: 0.34, dampingFraction: 0.58), value: emote)
                     .offset(x: emoteOnLeft ? -size * 0.55 : size * 0.55, y: -size * 0.12)
                 }
-            Text(name).scaledFont(size > 70 ? 17 : 13, .bold).lineLimit(1).minimumScaleFactor(0.7).padding(.top, size > 70 ? 8 : 3)
+            if !name.isEmpty { Text(name).scaledFont(size > 70 ? 17 : 13, .bold).lineLimit(1).minimumScaleFactor(0.7).padding(.top, size > 70 ? 8 : 3) }
             below
         }
         .frame(width: size * 1.7)

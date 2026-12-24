@@ -187,7 +187,7 @@ private fun Main(state: AppViewModel, uid: String, now: Long, sending: String?, 
     }
     Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         Tile("Défier un ami", "En direct ou en 48 h", Modifier.weight(1f).fillMaxHeight().testTag("liveFriend"), icon = Icons.Filled.Group, chip = "NOUVEAU · CHRONO 1 MIN") { open("friend") }
-        Tile("Classement", "Top ${DuelBolts.TOP} et vos amis", Modifier.weight(1f).fillMaxHeight().testTag("duelRanking"), picto = Picto.TOURNAMENT) { open("ranking") }
+        Tile("Classement", "Top ${DuelBolts.TOP} et vos amis", Modifier.weight(1f).fillMaxHeight().testTag("duelRanking"), picto = Picto.RANKING) { open("ranking") }
     }
     // The 48-hour challenges under way: one to play is never hidden behind another page.
     val going = state.challenges.filter { it.state(uid, now) !is Challenge.State.Over }
@@ -253,11 +253,12 @@ private fun Mine(state: AppViewModel, uid: String, open: () -> Unit) {
         Row(Modifier.background(DuelBlue.card).padding(16.dp).semantics(mergeDescendants = true) {}, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
             Avatar(state.progress.username, state.avatarOf(uid), 56.dp, sign = state.signOf(uid))
             Column(Modifier.weight(1f)) {
-                Row(verticalAlignment = Alignment.Bottom) {
-                    Text(if (duels.ready) "${duels.bolts}" else "…", fontFamily = Fonts.wordmark, fontWeight = FontWeight.Black, fontSize = 34.sp, lineHeight = 36.sp, color = Palette.accent)
-                    Text(" ⚡", fontSize = 25.sp, lineHeight = 34.sp)
-                    Text(if (duels.bolts > 1) " éclairs" else " éclair", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = Palette.secondary, modifier = Modifier.padding(bottom = 5.dp))
-                }
+                // One text: with big letters, "éclairs" goes under the number instead of breaking.
+                Text(buildAnnotatedString {
+                    withStyle(SpanStyle(fontFamily = Fonts.wordmark, fontWeight = FontWeight.Black, fontSize = 34.sp, color = Palette.accent)) { append(if (duels.ready) "${duels.bolts}" else "…") }
+                    withStyle(SpanStyle(fontSize = 25.sp)) { append("\u00A0⚡") }
+                    withStyle(SpanStyle(fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = Palette.secondary)) { append(if (duels.bolts > 1) " éclairs" else " éclair") }
+                }, lineHeight = 36.sp)
                 val wins = line?.wins ?: 0; val losses = line?.losses ?: 0
                 Text(if (!duels.ready) " " else if (line == null) "+${DuelBolts.WIN} ⚡ par victoire" else "$wins victoire${if (wins > 1) "s" else ""} · $losses défaite${if (losses > 1) "s" else ""}",
                     fontSize = 13.sp, color = DuelBlue.faint, modifier = Modifier.padding(top = 3.dp))
@@ -280,8 +281,8 @@ private fun Tile(title: String, line: String, modifier: Modifier, icon: ImageVec
             if (picto != null) PictoIcon(picto, DuelBlue.text, 24.dp)
             Text(title, fontSize = 15.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 8.dp))
             Text(line, fontSize = 12.sp, color = DuelBlue.faint, modifier = Modifier.padding(top = 1.dp))
-            if (chip != null) Text(chip, fontSize = 9.sp, fontWeight = FontWeight.Bold, color = Palette.mint, maxLines = 1, softWrap = false,
-                modifier = Modifier.padding(top = 7.dp).background(Palette.mint.copy(alpha = 0.13f), RoundedCornerShape(8.dp)).padding(horizontal = 7.dp, vertical = 2.dp))
+            if (chip != null) Text(chip, fontSize = 9.sp, fontWeight = FontWeight.Bold, color = Palette.mint, maxLines = 2, lineHeight = 13.sp,
+                modifier = Modifier.padding(top = 7.dp).background(Palette.mint.copy(alpha = 0.13f), RoundedCornerShape(8.dp)).padding(horizontal = 7.dp, vertical = 4.dp))
         }
     }
 }
@@ -448,7 +449,7 @@ private fun Podium(state: AppViewModel, uid: String, first: List<DuelRating>, ra
                 Text(if (line.uid == uid) "Vous" else line.name, fontSize = 14.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 5.dp))
                 Text(bolts(line.bolts), fontSize = 16.sp, fontWeight = FontWeight.Black, color = Palette.accent)
                 val tint = if (top) Palette.accent else DuelBlue.color
-                Box(Modifier.padding(top = 7.dp).fillMaxWidth().height(if (top) 84.dp else if (index == 1) 62.dp else 48.dp)
+                Box(Modifier.padding(top = 7.dp).fillMaxWidth().heightIn(min = if (top) 84.dp else if (index == 1) 62.dp else 48.dp)
                     .background(Brush.verticalGradient(listOf(tint.copy(alpha = 0.32f), tint.copy(alpha = 0.07f))), RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp)), contentAlignment = Alignment.Center) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         Text("${rank(index)}", fontFamily = Fonts.wordmark, fontWeight = FontWeight.Black, fontSize = 23.sp, color = if (top) Palette.accent else DuelBlue.text)

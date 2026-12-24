@@ -299,7 +299,7 @@ class LiveDuelViewModel : ViewModel() {
         if (other.found > was.found) { scoredTick++; scoredAt = System.currentTimeMillis() }
         // The first snapshot only tells what was already there: an emote shows when it changes.
         if (other.emoteMs != null && other.emoteMs != was.emoteMs) DuelEmotes.of(other.emote)?.let { theirEmote = it; theirEmoteAt = System.currentTimeMillis() }
-        if (fresh.again != null && fresh.again != before.again) watchRematch(fresh.again, state)
+        fresh.again?.takeIf { it != before.again }?.let { watchRematch(it, state) }
     }
 
     // ---- Emotes
@@ -339,10 +339,12 @@ class LiveDuelViewModel : ViewModel() {
         if (rematchBusy) return
         (rematch as? Rematch.Offered)?.let { return accept(it.duel, state) }
         rematchBusy = true; notice = null
-        viewModelScope.launch {
+        // On the app's scope: closed meanwhile, the rematch just asked is withdrawn, or the other one would accept it alone.
+        state.viewModelScope.launch {
             try {
                 val made = state.cloud.askRematch(last, uid, state.progress.username, draw(state, last.mode), state.duels.freshBolts(state))
-                if (duel?.id == last.id && rematch !is Rematch.Offered) watchRematch(made.id, state, made)
+                if (duelListener == null || duel?.id != last.id) cloudCatching { state.cloud.cancelLinkDuel(made) }
+                else if (rematch !is Rematch.Offered) watchRematch(made.id, state, made)
             } catch (e: Exception) {
                 if (e is kotlinx.coroutines.CancellationException) throw e
                 // Both asked at the same moment: the other one's came first, and shows with the next snapshot.

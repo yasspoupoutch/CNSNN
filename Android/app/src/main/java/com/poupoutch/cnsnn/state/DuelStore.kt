@@ -110,7 +110,8 @@ class DuelStore {
         state.cloud.countDuel(duel, user, name, after)
         if (uid != user) return@withLock
         val line = after ?: before
-        rating = line; ready = true; readAt = 0; topReadAt = 0; friendsReadAt = 0
+        // The place is no longer the one read before: asked again just after.
+        rating = line; standing = null; ready = true; readAt = 0; topReadAt = 0; friendsReadAt = 0
         gain = Gain(duel.id, line.bolts - before.bolts, line.bolts, after != null)
         val marked = if (duel.from.uid == user) duel.copy(from = duel.from.copy(counted = true)) else duel.copy(to = duel.to.copy(counted = true))
         keep(listOf(marked), state, user)
@@ -150,7 +151,7 @@ class DuelStore {
         val now = System.currentTimeMillis()
         uid = user; ready = true
         rating = DuelRating(user, state.progress.username, 42, 45, 8, 5)
-        standing = DuelStanding(12, 58, DuelStanding.Next(11, 44))
+        standing = DuelStanding(12, 58, DuelStanding.Next(11, 47))
         fun side(id: String, name: String, seconds: Long, start: Long) = LiveDuel.Side(id, name, 5, 0, start + seconds * 1000, bolts = 40, counted = true)
         fun words(n: Int, id: String, name: String, mine: Long, theirs: Long): LiveDuel {
             val start = now - n * 3_600_000L

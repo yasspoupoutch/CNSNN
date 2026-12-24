@@ -108,7 +108,8 @@ import CNSNNCore
         try await cloud.countDuel(duel, uid: user, username: name, rating: after)
         guard uid == user else { return }
         let line = after ?? before
-        rating = line; ready = true; readAt = nil; topReadAt = nil; friendsReadAt = nil
+        // The place is no longer the one read before: asked again just after.
+        rating = line; standing = nil; ready = true; readAt = nil; topReadAt = nil; friendsReadAt = nil
         gain = Gain(duel: duel.id, change: line.bolts - before.bolts, total: line.bolts, counted: after != nil)
         var marked = duel
         if duel.from.uid == user { marked.from.counted = true } else { marked.to.counted = true }
@@ -152,7 +153,7 @@ import CNSNNCore
         uid = user; ready = true
         let mine = DuelRating(uid: user, name: me, bolts: 42, best: 45, wins: 8, losses: 5)
         rating = mine
-        standing = DuelStanding(rank: 12, players: 58, next: .init(rank: 11, bolts: 44))
+        standing = DuelStanding(rank: 12, players: 58, next: .init(rank: 11, bolts: 47))
         func duel(hoursAgo: Int, _ other: (uid: String, name: String), mode: DuelMode = .words, mine: (done: Int, ms: Int), theirs: (done: Int, ms: Int)) -> LiveDuel {
             let start = now - hoursAgo * 3_600_000
             func side(_ id: String, _ name: String, _ run: (done: Int, ms: Int)) -> LiveDuel.Side {

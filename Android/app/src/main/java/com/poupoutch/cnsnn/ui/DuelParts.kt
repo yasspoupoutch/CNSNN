@@ -75,7 +75,7 @@ fun DuelFace(state: AppViewModel, side: LiveDuel.Side, name: String, size: Dp, e
                 }
             }
         }
-        Text(name, fontSize = if (size > 70.dp) 17.sp else 13.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis,
+        if (name.isNotEmpty()) Text(name, fontSize = if (size > 70.dp) 17.sp else 13.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis,
             modifier = Modifier.padding(top = if (size > 70.dp) 8.dp else 3.dp).width(size * 1.7f).align(Alignment.CenterHorizontally),
             textAlign = androidx.compose.ui.text.style.TextAlign.Center)
         below()
