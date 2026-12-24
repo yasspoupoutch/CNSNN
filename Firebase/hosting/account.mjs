@@ -22,13 +22,15 @@ export async function deleteAccountData(db, uid, fs) {
   const { doc, collection, query, where, getDocs } = fs;
   const owned = async (name, field = 'userId') => (await getDocs(query(collection(db, name), where(field, '==', uid)))).docs;
   const refs = [doc(db, 'users', uid), doc(db, 'users', uid, 'private', 'progress'), doc(db, 'leaderboard', uid),
-    doc(db, 'sprintRecords', uid), doc(db, 'sprintRuns', uid)];
+    doc(db, 'sprintRecords', uid), doc(db, 'sprintRuns', uid),
+    // 2.0: the English games' progress, totals and Sprint.
+    doc(db, 'users', uid, 'private', 'progress_en'), doc(db, 'en_leaderboard', uid), doc(db, 'en_sprintRecords', uid), doc(db, 'en_sprintRuns', uid)];
   refs.push(...(await getDocs(collection(db, 'users', uid, 'friends'))).docs.map((d) => d.ref));
   refs.push(...(await owned('friendCodes', 'uid')).map((d) => d.ref));
   refs.push(...(await owned('usernames', 'uid')).map((d) => d.ref));
   // Défi du jour (1.7): the Grille and Phrase results.
   for (const name of ['gridResults', 'phraseResults']) refs.push(...(await owned(name, 'uid')).map((d) => d.ref));
-  for (const name of ['dailyResults', 'dailySessions', 'reports', 'playerReports']) refs.push(...(await owned(name)).map((d) => d.ref));
+  for (const name of ['dailyResults', 'dailySessions', 'en_dailyResults', 'en_dailySessions', 'reports', 'playerReports']) refs.push(...(await owned(name)).map((d) => d.ref));
   // Friend challenges, sent or received: they carry the player's name.
   for (const field of ['from', 'to']) refs.push(...(await owned('challenges', field)).map((d) => d.ref));
   refs.push(...(await owned('challengeInvites', 'from')).map((d) => d.ref));

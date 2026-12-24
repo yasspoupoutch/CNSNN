@@ -15,6 +15,22 @@ final class RepositoryTests: XCTestCase {
         XCTAssertTrue(try bob.load().attempts.isEmpty)
         XCTAssertTrue(try bob.load().username.isEmpty)
     }
+    /// 2.0: the English games are a progress of their own, the French file is untouched.
+    func testEnglishProgressIsKeptApart() throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let french = LocalRepository(scope: "alice", directoryOverride: directory)
+        let english = LocalRepository(scope: "alice", directoryOverride: directory, language: .en)
+        var progress = CNSNNCore.Progress(); progress.username = "Alice"
+        progress.attempts.append(Attempt(cardID: "en-house", mode: .daily, correct: true, timeMs: 4321, points: 0, date: Date(), dailyKey: DailySchedule.key()))
+        try english.save(progress)
+        XCTAssertEqual(try english.load().attempts.count, 1)
+        XCTAssertTrue(try french.load().attempts.isEmpty)
+        XCTAssertTrue(FileManager.default.fileExists(atPath: directory.appendingPathComponent("cnsnn-progress-v1-alice-en.json").path))
+        XCTAssertEqual(FirebaseRepository.prefix(.en), "en_")
+        XCTAssertEqual(FirebaseRepository.prefix(.fr), "")
+        XCTAssertEqual(FirebaseRepository.progressDoc(.fr), "progress")
+    }
     func testCorruptSaveIsNotSilentlyReset() throws {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)

@@ -213,6 +213,14 @@ enum DailyGuesses {
     var hasCurrentUser: Bool { auth.currentUser != nil }
     var currentEmail: String? { auth.currentUser?.email }
     private var db: Firestore { Firestore.firestore() }
+    /// 2.0 (Yasin 24 Dec): the language of the Mot du jour, its rankings, the Sprint ranking and the synced progress
+    /// read and written. English keeps them all apart, in en_ collections (firestore.rules); French is as always.
+    var language: GameLanguage = .fr
+    nonisolated static func prefix(_ language: GameLanguage) -> String { language == .fr ? "" : language.rawValue + "_" }
+    /// One of those collections, in the current language.
+    private func col(_ name: String, _ language: GameLanguage? = nil) -> CollectionReference {
+        db.collection(Self.prefix(language ?? self.language) + name)
+    }
 
     // MARK: Profile
 
@@ -250,15 +258,19 @@ enum DailyGuesses {
         for held in try await db.collection("usernames").whereField("uid", isEqualTo: uid).getDocuments(source: .server).documents
         where held.documentID != Self.nameKey(username) { batch.deleteDocument(held.reference) }
         batch.updateData(["username":username,"updatedAt":FieldValue.serverTimestamp()], forDocument: db.collection("users").document(uid))
-        if try await leaderboardEntry(uid: uid) != nil {
-            batch.updateData(["username":username,"updatedAt":FieldValue.serverTimestamp()], forDocument: db.collection("leaderboard").document(uid))
+        // The totals of each language the player played (English: 2.0).
+        for language in GameLanguage.allCases {
+            let board = col("leaderboard", language).document(uid)
+            if try await board.getDocument().exists { batch.updateData(["username":username,"updatedAt":FieldValue.serverTimestamp()], forDocument: board) }
         }
         try await batch.commit()
-        // Today's result too, if played (the ranking of the day shows it). Best effort, no read:
-        // without a result today the write is simply refused.
-        resultRef(uid, DailySchedule.key()).updateData(["username": username], completion: nil)
-        // The Sprint ranking too, if the player has a line there (refused otherwise).
-        db.collection("sprintRecords").document(uid).updateData(["username": username], completion: nil)
+        for language in GameLanguage.allCases {
+            // Today's result too, if played (the ranking of the day shows it). Best effort, no read:
+            // without a result today the write is simply refused.
+            col("dailyResults", language).document(uid + "_" + DailySchedule.key()).updateData(["username": username], completion: nil)
+            // The Sprint ranking too, if the player has a line there (refused otherwise).
+            col("sprintRecords", language).document(uid).updateData(["username": username], completion: nil)
+        }
         // Today's Grille and Phrase too, so every player sees the new pseudo there (refused if not played).
         for kind in [DefiKind.grid, .phrase] { defiCollection(kind).document(uid + "_" + DailySchedule.key()).updateData(["username": username], completion: nil) }
     }
@@ -266,9 +278,11 @@ enum DailyGuesses {
     /// so every ranking shows them. Best effort and no read: a line that does not exist simply refuses the write.
     func setAvatar(uid: String, index: Int, sign: String?) {
         let look: [String: Any] = ["avatar": index, "sign": sign ?? FieldValue.delete()]
-        db.collection("leaderboard").document(uid).updateData(look, completion: nil)
-        resultRef(uid, DailySchedule.key()).updateData(look, completion: nil)
-        db.collection("sprintRecords").document(uid).updateData(look, completion: nil)
+        for language in GameLanguage.allCases {
+            col("leaderboard", language).document(uid).updateData(look, completion: nil)
+            col("dailyResults", language).document(uid + "_" + DailySchedule.key()).updateData(look, completion: nil)
+            col("sprintRecords", language).document(uid).updateData(look, completion: nil)
+        }
     }
 
     // MARK: Unique pseudos
@@ -330,11 +344,12 @@ enum DailyGuesses {
         }
         var refs: [DocumentReference] = [
             db.collection("users").document(uid),
-            db.collection("users").document(uid).collection("private").document("progress"),
-            db.collection("leaderboard").document(uid),
-            db.collection("sprintRecords").document(uid),
-            db.collection("sprintRuns").document(uid),
         ]
+        // Each language's synced progress, totals and Sprint (English: 2.0).
+        for language in GameLanguage.allCases {
+            refs += [db.collection("users").document(uid).collection("private").document(Self.progressDoc(language)),
+                     col("leaderboard", language).document(uid), col("sprintRecords", language).document(uid), col("sprintRuns", language).document(uid)]
+        }
         refs += try await db.collection("users").document(uid).collection("friends").getDocuments(source: .server).documents.map(\.reference)
         refs += try await db.collection("friendCodes").whereField("uid", isEqualTo: uid).getDocuments(source: .server).documents.map(\.reference)
         refs += try await db.collection("usernames").whereField("uid", isEqualTo: uid).getDocuments(source: .server).documents.map(\.reference)
@@ -349,7 +364,7 @@ enum DailyGuesses {
             refs.append(db.collection("tournaments").document(week).collection("players").document(uid))
             refs += (1...6).map { db.collection("tournaments").document(week).collection("runs").document("\($0)_\(uid)") }
         }
-        for (collection, field) in [("dailyResults", "userId"), ("dailySessions", "userId"), ("reports", "userId"), ("playerReports", "userId"),
+        for (collection, field) in [("dailyResults", "userId"), ("dailySessions", "userId"), ("en_dailyResults", "userId"), ("en_dailySessions", "userId"), ("reports", "userId"), ("playerReports", "userId"),
                                     ("challenges", "from"), ("challenges", "to"), ("gridResults", "uid"), ("phraseResults", "uid")] {
             refs += try await db.collection(collection).whereField(field, isEqualTo: uid).getDocuments(source: .server).documents.map(\.reference)
         }
@@ -409,8 +424,10 @@ enum DailyGuesses {
     // MARK: Synced progress (practice, not official)
 
     private func progressRef(_ uid: String) -> DocumentReference {
-        db.collection("users").document(uid).collection("private").document("progress")
+        db.collection("users").document(uid).collection("private").document(Self.progressDoc(language))
     }
+    /// English games sync apart from the French ones (2.0).
+    nonisolated static func progressDoc(_ language: GameLanguage) -> String { language == .fr ? "progress" : "progress_en" }
     func cloudProgress(uid: String) async throws -> CNSNNCore.Progress? {
         let snapshot = try await progressRef(uid).getDocument()
         guard let json = snapshot.data()?["json"] as? String else { return nil }
@@ -438,8 +455,8 @@ enum DailyGuesses {
 
     // MARK: Mot du jour
 
-    private func sessionRef(_ uid: String, _ day: String) -> DocumentReference { db.collection("dailySessions").document(uid + "_" + day) }
-    private func resultRef(_ uid: String, _ day: String) -> DocumentReference { db.collection("dailyResults").document(uid + "_" + day) }
+    private func sessionRef(_ uid: String, _ day: String) -> DocumentReference { col("dailySessions").document(uid + "_" + day) }
+    private func resultRef(_ uid: String, _ day: String) -> DocumentReference { col("dailyResults").document(uid + "_" + day) }
 
     /// A word published by a moderator for that day, which replaces the built-in schedule.
     func dailyChallenge(day: String) async throws -> Card? {
@@ -470,7 +487,7 @@ enum DailyGuesses {
         return await variant(day: day)
     }
     func dailyPuzzle(day: String) async throws -> Card? {
-        let doc = try await db.collection("dailyPuzzles").document(day).getDocument()
+        let doc = try await col("dailyPuzzles").document(day).getDocument()
         guard let d = doc.data(), let consonants = d["consonants"] as? String, !consonants.isEmpty,
               let category = CNSNNCore.Category(rawValue: d["category"] as? String ?? ""),
               let difficulty = Difficulty(rawValue: d["difficulty"] as? String ?? "") else { return nil }
@@ -480,12 +497,12 @@ enum DailyGuesses {
         return Card(id: Self.secretCardID(day: day), wordFull: "", hint: "", category: category, difficulty: difficulty, masked: consonants)
     }
     func dailyHint(day: String) async throws -> String? {
-        let d = try await db.collection("dailyHints").document(day).getDocument().data()
+        let d = try await col("dailyHints").document(day).getDocument().data()
         let v = await variant(day: day, when: d?["hints"])
         return DailyVariant.pick(d?["hints"] as? [String], v, else: d?["hint"] as? String)
     }
     func dailySecret(day: String) async throws -> Card? {
-        let doc = try await db.collection("dailySecrets").document(day).getDocument()
+        let doc = try await col("dailySecrets").document(day).getDocument()
         let v = await variant(day: day, when: doc.data()?["words"])
         guard let d = doc.data(), let word = DailyVariant.pick(d["words"] as? [String], v, else: d["word"] as? String),
               let hint = DailyVariant.pick(d["hints"] as? [String], v, else: d["hint"] as? String),
@@ -501,7 +518,7 @@ enum DailyGuesses {
     /// A query, not a direct read: the rules refuse to read a session that does not exist yet
     /// (they check its owner), so the first game of the day would be refused.
     func dailySession(uid: String, day: String) async throws -> DailySessionState? {
-        let docs = try await db.collection("dailySessions").whereField("userId", isEqualTo: uid)
+        let docs = try await col("dailySessions").whereField("userId", isEqualTo: uid)
             .whereField("day", isEqualTo: day).limit(to: 1).getDocuments(source: .server).documents
         guard let doc = docs.first else { return nil }
         sessionVariants[day] = doc.data()["variant"] as? Int ?? 0
@@ -533,20 +550,20 @@ enum DailyGuesses {
         return try await dailyVowels(day: day) ?? ""
     }
     func dailyVowels(day: String) async throws -> String? {
-        let d = try await db.collection("dailyVowels").document(day).getDocument().data()
+        let d = try await col("dailyVowels").document(day).getDocument().data()
         let v = await variant(day: day, when: d?["variants"])
         return DailyVariant.pick(d?["variants"] as? [[String: Any]], v, else: d)?["vowels"] as? String
     }
     /// How many vowels the hints after the sentence place (the last one reveals the word): 1 for a day
     /// published before them, so the word is revealed right after the sentence.
     func dailyLetterCount(day: String) async throws -> Int {
-        let d = try await db.collection("dailyVowels").document(day).getDocument().data()
+        let d = try await col("dailyVowels").document(day).getDocument().data()
         let v = await variant(day: day, when: d?["variants"])
         return DailyVariant.pick(d?["variants"] as? [[String: Any]], v, else: d)?["letters"] as? Int ?? 1
     }
     /// The word with its first `k` vowels placed (the rules open it once the session counts k).
     func dailyLetters(day: String, k: Int) async throws -> String? {
-        let d = try await db.collection("dailyLetters").document("\(day)_\(k)").getDocument().data()
+        let d = try await col("dailyLetters").document("\(day)_\(k)").getDocument().data()
         let v = await variant(day: day, when: d?["variants"])
         return DailyVariant.pick(d?["variants"] as? [String], v, else: d?["shown"] as? String)
     }
@@ -633,7 +650,7 @@ enum DailyGuesses {
         if let sign { result["sign"] = sign }
         let batch = db.batch()
         batch.setData(result, forDocument: resultRef(uid, day))
-        batch.setData(tally, forDocument: db.collection("leaderboard").document(uid))
+        batch.setData(tally, forDocument: col("leaderboard").document(uid))
         _ = try await Self.awaitWrite { done in batch.commit(completion: done) }
         return Attempt(cardID: cardID, mode: .daily, correct: correct, timeMs: timeMs, points: 0, date: finished.dateValue(), dailyKey: day,
                        catchUp: catchUp ? true : nil, scoreMs: scoreMs)
@@ -642,14 +659,14 @@ enum DailyGuesses {
     // MARK: Leaderboard
 
     func leaderboardEntry(uid: String, source: FirestoreSource = .default) async throws -> LeaderboardEntry? {
-        let doc = try await db.collection("leaderboard").document(uid).getDocument(source: source)
+        let doc = try await col("leaderboard").document(uid).getDocument(source: source)
         return doc.data().flatMap { Self.entry(uid: uid, $0) }
     }
     /// The week's lines, best first. One number sorts them (weekRank: the week, the words found, then
     /// the time), so the ranking needs no composite index.
     private func weekBoard(_ day: String) -> Query? {
         guard let week = DailyScore.weekIndex(day) else { return nil }
-        return db.collection("leaderboard").whereField("weekRank", isGreaterThanOrEqualTo: DailyScore.weekRank(week: week, found: 0, timeMs: DailyScore.weekTimeCap))
+        return col("leaderboard").whereField("weekRank", isGreaterThanOrEqualTo: DailyScore.weekRank(week: week, found: 0, timeMs: DailyScore.weekTimeCap))
             .whereField("weekRank", isLessThan: DailyScore.weekRank(week: week + 1, found: 0, timeMs: DailyScore.weekTimeCap))
     }
     // Rankings show 25 lines (1.7.1: the week too, a player further down sees the lines around his own,
@@ -669,7 +686,7 @@ enum DailyGuesses {
         return (lines(ahead, 2).reversed(), lines(behind, 3))
     }
     func fastestPlayers(limit: Int = 25) async throws -> [LeaderboardEntry] {
-        let docs = try await db.collection("leaderboard").whereField("bestTimeMs", isGreaterThan: 0).order(by: "bestTimeMs").limit(to: limit + 10).getDocuments().documents
+        let docs = try await col("leaderboard").whereField("bestTimeMs", isGreaterThan: 0).order(by: "bestTimeMs").limit(to: limit + 10).getDocuments().documents
         return Array(docs.filter(Self.visible).compactMap { Self.entry(uid: $0.documentID, $0.data()) }.prefix(limit))
     }
     /// A suspended player's totals and results stay stored but are hidden from everyone else.
@@ -679,15 +696,15 @@ enum DailyGuesses {
 
     /// The server notes when a Sprint starts (one write per game), so its score can be checked at the end.
     func startSprint(uid: String) {
-        db.collection("sprintRuns").document(uid).setData(["startedAt": FieldValue.serverTimestamp()], completion: nil)
+        col("sprintRuns").document(uid).setData(["startedAt": FieldValue.serverTimestamp()], completion: nil)
     }
     /// Puts the game just played on the Sprint ranking when it beats the player's line. Two reads, and a
     /// write only for a new record; the rules check the game's start, its length and the score's pace.
     func publishSprint(uid: String, username: String, found: Int) async throws -> Bool {
         guard (1...SprintRecords.maxWords).contains(found) else { return false }
-        let run = try await db.collection("sprintRuns").document(uid).getDocument(source: .server)
+        let run = try await col("sprintRuns").document(uid).getDocument(source: .server)
         guard let startedAt = run.data()?["startedAt"] as? Timestamp else { return false }
-        let ref = db.collection("sprintRecords").document(uid)
+        let ref = col("sprintRecords").document(uid)
         let old = try await ref.getDocument(source: .server).data()
         // The same game may raise its line: its score is saved when the app leaves the screen, then at the end.
         guard found > (old?["best"] as? Int ?? 0) else { return false }
@@ -699,14 +716,14 @@ enum DailyGuesses {
     }
     /// The best Sprints, a few more than shown so suspended players can be left out (2 reads for the leader alone).
     func sprintTop(limit: Int = 10) async throws -> [SprintRecord] {
-        let docs = try await db.collection("sprintRecords").order(by: "rank", descending: true).limit(to: limit + max(1, limit / 2)).getDocuments().documents
+        let docs = try await col("sprintRecords").order(by: "rank", descending: true).limit(to: limit + max(1, limit / 2)).getDocuments().documents
         return Array(docs.filter(Self.visible).compactMap(Self.sprintRecord).prefix(limit))
     }
     /// The player's own line and place, for when they are not in the top (one read and one count).
     func sprintPlace(uid: String) async throws -> (record: SprintRecord, rank: Int)? {
-        let doc = try await db.collection("sprintRecords").document(uid).getDocument()
+        let doc = try await col("sprintRecords").document(uid).getDocument()
         guard let data = doc.data(), let record = Self.sprintRecord(uid: uid, data), let rank = data["rank"] as? Int else { return nil }
-        return (record, try await Self.count(db.collection("sprintRecords").whereField("rank", isGreaterThan: rank)) + 1)
+        return (record, try await Self.count(col("sprintRecords").whereField("rank", isGreaterThan: rank)) + 1)
     }
     private static func sprintRecord(_ doc: QueryDocumentSnapshot) -> SprintRecord? { sprintRecord(uid: doc.documentID, doc.data()) }
     private static func sprintRecord(uid: String, _ d: [String: Any]) -> SprintRecord? {
@@ -735,7 +752,7 @@ enum DailyGuesses {
     /// after the found ones, lost last).
     private func dayResults(_ day: String, from: Int = 0, to: Int = 999_999) -> Query? {
         guard let base = DailyScore.dayBase(day) else { return nil }
-        return db.collection("dailyResults").whereField("rank", isGreaterThanOrEqualTo: base + from).whereField("rank", isLessThanOrEqualTo: base + to)
+        return col("dailyResults").whereField("rank", isGreaterThanOrEqualTo: base + from).whereField("rank", isLessThanOrEqualTo: base + to)
     }
     func dailyRanking(day: String, limit: Int = 25) async throws -> [DailyRank] {
         guard let found = dayResults(day, to: DailyScore.revealedTo) else { return [] }
@@ -795,7 +812,7 @@ enum DailyGuesses {
     }
     /// Today's results of suspended players (rarely any): their totals carry the flag, a single-field query.
     private func suspendedResults(day: String) async throws -> [(correct: Bool, scoreMs: Int)] {
-        let players = try await db.collection("leaderboard").whereField("suspended", isEqualTo: true).limit(to: 100).getDocuments(source: .server).documents
+        let players = try await col("leaderboard").whereField("suspended", isEqualTo: true).limit(to: 100).getDocuments(source: .server).documents
         var results: [(correct: Bool, scoreMs: Int)] = []
         for player in players {
             guard let d = try await resultRef(player.documentID, day).getDocument(source: .server).data(), d["suspended"] as? Bool == true else { continue }
@@ -913,7 +930,7 @@ enum DailyGuesses {
         players.insert((uid: uid, name: username), at: 0)
         var rows: [FriendStanding] = []
         for player in players {
-            let doc = try await db.collection("leaderboard").document(player.uid).getDocument(source: .server)
+            let doc = try await col("leaderboard").document(player.uid).getDocument(source: .server)
             let entry = doc.data().flatMap { Self.entry(uid: player.uid, $0) }
             if player.uid != uid {
                 // A friend who deleted their account leaves the list for good (deleted accounts have no totals).
@@ -1378,11 +1395,15 @@ enum DailyGuesses {
     /// Sets or clears the `suspended` flag on the player's totals and every daily result.
     private func hidingWrites(player: String, suspended: Bool) async throws -> [BatchWrite] {
         let flag: [String: Any] = ["suspended": suspended ? true : FieldValue.delete()]
-        var refs = try await db.collection("dailyResults").whereField("userId", isEqualTo: player).getDocuments(source: .server).documents.map(\.reference)
-        let board = db.collection("leaderboard").document(player)
-        if try await board.getDocument(source: .server).exists { refs.append(board) }
-        let sprint = db.collection("sprintRecords").document(player)
-        if try await sprint.getDocument(source: .server).exists { refs.append(sprint) }
+        var refs: [DocumentReference] = []
+        // In every language (English: 2.0).
+        for language in GameLanguage.allCases {
+            refs += try await col("dailyResults", language).whereField("userId", isEqualTo: player).getDocuments(source: .server).documents.map(\.reference)
+            let board = col("leaderboard", language).document(player)
+            if try await board.getDocument(source: .server).exists { refs.append(board) }
+            let sprint = col("sprintRecords", language).document(player)
+            if try await sprint.getDocument(source: .server).exists { refs.append(sprint) }
+        }
         return refs.map { BatchWrite.update(flag, $0) }
     }
     func suspendedPlayers() async throws -> [SuspendedPlayer] {

@@ -13,6 +13,10 @@
 //   node tools/daily.mjs trap [piege.json]          publishes the trap days still ahead (CI)
 //   node tools/daily.mjs trap-report day            after a trap day: who typed another account's word (CI)
 //
+// 2.0 English (Yasin 24 Dec): add --en to encrypt, seed, preview, list and replace to work on the English
+// Mot du jour instead: lists in daily/en/, published to en_dailyPuzzles, en_dailySecrets... (firestore.rules).
+// The English words are never mixed with the French ones, and English has no Mot d'or nor trap day.
+//
 // words.tsv: one word per line, tab separated: F|M|D, category, word, hint. Every daily/words*.enc.json
 // is used: a new list adds words without needing the older ones in clear. The monthly run of the
 // Firebase workflow keeps 364 days published ahead, preferring words never played.
@@ -22,7 +26,11 @@ import { pathToFileURL } from 'node:url';
 import { createPublicKey, publicEncrypt, privateDecrypt, randomBytes, createCipheriv, createDecipheriv, constants } from 'node:crypto';
 
 const projectId = 'cnsnn-9ctosy';
-const listDir = new URL('../daily/', import.meta.url);
+const direct = process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href;
+const english = direct && process.argv.includes('--en');
+// The collections' prefix: '' for French, 'en_' for English.
+const P = english ? 'en_' : '';
+const listDir = new URL(english ? '../daily/en/' : '../daily/', import.meta.url);
 const publicKeyFile = new URL('../daily/public.pem', import.meta.url);
 // The first secret day (firestore.rules refuses free wins from it on).
 export const firstDay = '2026-10-14';
@@ -197,14 +205,14 @@ async function firestore() {
 // The vowels lit on the keyboard, how many vowels the word places, and the word with its first k placed.
 function publishVowels(batch, db, day, word) {
   const placed = placedVowels(word);
-  batch.set(db.doc(`dailyVowels/${day}`), { vowels: vowels(word), letters: placed.letters });
-  placed.steps.forEach((shown, i) => batch.set(db.doc(`dailyLetters/${day}_${i + 1}`), { shown }));
+  batch.set(db.doc(`${P}dailyVowels/${day}`), { vowels: vowels(word), letters: placed.letters });
+  placed.steps.forEach((shown, i) => batch.set(db.doc(`${P}dailyLetters/${day}_${i + 1}`), { shown }));
 }
 function publish(batch, db, d) {
-  batch.set(db.doc(`dailyPuzzles/${d.day}`), { consonants: consonants(d.word), category: d.category, difficulty: d.difficulty });
-  batch.set(db.doc(`dailyHints/${d.day}`), { hint: d.hint });
+  batch.set(db.doc(`${P}dailyPuzzles/${d.day}`), { consonants: consonants(d.word), category: d.category, difficulty: d.difficulty });
+  batch.set(db.doc(`${P}dailyHints/${d.day}`), { hint: d.hint });
   publishVowels(batch, db, d.day, d.word);
-  batch.set(db.doc(`dailySecrets/${d.day}`), { answer: normalize(d.word), word: d.word, hint: d.hint, category: d.category, difficulty: d.difficulty });
+  batch.set(db.doc(`${P}dailySecrets/${d.day}`), { answer: normalize(d.word), word: d.word, hint: d.hint, category: d.category, difficulty: d.difficulty });
 }
 
 // ---- Trap day (1.7.1, Yasin 11 Dec): the same consonants for everyone, a different word per account, so a
@@ -252,6 +260,7 @@ async function readTraps(privateKey, plainFile) {
 }
 // Only a day not started anywhere yet: nobody may be playing the usual word when it changes.
 async function publishTraps(plainFile) {
+  if (english) throw new Error('Pas de jour piège en anglais');
   const { private_key: privateKey } = await serviceAccount();
   const traps = (await readTraps(privateKey, plainFile)).filter((t) => t.day > latestDay());
   if (!traps.length) { console.log('Aucun jour piège à venir.'); return; }
@@ -261,7 +270,7 @@ async function publishTraps(plainFile) {
     const docs = trapDocs(trap);
     for (const [path, data] of Object.entries(docs)) batch.set(db.doc(path), data);
     // The usual word's placed vowels beyond the trap's go away (they would give a word nobody plays).
-    for (let k = 1; k <= 20; k++) if (!docs[`dailyLetters/${trap.day}_${k}`]) batch.delete(db.doc(`dailyLetters/${trap.day}_${k}`));
+    for (let k = 1; k <= 20; k++) if (!docs[`dailyLetters/${trap.day}_${k}`]) batch.delete(db.doc(`${P}dailyLetters/${trap.day}_${k}`));
     await batch.commit();
     console.log(`Jour piège ${trap.day} publié : ${trap.entries.length} mots, ${Object.keys(trap.assign).length} compte(s) attribué(s) à la main.`);
   }
@@ -271,10 +280,10 @@ async function publishTraps(plainFile) {
 async function trapReport(day) {
   if (!day || day > shiftDay(latestDay(), -2)) throw new Error('Le bilan se fait une fois le jour fini partout');
   const db = await firestore();
-  const secret = (await db.doc(`dailySecrets/${day}`).get()).data();
+  const secret = (await db.doc(`${P}dailySecrets/${day}`).get()).data();
   if (!secret?.answers) throw new Error(`${day} n’est pas un jour piège`);
-  const names = new Map((await db.collection('dailyResults').where('day', '==', day).get()).docs.map((d) => [d.get('userId'), d.get('username')]));
-  const sessions = (await db.collection('dailySessions').where('day', '==', day).get()).docs.map((d) => d.data()).filter((s) => !s.web);
+  const names = new Map((await db.collection(P + 'dailyResults').where('day', '==', day).get()).docs.map((d) => [d.get('userId'), d.get('username')]));
+  const sessions = (await db.collection(P + 'dailySessions').where('day', '==', day).get()).docs.map((d) => d.data()).filter((s) => !s.web);
   sessions.sort((a, b) => a.startedAt.toMillis() - b.startedAt.toMillis());
   const paris = (t) => t ? t.toDate().toLocaleTimeString('fr-FR', { timeZone: 'Europe/Paris' }) : '—';
   let flagged = 0;
@@ -303,12 +312,12 @@ async function seed(dry) {
   const db = await firestore();
   const today = latestDay();
   // Words already played (today included) wait for the others before coming back.
-  const past = await db.collection('dailySecrets').where(FieldPath.documentId(), '<=', today).get();
+  const past = await db.collection(P + 'dailySecrets').where(FieldPath.documentId(), '<=', today).get();
   const played = new Map(past.docs.map((d) => [d.get('answer'), d.id]));
   // Today (in the time zone furthest ahead) and past days are never rewritten: someone may be playing them.
   const scheduled = applyChanges(words, schedule(words, shiftDay(today, 1), scheduledDays, played), changes).days;
   // A trap day ahead keeps its words (published by `trap`).
-  const traps = new Set((await db.collection('dailyPuzzles').where('variants', '>', 1).get()).docs.map((d) => d.id));
+  const traps = new Set((await db.collection(P + 'dailyPuzzles').where('variants', '>', 1).get()).docs.map((d) => d.id));
   const days = scheduled.filter((d) => !traps.has(d.day));
   const repeats = days.filter((d) => played.has(normalize(d.word))).length;
   const football = single.length - limitFootball(single).length;
@@ -330,8 +339,8 @@ async function seed(dry) {
     for (const d of days.slice(i, i + 50)) publish(batch, db, d);
     await batch.commit();
   }
-  console.log('Mots du jour publiés.');
-  await seedGold(db, privateKey, today, dry);
+  console.log(english ? 'Mots du jour anglais publiés.' : 'Mots du jour publiés.');
+  if (!english) await seedGold(db, privateKey, today, dry);
 }
 
 // The Mot d'or's hints, like the Mot du jour's (1.7, Yasin 6 Dec): the vowels lit on the keyboard, then the
@@ -400,8 +409,8 @@ async function preview(keyFile) {
   const out = [];
   for (let i = 0; i < 16; i++) {
     const day = shiftDay(start, i);
-    const secret = (await db.doc(`dailySecrets/${day}`).get()).data();
-    const results = i < 3 ? (await db.collection('dailyResults').where('day', '==', day).count().get()).data().count : 0;
+    const secret = (await db.doc(`${P}dailySecrets/${day}`).get()).data();
+    const results = i < 3 ? (await db.collection(P + 'dailyResults').where('day', '==', day).count().get()).data().count : 0;
     out.push({ day, word: secret?.word, hint: secret?.hint, category: secret?.category, difficulty: secret?.difficulty, results });
   }
   console.log(JSON.stringify(encrypt(out, await readFile(keyFile, 'utf8'))));
@@ -428,7 +437,7 @@ async function replace() {
   const days = changes.days.filter((d) => d.day >= shiftDay(latestDay(), -1));
   if (!days.length) { console.log('Aucun remplacement à publier.'); return; }
   const db = await firestore();
-  const answers = new Map((await db.collection('dailySecrets').get()).docs.map((d) => [d.get('answer'), d.id]));
+  const answers = new Map((await db.collection(P + 'dailySecrets').get()).docs.map((d) => [d.get('answer'), d.id]));
   for (const d of days) {
     const other = answers.get(normalize(d.word));
     // A word already planned later moves to its new day: the next seed gives that later day another word.
@@ -438,7 +447,7 @@ async function replace() {
   for (const d of days) {
     const batch = db.batch();
     publish(batch, db, d);
-    const sessions = await db.collection('dailySessions').where('day', '==', d.day).get();
+    const sessions = await db.collection(P + 'dailySessions').where('day', '==', d.day).get();
     const open = sessions.docs.filter((s) => !s.get('finishedAt'));
     for (const s of open) batch.delete(s.ref);
     await batch.commit();
@@ -464,22 +473,21 @@ async function overlap(wordsFile, reportKeyFile) {
 }
 
 // Command line only when run directly, not when another tool imports the functions above.
-const direct = process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href;
-const [command, arg] = direct ? process.argv.slice(2) : [];
+const [command, arg, arg2] = direct ? process.argv.slice(2).filter((a) => a !== '--en') : [];
 if (command === 'public-key') {
   const { private_key: privateKey, client_email: email } = await serviceAccount();
   console.log(`Clé publique de ${email} :`);
   console.log(createPublicKey(privateKey).export({ type: 'spki', format: 'pem' }));
 } else if (command === 'encrypt') {
   const words = parseList(await readFile(arg, 'utf8'));
-  const name = `${process.argv[4] ?? 'words'}.enc.json`;
+  const name = `${arg2 ?? 'words'}.enc.json`;
   if (!/^(words[\w-]*|gold)\.enc\.json$/.test(name)) throw new Error('Le nom doit commencer par words (ou être gold)');
   await writeFile(new URL(name, listDir), JSON.stringify(encrypt(words, await readFile(publicKeyFile, 'utf8')), null, 1) + '\n');
   console.log(`${words.length} mots chiffrés dans daily/${name}`);
 } else if (command === 'seed') {
   await seed(arg === '--dry');
 } else if (command === 'overlap') {
-  await overlap(arg, process.argv[4]);
+  await overlap(arg, arg2);
 } else if (command === 'encrypt-changes') {
   const changes = JSON.parse(await readFile(arg, 'utf8'));
   parseChanges(changes);
