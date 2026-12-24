@@ -420,6 +420,20 @@ private fun MainShell(state: AppViewModel, play: (GameMode, Category?, Difficult
     LaunchedEffect(Unit) {
         if (state.local.dailyBadgeSeen < 0) state.local.dailyBadgeSeen = com.poupoutch.cnsnn.core.DailyBadge.level(state.progress.dailyWins)
     }
+    // 1.7.2: a new version, Yasin's message (once each, as the launch's only question) or a forced update (AppNoticeScreen).
+    var notice by remember { mutableStateOf<com.poupoutch.cnsnn.core.AppNotice?>(null) }
+    val nextNotice = state.appNotice
+    LaunchedEffect(nextNotice, state.moments.isEmpty(), tutorial) {
+        if (nextNotice == null || nextNotice is com.poupoutch.cnsnn.core.AppNotice.Forced || notice != null || state.askedThisLaunch) return@LaunchedEffect
+        delay(1200)
+        if (notice != null || state.askedThisLaunch || state.moments.isNotEmpty() || tutorial || state.appNotice != nextNotice) return@LaunchedEffect
+        state.askedThisLaunch = true
+        state.markSeen(nextNotice)
+        notice = nextNotice
+    }
+    (if (nextNotice is com.poupoutch.cnsnn.core.AppNotice.Forced) nextNotice else notice)?.let { shown ->
+        AppNoticeScreen(shown) { notice = null }
+    }
     // 1.7.1: Monday's weekly result, once, or the admin's preview.
     WeeklyResultPresenter(state) { play(GameMode.DAILY, null, null) }
     // 1.7.1: a mode opened, a milestone or a badge reached (notes/modes-a-debloquer), one at a time.

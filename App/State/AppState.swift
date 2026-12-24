@@ -621,6 +621,49 @@ import CNSNNCore
         champions = read; championsReadAt = Date(); read.save()
     }
 
+    // MARK: Update prompt and message of CNSNN (1.7.2, Yasin 20-21 Dec 2026)
+
+    static let appVersion = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? ""
+    /// `meta/app` as last read, kept on the phone so the notice shows at the next launch at once.
+    var appConfig: AppConfig? = AppState.savedAppConfig
+    private var appConfigReadAt: Date?
+    /// The last soft update offered on this phone, and the messages already shown (by id).
+    var updateSeen: String? = UserDefaults.standard.string(forKey: "cnsnn.update.seen")
+    var messagesSeen = Set(UserDefaults.standard.stringArray(forKey: "cnsnn.messages.seen") ?? [])
+    private static let appConfigKey = "cnsnn.appConfig"
+    private static var savedAppConfig: AppConfig? {
+        UserDefaults.standard.data(forKey: appConfigKey).flatMap { try? JSONDecoder().decode(AppConfig.self, from: $0) }
+    }
+    /// What to say now: a forced update, Yasin's message, or a new version (see Core/AppNotice.swift).
+    var appNotice: AppNotice? {
+        guard !RuntimeFlags.isTesting, !ScreenshotDemo.isActive else { return nil }
+        return AppNotice.next(config: appConfig, version: Self.appVersion, platform: "ios", uid: uid, today: DailySchedule.key(),
+                              updateSeen: updateSeen, messagesSeen: messagesSeen)
+    }
+    func markSeen(_ notice: AppNotice) {
+        switch notice {
+        case .forced: break
+        case .update(let latest):
+            updateSeen = latest; UserDefaults.standard.set(latest, forKey: "cnsnn.update.seen")
+        case .message(let message):
+            messagesSeen.insert(message.id)
+            UserDefaults.standard.set(Array(messagesSeen.suffix(50)), forKey: "cnsnn.messages.seen")
+        }
+    }
+    /// One read of `meta/app`, at most every 6 hours, and the app version written on the profile once per version.
+    func refreshAppConfig() async {
+        guard let cloud, let uid, !isServerFull, !RuntimeFlags.isTesting, !ScreenshotDemo.isActive else { return }
+        let sent = "\(uid)|\(Self.appVersion)"
+        if UserDefaults.standard.string(forKey: "cnsnn.appVersion.sent") != sent, !Self.appVersion.isEmpty,
+           (try? await cloud.reportAppVersion(uid: uid, version: Self.appVersion)) != nil {
+            UserDefaults.standard.set(sent, forKey: "cnsnn.appVersion.sent")
+        }
+        if let at = appConfigReadAt, Date().timeIntervalSince(at) < 6 * 3600 { return }
+        guard let read = try? await cloud.appConfig() else { return }
+        appConfig = read; appConfigReadAt = Date()
+        UserDefaults.standard.set(try? JSONEncoder().encode(read), forKey: Self.appConfigKey)
+    }
+
     // MARK: Results
 
     func record(_ attempt: Attempt) {

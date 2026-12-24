@@ -1385,6 +1385,27 @@ enum DailyGuesses {
                          badges: (d["dailyBadges"] as? [String: Any])?.compactMapValues { ($0 as? NSNumber)?.intValue })
     }
 
+    // MARK: Update prompt and message of CNSNN (1.7.2)
+
+    /// `meta/app`, written by Yasin from the console: this platform's latest and minimum versions, and the
+    /// message of CNSNN (see Core/AppNotice.swift). One read, at most every 6 hours.
+    func appConfig() async throws -> AppConfig {
+        let d = try await db.collection("meta").document("app").getDocument().data() ?? [:]
+        let mine = d["ios"] as? [String: Any] ?? [:]
+        var message: AppMessage?
+        if let m = d["message"] as? [String: Any] {
+            message = AppMessage(id: m["id"] as? String ?? "", title: m["title"] as? String ?? "", text: m["text"] as? String ?? "",
+                                 signature: m["signature"] as? String, button: m["button"] as? String, platform: m["platform"] as? String,
+                                 below: m["below"] as? String, uids: m["uids"] as? [String], until: m["until"] as? String)
+        }
+        return AppConfig(latest: mine["latest"] as? String, minimum: mine["minimum"] as? String, message: message)
+    }
+    /// The app version on this iPhone, on the profile, so the admin can count who has not updated. Once per version.
+    func reportAppVersion(uid: String, version: String) async throws {
+        try await db.collection("users").document(uid).updateData(["appVersion": String(version.prefix(20)), "platform": "ios",
+                                                                   "appSeenAt": FieldValue.serverTimestamp()])
+    }
+
     // MARK: Weekly tournament
 
     /// An empty week (or uid) would make Firestore raise an Objective-C exception, which Swift cannot

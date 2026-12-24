@@ -101,6 +101,7 @@ struct HomeView: View {
             await state.refreshChallenges()
             await state.refreshSprintLeader()
             await state.refreshChampions()
+            await state.refreshAppConfig()
             await state.tournament.refresh(state: state)
         }
         // Today's rank on the card: read again when the server confirms a result, and every few minutes.
@@ -110,7 +111,7 @@ struct HomeView: View {
             todayKey = DailySchedule.key()
             Task {
                 await state.refreshChallenges(); await state.refreshSprintLeader()
-                await state.refreshChampions(); await state.tournament.refresh(state: state)
+                await state.refreshChampions(); await state.refreshAppConfig(); await state.tournament.refresh(state: state)
                 await state.refreshHomeDayRank()
             }
         }

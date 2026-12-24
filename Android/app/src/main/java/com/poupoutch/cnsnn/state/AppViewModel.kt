@@ -805,6 +805,33 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val read = cloudCatching { cloud.champions() }.getOrNull() ?: return
         champions = read; championsReadAt = System.currentTimeMillis(); local.champions = read
     }
+    // ---- Update prompt and message of CNSNN (1.7.2, Yasin 20-21 Dec 2026, core/AppNotice.kt)
+
+    var appConfig by mutableStateOf(local.appConfig)
+    var updateSeen by mutableStateOf(local.updateSeen)
+    var messagesSeen by mutableStateOf(local.messagesSeen)
+    private var appConfigReadAt = 0L
+    /** What to say now: a forced update, Yasin's message, or a new version. */
+    val appNotice: com.poupoutch.cnsnn.core.AppNotice?
+        get() = com.poupoutch.cnsnn.core.AppNotice.next(appConfig, com.poupoutch.cnsnn.BuildConfig.VERSION_NAME, "android", uid,
+            DailySchedule.key(), updateSeen, messagesSeen)
+    fun markSeen(notice: com.poupoutch.cnsnn.core.AppNotice) {
+        when (notice) {
+            is com.poupoutch.cnsnn.core.AppNotice.Update -> { updateSeen = notice.latest; local.updateSeen = notice.latest }
+            is com.poupoutch.cnsnn.core.AppNotice.Message -> { messagesSeen = (messagesSeen + notice.message.id).toList().takeLast(50).toSet(); local.messagesSeen = messagesSeen }
+            com.poupoutch.cnsnn.core.AppNotice.Forced -> Unit
+        }
+    }
+    /** One read of `meta/app`, at most every 6 hours, and the app version written on the profile once per version. */
+    suspend fun refreshAppConfig() {
+        val me = uid ?: return
+        if (isServerFull) return
+        val version = com.poupoutch.cnsnn.BuildConfig.VERSION_NAME
+        if (local.appVersionSent != "$me|$version" && cloudCatching { cloud.reportAppVersion(me, version) }.isSuccess) local.appVersionSent = "$me|$version"
+        if (System.currentTimeMillis() - appConfigReadAt < 6 * 3_600_000L) return
+        val read = cloudCatching { cloud.appConfig() }.getOrNull() ?: return
+        appConfig = read; appConfigReadAt = System.currentTimeMillis(); local.appConfig = read
+    }
     /** Pictures only: the crowns shown without reading them. */
     fun showChampions(value: com.poupoutch.cnsnn.data.Champions) { champions = value; championsReadAt = Long.MAX_VALUE / 2 }
     fun rankingRead(key: String) {

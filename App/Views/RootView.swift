@@ -90,6 +90,8 @@ struct MainShell: View {
     /// New players only, once, back on the home page after a game (never at launch, never with another question):
     /// may CNSNN's ads be measured (Google, Meta)? Nothing is sent before "Oui" (audit 6 Dec, Yasin).
     @State private var askAds = false
+    /// 1.7.2: the new version or Yasin's message on screen (Core/AppNotice.swift).
+    @State private var notice: AppNotice?
     /// 1.7: the Défi tab shown once, with a halo, to players who already knew the app.
     @AppStorage(DefiIntroOverlay.seenKey) private var defiIntroSeen = false
     @State private var showDefiIntro = false
@@ -201,6 +203,22 @@ struct MainShell: View {
             }
         }
         .animation(CNSNNTheme.ease, value: moments.count)
+        // 1.7.2: a new version, Yasin's message (once each, as the launch's only question) or a forced update.
+        .overlay {
+            if let shown: AppNotice = state.appNotice == .forced ? AppNotice.forced : notice {
+                AppNoticeView(notice: shown) { notice = nil }.transition(.opacity).zIndex(10)
+            }
+        }
+        .onChange(of: state.appNotice, initial: true) { _, next in
+            guard let next, next != .forced, notice == nil, !state.askedThisLaunch else { return }
+            Task {
+                try? await Task.sleep(for: .seconds(1.2))
+                guard notice == nil, !state.askedThisLaunch, game == nil, moments.isEmpty, !showTutorial, state.appNotice == next else { return }
+                state.askedThisLaunch = true
+                state.markSeen(next)
+                notice = next
+            }
+        }
         // --moment-demo (screenshot tests): the first badge's moment then "Survie débloquée", from the start.
         .task {
             if RuntimeFlags.isTesting, ProcessInfo.processInfo.arguments.contains("--moment-demo") {
