@@ -32,15 +32,16 @@ struct LiveDuelView: View {
         ZStack {
             AmbientBackground(dimmed: session.phase == .live)
             TimelineView(.periodic(from: .now, by: 0.25)) { _ in
-                VStack(spacing: 0) {
-                    if !folded { topBar }
-                    content
-                }.padding(.horizontal, 16).padding(.top, 4).padding(.bottom, 6).readableWidth()
+                ZStack {
+                    arrival
+                    VStack(spacing: 0) {
+                        // The title leaves the screen to the lightning.
+                        if !folded { topBar.opacity(introducing != nil && duelState == .countdown ? 0 : 1).animation(.easeOut(duration: 0.3), value: introducing != nil) }
+                        content
+                    }.padding(.horizontal, 16).padding(.top, 4).padding(.bottom, 6).readableWidth()
+                }
             }
             .background { GeometryReader { geo in Color.clear.onAppear { height = geo.size.height }.onChange(of: geo.size.height) { _, h in height = h } } }
-            if let introducing, let uid = myUID, introducing.id == session.duel?.id, duelState == .countdown {
-                DuelIntroView(mine: introducing.mine(uid), other: introducing.theirs(uid)) { self.introducing = nil }.id(introducing.id)
-            }
         }
         .environment(\.colorScheme, .dark)
         .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
@@ -96,7 +97,7 @@ struct LiveDuelView: View {
     /// The duel just found, when enough of the five seconds is left for the lightning.
     private var toIntroduce: String? {
         guard let duel = session.duel, let startMs = duel.startMs, duelState == .countdown,
-              Double(startMs - session.nowMs) > DuelIntroView.seconds * 1000 + 700 else { return nil }
+              Double(startMs - session.nowMs) > DuelStrike.seconds * 1000 + 700 else { return nil }
         return duel.id
     }
 
@@ -206,25 +207,25 @@ struct LiveDuelView: View {
 
     // MARK: The duel
 
+    /// From "found" to the first word: both players, the lightning, the 3-2-1.
+    private var arrival: some View {
+        ZStack {
+            if session.phase == .live, let duel = session.duel, let uid = myUID, duelState == .countdown {
+                DuelArrivalView(mine: duel.mine(uid), other: duel.theirs(uid), number: min(max(1, Int(ceil(Double((duel.startMs ?? 0) - session.nowMs) / 1000))), 5),
+                                rule: duel.mode == .chrono ? "1 minute, les mêmes mots pour les deux.\nCelui qui en trouve le plus gagne." : "Mêmes 5 mots, au même moment.\nChaque mot passé ajoute 20 s.",
+                                plays: toIntroduce != nil, myEmote: session.myShownEmote, theirEmote: session.theirShownEmote, done: { introducing = nil }) { emotes(48) }
+                    .id(duel.id).transition(.asymmetric(insertion: .identity, removal: .opacity))
+            }
+        }
+        .animation(.easeOut(duration: 0.25), value: duelState == .countdown)
+    }
+
     @ViewBuilder private var live: some View {
         if let duel = session.duel, let uid = myUID, let game = session.game {
             let chrono = duel.mode == .chrono
             switch duel.state(for: uid, now: session.nowMs) {
-            case .countdown:
-                let left = min(max(1, Int(ceil(Double((duel.startMs ?? 0) - session.nowMs) / 1000))), 5)
-                centered {
-                    faces(duel, uid: uid, size: 84) { side in
-                        HStack(spacing: 6) {
-                            if let bolts = side.bolts { BoltText(DuelText.bolts(bolts), 16, .bold).foregroundStyle(Palette.accent) }
-                            if let badge = state.champions?.badge(side.uid) { BadgeMark(badge: badge.badge, sparkle: badge.sparkle, size: 22) }
-                        }.padding(.top, 2)
-                    }
-                    Text("\(left)").font(.system(size: 110, weight: .heavy)).monospacedDigit()
-                        .foregroundStyle(Palette.duelBlueText).padding(.top, 10)
-                        .contentTransition(.numericText()).animation(reduceMotion ? nil : .snappy, value: left)
-                    line(chrono ? "1 minute, les mêmes mots pour les deux. Celui qui en trouve le plus gagne." : "Mêmes 5 mots, au même moment. Chaque mot passé ajoute 20 s.")
-                    emotes(48).padding(.top, 22)
-                }
+            // Behind the title, over the whole screen: `arrival`.
+            case .countdown: Color.clear
             case .playing:
                 versus(duel, uid: uid, game: game)
                 if game.finished {

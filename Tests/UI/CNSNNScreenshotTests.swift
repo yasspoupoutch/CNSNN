@@ -115,6 +115,9 @@ final class CNSNNScreenshotTests: XCTestCase {
         capture("duel-02-recherche", settle: 1)
         let emote = app.buttons["emote-facile"]
         XCTAssertTrue(emote.waitForExistence(timeout: 10))
+        // Not before the lightning is over.
+        expectation(for: NSPredicate(format: "isHittable == true"), evaluatedWith: emote)
+        waitForExpectations(timeout: 5)
         emote.tap()
         capture("duel-03-compte-a-rebours", settle: 0.8)
         XCTAssertTrue(app.buttons["Valider"].waitForExistence(timeout: 10))

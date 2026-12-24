@@ -2,10 +2,14 @@ package com.poupoutch.cnsnn.ui
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
@@ -56,6 +60,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -137,16 +142,28 @@ fun LiveDuelScreen(state: AppViewModel, start: String, playChallenge: (String) -
     var introduced by rememberSaveable { mutableStateOf("") }
     val intro = duel != null && duelState == LiveDuel.State.Countdown && introduced != duel.id && (introducing == duel.id || (duel.startMs ?: 0) - now > DUEL_INTRO_S * 1000 + 700)
     if (intro) introducing = duel!!.id
+    // The title leaves the screen to the lightning.
+    val titleSeen by animateFloatAsState(if (intro) 0f else 1f, tween(if (intro) 60 else 300), label = "title")
 
     Box(Modifier.fillMaxSize()) {
         AmbientBackground(dimmed = duelVm.phase == LiveDuelViewModel.Phase.Live)
+        // From "found" to the first word: both players, the lightning, the 3-2-1.
+        AnimatedVisibility(duelState == LiveDuel.State.Countdown, enter = EnterTransition.None, exit = fadeOut(tween(250))) {
+            if (duel != null && uid != null) key(duel.id) {
+                DuelArrival(state, duel.mine(uid), duel.theirs(uid), (((duel.startMs ?: 0) - now + 999) / 1000).coerceIn(1, 5).toInt(),
+                    if (duel.mode == DuelMode.CHRONO) "1 minute, les mêmes mots pour les deux.\nCelui qui en trouve le plus gagne." else "Mêmes 5 mots, au même moment.\nChaque mot passé ajoute 20 s.",
+                    plays = intro, duelVm.myShownEmote(wallNow), duelVm.theirShownEmote(wallNow), strike = { haptics.burst(); DuelSound.strike(context) }, done = { introduced = duel.id }) {
+                    EmoteRow(duelVm.emotes(state), !intro && duelVm.emoteReady(wallNow), 48.dp) { duelVm.send(it, state) }
+                }
+            }
+        }
         BoxWithConstraints(Modifier.readableWidth().fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(horizontal = 12.dp)) {
         // A short phone (or bigger letters): while playing, the title gives its place to the face to face, or the word would have none.
         val short = maxHeight < 650.dp + ((LocalDensity.current.fontScale - 1f).coerceAtLeast(0f) * 150).dp
         val folded = short && (duelState == LiveDuel.State.Playing || duelState == LiveDuel.State.Finished)
         val scored = duelState == LiveDuel.State.Playing && duel?.mode == DuelMode.WORDS && wallNow - duelVm.scoredAt < 1_800
         Column(Modifier.fillMaxSize()) {
-            if (!folded) Box(Modifier.fillMaxWidth().height(56.dp)) {
+            if (!folded) Box(Modifier.fillMaxWidth().height(56.dp).alpha(titleSeen)) {
                 IconButton(leave, Modifier.align(Alignment.CenterStart)) { Icon(Icons.Filled.Close, "Quitter") }
                 AnimatedContent(scored, Modifier.align(Alignment.Center), transitionSpec = { fadeIn() togetherWith fadeOut() using SizeTransform(clip = false) },
                     contentAlignment = Alignment.Center, label = "title") { news ->
@@ -171,7 +188,6 @@ fun LiveDuelScreen(state: AppViewModel, start: String, playChallenge: (String) -
             }
         }
         }
-        if (intro && duel != null && uid != null) key(duel.id) { DuelIntro(state, duel.mine(uid), duel.theirs(uid), strike = { haptics.burst() }) { introduced = duel.id } }
     }
 
     if (confirmQuit) AlertDialog({ confirmQuit = false },
@@ -219,18 +235,8 @@ private fun ColumnScope.Live(state: AppViewModel, duelVm: LiveDuelViewModel, due
     val chrono = duel.mode == DuelMode.CHRONO
     val emoteReady = duelVm.emoteReady(wallNow)
     when (duelState) {
-        LiveDuel.State.Countdown -> Centered {
-            val left = (((duel.startMs ?: 0) - now + 999) / 1000).coerceIn(1, 5)
-            Faces(state, duelVm, duel, uid, wallNow, 84.dp) { side ->
-                Row(Modifier.padding(top = 2.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    side.bolts?.let { BoltText(bolts(it), fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Palette.accent) }
-                    state.champions?.badge(side.uid)?.let { BadgeMark(it.first, it.second, 22.dp) }
-                }
-            }
-            Text("$left", fontSize = 110.sp, fontWeight = FontWeight.Black, color = DuelBlue.text, modifier = Modifier.padding(top = 10.dp))
-            Line(if (chrono) "1 minute, les mêmes mots pour les deux. Celui qui en trouve le plus gagne." else "Mêmes 5 mots, au même moment. Chaque mot passé ajoute 20 s.")
-            EmoteRow(duelVm.emotes(state), emoteReady, 48.dp, Modifier.padding(top = 22.dp)) { duelVm.send(it, state) }
-        }
+        // Behind the title, over the whole screen: DuelArrival.
+        LiveDuel.State.Countdown -> Unit
         LiveDuel.State.Playing -> {
             Versus(state, duelVm, duel, uid, game, now, wallNow, leave, scored)
             val card = game.card

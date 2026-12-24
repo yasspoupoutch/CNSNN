@@ -5,6 +5,7 @@ import com.poupoutch.cnsnn.core.DailySchedule
 import android.graphics.Bitmap
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isEnabled
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
@@ -90,7 +91,8 @@ class DuelScreenshotsTest {
         open("demo")
         waitFor("Recherche d’un adversaire…")
         shot("duel-02-recherche", settle = 800)
-        waitFor("VS")
+        waitForTag("duelIntro", 20_000)
+        rule.waitUntil(6_000) { rule.onAllNodes(hasTestTag("emote-facile") and isEnabled()).fetchSemanticsNodes().isNotEmpty() }
         rule.onNodeWithTag("emote-facile").performClick()
         shot("duel-03-compte-a-rebours", settle = 600)
         waitFor("Valider")

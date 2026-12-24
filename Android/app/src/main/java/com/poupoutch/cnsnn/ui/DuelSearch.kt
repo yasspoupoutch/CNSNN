@@ -1,5 +1,6 @@
 package com.poupoutch.cnsnn.ui
 
+import androidx.compose.animation.core.withInfiniteAnimationFrameMillis
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -89,7 +90,7 @@ fun DuelSearch(leftMs: Long, modifier: Modifier = Modifier, words: List<Card> = 
     val haptics = rememberHaptics()
     val context = LocalContext.current
     var t by remember { mutableFloatStateOf(0f) }
-    LaunchedEffect(Unit) { val start = withFrameMillis { it }; while (true) withFrameMillis { t = (it - start) / 1000f } }
+    LaunchedEffect(Unit) { val start = withFrameMillis { it }; while (true) withInfiniteAnimationFrameMillis { t = (it - start) / 1000f } }
     // The word being completed, since when, and when each of its vowels came.
     var turn by remember { mutableIntStateOf(0) }
     var began by remember { mutableFloatStateOf(0f) }

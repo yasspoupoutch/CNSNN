@@ -186,9 +186,23 @@ extension View {
         player.play()
         Self.player = player
     }
+    private static var bolt: AVAudioPlayer?
+    /// The lightning strikes between both players (App/Resources/duel-strike.m4a, Android's res/raw/duel_strike): the
+    /// found word's own boom, deeper.
+    static func strike() {
+        warmWord()
+        guard let bolt else { return }
+        try? AVAudioSession.sharedInstance().setCategory(.ambient, options: .mixWithOthers)
+        bolt.currentTime = 0
+        bolt.play()
+    }
     private static var word: AVAudioPlayer?
-    /// The opponent found a word: the shortest of the found word's sounds, low. Loaded when the duel opens.
+    /// The opponent found a word: the shortest of the found word's sounds, low. Loaded when the duel opens, with the lightning's.
     static func warmWord() {
+        if !RuntimeFlags.isTesting, bolt == nil, let url = Bundle.main.url(forResource: "duel-strike", withExtension: "m4a") {
+            bolt = try? AVAudioPlayer(contentsOf: url)
+            bolt?.prepareToPlay()
+        }
         guard !RuntimeFlags.isTesting, word == nil, let url = Bundle.main.url(forResource: "word-found1", withExtension: "m4a") else { return }
         word = try? AVAudioPlayer(contentsOf: url)
         word?.volume = 0.35

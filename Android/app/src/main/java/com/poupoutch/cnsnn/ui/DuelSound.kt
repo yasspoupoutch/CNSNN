@@ -15,6 +15,14 @@ import com.poupoutch.cnsnn.core.DuelEmote
  */
 object DuelSound {
     fun found(context: Context) = play(context, R.raw.duel_found)
+    /** The lightning strikes between both players (res/raw/duel_strike, the iPhone's duel-strike.m4a): the found word's own boom, deeper. */
+    fun strike(context: Context) {
+        val sounds = pool
+        if (sounds != null && synchronized(loaded) { strikeId in loaded }) {
+            val audio = context.getSystemService(Context.AUDIO_SERVICE) as? AudioManager ?: return
+            if (audio.ringerMode == AudioManager.RINGER_MODE_NORMAL) sounds.play(strikeId, 1f, 1f, 1, 0, 1f)
+        } else play(context, R.raw.duel_strike)
+    }
     /** 1.7.1: a mode opened or a milestone reached (res/raw/unlock, the iPhone's unlock.m4a; FluidR3, CC BY 3.0). */
     /**
      * The unlock sound, prepared and NOT started: the moment starts it and runs its animation on the player's own
@@ -57,6 +65,7 @@ object DuelSound {
     fun wordVersion(vowels: Int) = vowels.coerceIn(1, wordSounds.size)
     private var pool: SoundPool? = null
     private val poolIds = IntArray(8)
+    private var strikeId = -1
     private val loaded = HashSet<Int>()
 
     /** Loads the 8 sounds once, when a game opens: playing one then starts at once (creating a player at the moment
@@ -68,6 +77,7 @@ object DuelSound {
         val sounds = SoundPool.Builder().setMaxStreams(2).setAudioAttributes(attributes).build()
         sounds.setOnLoadCompleteListener { _, id, status -> if (status == 0) synchronized(loaded) { loaded += id } }
         wordSounds.forEachIndexed { i, res -> poolIds[i] = sounds.load(context.applicationContext, res, 1) }
+        strikeId = sounds.load(context.applicationContext, R.raw.duel_strike, 1)
         pool = sounds
     }
 
