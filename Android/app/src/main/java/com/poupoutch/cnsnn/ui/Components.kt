@@ -1,5 +1,10 @@
 package com.poupoutch.cnsnn.ui
 
+import androidx.annotation.DrawableRes
+import androidx.compose.foundation.Image
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.layout.ContentScale
+import com.poupoutch.cnsnn.R
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
@@ -39,6 +44,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
@@ -52,7 +58,6 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
@@ -150,14 +155,28 @@ fun Modifier.collapse(progress: Float) = clipToBounds().layout { measurable, con
 }
 
 /**
- * What a player can put in their avatar instead of the pseudo's initial (1.7): a CONSONNE letter or
- * pictogram. Some unlock with the Défi du jour. Same ids on the iPhone (`AvatarSign`) and in firestore.rules.
+ * What a player can put in their avatar instead of the pseudo's initial: Yoyo in a pose (the duel emotes' drawings,
+ * framed on the face: res/drawable-nodpi/avatar_<id>.png). Four are free, the others unlock with the Défi du jour.
+ * Same ids on the iPhone (`AvatarSign`); firestore.rules accepts any [A-Za-z]{1,16}. An old sign (C, N, streak…)
+ * or one from a newer app is unknown here and shows the initial.
  */
 object AvatarSign {
     data class Choice(val id: String, val label: String, val defis: Int)
-    val all = listOf(Choice("C", "Lettre C", 0), Choice("N", "Lettre N", 0), Choice("streak", "Flamme", 0),
-        Choice("tournament", "Trophée", 7), Choice("gift", "Cadeau", 15), Choice("sprint", "Éclair", 30))
-    val pictos = mapOf("streak" to Picto.STREAK, "tournament" to Picto.TOURNAMENT, "gift" to Picto.GIFT, "sprint" to Picto.SPRINT)
+    val all = listOf(Choice("facile", "Yoyo à lunettes", 0), Choice("mdr", "Yoyo mort de rire", 0), Choice("pleure", "Yoyo qui pleure", 0),
+        Choice("respect", "Yoyo qui salue", 0), Choice("eureka", "Yoyo eurêka", 3), Choice("reflexion", "Yoyo qui réfléchit", 7),
+        Choice("quoi", "Yoyo surpris", 15), Choice("tictac", "Yoyo pressé", 30), Choice("rage", "Yoyo en rage", 50))
+    @DrawableRes
+    fun picture(id: String): Int = when (id) {
+        "facile" -> R.drawable.avatar_facile
+        "mdr" -> R.drawable.avatar_mdr
+        "pleure" -> R.drawable.avatar_pleure
+        "respect" -> R.drawable.avatar_respect
+        "eureka" -> R.drawable.avatar_eureka
+        "reflexion" -> R.drawable.avatar_reflexion
+        "quoi" -> R.drawable.avatar_quoi
+        "tictac" -> R.drawable.avatar_tictac
+        else -> R.drawable.avatar_rage
+    }
     /** A sign this app knows how to draw (an unknown one, from a newer app, shows the initial). */
     fun valid(id: String?): String? = id?.takeIf { v -> all.any { it.id == v } }
     /** Défis du jour completed (the three steps of a day), kept up to date by AppViewModel. */
@@ -166,16 +185,12 @@ object AvatarSign {
 
 @Composable
 fun Avatar(name: String, colorIndex: Int, size: Dp, modifier: Modifier = Modifier, sign: String? = null) {
-    Box(modifier.size(size).background(Palette.avatar(colorIndex), CircleShape)
+    Box(modifier.size(size).clip(CircleShape).background(Palette.avatar(colorIndex), CircleShape)
         .border(1.5.dp, Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.55f), Color.Transparent)), CircleShape),
         contentAlignment = Alignment.Center) {
         val id = AvatarSign.valid(sign)
-        val picto = id?.let { AvatarSign.pictos[it] }
-        when {
-            picto != null -> PictoIcon(picto, Palette.ink, size * 0.58f, gold = Palette.ink)
-            id != null -> Text(id, color = Palette.ink, fontFamily = FontFamily.Serif, fontWeight = FontWeight.SemiBold, fontSize = (size.value * 0.5f).sp)
-            else -> Text(name.trim().firstOrNull()?.uppercase() ?: "?", color = Palette.ink, fontWeight = FontWeight.Bold, fontSize = (size.value * 0.43f).sp)
-        }
+        if (id != null) Image(painterResource(AvatarSign.picture(id)), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+        else Text(name.trim().firstOrNull()?.uppercase() ?: "?", color = Palette.ink, fontWeight = FontWeight.Bold, fontSize = (size.value * 0.43f).sp)
     }
 }
 fun colorIndex(id: String): Int = id.sumOf { it.code }

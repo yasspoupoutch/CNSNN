@@ -529,18 +529,31 @@ struct SectionKicker: View {
 
 /// What a player can put in their avatar instead of the pseudo's initial (1.7): a CONSONNE letter or
 /// pictogram. Some unlock with the Défi du jour. Same ids on Android (`AvatarSign.kt`) and in firestore.rules.
+/// What a player can put in their avatar instead of the pseudo's initial: Yoyo in a pose (the duel emotes' drawings,
+/// framed on the face: Resources/Emotes/avatar-<id>.png). Four are free, the others unlock with the Défi du jour.
+/// Same ids on Android; firestore.rules accepts any [A-Za-z]{1,16}. An old sign (C, N, streak…) or one from a newer
+/// app is unknown here and shows the initial.
 enum AvatarSign {
     struct Choice: Identifiable { let id: String; let label: String; let defis: Int }
     static let all: [Choice] = [
-        Choice(id: "C", label: "Lettre C", defis: 0), Choice(id: "N", label: "Lettre N", defis: 0),
-        Choice(id: "streak", label: "Flamme", defis: 0), Choice(id: "tournament", label: "Trophée", defis: 7),
-        Choice(id: "gift", label: "Cadeau", defis: 15), Choice(id: "sprint", label: "Éclair", defis: 30),
+        Choice(id: "facile", label: "Yoyo à lunettes", defis: 0), Choice(id: "mdr", label: "Yoyo mort de rire", defis: 0),
+        Choice(id: "pleure", label: "Yoyo qui pleure", defis: 0), Choice(id: "respect", label: "Yoyo qui salue", defis: 0),
+        Choice(id: "eureka", label: "Yoyo eurêka", defis: 3), Choice(id: "reflexion", label: "Yoyo qui réfléchit", defis: 7),
+        Choice(id: "quoi", label: "Yoyo surpris", defis: 15), Choice(id: "tictac", label: "Yoyo pressé", defis: 30),
+        Choice(id: "rage", label: "Yoyo en rage", defis: 50),
     ]
-    static let pictos: [String: Picto] = ["streak": .streak, "tournament": .tournament, "gift": .gift, "sprint": .sprint]
     /// A sign this app knows how to draw (an unknown one, from a newer app, shows the initial).
     static func valid(_ id: String?) -> String? { id.flatMap { id in all.contains { $0.id == id } ? id : nil } }
     /// Défis du jour completed (the three steps of a day), kept up to date by AppState.
     @MainActor static var defisDone = 0
+    @MainActor private static var pictures: [String: UIImage] = [:]
+    @MainActor static func picture(_ id: String) -> UIImage {
+        if let known = pictures[id] { return known }
+        let read = Bundle.main.url(forResource: "avatar-" + id, withExtension: "png", subdirectory: "Emotes")
+            .flatMap { UIImage(contentsOfFile: $0.path) } ?? UIImage()
+        pictures[id] = read
+        return read
+    }
 }
 
 struct AvatarView: View {
@@ -552,14 +565,13 @@ struct AvatarView: View {
         content
             .frame(width: size, height: size)
             .background(Circle().fill(Palette.avatar(colorIndex)))
+            .clipShape(Circle())
             .overlay(Circle().strokeBorder(LinearGradient(colors: [.white.opacity(0.55), .clear], startPoint: .top, endPoint: .center), lineWidth: 1.5))
             .accessibilityHidden(true)
     }
     @ViewBuilder private var content: some View {
-        if let id = AvatarSign.valid(sign), let picto = AvatarSign.pictos[id] {
-            PictoView(picto: picto, tint: Palette.ink, size: size * 0.58, gold: Palette.ink)
-        } else if let letter = AvatarSign.valid(sign) {
-            Text(letter).font(.system(size: size * 0.5, weight: .semibold, design: .serif)).foregroundStyle(Palette.ink)
+        if let id = AvatarSign.valid(sign) {
+            Image(uiImage: AvatarSign.picture(id)).resizable().scaledToFill()
         } else {
             Text(String(name.trimmingCharacters(in: .whitespaces).first ?? "?").uppercased())
                 .font(.system(size: size * 0.43, weight: .bold))
