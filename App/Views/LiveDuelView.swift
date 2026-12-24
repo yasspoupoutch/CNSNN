@@ -1,8 +1,9 @@
 import SwiftUI
 import CNSNNCore
 
-// Duel en direct: looking for an opponent (or waiting for a friend with a link), the 3-2-1, the 5 words
-// with the other player's progress on top, then the result. Same lilac as the friend challenges.
+// Duel en direct: looking for an opponent (or waiting for a friend with a link), the 3-2-1, the words with
+// both players face to face on top, the result with its Éclairs and the rematch (notes/duel/nouvel-ecran,
+// notes/duel/recap-duel-interactif.md).
 
 struct LiveDuelView: View {
     @Environment(AppState.self) private var state
@@ -12,8 +13,15 @@ struct LiveDuelView: View {
     @State private var confirmQuit = false
     @State private var shakes: CGFloat = 0
     @State private var showPassed = false
+    /// The 48-hour challenge is on its way to the server.
+    @State private var sending = false
+    /// Opens a 48-hour challenge in place of this screen.
+    private let playChallenge: (Challenge) -> Void
 
-    init(start: LiveDuelSession.Start) { _session = State(initialValue: LiveDuelSession(start: start)) }
+    init(start: LiveDuelSession.Start, playChallenge: @escaping (Challenge) -> Void) {
+        _session = State(initialValue: LiveDuelSession(start: start))
+        self.playChallenge = playChallenge
+    }
 
     var body: some View {
         ZStack {
@@ -29,8 +37,19 @@ struct LiveDuelView: View {
         .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
         .task {
             session.myUID = myUID
+            DuelSound.warmWord()
             if session.phase == .connecting { await session.begin(state: state) }
         }
+        // What the clock alone decides: the end of the minute, a rematch nobody answered.
+        .task {
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .milliseconds(250))
+                session.tick(state: state)
+            }
+        }
+        // The opponent found a word: felt and heard, softly.
+        .onChange(of: session.scoredTick) { _, _ in Haptics.burst(); DuelSound.scored() }
+        .onChange(of: session.theirEmoteAt) { _, at in if at != nil { Haptics.selection() } }
         .onDisappear { session.leave(state: state) }
         .onChange(of: session.mistakeTick) { _, _ in
             withAnimation(reduceMotion ? nil : .linear(duration: 0.42)) { shakes += 1 }
@@ -65,21 +84,28 @@ struct LiveDuelView: View {
                 }
             }
             Spacer()
-            if duelState == .playing, let game = session.game {
-                let ms = game.scoreMs(elapsed: session.elapsedMs)
-                Text(ChallengeFormat.time(ms)).scaledFont(14, .bold).monospacedDigit()
-                    .padding(.horizontal, 13).frame(minHeight: 36).glassCapsule()
-                    .accessibilityLabel("Chrono : " + ChallengeFormat.time(ms))
-            }
         }
         .overlay {
-            VStack(spacing: 1) {
-                Text("Duel en direct").scaledFont(16, .semibold)
-                if let opponent { Text("contre " + opponent.name).scaledFont(12).foregroundStyle(Palette.tertiary) }
-            }.lineLimit(1).accessibilityElement(children: .combine).accessibilityAddTraits(.isHeader)
+            ZStack {
+                if justScored, let opponent {
+                    Text("\(opponent.name) vient de marquer !").scaledFont(14, .bold).foregroundStyle(Palette.onAccent).lineLimit(1).minimumScaleFactor(0.7)
+                        .padding(.horizontal, 16).padding(.vertical, 8).background(Capsule().fill(Palette.accent))
+                        .transition(reduceMotion ? .opacity : .scale(scale: 0.8).combined(with: .opacity))
+                        .accessibilityIdentifier("duelScored")
+                } else if !isOver {
+                    Text(session.mode == .chrono ? "Duel · 1 minute" : "Duel en direct").scaledFont(16, .semibold).lineLimit(1).accessibilityAddTraits(.isHeader).transition(.opacity)
+                }
+            }
+            .padding(.horizontal, 52)
+            .animation(reduceMotion ? .easeOut(duration: 0.2) : CNSNNTheme.spring, value: justScored)
         }
         .frame(minHeight: 48)
     }
+    /// For a moment after the opponent's word. Not in a minute's duel, where words come every few seconds: the score jumps.
+    private var justScored: Bool {
+        duelState == .playing && session.mode == .words && session.scoredAt.map { Date().timeIntervalSince($0) < 1.8 } ?? false
+    }
+    private var isOver: Bool { if case .over? = duelState { return true }; return false }
 
     @ViewBuilder private var content: some View {
         switch session.phase {
@@ -100,7 +126,7 @@ struct LiveDuelView: View {
                 line("Réessayez dans un instant, ou invitez un ami : il vous rejoint avec le lien.")
                 Button("Chercher encore") { Haptics.selection(); session.searchAgain(state: state) }
                     .buttonStyle(DuelButtonStyle(height: 50)).padding(.top, 22)
-                Button("Inviter un ami par lien") { Haptics.selection(); restart(.link) }
+                Button("Inviter un ami par lien") { Haptics.selection(); restart(.link(.words)) }
                     .buttonStyle(GlassPillStyle(height: 50)).padding(.top, 10).padding(.horizontal, 30)
             }
         case .waiting:
@@ -138,12 +164,13 @@ struct LiveDuelView: View {
     private var waiting: some View {
         centered {
             DuelGlyph(size: 64)
+            if session.mode == .chrono { SectionKicker(text: "Chrono 1 minute", color: Palette.duelBlueText).padding(.top, 14) }
             Text("Envoyez ce code à un ami").scaledFont(20, .bold).padding(.top, 16)
             Text(session.duel?.code ?? "······").font(.system(size: 44, weight: .heavy, design: .rounded)).tracking(6)
                 .foregroundStyle(Palette.duelText).padding(.top, 10).textSelection(.enabled)
                 .accessibilityLabel("Code : " + (session.duel?.code.map { $0.map(String.init).joined(separator: " ") } ?? ""))
             if let code = session.duel?.code {
-                ShareLink(item: LiveDuelInvite.shareText(code: code)) { Label("Envoyer le lien", systemImage: "square.and.arrow.up") }
+                ShareLink(item: LiveDuelInvite.shareText(code: code, mode: session.mode)) { Label("Envoyer le lien", systemImage: "square.and.arrow.up") }
                     .buttonStyle(DuelButtonStyle(height: 50)).padding(.top, 18)
                     .accessibilityIdentifier("shareLiveDuel")
             }
@@ -151,7 +178,7 @@ struct LiveDuelView: View {
                 ProgressView().tint(Palette.duelSoft)
                 Text("En attente de votre ami…").scaledFont(14, .semibold).foregroundStyle(Palette.duelSoft)
             }.padding(.top, 24)
-            line("Il a 15 minutes pour ouvrir le lien ou taper le code dans Duel › Avec un ami. Gardez cet écran ouvert : le duel démarre dès qu’il arrive.")
+            line("Il a 15 minutes pour ouvrir le lien ou taper le code dans Duel › Défier un ami. Gardez cet écran ouvert : le duel démarre dès qu’il arrive.")
         }
     }
 
@@ -159,134 +186,262 @@ struct LiveDuelView: View {
 
     @ViewBuilder private var live: some View {
         if let duel = session.duel, let uid = myUID, let game = session.game {
+            let chrono = duel.mode == .chrono
             switch duel.state(for: uid, now: session.nowMs) {
             case .countdown:
-                let left = max(1, Int(ceil(Double((duel.startMs ?? 0) - session.nowMs) / 1000)))
+                let left = min(max(1, Int(ceil(Double((duel.startMs ?? 0) - session.nowMs) / 1000))), 5)
                 centered {
-                    Text("Duel contre").scaledFont(15).foregroundStyle(Palette.secondary)
-                    HStack(spacing: 8) {
-                        Text(duel.theirs(uid).name).scaledFont(26, .bold).lineLimit(1).minimumScaleFactor(0.6)
-                        if let badge = state.champions?.badge(duel.theirs(uid).uid) { BadgeMark(badge: badge.badge, sparkle: badge.sparkle, size: 28) }
-                    }.padding(.top, 2)
-                    Text("\(min(left, 5))").font(.system(size: 120, weight: .heavy)).monospacedDigit()
-                        .foregroundStyle(Palette.duelText).padding(.top, 20)
+                    faces(duel, uid: uid, size: 84) { side in
+                        if let bolts = side.bolts { Text(DuelText.bolts(bolts)).scaledFont(16, .bold).foregroundStyle(Palette.accent).padding(.top, 2) }
+                    }
+                    Text("\(left)").font(.system(size: 110, weight: .heavy)).monospacedDigit()
+                        .foregroundStyle(Palette.duelBlueText).padding(.top, 10)
                         .contentTransition(.numericText()).animation(reduceMotion ? nil : .snappy, value: left)
-                    line("Mêmes 5 mots, au même moment. Chaque mot passé ajoute 20 s.")
+                    line(chrono ? "1 minute, les mêmes mots pour les deux. Celui qui en trouve le plus gagne." : "Mêmes 5 mots, au même moment. Chaque mot passé ajoute 20 s.")
+                    emotes(48).padding(.top, 22)
                 }
             case .playing:
-                tracks(duel, uid: uid, game: game)
+                versus(duel, uid: uid, game: game)
                 if game.finished {
                     // The finish is on its way to the server, which stamps the official time.
-                    centered { ProgressView().tint(Palette.secondary); line("Envoi de votre temps…") }
+                    centered { ProgressView().tint(Palette.secondary); line(chrono ? "Tous les mots sont trouvés !" : "Envoi de votre temps…") }
                 } else {
-                    board(game)
+                    board(game, chrono: chrono)
                 }
             case .finished:
-                tracks(duel, uid: uid, game: game)
-                centered {
-                    Text("Votre temps").scaledFont(14).foregroundStyle(Palette.tertiary)
-                    Text(ChallengeFormat.time(duel.scoreMs(duel.mine(uid)) ?? game.scoreMs(elapsed: session.elapsedMs)))
-                        .font(.system(size: 64, weight: .heavy)).monospacedDigit()
-                    let left = duel.leftToBeatMs(for: uid, now: session.nowMs) ?? 0
-                    line("\(duel.theirs(uid).name) doit finir en moins de \(ChallengeFormat.time(left)) pour vous battre.")
+                versus(duel, uid: uid, game: game)
+                if chrono {
+                    centered {
+                        Text("Fin de la minute !").font(Typo.serifItalic(34))
+                        line("On compte les mots…")
+                    }
+                } else {
+                    centered {
+                        Text("Votre temps").scaledFont(14).foregroundStyle(Palette.tertiary)
+                        Text(ChallengeFormat.time(duel.scoreMs(duel.mine(uid)) ?? game.scoreMs(elapsed: session.elapsedMs)))
+                            .font(.system(size: 60, weight: .heavy)).monospacedDigit()
+                        let left = duel.leftToBeatMs(for: uid, now: session.nowMs) ?? 0
+                        line("\(duel.theirs(uid).name) doit finir en moins de \(ChallengeFormat.time(left)) pour vous battre.")
+                        emotes(48).padding(.top, 26)
+                    }
                 }
             case .waiting:
                 centered { ProgressView().tint(Palette.secondary) }
             case .over(let result):
-                tracks(duel, uid: uid, game: game)
-                Spacer(minLength: 8)
-                resultPanel(duel, uid: uid, result: result, game: game)
+                resultPage(duel, uid: uid, result: result, game: game)
             }
         } else {
             centered { ProgressView().tint(Palette.secondary) }
         }
     }
 
-    /// Both players' progress, one capsule per word: the other one's moves come in live.
-    private func tracks(_ duel: LiveDuel, uid: String, game: ChallengeGame) -> some View {
-        VStack(spacing: 8) {
-            track(name: "Vous", uid: uid, done: max(game.index, duel.mine(uid).done), finished: game.finished, quit: false)
-            let other = duel.theirs(uid)
-            track(name: other.name, uid: other.uid, done: other.done, finished: other.finished, quit: other.quit)
-        }
-        .padding(.horizontal, 14).padding(.vertical, 10).modifier(DuelSurface(radius: 20)).padding(.top, 8)
-    }
-    private func track(name: String, uid: String, done: Int, finished: Bool, quit: Bool) -> some View {
-        HStack(spacing: 10) {
-            AvatarView(name: name, colorIndex: state.avatar(of: uid), size: 24, sign: state.sign(of: uid))
-            Text(name).scaledFont(13, .semibold).lineLimit(1).frame(width: 86, alignment: .leading)
-            HStack(spacing: 4) {
-                ForEach(0..<ChallengeRules.words, id: \.self) { index in
-                    Capsule().fill(index < done ? Palette.duel : Palette.fill2).frame(height: 6)
-                }
-            }
-            Text(quit ? "parti" : finished ? "fini" : "\(done)/\(ChallengeRules.words)")
-                .scaledFont(12, .semibold).monospacedDigit().foregroundStyle(Palette.tertiary).frame(width: 34, alignment: .trailing)
-        }
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(quit ? "\(name) a quitté" : "\(name) : \(done) mots sur \(ChallengeRules.words)")
-        .animation(reduceMotion ? nil : .snappy, value: done)
+    private func emotes(_ size: CGFloat) -> EmoteRow {
+        EmoteRow(emotes: session.emotes(state), ready: session.emoteReady, size: size) { session.send($0, state: state) }
     }
 
-    private func board(_ game: ChallengeGame) -> some View {
+    /// Both players side by side, big, with what goes under each name.
+    private func faces<Below: View>(_ duel: LiveDuel, uid: String, size: CGFloat, winner: String? = nil, @ViewBuilder below: @escaping (LiveDuel.Side) -> Below) -> some View {
+        let mine = duel.mine(uid), other = duel.theirs(uid)
+        return HStack(alignment: .bottom, spacing: 0) {
+            DuelFace(side: mine, name: "Vous", size: size, emote: session.myShownEmote, emoteOnLeft: false,
+                     crowned: winner == mine.uid, faded: winner == other.uid) { below(mine) }
+            Spacer(minLength: 0)
+            DuelFace(side: other, name: other.name, size: size, emote: session.theirShownEmote, emoteOnLeft: true,
+                     crowned: winner == other.uid, faded: winner == mine.uid) { below(other) }
+        }
+        .overlay { Text("VS").font(Typo.wordmark(24)).foregroundStyle(Palette.duelFaint).accessibilityHidden(true) }
+        .padding(.horizontal, 6)
+    }
+
+    /// While playing: face to face, the words found by each, my word's number and the chrono.
+    private func versus(_ duel: LiveDuel, uid: String, game: ChallengeGame) -> some View {
+        let mine = duel.mine(uid), other = duel.theirs(uid)
+        let chrono = duel.mode == .chrono
+        let found = max(game.found, mine.found)
+        let left = duel.leftMs(now: session.nowMs)
+        return HStack(spacing: 0) {
+            DuelFace(side: mine, name: "Vous", size: 46, emote: session.myShownEmote, emoteOnLeft: false)
+            VStack(spacing: 2) {
+                HStack(spacing: 10) {
+                    DuelScore(value: found, ahead: found >= other.found)
+                    Text("–").scaledFont(24).foregroundStyle(Palette.duelFaint)
+                    DuelScore(value: other.found, ahead: other.found > found)
+                }
+                Text(chrono ? ChallengeFormat.time(left)
+                     : "MOT \(min(game.index + 1, ChallengeRules.words)) / \(ChallengeRules.words)  ·  \(ChallengeFormat.time(game.scoreMs(elapsed: session.elapsedMs)))")
+                    .scaledFont(chrono ? 18 : 12, .bold).monospacedDigit().tracking(0.6).lineLimit(1).minimumScaleFactor(0.7)
+                    .foregroundStyle(chrono && left <= 10_000 ? Palette.accent : Palette.duelBlueText)
+            }.frame(maxWidth: .infinity)
+            DuelFace(side: other, name: other.quit ? "parti" : other.finished && !chrono ? "a fini" : other.name, size: 46, emote: session.theirShownEmote, emoteOnLeft: true)
+        }
+        .padding(.horizontal, 6).padding(.vertical, 8).modifier(DuelBlueSurface()).padding(.top, 4)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Vous \(found), \(other.name) \(other.found)" + (other.quit ? ", a quitté" : other.finished ? ", a fini" : ""))
+    }
+
+    private func board(_ game: ChallengeGame, chrono: Bool) -> some View {
         WordsBoard(game: game, answer: session.answer, answerWrong: session.answerWrong, cursor: session.cursor,
                    passed: session.passed, showPassed: showPassed, shakes: shakes,
                    press: session.press, delete: session.delete, clear: session.clear, moveCursor: session.moveCursor,
-                   placeCursor: session.placeCursor, skip: { session.skip(state: state) }, submit: { session.submit(state: state) })
+                   placeCursor: session.placeCursor, skip: { session.skip(state: state) }, submit: { session.submit(state: state) },
+                   emotes: emotes(40), skipCosts: !chrono)
     }
 
     // MARK: Result
 
-    private func resultPanel(_ duel: LiveDuel, uid: String, result: LiveDuel.Result, game: ChallengeGame) -> some View {
+    private func resultPage(_ duel: LiveDuel, uid: String, result: LiveDuel.Result, game: ChallengeGame) -> some View {
         let me = duel.mine(uid), other = duel.theirs(uid)
+        let winner = result == .won ? me.uid : result == .lost ? other.uid : nil
         return VStack(spacing: 0) {
-            Text(title(result, other: other)).font(Typo.serifItalic(26))
-                .foregroundStyle(result == .won ? Palette.mint : result == .lost ? Palette.red : Palette.duelSoft)
-                .multilineTextAlignment(.center)
-            HStack(spacing: 10) {
-                tile(duel.scoreMs(me).map(ChallengeFormat.time) ?? (me.quit ? "abandon" : "—"), "vous")
-                tile(duel.scoreMs(other).map(ChallengeFormat.time) ?? (other.quit ? "abandon" : "—"), other.name)
-            }.padding(.top, 18)
-            if !game.missed.isEmpty {
-                Text((game.missed.count > 1 ? "Les réponses manquées : " : "La réponse manquée : ") + game.missed.map { "« \($0) »" }.joined(separator: ", ") + ".")
-                    .scaledFont(13).foregroundStyle(Palette.tertiary).multilineTextAlignment(.center).padding(.top, 10)
+            ScrollView {
+                VStack(spacing: 0) {
+                    faces(duel, uid: uid, size: 92, winner: winner) { side in
+                        Text(score(side, duel)).font(Typo.wordmark(25)).lineLimit(1).minimumScaleFactor(0.6)
+                            .foregroundStyle(side.uid == winner ? Palette.mint : Palette.duelFaint).padding(.top, 2)
+                    }.padding(.top, 18)
+                    Text(title(result, me: me, other: other, chrono: duel.mode == .chrono)).font(Typo.serifItalic(result == .lost ? 30 : 42))
+                        .foregroundStyle(result == .won ? Palette.mint : result == .lost ? Palette.foreground : Palette.duelBlueText)
+                        .multilineTextAlignment(.center).padding(.top, 18).accessibilityIdentifier("duelResult")
+                    if other.quit { Text("\(other.name) a quitté le duel.").scaledFont(13).foregroundStyle(Palette.duelFaint).padding(.top, 4) }
+                    gained(duel, result: result, other: other)
+                    if !game.missed.isEmpty {
+                        let missed = game.missed.prefix(5)
+                        Text((missed.count > 1 ? "Les réponses manquées : " : "La réponse manquée : ") + missed.map { "« \($0) »" }.joined(separator: ", ") + ".")
+                            .scaledFont(13).foregroundStyle(Palette.tertiary).multilineTextAlignment(.center).padding(.horizontal, 16).padding(.top, 12)
+                    }
+                    if !other.quit && !me.quit {
+                        emotes(58).padding(.top, 24)
+                        Text("Envoyez une réaction à \(other.name)").scaledFont(12).foregroundStyle(Palette.duelFaint).padding(.top, 8)
+                    }
+                }.frame(maxWidth: .infinity).padding(.bottom, 16)
             }
-            Text("Le temps officiel est mesuré par le serveur. Chaque mot passé compte 20 s.")
-                .scaledFont(12).foregroundStyle(Palette.tertiary).multilineTextAlignment(.center).padding(.top, 12)
-            HStack(spacing: 10) {
-                Button("Rejouer") { Haptics.selection(); restart(session.start == .random ? .random : .link) }
-                    .buttonStyle(GlassPillStyle(height: 54)).accessibilityIdentifier("liveDuelAgain")
-                Button("Terminer") { dismiss() }.buttonStyle(PrimaryPillStyle(height: 54))
-            }.padding(.top, 20)
+            .scrollIndicators(.hidden).scrollBounceBehavior(.basedOnSize)
+            next(duel, uid: uid, result: result, other: other)
         }
-        .padding(.horizontal, 22).padding(.vertical, 26)
-        .modifier(DuelSurface(radius: 40))
-        .padding(.bottom, 12)
-        .onAppear {
+        .task(id: duel.id) {
             if result == .won { Haptics.success() } else if result == .lost { Haptics.failure() }
             session.resend(state: state)
+            session.settle(result, state: state)
         }
     }
-    private func title(_ result: LiveDuel.Result, other: LiveDuel.Side) -> String {
+    private func score(_ side: LiveDuel.Side, _ duel: LiveDuel) -> String {
+        if side.quit { return "abandon" }
+        if duel.mode == .chrono { return "\(side.found) mot\(side.found > 1 ? "s" : "")" }
+        return duel.scoreMs(side).map(ChallengeFormat.time) ?? "—"
+    }
+    private func title(_ result: LiveDuel.Result, me: LiveDuel.Side, other: LiveDuel.Side, chrono: Bool) -> String {
         switch result {
-        case .won: other.quit ? "\(other.name) a abandonné : victoire !" : "Victoire contre \(other.name) !"
-        case .lost: "\(other.name) a été plus rapide…"
+        case .won: "Victoire !"
+        case .lost: me.quit ? "Vous avez quitté le duel" : chrono ? "\(other.name) a trouvé plus de mots" : "\(other.name) a été plus rapide"
         case .draw: "Égalité !"
         }
     }
-    private func tile(_ value: String, _ label: String) -> some View {
-        VStack(spacing: 2) {
-            Text(value).scaledFont(22, .bold).monospacedDigit().lineLimit(1).minimumScaleFactor(0.6)
-            Text(label).scaledFont(12).foregroundStyle(Palette.tertiary).lineLimit(1).minimumScaleFactor(0.8)
+
+    /// What the duel brought: "+3 ⚡ éclairs · total 45", then the next place within reach.
+    private func gained(_ duel: LiveDuel, result: LiveDuel.Result, other: LiveDuel.Side) -> some View {
+        let demo = ScreenshotDemo.duelActive
+        let gain = state.duels.gain?.duel == duel.id ? state.duels.gain : demo ? DuelStore.Gain(duel: duel.id, change: 3, total: 45, counted: true) : nil
+        // The room is kept from the start, so nothing jumps when the server has counted the duel.
+        return VStack(spacing: 8) {
+            if let gain, gain.counted {
+                let won = gain.change > 0
+                HStack(spacing: 8) {
+                    Text((won ? "+\(gain.change)" : gain.change < 0 ? "−\(-gain.change)" : "0") + " ⚡").scaledFont(20, .heavy).foregroundStyle(won ? Palette.accent : Palette.foreground)
+                    Text("éclairs · total \(gain.total)").scaledFont(14, .semibold).foregroundStyle(Palette.secondary)
+                }
+                .padding(.horizontal, 18).padding(.vertical, 9)
+                .background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(Palette.accent.opacity(won ? 0.13 : 0.06)))
+                .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).strokeBorder(Palette.accent.opacity(won ? 0.4 : 0.18), lineWidth: 1))
+                .accessibilityElement(children: .combine).accessibilityIdentifier("duelGain")
+                if let standing = state.duels.standing {
+                    Text(standingLine(standing, total: gain.total, won: won)).scaledFont(13).foregroundStyle(Palette.duelFaint)
+                }
+            } else if let gain {
+                if result == .draw { Text(DuelText.bolts(gain.total) + " éclairs").scaledFont(16, .bold).foregroundStyle(Palette.accent) }
+                else {
+                    Text("Contre \(other.name), les \(DuelBolts.perOpponent) premiers duels du jour comptent pour les éclairs.")
+                        .scaledFont(13).foregroundStyle(Palette.duelFaint).multilineTextAlignment(.center).padding(.horizontal, 24)
+                }
+            }
         }
-        .frame(maxWidth: .infinity).padding(.vertical, 12)
-        .background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(Palette.fill1))
-        .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).strokeBorder(Palette.line, lineWidth: 1))
-        .accessibilityElement(children: .combine)
+        .frame(minHeight: 74, alignment: .top).padding(.top, 14)
+        .animation(reduceMotion ? nil : CNSNNTheme.spring, value: gain)
+    }
+    private func standingLine(_ standing: DuelStanding, total: Int, won: Bool) -> String {
+        guard let next = standing.next else { return "Vous êtes \(DuelText.place(standing.rank)) du classement !" }
+        return won ? "Plus que \(DuelText.bolts(max(1, next.bolts - total))) pour passer \(DuelText.place(next.rank))"
+            : "\(DuelText.place(standing.rank)) sur \(standing.players) au classement"
+    }
+
+    /// The rematch first; then another opponent, or sharing.
+    private func next(_ duel: LiveDuel, uid: String, result: LiveDuel.Result, other: LiveDuel.Side) -> some View {
+        VStack(spacing: 10) {
+            if let notice = session.notice { Text(notice).scaledFont(13).foregroundStyle(Palette.red).multilineTextAlignment(.center) }
+            switch session.rematch {
+            case .offered(let asked):
+                hint("\(other.name) veut sa revanche ! Encore \(secondsLeft(asked)) s.")
+                rematchButton("Accepter la revanche").disabled(session.rematchBusy)
+            case .asked(let asked):
+                hint("\(other.name) a \(secondsLeft(asked)) s pour accepter.")
+                rematchButton("Revanche demandée…").disabled(true)
+            case .missed: later(duel, other: other)
+            case .none:
+                if other.quit { later(duel, other: other) } else { rematchButton("Revanche contre \(other.name)").disabled(session.rematchBusy) }
+            }
+            HStack(spacing: 10) {
+                Button("Nouvel adversaire") { Haptics.selection(); restart(.random) }.buttonStyle(GlassPillStyle(height: 50)).accessibilityIdentifier("liveDuelAgain")
+                ShareLink(item: shareText(duel, uid: uid, result: result)) { Text("Partager") }.buttonStyle(GlassPillStyle(height: 50))
+            }.lineLimit(1).minimumScaleFactor(0.7)
+        }
+        .padding(.horizontal, 8).padding(.bottom, 10)
+    }
+    private func hint(_ text: String) -> some View {
+        Text(text).scaledFont(14, .semibold).monospacedDigit().foregroundStyle(Palette.duelBlueText).multilineTextAlignment(.center)
+    }
+    private func secondsLeft(_ asked: LiveDuel) -> Int { min(max(0, (asked.createdMs + LiveDuelRules.rematchMs - session.nowMs + 999) / 1000), 30) }
+    private func rematchButton(_ title: String) -> some View {
+        Button { Haptics.selection(); session.askRematch(state: state) } label: { Text(title).lineLimit(1).minimumScaleFactor(0.6).padding(.horizontal, 14) }
+            .buttonStyle(PrimaryPillStyle()).accessibilityIdentifier("rematch")
+    }
+    /// They have left: the same words for both, whenever they come back within 48 h.
+    @ViewBuilder private func later(_ duel: LiveDuel, other: LiveDuel.Side) -> some View {
+        let sent = state.duels.revenged.contains(duel.id)
+        Text(sent ? "\(other.name) a 48 h pour répondre." : "Jouez 5 mots maintenant : \(other.name) a 48 h pour répondre.")
+            .scaledFont(13).foregroundStyle(Palette.duelFaint).multilineTextAlignment(.center)
+        Button {
+            Haptics.selection(); sending = true; session.notice = nil
+            Task {
+                defer { sending = false }
+                do {
+                    let made = try await state.duels.revenge(duel, state: state)
+                    session.leave(state: state)
+                    playChallenge(made)
+                } catch { session.notice = CloudError.message(error) }
+            }
+        } label: { Text(sent ? "Défi envoyé" : "Défier \(other.name)").lineLimit(1).minimumScaleFactor(0.6).padding(.horizontal, 14) }
+            .buttonStyle(PrimaryPillStyle()).disabled(sent || sending).accessibilityIdentifier("revenge48")
+    }
+    private func shareText(_ duel: LiveDuel, uid: String, result: LiveDuel.Result) -> String {
+        let outcome = switch result { case .won: "victoire"; case .lost: "belle bataille"; case .draw: "égalité" }
+        let score = duel.from.quit || duel.to.quit ? "" : ", " + DuelLog.score(duel, uid: uid)
+        return "⚡ Duel CNSNN\(duel.mode == .chrono ? " · 1 minute" : "") : \(outcome)\(score)\nÀ qui le tour ? \(Site.app.absoluteString)"
     }
 }
 
-/// The 5 words of a duel or a tournament match: the clue, the answer line, "Passer" and the keyboard.
+/// A score that jumps when it goes up.
+private struct DuelScore: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    var value: Int
+    var ahead: Bool
+    var body: some View {
+        Text("\(value)").font(Typo.wordmark(30)).foregroundStyle(ahead ? Palette.accent : Palette.foreground)
+            .phaseAnimator(reduceMotion ? [1] : [1, 1.45], trigger: value) { score, scale in score.scaleEffect(scale) } animation: { scale in
+                scale > 1 ? .easeOut(duration: 0.1) : .spring(response: 0.34, dampingFraction: 0.5)
+            }
+    }
+}
+
+/// The words of a duel or a tournament match: the clue, the answer line, "Passer" and the keyboard.
 struct WordsBoard: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let game: ChallengeGame
@@ -303,24 +458,31 @@ struct WordsBoard: View {
     let placeCursor: (Int) -> Void
     let skip: () -> Void
     let submit: () -> Void
+    /// A live duel: the emotes, small, left of "Passer". Its header already says which word it is.
+    var emotes: EmoteRow? = nil
+    /// Passing a word adds 20 s (not in a minute's duel, where it only costs time).
+    var skipCosts = true
 
     var body: some View {
         VStack(spacing: 0) {
             if let card = game.card { clue(card, number: game.index + 1) }
             Spacer(minLength: 8)
             answerLine
-            Button { Haptics.selection(); skip() } label: {
-                Text("Passer · +20 s").scaledFont(13, .medium).foregroundStyle(Palette.secondary)
-                    .padding(.horizontal, 16).frame(minHeight: 36).glassCapsule().hitTarget()
-            }
-            .buttonStyle(PressStyle()).accessibilityLabel("Passer ce mot, 20 secondes de pénalité").padding(.vertical, 10)
+            HStack(spacing: 8) {
+                if let emotes { emotes; Spacer(minLength: 0) }
+                Button { Haptics.selection(); skip() } label: {
+                    Text(skipCosts ? "Passer · +20 s" : "Passer").scaledFont(13, .medium).foregroundStyle(Palette.secondary).lineLimit(1)
+                        .padding(.horizontal, 16).frame(minHeight: 36).glassCapsule().hitTarget()
+                }
+                .buttonStyle(PressStyle()).accessibilityLabel(skipCosts ? "Passer ce mot, 20 secondes de pénalité" : "Passer ce mot").accessibilityIdentifier("duelSkip")
+            }.padding(.vertical, emotes == nil ? 10 : 6)
             LetterKeyboard(press: press, delete: delete, clear: clear, moveCursor: moveCursor, submit: submit)
         }
     }
 
     private func clue(_ card: Card, number: Int) -> some View {
         VStack(spacing: 0) {
-            Text("Mot \(number) sur \(ChallengeRules.words)").scaledFont(12).foregroundStyle(Palette.tertiary)
+            if emotes == nil { Text("Mot \(number) sur \(ChallengeRules.words)").scaledFont(12).foregroundStyle(Palette.tertiary) }
             let consonants = card.wordNoVowels
             BoardLetters(text: consonants, size: consonants.count > 5 ? 56 : 72).padding(.top, 4)
                 .accessibilityLabel("Consonnes : " + WordEngine.spoken(consonants))

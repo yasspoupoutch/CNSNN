@@ -186,6 +186,21 @@ extension View {
         player.play()
         Self.player = player
     }
+    private static var word: AVAudioPlayer?
+    /// The opponent found a word: the shortest of the found word's sounds, low. Loaded when the duel opens.
+    static func warmWord() {
+        guard !RuntimeFlags.isTesting, word == nil, let url = Bundle.main.url(forResource: "word-found1", withExtension: "m4a") else { return }
+        word = try? AVAudioPlayer(contentsOf: url)
+        word?.volume = 0.35
+        word?.prepareToPlay()
+    }
+    static func scored() {
+        warmWord()
+        guard let word else { return }
+        try? AVAudioSession.sharedInstance().setCategory(.ambient, options: .mixWithOthers)
+        word.currentTime = 0
+        word.play()
+    }
 }
 
 /// The found word's sound (App/Resources/word-found1…8.m4a, the same files as Android's res/raw/word_found1…8):

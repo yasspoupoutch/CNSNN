@@ -33,7 +33,9 @@ import CNSNNCore
     var challenges: [Challenge] = []
     /// The weekly tournament (sign-ups, bracket), read when it is on screen.
     let tournament = TournamentStore()
-    /// Asks the home page to open the challenge sheet (from the daily result).
+    /// The live duels: Éclairs, last duels, ranking.
+    let duels = DuelStore()
+    /// Asks the home page to open the Duel screen (from the daily result).
     var challengeRequest = 0
     /// Asks Profil to open "Proposer un mot" (from the daily result).
     var proposeRequest = 0
@@ -43,7 +45,7 @@ import CNSNNCore
     var tutorialRequest = 0
     /// Admin, Profil: shows the weekly result (last week's, or an example) on the home page.
     var weeklyResultPreview = 0
-    /// The code of a challenge link the app was opened with, waiting for the challenge sheet to join it.
+    /// The code of a challenge link the app was opened with, waiting for the Duel screen to join it.
     var inviteCode: String?
     /// The friend code of a friend link (…/a/CODE) the app was opened with, added once signed in.
     var friendInviteCode: String?
@@ -300,6 +302,7 @@ import CNSNNCore
         LocalRepository(scope: uid).erase()
         LocalRepository().erase()
         ChallengeCache.clear(uid: uid)
+        DuelCache.clear(uid: uid)
         UserDefaults.standard.removeObject(forKey: CNSNNTheme.avatarKey)
         UserDefaults.standard.removeObject(forKey: CNSNNTheme.signKey)
         resetToGuest()
@@ -324,6 +327,7 @@ import CNSNNCore
         }
         LocalRepository(scope: id).erase()
         ChallengeCache.clear(uid: id)
+        DuelCache.clear(uid: id)
         UserDefaults.standard.removeObject(forKey: CNSNNTheme.avatarKey)
         UserDefaults.standard.removeObject(forKey: CNSNNTheme.signKey)
         resetToGuest()
@@ -753,6 +757,16 @@ import CNSNNCore
         if isSuspended { throw CloudError.suspended }
         let ids = ChallengeRules.draw(seed: ModeRandom.seed(), recent: progress.recentCards)
         let challenge = try await cloud.createOpenChallenge(uid: uid, username: progress.username, cardIDs: ids)
+        challenges.insert(challenge, at: 0)
+        ChallengeWatch.setActive(true)
+        return challenge
+    }
+    /// "Revanche" after a live duel the other player has left: a 48-hour challenge, friend or not.
+    func sendRevenge(_ last: LiveDuel) async throws -> Challenge {
+        guard let cloud, let uid else { throw CloudError.offline }
+        if isSuspended { throw CloudError.suspended }
+        let ids = ChallengeRules.draw(seed: ModeRandom.seed(), recent: progress.recentCards)
+        let challenge = try await cloud.sendRevenge(last, uid: uid, username: progress.username, cardIDs: ids)
         challenges.insert(challenge, at: 0)
         ChallengeWatch.setActive(true)
         return challenge

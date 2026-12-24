@@ -60,8 +60,8 @@ struct GameRoute: Identifiable {
     var play: PlayMode? = nil
     /// A friend challenge.
     var challenge: Challenge? = nil
-    /// A live duel: random opponent, link for a friend, or a friend's code.
-    var live: LiveDuelSession.Start? = nil
+    /// The Duel screen: live duels, 48-hour challenges, the Éclairs.
+    var duel = false
     /// The weekly tournament's screen.
     var tournament = false
     /// Rattrapage: a missed daily word of the week, counted with 5 minutes more.
@@ -162,9 +162,9 @@ struct MainShell: View {
         // "Proposer un mot" on the daily result: the form lives in Profil.
         .onChange(of: state.proposeRequest) { _, _ in tab = .profile }
         .onChange(of: state.renameRequest) { _, _ in tab = .profile }
-        .onChange(of: state.inviteCode) { _, code in if code != nil { tab = .play } }
+        .onChange(of: state.inviteCode) { _, _ in openInvite() }
         // A friend link: added once there is an account, then said in an alert.
-        .task(id: (state.friendInviteCode ?? "") + "|" + (state.uid ?? "")) { await state.acceptFriendInvite() }
+        .task(id: (state.friendInviteCode ?? "") + "|" + (state.uid ?? "")) { openInvite(); await state.acceptFriendInvite() }
         .alert(state.friendInviteResult ?? "", isPresented: Binding(
             get: { state.friendInviteResult != nil }, set: { if !$0 { state.friendInviteResult = nil } })) {
             Button("OK", role: .cancel) {}
@@ -223,7 +223,7 @@ struct MainShell: View {
     /// The game behind a route, in its own builder: inline, the chain took the compiler too long (13 Dec 2026).
     @ViewBuilder private func gameScreen(_ route: GameRoute) -> some View {
         if let challenge = route.challenge { ChallengeGameView(challenge: challenge) }
-        else if let live = route.live { LiveDuelView(start: live) }
+        else if route.duel { DuelHubView() }
         else if route.tournament { TournamentView() }
         else if let play = route.play { ModeGameView(mode: play) }
         else if let defi = route.defi {
@@ -246,8 +246,19 @@ struct MainShell: View {
             }
         }.readableWidth()
     }
+    /// A challenge link opened the app: the Duel screen joins it as soon as the player is connected. Never
+    /// over a game under way: once it has closed.
+    private func openInvite() {
+        guard state.inviteCode != nil else { return }
+        tab = .play
+        if game == nil { game = GameRoute(mode: .classic, duel: true) }
+    }
     /// Back on the home page after a found daily word: the reminder first (once), else the rating prompt.
     private func afterGame() {
+        if state.inviteCode != nil {
+            Task { try? await Task.sleep(for: .seconds(0.35)); openInvite() }
+            return
+        }
         if let kind = state.defiAfterDaily {
             state.defiAfterDaily = nil
             Task { try? await Task.sleep(for: .seconds(0.35)); game = GameRoute(mode: .classic, defi: kind) }
