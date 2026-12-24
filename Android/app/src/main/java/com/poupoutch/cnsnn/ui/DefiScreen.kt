@@ -995,12 +995,12 @@ private fun DefiResultCard(state: AppViewModel, kind: DefiKind, answer: String, 
                 // 1.7.2 (Yasin 22 Dec): a new player who stops the défi here still gets Classique offered.
                 if (left > 0 && catchUpDay == null && state.isClassicBeginner) TextButton({ state.classicAfterGame = true; next(false) }, Modifier.testTag("defi.result.classic")) {
                     Text("Jouer un mot en Classique", color = Palette.accent, fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
-                } else if (catchUpDay == null) Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                } else if (left == 0 && catchUpDay == null) Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     // 1.7.2 (Yasin 22 Dec): the day's défi done, Classique comes next, so a new player
                     // doesn't leave after the Mot du jour, the Phrase and the Grille without one Classique word.
                     TonalButton("Terminer", Modifier.weight(1f)) { next(false) }
                     PrimaryButton("Jouer en Classique", Modifier.weight(1.4f).testTag("defi.result.next")) { next(true) }
-                } else PrimaryButton("Terminer", Modifier.testTag("defi.result.next")) { next(false) }
+                } else if (left == 0) PrimaryButton("Terminer", Modifier.testTag("defi.result.next")) { next(false) }
             }
         }
     }
@@ -1023,7 +1023,8 @@ internal fun DefiTicks(done: Int) {
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                 Box(Modifier.size(18.dp).scale(scale).then(if (on) Modifier.background(Palette.mint, CircleShape) else Modifier.border(1.5.dp, Palette.foreground.copy(alpha = 0.3f), CircleShape)),
                     contentAlignment = Alignment.Center) {
-                    if (on) Text("✓", fontSize = 11.sp, fontWeight = FontWeight.Black, color = Palette.ink)
+                    // An icon, not the ✓ character: a character sits on its baseline, too low in the circle (Yasin, S9).
+                    if (on) Icon(Icons.Filled.Check, null, Modifier.size(13.dp), tint = Palette.ink)
                 }
                 Text(label, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = if (on) Palette.foreground else Palette.secondary)
             }
