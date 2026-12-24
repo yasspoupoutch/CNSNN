@@ -181,13 +181,17 @@ private class Morph(val letters: List<Char>, from: String, measured: List<Float>
  */
 @Composable
 fun WordCelebration(word: String, from: String, origin: androidx.compose.ui.geometry.Rect?, showsRank: Boolean, standing: () -> DailyStanding?, showSheet: () -> Unit,
-                    bravo: () -> Pair<String, Int> = { "" to 0 }, started: () -> Unit = {}, veiled: (Boolean) -> Unit = {}, ended: () -> Unit) {
+                    bravo: () -> Pair<String, Int> = { "" to 0 }, started: () -> Unit = {}, veiled: (Boolean) -> Unit = {},
+                    arriving: List<Offset> = emptyList(), discSize: Float = 0f, ended: () -> Unit) {
+    // The Grille's mot mystère (Yasin 24 Dec, notes/animations-defi/, C): the gold discs of the grid (root centres, in
+    // the order of the word's consonants) first fly one by one onto the word's consonants, then the celebration plays.
+    val lead = if (arriving.isEmpty()) 0f else flightLead(arriving.size)
     val haptics = rememberHaptics()
     val context = androidx.compose.ui.platform.LocalContext.current
     val measurer = rememberTextMeasurer()
     val density = androidx.compose.ui.platform.LocalDensity.current
     val letters = remember(word) { word.toList() }
-    var t by remember { mutableFloatStateOf(0f) }
+    var t by remember { mutableFloatStateOf(-lead) }
     var sheetUp by remember { mutableStateOf(false) }
     var place by remember { mutableStateOf<Triple<Int, Int, Int>?>(null) } // shown, rank, players
     var kind by remember { mutableStateOf<RevealKind>(RevealKind.Place) }
@@ -208,8 +212,10 @@ fun WordCelebration(word: String, from: String, origin: androidx.compose.ui.geom
     val morph = remember(letters, from, origin, corner, area) {
         val at = corner ?: Offset.Zero
         val onBoard = origin != null && origin.width > 0f && corner != null
-        Morph(letters, from, widths, with(density) { 3.sp.toPx() }, if (onBoard) origin!!.width else 0f, area.width - with(density) { 40.dp.toPx() },
-            if (onBoard) origin!!.center.x - at.x else area.width / 2f, if (onBoard) origin!!.center.y - at.y else area.height * 0.3f, with(density) { 64.sp.toPx() })
+        // With discs arriving, the word starts at 40 sp on the answer line (not the line's width).
+        Morph(letters, from, widths, with(density) { 3.sp.toPx() }, if (onBoard && arriving.isEmpty()) origin!!.width else 0f, area.width - with(density) { 40.dp.toPx() },
+            if (onBoard) origin!!.center.x - at.x else area.width / 2f, if (onBoard) origin!!.center.y - at.y else area.height * 0.3f,
+            with(density) { (if (arriving.isEmpty()) 64 else 40).sp.toPx() })
     }
     val ready = area.width > 0
 
@@ -218,10 +224,19 @@ fun WordCelebration(word: String, from: String, origin: androidx.compose.ui.geom
         val start = withFrameNanos { it }
         // The word is drawn here now: the board's own letters may leave.
         started()
-        while (t < morph.duration) { t = (withFrameNanos { it } - start) / 1e9f }
+        while (t < morph.duration) { t = (withFrameNanos { it } - start) / 1e9f - lead }
     }
     LaunchedEffect(ready) {
         if (!ready) return@LaunchedEffect
+        // The discs first, a light tap as each one lands on the word.
+        if (lead > 0f) {
+            var landed = 0f
+            for (index in arriving.indices) {
+                val at = index * FLIGHT_STAGGER + FLIGHT_TIME
+                delay(((at - landed) * 1000).toLong()); landed = at; haptics.key()
+            }
+            delay(((lead - landed).coerceAtLeast(0f) * 1000).toLong())
+        }
         // A light tap as each vowel lands, a heavy one when the word bursts.
         // One sound, made for this number of vowels: they land on its notes, the word bursts on its boom.
         delay((SOUND_AT * 1000).toLong())
@@ -268,8 +283,17 @@ fun WordCelebration(word: String, from: String, origin: androidx.compose.ui.geom
         // Each letter measured once: the word's letters at their final size, and the small confetti letters per colour.
         val symbols = remember(letters, sizeSp) { burstSymbols(measurer, letters, sizeSp) }
         val particles = remember(morph) { burstParticles(letters, morph.points(morph.explode), morph.cx) }
+        val discLetters = remember(letters, discSize) {
+            val discSp = with(density) { discSize.coerceAtLeast(1f).toSp() } * 0.58f
+            letters.filter { !it.isWhitespace() && !isVowel(it) }.take(arriving.size).map {
+                measurer.measure(it.toString(), TextStyle(fontSize = discSp, fontWeight = FontWeight.Black, color = Palette.ink), softWrap = false)
+            }
+        }
         if (veilAlpha > 0f) Box(Modifier.fillMaxSize().background(Palette.ink.copy(alpha = 0.62f * veilAlpha)))
-        Canvas(Modifier.fillMaxSize()) { drawWordBurst(t, morph, letters, symbols, particles) }
+        Canvas(Modifier.fillMaxSize()) {
+            if (t < 0f) drawFlight(t + lead, morph, symbols, arriving.map { it - (corner ?: Offset.Zero) }, discLetters, discSize)
+            else drawWordBurst(t, morph, letters, symbols, particles)
+        }
         val shown = place
         val rankY = with(density) { max(morph.cy + 40.dp.toPx(), area.height * 0.3f).toDp() }
         AnimatedVisibility(shown != null, Modifier.align(Alignment.TopCenter).offset(y = rankY - 110.dp),
@@ -290,6 +314,33 @@ private fun burstSymbols(measurer: androidx.compose.ui.text.TextMeasurer, letter
         burstColors.forEachIndexed { ci, color -> map["s$c$ci"] = measurer.measure(c, TextStyle(fontFamily = Fonts.serif, fontSize = 24.sp, color = color), softWrap = false) }
     }
     return map
+}
+
+/** The mot mystère's discs: each leaves the grid FLIGHT_STAGGER after the one before, arcs up and lands on its consonant. */
+private const val FLIGHT_TIME = 0.45f
+private const val FLIGHT_STAGGER = 0.07f
+private fun flightLead(discs: Int): Float = (maxOf(discs, 1) - 1) * FLIGHT_STAGGER + FLIGHT_TIME
+
+/** The discs flying, the gold disc fading into the word's letter as it goes (same as the iPhone's LetterBurst.drawFlight). */
+private fun DrawScope.drawFlight(t: Float, morph: Morph, symbols: Map<String, TextLayoutResult>, from: List<Offset>, discLetters: List<TextLayoutResult>, disc: Float) {
+    val targets = morph.points(0f); val ratio = morph.startSize / morph.size
+    val shown = morph.letters.indices.filter { morph.landing[it] == null && !morph.letters[it].isWhitespace() }
+    from.forEachIndexed { order, start ->
+        if (order >= shown.size) return@forEachIndexed
+        val index = shown[order]; val end = targets[index]
+        val p = smooth((t - order * FLIGHT_STAGGER) / FLIGHT_TIME)
+        val arc = sin(p * PI.toFloat()) * 40.dp.toPx()
+        val x = start.x + (end.x - start.x) * p; val y = start.y + (end.y - start.y) * p - arc
+        if (p < 1f) {
+            val r = disc / 2 * (1 - 0.35f * p) * (1 + 0.15f * sin(p * PI.toFloat()))
+            drawCircle(Palette.accent, r, Offset(x, y), alpha = 1 - p)
+            discLetters.getOrNull(order)?.let { drawText(it, topLeft = Offset(x - it.size.width / 2f, y - it.size.height / 2f), alpha = 1 - p) }
+        }
+        val layout = symbols["w$index"]
+        if (p > 0f && layout != null) translate(x, y) {
+            scale(ratio, ratio, Offset.Zero) { drawText(layout, topLeft = Offset(-layout.size.width / 2f, -layout.size.height / 2f), alpha = p) }
+        }
+    }
 }
 
 /** The word (vowels landing, then the tension) before `morph.explode`, its letter confetti after. */

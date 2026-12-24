@@ -307,11 +307,14 @@ private fun ResultMark(text: String, x: Dp, gold: Boolean, above: Boolean) {
     }
 }
 
-/** Gold vowels falling over the whole screen for a beaten Sprint record (about 4 seconds). Same as the iPhone's VowelRain. */
+/**
+ * Gold vowels falling over the whole screen for a beaten Sprint record (about 4 seconds), 46 of them; more when the whole
+ * Défi du jour is done (Yasin 24 Dec: "plus de confetti"). Same as the iPhone's VowelRain.
+ */
 @Composable
-fun VowelRain(modifier: Modifier = Modifier) {
+fun VowelRain(modifier: Modifier = Modifier, count: Int = 46) {
     class Drop(val letter: String, val x: Float, val size: Int, val delay: Float, val duration: Float, val turn: Float)
-    val drops = remember { List(46) { i -> Drop("AEIOU"[i % 5].toString(), Random.nextFloat(), 18 + Random.nextInt(35), Random.nextFloat() * 0.9f, 2.2f + Random.nextFloat() * 1.6f, -270f + Random.nextFloat() * 540f) } }
+    val drops = remember { List(count) { i -> Drop("AEIOU"[i % 5].toString(), Random.nextFloat(), 18 + Random.nextInt(35), Random.nextFloat() * 0.9f, 2.2f + Random.nextFloat() * 1.6f, -270f + Random.nextFloat() * 540f) } }
     val measurer = rememberTextMeasurer()
     // Every letter measured once, before the first frame: measuring them while falling made the first frames jerky (Yasin, 6 Dec).
     val layouts = remember { drops.associate { (it.letter + it.size) to measurer.measure(it.letter, Type.serif(it.size).copy(color = Palette.accent)) } }

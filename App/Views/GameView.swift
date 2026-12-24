@@ -1006,8 +1006,14 @@ struct WordCelebration: View {
     /// The first image is on screen: the board's own letters may leave.
     var started: () -> Void = {}
     var ended: () -> Void
+    /// The Grille's mot mystère (Yasin 24 Dec, notes/animations-defi/, C): the gold discs of the grid (global centres, in
+    /// the order of the word's consonants) first fly one by one onto the word's consonants, then the celebration plays.
+    var arriving: [CGPoint] = []
+    var discSize: CGFloat = 0
     @State private var start = Date()
     @State private var burst: [LetterBurst.Particle] = []
+    /// How long the discs take to arrive (0 without discs): the celebration's own clock starts after it.
+    private var lead: Double { arriving.isEmpty ? 0 : LetterBurst.flight(arriving.count) }
     @State private var place: (shown: Int, rank: Int, players: Int)?
     @State private var kind: RankReveal.Kind = .place
     @State private var pop = false
@@ -1026,11 +1032,20 @@ struct WordCelebration: View {
                 .frame(width: geo.size.width, height: geo.size.height)
                 .opacity(veil ? 1 : 0)
             TimelineView(.animation) { timeline in
-                let t = timeline.date.timeIntervalSince(start)
+                let t = timeline.date.timeIntervalSince(start) - lead
                 Canvas { context, size in
-                    LetterBurst.draw(in: &context, size: size, t: t, morph: morph, particles: burst)
+                    if t < 0 {
+                        LetterBurst.drawFlight(in: &context, t: t + lead, morph: morph,
+                                               from: arriving.map { CGPoint(x: $0.x - frame.minX, y: $0.y - frame.minY) }, disc: discSize)
+                    } else {
+                        LetterBurst.draw(in: &context, size: size, t: t, morph: morph, particles: burst)
+                    }
                 } symbols: {
                     LetterBurst.symbols(letters: letters, size: morph.size)
+                    ForEach(Array(LetterBurst.discLetters(letters, count: arriving.count).enumerated()), id: \.offset) { index, letter in
+                        Text(String(letter)).font(.system(size: max(discSize * 0.58, 1), weight: .heavy, design: .rounded))
+                            .foregroundStyle(Palette.ink).tag("d\(index)")
+                    }
                 }
             }
             .onAppear {
@@ -1057,6 +1072,16 @@ struct WordCelebration: View {
     @MainActor private func run(_ timing: LetterBurst.Timing) async {
         // A light tap as each vowel lands, a heavy one when the word bursts.
         var clock = 0.0
+        // The discs first, a light tap as each one lands on the word.
+        if lead > 0 {
+            for index in arriving.indices {
+                let landed = Double(index) * LetterBurst.flightStagger + LetterBurst.flightTime
+                try? await Task.sleep(for: .seconds(landed - clock)); clock = landed
+                Haptics.key()
+            }
+            try? await Task.sleep(for: .seconds(max(0, lead - clock)))
+            clock = 0
+        }
         // One sound, made for this number of vowels: they land on its notes, the word bursts on its boom.
         try? await Task.sleep(for: .seconds(LetterBurst.soundAt))
         clock = LetterBurst.soundAt
@@ -1336,6 +1361,38 @@ enum LetterBurst {
             }
         }
         return all
+    }
+
+    /// The mot mystère's discs: each leaves the grid `flightStagger` after the one before, arcs up and lands on its
+    /// consonant in `flightTime`, the gold disc fading into the word's letter as it goes.
+    static let flightTime = 0.45, flightStagger = 0.07
+    static func flight(_ discs: Int) -> Double { Double(max(discs, 1) - 1) * flightStagger + flightTime }
+    /// The letters the discs carry: the word's consonants, in order (the board's letters, like `Morph.shown`).
+    static func discLetters(_ letters: [Character], count: Int) -> [Character] {
+        Array(letters.filter { drawable($0) && !Vowels.contains($0) }.prefix(count))
+    }
+    static func drawFlight(in context: inout GraphicsContext, t: Double, morph: Morph, from: [CGPoint], disc: CGFloat) {
+        let targets = morph.points(at: 0), ratio = morph.startSize / morph.size
+        let shown = morph.letters.indices.filter { morph.shown[$0] && drawable(morph.letters[$0]) }
+        for (order, start) in from.enumerated() where order < shown.count {
+            let index = shown[order], end = targets[index]
+            let p = smooth((t - Double(order) * flightStagger) / flightTime)
+            let x = start.x + (end.x - start.x) * p, y = start.y + (end.y - start.y) * p - sin(p * .pi) * 40
+            if p < 1 {
+                var round = context
+                round.opacity = Double(1 - p)
+                let r = disc / 2 * (1 - 0.35 * p) * (1 + 0.15 * sin(p * .pi))
+                round.fill(Path(ellipseIn: CGRect(x: x - r, y: y - r, width: 2 * r, height: 2 * r)), with: .color(Palette.accent))
+                if let letter = context.resolveSymbol(id: "d\(order)") { round.draw(letter, at: CGPoint(x: x, y: y)) }
+            }
+            if p > 0, let letter = context.resolveSymbol(id: "w\(index)") {
+                var word = context
+                word.opacity = Double(p)
+                word.translateBy(x: x, y: y)
+                word.scaleBy(x: ratio, y: ratio)
+                word.draw(letter, at: .zero)
+            }
+        }
     }
 
     static func draw(in context: inout GraphicsContext, size: CGSize, t: Double, morph: Morph, particles: [Particle]) {

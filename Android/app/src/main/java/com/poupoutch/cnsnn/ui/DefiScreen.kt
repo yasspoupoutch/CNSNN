@@ -1,5 +1,9 @@
 package com.poupoutch.cnsnn.ui
 
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.ui.draw.scale
+import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.fadeOut
@@ -585,6 +589,15 @@ fun GridGameScreen(state: AppViewModel, next: (DefiKind?) -> Unit, catchUpDay: S
     var mysteryHints by remember { mutableIntStateOf(0) }
     var finished by remember { mutableStateOf(state.defiResult(DefiKind.GRID, day)) }
     val doneBefore = remember { finished != null }
+    // The mot mystère just found: its discs fly onto the word, which bursts like a found word, then the result.
+    var celebration by remember { mutableStateOf<DefiResult?>(null) }
+    // The discs and the answer line leave the screen to the celebration, which draws them from its first image.
+    var flying by remember { mutableStateOf(false) }
+    var gridRect by remember { mutableStateOf<androidx.compose.ui.geometry.Rect?>(null) }
+    var answerRect by remember { mutableStateOf<androidx.compose.ui.geometry.Rect?>(null) }
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val reduceMotion = rememberReduceMotion()
+    LaunchedEffect(Unit) { DuelSound.warmWord(context) }
     val haptics = rememberHaptics()
     val shake = remember { Animatable(0f) }
     val scope = rememberCoroutineScope()
@@ -592,12 +605,13 @@ fun GridGameScreen(state: AppViewModel, next: (DefiKind?) -> Unit, catchUpDay: S
     val foundSet = run.found.toSet()
     val allFound = run.found.size >= grid.words.size
     fun submit() {
-        if (answer.isEmpty()) return
+        if (answer.isEmpty() || celebration != null) return
         if (grid.mysteryMatches(answer)) {
             haptics.success()
             val result = DefiResult(run.totalMs(), run.hints)
             state.recordDefi(DefiKind.GRID, result.timeMs, result.hints, day)
-            finished = result
+            // The discs fly onto the word, which bursts (Yasin 24 Dec, C), then the result; at once when animations are off.
+            if (isTesting() || reduceMotion || gridRect == null || answerRect == null) finished = result else celebration = result
         } else {
             haptics.retry(); wrong = true
             mistakeTick++; scope.launch { shake.snapTo(0f); shake.animateTo(1f, tween(400)) }
@@ -628,8 +642,9 @@ fun GridGameScreen(state: AppViewModel, next: (DefiKind?) -> Unit, catchUpDay: S
                 val side = if (allFound) room.coerceIn(140.dp, 200.dp) else minOf(380.dp, maxWidth, maxOf(200.dp, room))
                 Column(Modifier.fillMaxSize().verticalScroll(key(allFound) { rememberScrollState() }), verticalArrangement = Arrangement.spacedBy(if (compact) 8.dp else 10.dp),
                     horizontalAlignment = Alignment.CenterHorizontally) {
-                    GridBoard(grid.letters, run.found.map { grid.words[it].cells }, Modifier.padding(top = 4.dp).size(animateDpAsState(side, label = "grid").value),
-                        glow = if (allFound) grid.freeCells.toSet() else setOfNotNull(hinted?.let { grid.words[it].cells.first() }),
+                    GridBoard(grid.letters, run.found.map { grid.words[it].cells }, Modifier.padding(top = 4.dp).size(animateDpAsState(side, label = "grid").value)
+                        .onGloballyPositioned { gridRect = it.boundsInRoot() },
+                        glow = if (allFound) (if (flying) emptySet() else grid.freeCells.toSet()) else setOfNotNull(hinted?.let { grid.words[it].cells.first() }),
                         dimmed = if (allFound) grid.words.flatMap { it.cells }.toSet() else emptySet(), enabled = !allFound) { selection ->
                         val index = grid.match(selection, foundSet)
                         if (index == null) haptics.retry()
@@ -695,7 +710,9 @@ fun GridGameScreen(state: AppViewModel, next: (DefiKind?) -> Unit, catchUpDay: S
                         Text("${grid.freeCells.size} lettres dorées, dans le désordre", fontSize = 12.sp, color = Palette.tertiary)
                         // Where to type must be obvious: the answer line of the other games, "votre réponse" until the first
                         // letter, and a caret that a touch or the space bar moves inside the word.
-                        AnswerLine(answer, mistakeTick, true, wrong, cursor) { cursor = TypedAnswer(answer, cursor).place(it).cursor }
+                        Box(Modifier.fillMaxWidth().onGloballyPositioned { answerRect = it.boundsInRoot() }.alpha(if (flying) 0f else 1f)) {
+                            AnswerLine(answer, mistakeTick, true, wrong, cursor) { cursor = TypedAnswer(answer, cursor).place(it).cursor }
+                        }
                         // The next letter after what is already right: "C" typed for CALENDRIER gives "CA", never "C"
                         // again (Yasin's test, 4 Dec: a hint after a right start used to show nothing and still cost 20 s).
                         val target = WordEngine.normalize(grid.mystery)
@@ -735,8 +752,27 @@ fun GridGameScreen(state: AppViewModel, next: (DefiKind?) -> Unit, catchUpDay: S
                     moveCursor = { steps -> cursor = TypedAnswer(answer, cursor).move(steps).cursor })
             }
         }
+        celebration?.let { pending ->
+            val word = grid.mystery.uppercase()
+            val consonants = word.filter { !it.isWhitespace() && !isVowel(it) }
+            // Each consonant takes the first free disc with its letter: the same discs as GridBoard draws.
+            val rect = gridRect!!
+            val cell = rect.width / DefiGrid.SIZE
+            val free = grid.freeCells.toMutableList()
+            val discs = consonants.mapNotNull { c ->
+                if (free.isEmpty()) return@mapNotNull null
+                val at = free.indexOfFirst { fold(grid.letters[it]) == fold(c) }.takeIf { it >= 0 } ?: 0
+                val index = free.removeAt(at)
+                Offset(rect.left + (index % DefiGrid.SIZE + 0.5f) * cell, rect.top + (index / DefiGrid.SIZE + 0.5f) * cell)
+            }
+            WordCelebration(word, consonants, answerRect, showsRank = false, standing = { null },
+                showSheet = { if (finished == null) finished = pending }, started = { flying = true },
+                arriving = discs, discSize = cell * 0.76f, ended = { celebration = null })
+        }
     }
 }
+
+private fun fold(c: Char): Char = java.text.Normalizer.normalize(c.toString(), java.text.Normalizer.Form.NFD)[0].uppercaseChar()
 
 /** The first Grille: played on an example (MAISON in a row, JARDIN on a diagonal, CHAT from right to left). */
 @Composable
@@ -881,6 +917,27 @@ private fun DefiResultCard(state: AppViewModel, kind: DefiKind, answer: String, 
     val left = if (catchUpDay != null) 0 else 3 - DefiProgress.done(state.progress, day)
     val place = state.defiPlace(kind, day)
     var celebrating by remember { mutableStateOf(celebrate) }
+    // The whole Défi just finished (Yasin 24 Dec, notes/animations-defi/, B): the three steps tick one by one on the
+    // notes of the found-word sound, then gold vowels rain on its boom.
+    val completes = celebrate && catchUpDay == null && left == 0
+    var ticks by remember { mutableIntStateOf(0) }
+    var rain by remember { mutableStateOf(false) }
+    val haptics = rememberHaptics()
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val reduceMotion = rememberReduceMotion()
+    LaunchedEffect(celebrating) {
+        if (celebrating || !completes || ticks > 0) return@LaunchedEffect
+        if (isTesting() || reduceMotion) { ticks = 3; return@LaunchedEffect }
+        delay(350)
+        // The 3-vowel sound: a tick on each of its notes, the rain on its boom.
+        val notes = DuelSound.WORD_LANDINGS[2]
+        DuelSound.wordFound(context, 3)
+        var clock = 0f
+        notes.forEachIndexed { index, note -> delay(((note - clock) * 1000).toLong()); clock = note; ticks = index + 1; haptics.key() }
+        delay((DuelSound.WORD_BOOM * 1000).toLong())
+        haptics.burst(); rain = true
+        delay(5000); rain = false
+    }
     Box(Modifier.fillMaxSize()) {
     // The card blurred behind the place while it counts (Yasin, 6 Dec); Android 12+ only, older phones get the darker veil.
     Column(Modifier.fillMaxSize().then(if (celebrating) Modifier.blur(14.dp) else Modifier)
@@ -897,9 +954,11 @@ private fun DefiResultCard(state: AppViewModel, kind: DefiKind, answer: String, 
                         place?.let { "sur ${Format.number(it.second)} " + if (it.second > 1) "joueurs" else "joueur" } ?: if (state.uid == null) "hors connexion" else "classement",
                         Modifier.weight(1f))
                 }
+                if (completes) DefiTicks(ticks)
                 Text(if (catchUpDay != null) "Rattrapé pour le ${Format.weekday(catchUpDay)}, 5 min comprises"
                      else if (left == 0) "Défi du jour terminé, bravo !" else "Encore $left sur 3 pour finir le défi du jour", fontSize = 14.sp,
-                    fontWeight = FontWeight.SemiBold, color = if (left == 0) Palette.mint else Palette.secondary)
+                    fontWeight = FontWeight.SemiBold, color = if (left == 0) Palette.mint else Palette.secondary,
+                    modifier = Modifier.alpha(if (completes && ticks < 3) 0f else 1f))
                 if (left > 0) Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     TonalButton("Plus tard", Modifier.weight(1f)) { next(false) }
                     PrimaryButton("Continuer le défi", Modifier.weight(1.4f).testTag("defi.result.next")) { next(true) }
@@ -911,6 +970,26 @@ private fun DefiResultCard(state: AppViewModel, kind: DefiKind, answer: String, 
     AnimatedVisibility(celebrating, Modifier.fillMaxSize(), enter = fadeIn(), exit = fadeOut(tween(350))) {
         DefiRankCelebration({ state.defiPlace(kind, day) }) { celebrating = false }
     }
+    if (rain) VowelRain(count = 110)
+    }
+}
+
+/** The three steps of the Défi, ticked one by one when it is finished (the iPhone's DefiTicks). */
+@Composable
+private fun DefiTicks(done: Int) {
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.semantics(mergeDescendants = true) { contentDescription = "Mot du jour, Grille et Phrase réussis" }) {
+        listOf("Mot", "Grille", "Phrase").forEachIndexed { index, label ->
+            val on = index < done
+            val scale by animateFloatAsState(if (on) 1f else 0.85f, spring(dampingRatio = 0.5f, stiffness = 500f), label = "tick")
+            Row(Modifier.background(Color.White.copy(alpha = 0.06f), RoundedCornerShape(50)).padding(horizontal = 10.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                Box(Modifier.size(18.dp).scale(scale).then(if (on) Modifier.background(Palette.mint, CircleShape) else Modifier.border(1.5.dp, Palette.foreground.copy(alpha = 0.3f), CircleShape)),
+                    contentAlignment = Alignment.Center) {
+                    if (on) Text("✓", fontSize = 11.sp, fontWeight = FontWeight.Black, color = Palette.ink)
+                }
+                Text(label, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = if (on) Palette.foreground else Palette.secondary)
+            }
+        }
     }
 }
 
