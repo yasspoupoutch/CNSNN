@@ -37,6 +37,9 @@ for (const name of names) {
 
   const defi = [...await query('gridResults', 'uid', uid), ...await query('phraseResults', 'uid', uid)];
   const refs = [...defi.map((d) => d.ref), db.doc(`users/${uid}/private/progress`), db.doc(`leaderboard/${uid}`), db.doc(`sprintRecords/${uid}`), db.doc(`sprintRuns/${uid}`), db.doc(`banned/${uid}`), ...friends.map((d) => d.ref), ...results.map((d) => d.ref)];
+  // 2.0: the English games (progress, totals, Sprint, Mot du jour).
+  const english = [...await query('en_dailyResults', 'userId', uid), ...await query('en_dailySessions', 'userId', uid)];
+  refs.push(db.doc(`users/${uid}/private/progress_en`), db.doc(`en_leaderboard/${uid}`), db.doc(`en_sprintRecords/${uid}`), db.doc(`en_sprintRuns/${uid}`), ...english.map((d) => d.ref));
   // Friends lists of other players pointing at this account.
   refs.push(...friends.map((d) => db.doc(`users/${d.id}/friends/${uid}`)));
   for (const [collection, field] of [['friendCodes', 'uid'], ['usernames', 'uid'], ['challengeInvites', 'from'], ['dailySessions', 'userId'],

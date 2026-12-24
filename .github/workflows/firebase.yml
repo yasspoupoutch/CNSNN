@@ -97,6 +97,10 @@ on:
         description: Publier les mots du jour secrets (Firebase/daily/words.enc.json)
         type: boolean
         default: false
+      daily_seed_en:
+        description: Publier les mots du jour anglais (Firebase/daily/en/, version 2.0, encore cachée)
+        type: boolean
+        default: false
       daily_change:
         description: "Mots du jour : voir (aujourd'hui et 14 jours, chiffré), liste (tous les mots, chiffré) ou appliquer (Firebase/daily/changes.enc.json)"
         type: choice
@@ -220,6 +224,9 @@ jobs:
       - name: Publier les mots du jour
         if: ${{ github.event.schedule == '17 3 1 * *' || (inputs.daily_seed && github.ref == 'refs/heads/main') }}
         run: node tools/daily.mjs seed
+      - name: Publier les mots du jour anglais
+        if: ${{ inputs.daily_seed_en && github.ref == 'refs/heads/main' }}
+        run: node tools/daily.mjs seed --en
       - name: Voir les mots du jour à venir (chiffrés)
         if: ${{ inputs.daily_change == 'voir' }}
         run: node tools/daily.mjs preview daily/preview.pem

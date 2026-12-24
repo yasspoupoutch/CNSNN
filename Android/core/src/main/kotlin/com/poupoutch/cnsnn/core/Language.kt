@@ -5,8 +5,9 @@ import kotlinx.serialization.Serializable
 
 /**
  * The language of the words (2.0), same as Core/Language.swift. French is the game as it has always been;
- * English plays the English cards in Classique, Sprint and Survie. The online games (Mot du jour, duels,
- * tournaments) stay French: their words are shared between players.
+ * English plays the English cards in Classique, Sprint and Survie, and its own Mot du jour, rankings and
+ * Sprint ranking, apart from the French ones (Yasin 24 Dec: en_ collections, a progress of its own).
+ * Duels and tournaments stay French for now.
  */
 @Serializable
 enum class GameLanguage(val code: String, val title: String) {

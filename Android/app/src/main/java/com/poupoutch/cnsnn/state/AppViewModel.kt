@@ -69,7 +69,23 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     var askLanguage by mutableStateOf(false)
     /** The Classique cards of the chosen language: the English ones have no community cards yet. */
     val playCards: List<Card> get() = if (language == com.poupoutch.cnsnn.core.GameLanguage.FR) cards else language.builtInCards
-    fun chooseLanguage(choice: com.poupoutch.cnsnn.core.GameLanguage) { language = choice; local.language = choice.code; askLanguage = false }
+    /**
+     * 2.0 (Yasin 24 Dec): English is a game apart. Its Mot du jour, rankings, Sprint ranking and every record and
+     * history live in their own progress (on the phone and online), so changing language swaps the whole progress:
+     * only the pseudo and the community rules accepted go along.
+     */
+    fun chooseLanguage(choice: com.poupoutch.cnsnn.core.GameLanguage) {
+        askLanguage = false
+        if (choice == language) return
+        persist(); cloudSave?.cancel()
+        val username = progress.username; val rules = progress.rulesVersion
+        language = choice; local.language = choice.code
+        local.progressLanguage = choice.code; cloud.language = choice
+        progress = (local.load(scope) ?: Progress()).copy(username = username, rulesVersion = rules)
+        official = null; rankings = Rankings(); local.clearRuns()
+        persist()
+        viewModelScope.launch { runCatching { syncProgress(); finishPendingDaily(); refreshOfficial() } }
+    }
     var error by mutableStateOf<String?>(null)
     var isBusy by mutableStateOf(false); private set
     var uid by mutableStateOf<String?>(null); private set
@@ -129,6 +145,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     private var lastSync = 0L
 
     init {
+        local.progressLanguage = language.code; cloud.language = language
         val saved = local.load(scope)
         if (saved == null) { savingAllowed = false; error = "La sauvegarde locale est illisible. Elle n’a pas été écrasée." }
         else progress = saved

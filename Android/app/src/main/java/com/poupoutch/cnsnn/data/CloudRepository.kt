@@ -100,10 +100,22 @@ fun reservable(name: String): Boolean {
 /** The pseudo given to an account that signs in without a profile yet (made on the web, say). */
 fun fallbackName(): String = NameFilter.automatic()
 
+/** The collections' prefix of a language: none for French, "en_" for English (2.0, firestore.rules). */
+fun languagePrefix(language: com.poupoutch.cnsnn.core.GameLanguage): String = if (language == com.poupoutch.cnsnn.core.GameLanguage.FR) "" else language.code + "_"
+/** English games sync apart from the French ones (2.0). */
+fun progressDoc(language: com.poupoutch.cnsnn.core.GameLanguage): String = if (language == com.poupoutch.cnsnn.core.GameLanguage.FR) "progress" else "progress_en"
+
 class CloudRepository(
     private val auth: FirebaseAuth = com.poupoutch.cnsnn.Cloud.auth,
     private val db: FirebaseFirestore = com.poupoutch.cnsnn.Cloud.db,
 ) {
+    /**
+     * 2.0 (Yasin 24 Dec): the language of the Mot du jour, its rankings, the Sprint ranking and the synced progress
+     * read and written. English keeps them all apart, in en_ collections (firestore.rules); French is as always.
+     */
+    var language: com.poupoutch.cnsnn.core.GameLanguage = com.poupoutch.cnsnn.core.GameLanguage.FR
+    /** One of those collections, in the current language (or the one given). */
+    private fun col(name: String, language: com.poupoutch.cnsnn.core.GameLanguage = this.language) = db.collection(languagePrefix(language) + name)
     val hasCurrentUser: Boolean get() = auth.currentUser != null
     val currentUid: String? get() = auth.currentUser?.uid
     val currentEmail: String? get() = auth.currentUser?.email
@@ -157,15 +169,19 @@ class CloudRepository(
         db.collection("usernames").whereEqualTo("uid", uid).get(Source.SERVER).await().documents
             .filter { it.id != nameKey(username) }.forEach { batch.delete(it.reference) }
         batch.update(db.collection("users").document(uid), mapOf("username" to username, "updatedAt" to FieldValue.serverTimestamp()))
-        if (leaderboardEntry(uid) != null) {
-            batch.update(db.collection("leaderboard").document(uid), mapOf("username" to username, "updatedAt" to FieldValue.serverTimestamp()))
+        // The totals of each language the player played (English: 2.0).
+        for (language in com.poupoutch.cnsnn.core.GameLanguage.entries) {
+            val board = col("leaderboard", language).document(uid)
+            if (board.get().await().exists()) batch.update(board, mapOf("username" to username, "updatedAt" to FieldValue.serverTimestamp()))
         }
         batch.commit().await()
-        // Today's result too, if played (the ranking of the day shows it). Best effort, no read:
-        // without a result today the write is simply refused.
-        resultRef(uid, DailySchedule.key()).update("username", username)
-        // The Sprint ranking too, if the player has a line there (refused otherwise).
-        db.collection("sprintRecords").document(uid).update("username", username)
+        for (language in com.poupoutch.cnsnn.core.GameLanguage.entries) {
+            // Today's result too, if played (the ranking of the day shows it). Best effort, no read:
+            // without a result today the write is simply refused.
+            col("dailyResults", language).document(uid + "_" + DailySchedule.key()).update("username", username)
+            // The Sprint ranking too, if the player has a line there (refused otherwise).
+            col("sprintRecords", language).document(uid).update("username", username)
+        }
         // Today's Grille and Phrase too, so every player sees the new pseudo there (refused if not played).
         for (kind in listOf(DefiKind.GRID, DefiKind.PHRASE)) defiCollection(kind).document(uid + "_" + DailySchedule.key()).update("username", username)
     }
@@ -175,9 +191,11 @@ class CloudRepository(
      */
     fun setAvatar(uid: String, index: Int, sign: String?) {
         val look = mapOf<String, Any>("avatar" to index, "sign" to (sign ?: FieldValue.delete()))
-        db.collection("leaderboard").document(uid).update(look)
-        resultRef(uid, DailySchedule.key()).update(look)
-        db.collection("sprintRecords").document(uid).update(look)
+        for (language in com.poupoutch.cnsnn.core.GameLanguage.entries) {
+            col("leaderboard", language).document(uid).update(look)
+            col("dailyResults", language).document(uid + "_" + DailySchedule.key()).update(look)
+            col("sprintRecords", language).document(uid).update(look)
+        }
     }
 
     // ---- Unique pseudos: usernames/{pseudo in lower case} names the player holding it, whatever the case.
@@ -221,8 +239,11 @@ class CloudRepository(
         val email = user.email
         if (password != null && email != null) user.reauthenticate(EmailAuthProvider.getCredential(email, password)).await()
         val users = db.collection("users").document(uid)
-        val refs = mutableListOf<DocumentReference>(users.collection("private").document("progress"), db.collection("leaderboard").document(uid),
-            db.collection("sprintRecords").document(uid), db.collection("sprintRuns").document(uid))
+        // Each language's synced progress, totals and Sprint (English: 2.0).
+        val refs = com.poupoutch.cnsnn.core.GameLanguage.entries.flatMap { language ->
+            listOf(users.collection("private").document(progressDoc(language)), col("leaderboard", language).document(uid),
+                col("sprintRecords", language).document(uid), col("sprintRuns", language).document(uid))
+        }.toMutableList()
         refs += users.collection("friends").get(Source.SERVER).await().documents.map { it.reference }
         refs += db.collection("friendCodes").whereEqualTo("uid", uid).get(Source.SERVER).await().documents.map { it.reference }
         refs += db.collection("usernames").whereEqualTo("uid", uid).get(Source.SERVER).await().documents.map { it.reference }
@@ -235,7 +256,7 @@ class CloudRepository(
             refs += db.collection("tournaments").document(week).collection("players").document(uid)
             refs += (1..6).map { db.collection("tournaments").document(week).collection("runs").document("${it}_$uid") }
         }
-        for (collection in listOf("dailyResults", "dailySessions", "reports", "playerReports")) {
+        for (collection in listOf("dailyResults", "dailySessions", "en_dailyResults", "en_dailySessions", "reports", "playerReports")) {
             refs += db.collection(collection).whereEqualTo("userId", uid).get(Source.SERVER).await().documents.map { it.reference }
         }
         // Défi du jour (1.7): the Grille and Phrase results.
@@ -280,7 +301,7 @@ class CloudRepository(
 
     // ---- Synced progress (practice, not official), shared with the iPhone app
 
-    private fun progressRef(uid: String) = db.collection("users").document(uid).collection("private").document("progress")
+    private fun progressRef(uid: String) = db.collection("users").document(uid).collection("private").document(progressDoc(language))
     suspend fun cloudProgress(uid: String): Progress? =
         progressRef(uid).get().await().getString("json")?.let { Progress.fromJson(it) }
     /**
@@ -302,8 +323,8 @@ class CloudRepository(
 
     // ---- Mot du jour (secret word: consonants first, hint once used, word once finished)
 
-    private fun sessionRef(uid: String, day: String) = db.collection("dailySessions").document("${uid}_$day")
-    private fun resultRef(uid: String, day: String) = db.collection("dailyResults").document("${uid}_$day")
+    private fun sessionRef(uid: String, day: String) = col("dailySessions").document("${uid}_$day")
+    private fun resultRef(uid: String, day: String) = col("dailyResults").document("${uid}_$day")
 
     // Trap day (1.7.1): the variant this account starts with (from the puzzle), then the one its session
     // records (authoritative: a session started without one, by an older app, plays the usual word).
@@ -320,7 +341,7 @@ class CloudRepository(
     private fun <T> listField(d: DocumentSnapshot, field: String): List<T>? = d.get(field) as? List<T>
 
     suspend fun dailyPuzzle(day: String): Card? {
-        val d = db.collection("dailyPuzzles").document(day).get().await()
+        val d = col("dailyPuzzles").document(day).get().await()
         val consonants = d.getString("consonants")?.takeIf { it.isNotEmpty() } ?: return null
         val category = Category.of(d.getString("category")) ?: return null
         val difficulty = Difficulty.of(d.getString("difficulty")) ?: return null
@@ -331,17 +352,17 @@ class CloudRepository(
         return Card(SecretDaily.cardId(day), "", "", category, difficulty, masked = consonants)
     }
     suspend fun dailyHint(day: String): String? {
-        val d = db.collection("dailyHints").document(day).get().await()
+        val d = col("dailyHints").document(day).get().await()
         return DailyVariant.pick(listField<String>(d, "hints"), variant(day, d.get("hints")), d.getString("hint"))
     }
     /** The day's vowels (WordEngine.vowels), open once the player took the first hint. Null for a day published before they existed. */
     suspend fun dailyVowels(day: String): String? {
-        val d = db.collection("dailyVowels").document(day).get().await()
+        val d = col("dailyVowels").document(day).get().await()
         val v = variant(day, d.get("variants"))
         return if (v > 0) listField<Map<String, Any?>>(d, "variants")?.getOrNull(v)?.get("vowels") as? String else d.getString("vowels")
     }
     suspend fun dailySecret(day: String): Card? {
-        val d = db.collection("dailySecrets").document(day).get().await()
+        val d = col("dailySecrets").document(day).get().await()
         val v = variant(day, d.get("words"))
         val word = DailyVariant.pick(listField<String>(d, "words"), v, d.getString("word")) ?: return null
         val hint = DailyVariant.pick(listField<String>(d, "hints"), v, d.getString("hint")) ?: return null
@@ -352,7 +373,7 @@ class CloudRepository(
     suspend fun dailySession(uid: String, day: String): DailySession? {
         // A query, not a direct read: the rules refuse to read a session that does not exist yet
         // (they check its owner), so the first game of the day would be refused.
-        val d = db.collection("dailySessions").whereEqualTo("userId", uid).whereEqualTo("day", day).limit(1)
+        val d = col("dailySessions").whereEqualTo("userId", uid).whereEqualTo("day", day).limit(1)
             .get(Source.SERVER).await().documents.firstOrNull() ?: return null
         val cardId = d.getString("cardId") ?: return null
         val started = d.getTimestamp("startedAt") ?: return null
@@ -383,14 +404,14 @@ class CloudRepository(
     }
     /** How many vowels the hints after the sentence place (the last one reveals the word): 1 for a day published before them. */
     suspend fun dailyLetterCount(day: String): Int {
-        val d = db.collection("dailyVowels").document(day).get().await()
+        val d = col("dailyVowels").document(day).get().await()
         val v = variant(day, d.get("variants"))
         val letters = if (v > 0) listField<Map<String, Any?>>(d, "variants")?.getOrNull(v)?.get("letters") as? Number else d.getLong("letters")
         return letters?.toInt() ?: 1
     }
     /** The word with its first [k] vowels placed (the rules open it once the session counts k). */
     suspend fun dailyLetters(day: String, k: Int): String? {
-        val d = db.collection("dailyLetters").document("${day}_$k").get().await()
+        val d = col("dailyLetters").document("${day}_$k").get().await()
         return DailyVariant.pick(listField<String>(d, "variants"), variant(day, d.get("variants")), d.getString("shown"))
     }
     /** Records the k-th placed vowel on the server first, then reads the word with it. */
@@ -490,7 +511,7 @@ class CloudRepository(
             mapOf("avatar" to avatar) + (sign?.let { mapOf("sign" to it) } ?: emptyMap())
         val batch = db.batch()
         batch.set(resultRef(uid, day), result)
-        batch.set(db.collection("leaderboard").document(uid), tally)
+        batch.set(col("leaderboard").document(uid), tally)
         awaitWrite(batch.commit())
         return Attempt(cardID = cardId, mode = GameMode.DAILY, correct = correct, timeMs = timeMs, date = finished.toInstant(), dailyKey = day,
             catchUp = if (catchUp) true else null, scoreMs = scoreMs)
@@ -499,7 +520,7 @@ class CloudRepository(
     // ---- Leaderboard
 
     suspend fun leaderboardEntry(uid: String, source: Source = Source.DEFAULT): LeaderboardEntry? =
-        db.collection("leaderboard").document(uid).get(source).await().data?.let { entry(uid, it) }
+        col("leaderboard").document(uid).get(source).await().data?.let { entry(uid, it) }
     /**
      * This week's ranking (Monday to Sunday): the most words found first, then the lowest total time.
      * One number sorts it (single-field `weekRank`), as on the iPhone. 25 lines (1.7.1: a player further down sees
@@ -509,7 +530,7 @@ class CloudRepository(
         val week = DailyScore.weekIndex(today) ?: return emptyList()
         return visible(weekRange(week).orderBy("weekRank", Query.Direction.DESCENDING), limit).mapNotNull { d -> d.data?.let { entry(d.id, it) } }
     }
-    private fun weekRange(week: Int): Query = db.collection("leaderboard")
+    private fun weekRange(week: Int): Query = col("leaderboard")
         .whereGreaterThanOrEqualTo("weekRank", DailyScore.weekRank(week, 0, DailyScore.WEEK_TIME_CAP))
         .whereLessThan("weekRank", DailyScore.weekRank(week + 1, 0, DailyScore.WEEK_TIME_CAP))
     /** My place in this week's ranking and the players this week; null without a result this week. */
@@ -531,12 +552,12 @@ class CloudRepository(
         return lines(ahead, 2).reversed() to lines(behind, 3)
     }
     suspend fun fastestPlayers(limit: Int = 25): List<LeaderboardEntry> =
-        visible(db.collection("leaderboard").whereGreaterThan("bestTimeMs", 0).orderBy("bestTimeMs"), limit).mapNotNull { d -> d.data?.let { entry(d.id, it) } }
+        visible(col("leaderboard").whereGreaterThan("bestTimeMs", 0).orderBy("bestTimeMs"), limit).mapNotNull { d -> d.data?.let { entry(d.id, it) } }
     // ---- Sprint ranking
 
     /** The server notes when a Sprint starts (one write per game), so its score can be checked at the end. */
     fun startSprint(uid: String) {
-        db.collection("sprintRuns").document(uid).set(mapOf("startedAt" to FieldValue.serverTimestamp()))
+        col("sprintRuns").document(uid).set(mapOf("startedAt" to FieldValue.serverTimestamp()))
     }
     /**
      * Puts the game just played on the Sprint ranking when it beats the player's line. Two reads, and a
@@ -544,8 +565,8 @@ class CloudRepository(
      */
     suspend fun publishSprint(uid: String, username: String, found: Int): Boolean {
         if (found !in 1..SprintRecords.MAX_WORDS) return false
-        val startedAt = db.collection("sprintRuns").document(uid).get(Source.SERVER).await().getTimestamp("startedAt") ?: return false
-        val ref = db.collection("sprintRecords").document(uid)
+        val startedAt = col("sprintRuns").document(uid).get(Source.SERVER).await().getTimestamp("startedAt") ?: return false
+        val ref = col("sprintRecords").document(uid)
         val old = ref.get(Source.SERVER).await()
         // The same game may raise its line: its score is saved when the app leaves the screen, then at the end.
         if (found <= (old.getLong("best") ?: 0L)) return false
@@ -555,14 +576,14 @@ class CloudRepository(
     }
     /** The best Sprints, a few more than shown so suspended players can be left out (2 reads for the leader alone). */
     suspend fun sprintTop(limit: Int = 10): List<SprintRecord> =
-        db.collection("sprintRecords").orderBy("rank", Query.Direction.DESCENDING).limit(limit + maxOf(1, limit / 2).toLong()).get().await().documents
+        col("sprintRecords").orderBy("rank", Query.Direction.DESCENDING).limit(limit + maxOf(1, limit / 2).toLong()).get().await().documents
             .filter { it.getBoolean("suspended") != true }.take(limit).mapNotNull { sprintRecord(it) }
     /** The player's own line and place, for when they are not in the top (one read and one count). */
     suspend fun sprintPlace(uid: String): Pair<SprintRecord, Int>? {
-        val doc = db.collection("sprintRecords").document(uid).get().await()
+        val doc = col("sprintRecords").document(uid).get().await()
         val record = sprintRecord(doc) ?: return null
         val rank = doc.getLong("rank") ?: return null
-        return record to count(db.collection("sprintRecords").whereGreaterThan("rank", rank)) + 1
+        return record to count(col("sprintRecords").whereGreaterThan("rank", rank)) + 1
     }
     private fun sprintRecord(d: DocumentSnapshot): SprintRecord? {
         val best = d.getLong("best")?.toInt() ?: return null
@@ -579,7 +600,7 @@ class CloudRepository(
     suspend fun dayRank(uid: String, day: String): Pair<Int?, Int>? {
         val base = DailyScore.dayBase(day) ?: return null
         val mine = resultRef(uid, day).get().await().getLong("rank") ?: return null
-        val results = db.collection("dailyResults")
+        val results = col("dailyResults")
         // Out of everyone who played today's word: found, revealed or lost (Yasin 2026-11-30).
         val players = count(results.whereGreaterThanOrEqualTo("rank", base).whereLessThanOrEqualTo("rank", base + DailyScore.LOST_RANK))
         if (mine > base + DailyScore.REVEALED_TO) return null to players
@@ -589,7 +610,7 @@ class CloudRepository(
     /** Today's found words, fastest first (the hints included), then the words revealed by the last hint: one range on the single-field `rank`. */
     suspend fun dailyRanking(day: String, limit: Int = 25): List<DailyRank> {
         val base = DailyScore.dayBase(day) ?: return emptyList()
-        return visible(db.collection("dailyResults").whereGreaterThanOrEqualTo("rank", base).whereLessThanOrEqualTo("rank", base + DailyScore.REVEALED_TO)
+        return visible(col("dailyResults").whereGreaterThanOrEqualTo("rank", base).whereLessThanOrEqualTo("rank", base + DailyScore.REVEALED_TO)
             .orderBy("rank"), limit).mapNotNull { dailyRank(it) }
     }
     private fun dailyRank(d: DocumentSnapshot): DailyRank? {
@@ -611,7 +632,7 @@ class CloudRepository(
      */
     suspend fun standing(day: String, rank: Long, correct: Boolean): DailyStanding {
         val base = DailyScore.dayBase(day) ?: return DailyStanding(null, 0, null)
-        val results = db.collection("dailyResults")
+        val results = col("dailyResults")
         val hidden = suspendedResults(day)
         val tried = count(results.whereGreaterThanOrEqualTo("rank", base).whereLessThanOrEqualTo("rank", base + DailyScore.LOST_RANK)) - hidden.size
         val finders = count(results.whereGreaterThanOrEqualTo("rank", base).whereLessThanOrEqualTo("rank", base + DailyScore.MISSED_MS)) -
@@ -625,7 +646,7 @@ class CloudRepository(
     }
     /** The `rank` of today's results of suspended players (rarely any): their totals carry the flag, a single-field query. */
     private suspend fun suspendedResults(day: String): List<Long> =
-        db.collection("leaderboard").whereEqualTo("suspended", true).limit(100).get(Source.SERVER).await().documents.mapNotNull { player ->
+        col("leaderboard").whereEqualTo("suspended", true).limit(100).get(Source.SERVER).await().documents.mapNotNull { player ->
             resultRef(player.id, day).get(Source.SERVER).await().takeIf { it.getBoolean("suspended") == true }?.getLong("rank")
         }
     private suspend fun count(query: Query): Int = query.count().get(AggregateSource.SERVER).await().count.toInt()
@@ -716,7 +737,7 @@ class CloudRepository(
         val players = listOf(uid to username) + friends.map { it.id to (it.getString("username") ?: "Joueur") }
         val rows = mutableListOf<FriendStanding>()
         for ((player, name) in players) {
-            val board = db.collection("leaderboard").document(player).get(Source.SERVER).await()
+            val board = col("leaderboard").document(player).get(Source.SERVER).await()
             val entry = board.data?.let { entry(player, it) }
             if (player != uid) {
                 // A suspended friend is hidden like on the public rankings.
@@ -1173,11 +1194,14 @@ class CloudRepository(
     private suspend fun markSuspended(player: String, suspended: Boolean): List<(WriteBatch) -> Unit> {
         val value: Any = if (suspended) true else FieldValue.delete()
         val refs = mutableListOf<DocumentReference>()
-        val board = db.collection("leaderboard").document(player)
-        if (board.get(Source.SERVER).await().exists()) refs += board
-        val sprint = db.collection("sprintRecords").document(player)
-        if (sprint.get(Source.SERVER).await().exists()) refs += sprint
-        refs += db.collection("dailyResults").whereEqualTo("userId", player).get(Source.SERVER).await().documents.map { it.reference }
+        // In every language (English: 2.0).
+        for (language in com.poupoutch.cnsnn.core.GameLanguage.entries) {
+            val board = col("leaderboard", language).document(player)
+            if (board.get(Source.SERVER).await().exists()) refs += board
+            val sprint = col("sprintRecords", language).document(player)
+            if (sprint.get(Source.SERVER).await().exists()) refs += sprint
+            refs += col("dailyResults", language).whereEqualTo("userId", player).get(Source.SERVER).await().documents.map { it.reference }
+        }
         return refs.map { ref -> updating(ref, value) }
     }
     /** Today's wins under 5 seconds, fastest first, for a moderator to check. Suspended players are left out. */
@@ -1201,7 +1225,7 @@ class CloudRepository(
 
     suspend fun suspiciousTimes(day: String): List<DailyRank> {
         val base = DailyScore.dayBase(day) ?: return emptyList()
-        return db.collection("dailyResults").whereGreaterThanOrEqualTo("rank", base).whereLessThan("rank", base + 5000).orderBy("rank").limit(20)
+        return col("dailyResults").whereGreaterThanOrEqualTo("rank", base).whereLessThan("rank", base + 5000).orderBy("rank").limit(20)
             .get(Source.SERVER).await().documents.filter { it.getBoolean("suspended") != true }.mapNotNull { dailyRank(it) }
     }
     suspend fun suspendedPlayers(): List<SuspendedPlayer> =

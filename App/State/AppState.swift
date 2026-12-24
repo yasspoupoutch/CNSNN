@@ -9,7 +9,24 @@ import CNSNNCore
     var language = LanguageGate.stored
     /// The Classique cards of the chosen language: the English ones have no community cards yet.
     var playCards: [Card] { language == .fr ? cards : language.builtInCards }
-    func setLanguage(_ choice: GameLanguage) { language = choice; LanguageGate.save(choice) }
+    /// 2.0 (Yasin 24 Dec): English is a game apart. Its Mot du jour, rankings, Sprint ranking and every record and
+    /// history live in their own progress (on the phone and in the cloud), so changing language swaps the whole
+    /// progress: only the pseudo and the community rules accepted go along.
+    func setLanguage(_ choice: GameLanguage) {
+        guard choice != language else { return }
+        persist()
+        cloudSave?.cancel()
+        let username = progress.username, rules = progress.rulesVersion
+        language = choice; LanguageGate.save(choice)
+        cloud?.language = choice
+        if RuntimeFlags.isTesting { local = MemoryRepository() } else { local = LocalRepository(scope: uid ?? "guest", language: choice) }
+        progress = (try? local.load()) ?? CNSNNCore.Progress()
+        progress.username = username; progress.rulesVersion = rules
+        official = nil; publishedDaily = nil; rankings = Rankings(); rankingsVersion += 1
+        ModeRunStore.clearAll()
+        persist()
+        Task { await syncProgress(); await finishPendingDaily(); await refreshOfficial() }
+    }
     var error: String?
     /// Set by a game won on the daily word when the rating prompt is due; shown once that game is closed.
     var reviewPending = false
@@ -72,8 +89,8 @@ import CNSNNCore
     private var savingAllowed = true
     private var cloudSave: Task<Void, Never>?
     private var glanceLater: Task<Void, Never>?
-    init(local: any ProgressRepository = LocalRepository()) {
-        if RuntimeFlags.isTesting { self.local = MemoryRepository() } else { self.local = local }
+    init(local: (any ProgressRepository)? = nil) {
+        if RuntimeFlags.isTesting { self.local = MemoryRepository() } else { self.local = local ?? LocalRepository(language: LanguageGate.stored) }
         do { progress = try self.local.load() } catch { savingAllowed = false; self.error = "La sauvegarde locale est illisible. Elle n’a pas été écrasée." }
         if !RuntimeFlags.isTesting, let cached = CardCache.load() { cards = Self.catalogue(community: cached.cards) }
         if RuntimeFlags.isTesting, ProcessInfo.processInfo.arguments.contains("--returning-player") { Self.seedReturningPlayer(&progress); champions = Champions.saved }
@@ -198,6 +215,7 @@ import CNSNNCore
         isBusy = true
         defer { isBusy = false }
         cloud = FirebaseRepository()
+        cloud?.language = language
         guard !progress.username.isEmpty || cloud!.hasCurrentUser else { return }
         do {
             let profile = try await cloud!.bootstrap(username: progress.username.isEmpty ? FirebaseRepository.fallbackName() : progress.username)
@@ -229,7 +247,7 @@ import CNSNNCore
 
     func activate(_ profile: CloudProfile, preservingGuest: Bool) throws {
         if uid != profile.uid {
-            let archive = LocalRepository(scope: profile.uid)
+            let archive = LocalRepository(scope: profile.uid, language: language)
             let restored = try archive.load()
             if !restored.username.isEmpty { progress = preservingGuest ? restored.merged(with: progress) : restored }
             else if !preservingGuest { progress = CNSNNCore.Progress() }
@@ -252,7 +270,7 @@ import CNSNNCore
         uid = nil; isAnonymous = true; email = nil; isAdmin = false; isSuspended = false; official = nil; challenges = []; challengesReadAt = nil; rankings = Rankings()
         ChallengeWatch.setActive(false)
         progress = CNSNNCore.Progress(); cards = SeedCards.all + ExtraCards.all
-        local = LocalRepository(); persist()
+        local = LocalRepository(language: language); persist()
     }
 
     /// A Grille or Phrase in progress (catch-ups too) belongs to the player who started it.
@@ -302,8 +320,7 @@ import CNSNNCore
         guard let cloud, let uid else { return }
         cloudSave?.cancel()
         try await cloud.deleteAccount(uid: uid, password: password)
-        LocalRepository(scope: uid).erase()
-        LocalRepository().erase()
+        for language in GameLanguage.allCases { LocalRepository(scope: uid, language: language).erase(); LocalRepository(language: language).erase() }
         ChallengeCache.clear(uid: uid)
         UserDefaults.standard.removeObject(forKey: CNSNNTheme.avatarKey)
         UserDefaults.standard.removeObject(forKey: CNSNNTheme.signKey)
@@ -327,7 +344,7 @@ import CNSNNCore
             self.error = "La suppression de votre compte n’est pas terminée. Elle reprendra au prochain lancement avec du réseau."
             return
         }
-        LocalRepository(scope: id).erase()
+        for language in GameLanguage.allCases { LocalRepository(scope: id, language: language).erase() }
         ChallengeCache.clear(uid: id)
         UserDefaults.standard.removeObject(forKey: CNSNNTheme.avatarKey)
         UserDefaults.standard.removeObject(forKey: CNSNNTheme.signKey)
@@ -400,6 +417,8 @@ import CNSNNCore
     // MARK: Mot du jour
 
     func dailyCard(day: String) -> Card? {
+        // The built-in schedule and the moderators' words are French: English plays only the published word.
+        guard language == .fr else { return nil }
         if let published = publishedDaily, published.day == day { return published.card }
         return DailySchedule.dailyCard(forKey: day)
     }
@@ -413,7 +432,7 @@ import CNSNNCore
     }
     func refreshDailyChallenge() async {
         let day = DailySchedule.key()
-        guard let cloud, uid != nil, let card = try? await cloud.dailyChallenge(day: day) else { return }
+        guard language == .fr, let cloud, uid != nil, let card = try? await cloud.dailyChallenge(day: day) else { return }
         publishedDaily = (day, card)
     }
     /// Publishes results whose finish reached the server but whose result did not (app closed, network lost).

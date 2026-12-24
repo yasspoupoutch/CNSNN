@@ -25,14 +25,18 @@ import java.util.UUID
 class LocalStore(context: Context) {
     private val prefs = context.getSharedPreferences("cnsnn", Context.MODE_PRIVATE)
 
-    private fun key(scope: String?) = if (scope == null) "progress" else "progress.$scope"
+    /** 2.0: the English games are kept apart from the French ones, under the same key + ".en" (set by AppViewModel). */
+    var progressLanguage: String = "fr"
+    private fun key(scope: String?, language: String = progressLanguage) =
+        (if (scope == null) "progress" else "progress.$scope") + (if (language == "fr") "" else ".$language")
     /** Null when the saved copy is unreadable. */
     fun load(scope: String? = null): Progress? {
         val json = prefs.getString(key(scope), null) ?: return Progress()
         return runCatching { Progress.fromJson(json) }.getOrNull()
     }
     fun save(progress: Progress, scope: String? = null) { prefs.edit().putString(key(scope), progress.toJson()).apply() }
-    fun erase(scope: String? = null) { prefs.edit().remove(key(scope)).apply() }
+    /** Every language's copy of that account (account deletion). */
+    fun erase(scope: String? = null) { prefs.edit().apply { for (l in listOf("fr", "en")) remove(key(scope, l)) }.apply() }
     /** 2.0: the language of the words ("fr", "en"), null until the player picked one. */
     var language: String?
         get() = prefs.getString("language", null)
