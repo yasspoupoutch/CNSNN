@@ -162,6 +162,24 @@ public enum DuelLog {
     public static func toCount(_ kept: [LiveDuel], uid: String, now: Int) -> [(duel: LiveDuel, result: LiveDuel.Result)] {
         results(kept, uid: uid, now: now).filter { !$0.duel.mine(uid).counted }.reversed()
     }
+    /// The player met most often in the duels kept (2 at least), the latest on a tie: "Ton rival" in Profil.
+    public struct Rival: Equatable, Sendable { public var uid: String; public var name: String; public var wins: Int; public var losses: Int }
+    public static func rival(_ kept: [LiveDuel], uid: String, now: Int) -> Rival? {
+        var seen: [String: (rival: Rival, played: Int, latest: String)] = [:]
+        for (duel, result) in results(kept, uid: uid, now: now) {
+            let other = duel.theirs(uid)
+            guard !other.uid.isEmpty else { continue }
+            var line = seen[other.uid] ?? (Rival(uid: other.uid, name: other.name, wins: 0, losses: 0), 0, duel.id)
+            line.played += 1
+            if result == .won { line.rival.wins += 1 } else if result == .lost { line.rival.losses += 1 }
+            seen[other.uid] = line
+        }
+        return seen.values.filter { $0.played >= 2 }.max { ($0.played, $0.latest) < ($1.played, $1.latest) }?.rival
+    }
+    /// Everyone met in the duels kept: the player card's "Défier" works for them as for friends.
+    public static func opponents(_ kept: [LiveDuel], uid: String) -> Set<String> {
+        Set(kept.map { $0.theirs(uid).uid }.filter { !$0.isEmpty })
+    }
     /// "0:20 contre 0:35", or "9 mots contre 7".
     public static func score(_ duel: LiveDuel, uid: String) -> String {
         let me = duel.mine(uid), other = duel.theirs(uid)

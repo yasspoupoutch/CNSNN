@@ -133,6 +133,23 @@ object DuelLog {
     /** Those whose result is not in the player's Éclairs yet, oldest first. */
     fun toCount(kept: List<LiveDuel>, uid: String, now: Long): List<Pair<LiveDuel, LiveDuel.Result>> =
         results(kept, uid, now).filter { !it.first.mine(uid).counted }.reversed()
+    /** The player met most often in the duels kept (2 at least), the latest on a tie: "Ton rival" in Profil. */
+    data class Rival(val uid: String, val name: String, val wins: Int, val losses: Int)
+    fun rival(kept: List<LiveDuel>, uid: String, now: Long): Rival? {
+        data class Line(val rival: Rival, val played: Int, val latest: String)
+        val seen = LinkedHashMap<String, Line>()
+        for ((duel, result) in results(kept, uid, now)) {
+            val other = duel.theirs(uid)
+            if (other.uid.isEmpty()) continue
+            val line = seen[other.uid] ?: Line(Rival(other.uid, other.name, 0, 0), 0, duel.id)
+            seen[other.uid] = line.copy(played = line.played + 1, rival = line.rival.copy(
+                wins = line.rival.wins + if (result == LiveDuel.Result.WON) 1 else 0,
+                losses = line.rival.losses + if (result == LiveDuel.Result.LOST) 1 else 0))
+        }
+        return seen.values.filter { it.played >= 2 }.maxWithOrNull(compareBy<Line>({ it.played }, { it.latest }))?.rival
+    }
+    /** Everyone met in the duels kept: the player card's "Défier" works for them as for friends. */
+    fun opponents(kept: List<LiveDuel>, uid: String): Set<String> = kept.map { it.theirs(uid).uid }.filter { it.isNotEmpty() }.toSet()
     /** "0:20 contre 0:35", or "9 mots contre 7". */
     fun score(duel: LiveDuel, uid: String): String {
         val me = duel.mine(uid); val other = duel.theirs(uid)

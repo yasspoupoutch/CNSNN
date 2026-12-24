@@ -68,4 +68,20 @@ final class DuelRankingTests: XCTestCase {
         chrono.mode = .chrono; chrono.from.done = 9; chrono.to.done = 8; chrono.to.skips = 1
         XCTAssertEqual(DuelLog.score(chrono, uid: "me"), "9 mots contre 7")
     }
+
+    func testRivalIsTheOpponentMetMost() {
+        let now = 2_000_000_000_000
+        func id(_ ms: Int) -> String { ChallengeRules.newId(nowMs: ms, random: "x") }
+        func made(_ ms: Int, mine: Int, theirs: Int, rival: (String, String) = ("lea", "Léa")) -> LiveDuel {
+            LiveDuel(id: id(ms), cardIds: [], createdMs: ms, startMs: ms + 5_000,
+                     from: .init(uid: "me", name: "Moi", done: 5, finishedMs: ms + mine, bolts: 10, counted: true),
+                     to: .init(uid: rival.0, name: rival.1, done: 5, finishedMs: ms + theirs, bolts: 10))
+        }
+        let won = made(now - 3_600_000, mine: 25_000, theirs: 40_000)
+        let lost = made(now - 3_000_000, mine: 100_000, theirs: 40_000)
+        let tom = made(now - 2_000_000, mine: 25_000, theirs: 40_000, rival: ("tom", "Tom"))
+        XCTAssertNil(DuelLog.rival([tom, won], uid: "me", now: now))
+        XCTAssertEqual(DuelLog.rival([tom, lost, won], uid: "me", now: now), DuelLog.Rival(uid: "lea", name: "Léa", wins: 1, losses: 1))
+        XCTAssertEqual(DuelLog.opponents([tom, lost, won], uid: "me"), ["lea", "tom"])
+    }
 }
