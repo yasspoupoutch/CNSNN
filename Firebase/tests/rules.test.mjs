@@ -942,6 +942,23 @@ test('community rules are accepted at sign-up or later, with the server time',as
  await seed('banned/bob',{username:'Bob',reason:'x',bannedAt:Timestamp.now(),bannedBy:'mod'});
  await assertSucceeds(updateDoc(doc(user('bob'),'users/bob'),{rulesVersion:2,rulesAcceptedAt:serverTimestamp()}));
 });
+test('app version and platform: owner only, bounded, server time',async()=>{
+ await signUp('bob','Bob');
+ await assertSucceeds(updateDoc(doc(user('bob'),'users/bob'),{appVersion:'1.7.2',platform:'ios',appSeenAt:serverTimestamp()}));
+ await assertSucceeds(updateDoc(doc(user('bob'),'users/bob'),{appVersion:'1.7.3',platform:'android',appSeenAt:serverTimestamp()}));
+ await assertFails(updateDoc(doc(user('bob'),'users/bob'),{appVersion:'1.7.2',platform:'web',appSeenAt:serverTimestamp()}));
+ await assertFails(updateDoc(doc(user('bob'),'users/bob'),{appVersion:'x'.repeat(21),platform:'ios',appSeenAt:serverTimestamp()}));
+ await assertFails(updateDoc(doc(user('bob'),'users/bob'),{appVersion:'1.7.2',platform:'ios',appSeenAt:Timestamp.fromMillis(0)}));
+ await assertFails(updateDoc(doc(user('bob'),'users/bob'),{appVersion:'1.7.2',platform:'ios',appSeenAt:serverTimestamp(),score:9}));
+ await assertFails(updateDoc(doc(user('alice'),'users/bob'),{appVersion:'1.7.2',platform:'ios',appSeenAt:serverTimestamp()}));
+});
+test('update prompt and message: read by signed-in players, written by nobody',async()=>{
+ await seed('meta/app',{ios:{latest:'1.7.2'}});
+ await assertSucceeds(getDoc(doc(user(),'meta/app')));
+ await assertFails(getDoc(doc(env.unauthenticatedContext().firestore(),'meta/app')));
+ await assertFails(setDoc(doc(user(),'meta/app'),{ios:{latest:'9'}}));
+ await assertFails(setDoc(doc(user('mod',{admin:true}),'meta/app'),{ios:{latest:'9'}}));
+});
 test('card catalogue version: read by players, moved by moderators',async()=>{
  await assertFails(setDoc(doc(user(),'meta/cards'),{updatedAt:serverTimestamp()}));
  await assertFails(setDoc(doc(user('mod',{admin:true}),'meta/cards'),{updatedAt:Timestamp.fromMillis(0)}));
@@ -1093,4 +1110,38 @@ test('a normal day refuses a variant',async()=>{
  const day=parisKey();
  await seed(`dailyPuzzles/${day}`,{consonants:'CHCLT',category:'Général',difficulty:'Facile'});
  await assertFails(setDoc(doc(user(),`dailySessions/alice_${day}`),{userId:'alice',day,cardId:`secret-${day}`,startedAt:serverTimestamp(),hintUsed:false,variant:1}));
+});
+
+test('friend requests: one per pair, accepted into both lists or refused',async()=>{
+ await signUp(); await signUp('bob','Bob'); await signUp('carol','Carol');
+ const alice=user('alice'),bob=user('bob'),carol=user('carol');
+ const ask={from:'alice',fromName:'Alice',to:'bob',toName:'Bob',createdAt:serverTimestamp()};
+ // The id says who to whom, and only the sender writes it.
+ await assertFails(setDoc(doc(alice,'friendRequests/alice_carol'),ask));
+ await assertFails(setDoc(doc(carol,'friendRequests/alice_bob'),ask));
+ await assertFails(setDoc(doc(alice,'friendRequests/alice_alice'),{...ask,to:'alice'}));
+ await assertFails(setDoc(doc(alice,'friendRequests/alice_bob'),{...ask,extra:1}));
+ await assertSucceeds(setDoc(doc(alice,'friendRequests/alice_bob'),ask));
+ // Sent once: no second one over it.
+ await assertFails(setDoc(doc(alice,'friendRequests/alice_bob'),ask));
+ // Seen by both, not by others.
+ await assertSucceeds(getDoc(doc(bob,'friendRequests/alice_bob')));
+ await assertFails(getDoc(doc(carol,'friendRequests/alice_bob')));
+ await assertSucceeds(getDocs(query(collection(bob,'friendRequests'),where('to','==','bob'))));
+ await assertFails(getDocs(collection(carol,'friendRequests')));
+ // Nobody but Bob can put themself in Alice's list with it.
+ await assertFails(setDoc(doc(carol,'users/alice/friends/carol'),{username:'Carol',addedAt:serverTimestamp()}));
+ await assertFails(setDoc(doc(alice,'users/bob/friends/alice'),{username:'Alice',addedAt:serverTimestamp()}));
+ // Bob accepts: both lists and the request gone, in one batch.
+ const b=writeBatch(bob);
+ b.set(doc(bob,'users/alice/friends/bob'),{username:'Bob',addedAt:serverTimestamp()});
+ b.set(doc(bob,'users/bob/friends/alice'),{username:'Alice',addedAt:serverTimestamp()});
+ b.delete(doc(bob,'friendRequests/alice_bob'));
+ await assertSucceeds(b.commit());
+ // Gone: it opens nothing any more.
+ await assertFails(setDoc(doc(bob,'users/alice/friends/bob'),{username:'Bob',addedAt:serverTimestamp()}));
+ // Refused (deleted) by the one it was sent to, or taken back by the sender; not by others.
+ await assertSucceeds(setDoc(doc(carol,'friendRequests/carol_bob'),{...ask,from:'carol',fromName:'Carol'}));
+ await assertFails(deleteDoc(doc(alice,'friendRequests/carol_bob')));
+ await assertSucceeds(deleteDoc(doc(bob,'friendRequests/carol_bob')));
 });
