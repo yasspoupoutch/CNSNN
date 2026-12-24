@@ -6,14 +6,13 @@ import UIKit
 // The twin of Android's Bolt.kt (same points).
 
 struct BoltShape: Shape {
-    /// Its width for a height of 1.
+    /// The small sign's width for a height of 1.
     static let width: CGFloat = 0.62
-    private static let points: [(CGFloat, CGFloat)] = [(0.30, 0), (0.02, 0.55), (0.28, 0.53), (0.12, 1), (0.60, 0.39), (0.35, 0.41), (0.53, 0)]
-    /// The outline in a frame of `size`, as high as it fits and centred.
+    /// In parts of its frame: the left edge down to the tip, then the right edge back up.
+    private static let points: [(CGFloat, CGFloat)] = [(0.725, 0), (0.175, 0.557), (0.45, 0.528), (0, 1), (0.75, 0.434), (0.4625, 0.467), (1, 0)]
+    /// The outline filling `rect`.
     static func corners(in rect: CGRect) -> [CGPoint] {
-        let high = min(rect.height, rect.width / width)
-        let left = rect.midX - high * width / 2, top = rect.midY - high / 2
-        return points.map { CGPoint(x: left + $0.0 * high, y: top + $0.1 * high) }
+        points.map { CGPoint(x: rect.minX + $0.0 * rect.width, y: rect.minY + $0.1 * rect.height) }
     }
     func path(in rect: CGRect) -> Path {
         var path = Path()

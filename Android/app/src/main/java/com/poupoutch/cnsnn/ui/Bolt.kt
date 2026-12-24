@@ -30,18 +30,19 @@ import androidx.compose.ui.unit.em
 // The twin of the iPhone's Bolt.swift (same points).
 
 object Bolt {
-    /** Its width for a height of 1. */
+    /** The small sign's width for a height of 1. */
     const val WIDTH = 0.62f
-    private val points = floatArrayOf(0.30f, 0f, 0.02f, 0.55f, 0.28f, 0.53f, 0.12f, 1f, 0.60f, 0.39f, 0.35f, 0.41f, 0.53f, 0f)
-    /** The outline, [high] tall, its top left corner at ([x], [y]). */
-    fun path(high: Float, x: Float = 0f, y: Float = 0f) = Path().apply {
-        for (i in points.indices step 2) if (i == 0) moveTo(x + points[i] * high, y + points[i + 1] * high) else lineTo(x + points[i] * high, y + points[i + 1] * high)
+    /** In parts of its frame: the left edge down to the tip, then the right edge back up. */
+    private val points = floatArrayOf(0.725f, 0f, 0.175f, 0.557f, 0.45f, 0.528f, 0f, 1f, 0.75f, 0.434f, 0.4625f, 0.467f, 1f, 0f)
+    /** The outline filling a frame of [wide] by [high] whose top left corner is at ([x], [y]). */
+    fun path(wide: Float, high: Float, x: Float = 0f, y: Float = 0f) = Path().apply {
+        for (i in points.indices step 2) if (i == 0) moveTo(x + points[i] * wide, y + points[i + 1] * high) else lineTo(x + points[i] * wide, y + points[i + 1] * high)
         close()
     }
     /** Small, in one colour, with soft corners. */
     fun DrawScope.drawBolt(color: Color) {
         val round = size.height * 0.05f; val high = minOf(size.height, size.width / WIDTH) - round
-        val path = path(high, (size.width - high * WIDTH) / 2, (size.height - high) / 2)
+        val path = path(high * WIDTH, high, (size.width - high * WIDTH) / 2, (size.height - high) / 2)
         drawPath(path, color, style = Fill); drawPath(path, color, style = Stroke(round, join = StrokeJoin.Round))
     }
 }
