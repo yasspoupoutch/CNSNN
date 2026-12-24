@@ -73,8 +73,8 @@ final class CNSNNScreenshotTests: XCTestCase {
         capture("06-profil")
     }
 
-    /// The live duel's pictures (`--duel-demo`, App/State/LiveDuelSession.swift): the sheet, the search,
-    /// the 3-2-1, both players moving forward, the result, and the link for a friend.
+    /// The live duel's pictures (`--duel-demo`, App/State/LiveDuelSession.swift): the Duel screen and its ranking,
+    /// the search, the 3-2-1, both players moving forward, the result, and the link for a friend.
     @MainActor func testDuelScreenshots() {
         continueAfterFailure = false
         let app = XCUIApplication()
@@ -104,30 +104,57 @@ final class CNSNNScreenshotTests: XCTestCase {
         tile.tap()
         let random = app.buttons["liveRandom"]
         XCTAssertTrue(random.waitForExistence(timeout: 5))
-        capture("duel-01-feuille")
+        capture("duel-01-ecran")
+        app.buttons["duelRanking"].tap()
+        XCTAssertTrue(app.descendants(matching: .any)["duelMyLine"].firstMatch.waitForExistence(timeout: 5))
+        capture("duel-12-classement")
+        app.buttons["Retour"].tap()
+        XCTAssertTrue(random.waitForExistence(timeout: 5))
         random.tap()
         XCTAssertTrue(app.staticTexts["Recherche d’un adversaire…"].waitForExistence(timeout: 10))
         capture("duel-02-recherche", settle: 1)
-        XCTAssertTrue(app.staticTexts["Duel contre"].waitForExistence(timeout: 10))
+        let emote = app.buttons["emote-facile"]
+        XCTAssertTrue(emote.waitForExistence(timeout: 10))
+        emote.tap()
         capture("duel-03-compte-a-rebours", settle: 0.8)
         XCTAssertTrue(app.buttons["Valider"].waitForExistence(timeout: 10))
         capture("duel-04-partie", settle: 6)
         capture("duel-05-partie-suite", settle: 6)
-        XCTAssertTrue(app.buttons["Terminer"].waitForExistence(timeout: 20))
+        XCTAssertTrue(app.buttons["rematch"].waitForExistence(timeout: 20))
         capture("duel-06-resultat")
-        app.buttons["Terminer"].tap()
+        app.buttons["Quitter"].tap()
 
-        XCTAssertTrue(tile.waitForExistence(timeout: 10))
-        tile.tap()
         let friend = app.buttons["liveFriend"]
         XCTAssertTrue(friend.waitForExistence(timeout: 5))
         friend.tap()
         let link = app.buttons["liveLink"]
         XCTAssertTrue(link.waitForExistence(timeout: 5))
+        app.buttons["modeChrono"].tap()
         capture("duel-07-ami")
         link.tap()
         XCTAssertTrue(app.staticTexts["Envoyez ce code à un ami"].waitForExistence(timeout: 10))
         capture("duel-08-lien")
+    }
+
+    /// The minute's duel (`--duel-chrono`): the last 20 seconds, then its result.
+    @MainActor func testDuelChronoScreenshots() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["--uitesting", "--screenshots", "--duel-demo", "--duel-chrono", "--mode-seed=7", "--pseudo", "Camille"]
+        app.launch()
+        XCTAssertTrue(app.buttons["Classement"].waitForExistence(timeout: 10))
+        dismissKeyboardIfNeeded(app)
+        let tile = app.buttons["duelCard"]
+        XCTAssertTrue(tile.waitForExistence(timeout: 10))
+        app.swipeUp()
+        tile.tap()
+        let random = app.buttons["liveRandom"]
+        XCTAssertTrue(random.waitForExistence(timeout: 5))
+        random.tap()
+        XCTAssertTrue(app.buttons["duelSkip"].waitForExistence(timeout: 10))
+        capture("duel-13-chrono", settle: 6)
+        XCTAssertTrue(app.buttons["rematch"].waitForExistence(timeout: 40))
+        capture("duel-14-chrono-resultat")
     }
 
     /// The App Store preview video: the workflow films the simulator during this test and keeps the

@@ -200,13 +200,12 @@ final class CNSNNUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Partie terminée"].waitForExistence(timeout: 5))
         app.buttons["Accueil"].tap()
 
-        // The DUEL card opens the duel sheet (offline here: it says so).
+        // The DUEL card opens the Duel screen (offline here: it says so).
         let challenge = app.buttons["duelCard"]
         XCTAssertTrue(challenge.waitForExistence(timeout: 5))
         challenge.tap()
-        XCTAssertTrue(app.staticTexts["Mêmes 5 mots. Le plus rapide gagne."].waitForExistence(timeout: 5))
-        XCTAssertTrue(app.staticTexts["Connectez-vous à Internet pour défier vos amis."].exists)
-        app.swipeDown(velocity: .fast)
+        XCTAssertTrue(app.staticTexts["Connectez-vous à Internet pour jouer en duel."].waitForExistence(timeout: 5))
+        app.buttons["Fermer"].firstMatch.tap()
 
         // Stats opens on the rankings; the player's own page lists the records of the three modes.
         app.buttons["Stats"].tap()
