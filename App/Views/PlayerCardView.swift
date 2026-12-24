@@ -27,6 +27,7 @@ struct PlayerCardSheet: View {
     @State private var sending = false
     @State private var message: String?
     @State private var game: Challenge?
+    @State private var befriending = false
 
     private var isMe: Bool { info.uid == state.uid }
     private var badge: (badge: Int, sparkle: Bool)? { state.champions?.badge(info.uid) }
@@ -48,6 +49,10 @@ struct PlayerCardSheet: View {
                 .buttonStyle(PrimaryPillStyle(height: 52)).disabled(sending).padding(.top, 16)
                 .accessibilityIdentifier("playerCard.challenge")
             }
+            // 1.7.3 (Yasin 24 Dec): a stranger gets a friend request; once accepted, Défier works for both.
+            if !isMe && !friend && !state.isSuspended && state.uid != nil {
+                friendButton.padding(.top, canChallenge ? 8 : 16)
+            }
             if let message {
                 Text(message).scaledFont(13).foregroundStyle(Palette.secondary).multilineTextAlignment(.center).padding(.top, 10)
             }
@@ -55,6 +60,7 @@ struct PlayerCardSheet: View {
         .padding(.horizontal, 20).padding(.top, 26).padding(.bottom, 12)
         .frame(maxHeight: .infinity, alignment: .top)
         .task(id: info.uid) {
+            if !isMe { await state.refreshFriendRequests() }
             if let known = info.rating { rating = known; read = true; return }
             if isMe, state.duels.ready { rating = state.duels.rating; read = true; return }
             rating = try? await state.cloud?.duelRating(uid: info.uid)
@@ -66,6 +72,27 @@ struct PlayerCardSheet: View {
             Button("Annuler", role: .cancel) {}
         } message: { Text("Vous jouez 5 mots tout de suite, puis \(info.name) a 48 h pour vous répondre.") }
         .fullScreenCover(item: $game) { ChallengeGameView(challenge: $0) }
+    }
+
+    @ViewBuilder private var friendButton: some View {
+        if let asked = state.friendRequestsIn.first(where: { $0.from == info.uid }) {
+            Button { befriend { try await state.acceptFriendRequest(asked) } } label: { Text("Accepter la demande") }
+                .buttonStyle(GlassPillStyle(height: 46)).disabled(befriending).accessibilityIdentifier("playerCard.accept")
+        } else if state.friendRequestsSent.contains(where: { $0.to == info.uid }) {
+            Text("Demande envoyée").scaledFont(15, .semibold).foregroundStyle(Palette.secondary).frame(height: 46)
+                .accessibilityIdentifier("playerCard.sent")
+        } else {
+            Button { befriend { try await state.sendFriendRequest(to: info.uid, name: info.name) } } label: { Text("Ajouter en ami") }
+                .buttonStyle(GlassPillStyle(height: 46)).disabled(befriending).accessibilityIdentifier("playerCard.addFriend")
+        }
+    }
+    private func befriend(_ action: @escaping () async throws -> Void) {
+        guard !befriending else { return }
+        Haptics.selection(); befriending = true; message = nil
+        Task {
+            defer { befriending = false }
+            do { try await action() } catch { message = CloudError.message(error); Haptics.retry() }
+        }
     }
 
     private func challenge() {
@@ -153,7 +180,7 @@ extension View {
     func playerCard(_ info: Binding<PlayerCardInfo?>) -> some View {
         sheet(item: info) { info in
             PlayerCardSheet(info: info).environment(\.colorScheme, .dark)
-                .presentationDetents([.height(400)]).presentationDragIndicator(.visible)
+                .presentationDetents([.height(460)]).presentationDragIndicator(.visible)
                 .presentationBackground { NightSheetBackground() }
         }
     }

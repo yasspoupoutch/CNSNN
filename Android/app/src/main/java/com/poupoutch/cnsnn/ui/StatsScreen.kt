@@ -514,8 +514,38 @@ private fun FriendsBoard(state: AppViewModel, refreshToken: Int) {
     }
     // A friend added here: the ranking was marked to read again, so this reads it at once.
     val resumes = rememberResumeCount()
-    LaunchedEffect(uid, refreshToken, reload, resumes) { refresh() }
+    LaunchedEffect(uid, refreshToken, reload, resumes) { state.refreshFriendRequests(force = refreshToken != 0); refresh() }
 
+    // 1.7.3: the friend requests sent to me from a player card.
+    if (state.friendRequestsIn.isNotEmpty()) {
+        var answering by remember { mutableStateOf<String?>(null) }
+        fun answer(request: com.poupoutch.cnsnn.data.FriendRequest, accept: Boolean) {
+            if (answering != null) return
+            answering = request.id; message = null
+            scope.launch {
+                try { if (accept) { state.acceptFriendRequest(request); reload++ } else state.refuseFriendRequest(request) }
+                catch (e: Exception) { message = CloudError.message(e) }
+                answering = null
+            }
+        }
+        Kicker("Demandes d’ami", Palette.tertiary, Modifier.padding(start = 4.dp))
+        SectionCard(padding = 0.dp, radius = 22.dp) {
+            state.friendRequestsIn.forEachIndexed { index, request ->
+                if (index > 0) Divider()
+                Row(Modifier.fillMaxWidth().heightIn(min = 54.dp).padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Avatar(request.fromName, state.avatarOf(request.from), 32.dp, sign = state.signOf(request.from))
+                    Text(request.fromName, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                    androidx.compose.material3.TextButton({ answer(request, false) }, enabled = answering == null, modifier = Modifier.testTag("friendRequest.refuse")) {
+                        Text("Refuser", color = Palette.secondary, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                    }
+                    androidx.compose.material3.Button({ answer(request, true) }, enabled = answering == null, shape = RoundedCornerShape(50), modifier = Modifier.testTag("friendRequest.accept")) {
+                        Text("Accepter", fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                    }
+                }
+            }
+        }
+    }
     FriendCodeCards(state) { reload++ }
     message?.let { Text(it, fontSize = 13.sp, color = Palette.secondary, modifier = Modifier.padding(horizontal = 4.dp)) }
     SectionCard(padding = 0.dp, radius = 24.dp) {

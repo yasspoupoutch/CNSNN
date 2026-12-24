@@ -71,6 +71,8 @@ struct LeaderboardEntry: Identifiable, Equatable {
 }
 
 /// One line of the friends ranking: the week's tally and today's Mot du jour, when played.
+/// A friend request waiting (1.7.3): id "from_to".
+struct FriendRequest: Identifiable, Equatable { let id: String; let from: String; let fromName: String; let to: String; let toName: String }
 struct FriendStanding: Identifiable, Equatable {
     var id: String { uid }
     let uid: String
@@ -354,7 +356,8 @@ enum DailyGuesses {
             refs += (1...6).map { db.collection("tournaments").document(week).collection("runs").document("\($0)_\(uid)") }
         }
         for (collection, field) in [("dailyResults", "userId"), ("dailySessions", "userId"), ("reports", "userId"), ("playerReports", "userId"),
-                                    ("challenges", "from"), ("challenges", "to"), ("gridResults", "uid"), ("phraseResults", "uid")] {
+                                    ("challenges", "from"), ("challenges", "to"), ("gridResults", "uid"), ("phraseResults", "uid"),
+                                    ("friendRequests", "from"), ("friendRequests", "to")] {
             refs += try await db.collection(collection).whereField(field, isEqualTo: uid).getDocuments(source: .server).documents.map(\.reference)
         }
         // Approved cards stay in the game without the author's name or id; the other proposals go.
@@ -898,6 +901,40 @@ enum DailyGuesses {
         return name
     }
     /// One read: how many friends the player has, to notice one added from their phone.
+    // MARK: Friend requests (1.7.3, from a player card; firestore.rules friendRequests)
+
+    /// One per pair (id from_to): sent again over itself, the rules refuse it (already sent).
+    func sendFriendRequest(uid: String, username: String, to: String, toName: String) async throws {
+        let ref = db.collection("friendRequests").document(uid + "_" + to)
+        let data: [String: Any] = ["from": uid, "fromName": username, "to": to, "toName": toName, "createdAt": FieldValue.serverTimestamp()]
+        guard try await Self.awaitWrite({ done in ref.setData(data, completion: done) }) else { throw CloudError.offline }
+    }
+    /// The requests sent to me and those I sent, waiting.
+    func friendRequests(uid: String) async throws -> (incoming: [FriendRequest], sent: [FriendRequest]) {
+        func read(_ field: String) async throws -> [FriendRequest] {
+            try await db.collection("friendRequests").whereField(field, isEqualTo: uid).limit(to: 30).getDocuments(source: .server).documents.map { doc in
+                let d = doc.data()
+                return FriendRequest(id: doc.documentID, from: d["from"] as? String ?? "", fromName: d["fromName"] as? String ?? "Joueur",
+                                     to: d["to"] as? String ?? "", toName: d["toName"] as? String ?? "Joueur")
+            }
+        }
+        return (try await read("to"), try await read("from"))
+    }
+    /// Accepted: each in the other's friends, and the request gone, together.
+    func acceptFriendRequest(_ request: FriendRequest, uid: String, username: String) async throws {
+        let batch = db.batch()
+        batch.setData(["username": username, "addedAt": FieldValue.serverTimestamp()],
+                      forDocument: db.collection("users").document(request.from).collection("friends").document(uid))
+        batch.setData(["username": request.fromName, "addedAt": FieldValue.serverTimestamp()],
+                      forDocument: db.collection("users").document(uid).collection("friends").document(request.from))
+        batch.deleteDocument(db.collection("friendRequests").document(request.id))
+        guard try await Self.awaitWrite({ done in batch.commit(completion: done) }) else { throw CloudError.offline }
+    }
+    /// Refused (or taken back): only the request goes.
+    func dropFriendRequest(_ request: FriendRequest) async throws {
+        let ref = db.collection("friendRequests").document(request.id)
+        guard try await Self.awaitWrite({ done in ref.delete(completion: done) }) else { throw CloudError.offline }
+    }
     func friendCount(uid: String) async throws -> Int {
         try await Self.count(db.collection("users").document(uid).collection("friends"))
     }

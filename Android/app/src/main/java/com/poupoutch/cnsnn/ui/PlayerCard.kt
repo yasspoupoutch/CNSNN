@@ -73,6 +73,7 @@ fun PlayerCardSheet(state: AppViewModel, info: PlayerCardInfo, close: () -> Unit
     var asking by remember { mutableStateOf(false) }
     var sending by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf<String?>(null) }
+    var befriending by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val haptics = rememberHaptics()
     val me = state.uid
@@ -82,6 +83,7 @@ fun PlayerCardSheet(state: AppViewModel, info: PlayerCardInfo, close: () -> Unit
     val lastDuel = me?.let { user -> state.duels.log.firstOrNull { it.theirs(user).uid == info.uid && it.cardIds.isNotEmpty() && it.id !in state.duels.revenged } }
     val canChallenge = !isMe && !state.isSuspended && (friend || lastDuel != null)
     LaunchedEffect(info.uid) {
+        if (!isMe) state.refreshFriendRequests()
         if (read) return@LaunchedEffect
         rating = if (isMe && state.duels.ready) state.duels.rating else runCatching { state.cloud.duelRating(info.uid) }.getOrNull()
         read = true
@@ -92,6 +94,22 @@ fun PlayerCardSheet(state: AppViewModel, info: PlayerCardInfo, close: () -> Unit
             if (canChallenge) {
                 PrimaryButton(if (sending) "…" else "⚡ Défier " + info.name, Modifier.padding(top = 16.dp).testTag("playerCard.challenge"), enabled = !sending) {
                     haptics.selection(); asking = true
+                }
+            }
+            // 1.7.3 (Yasin 24 Dec): a stranger gets a friend request; once accepted, Défier works for both.
+            if (!isMe && !friend && !state.isSuspended && me != null) {
+                val asked = state.friendRequestsIn.firstOrNull { it.from == info.uid }
+                fun befriend(action: suspend () -> Unit) {
+                    if (befriending) return
+                    haptics.selection(); befriending = true; message = null
+                    scope.launch { try { action() } catch (e: Exception) { message = CloudError.message(e); haptics.retry() }; befriending = false }
+                }
+                val top = Modifier.padding(top = if (canChallenge) 8.dp else 16.dp)
+                when {
+                    asked != null -> TonalButton("Accepter la demande", top.fillMaxWidth().testTag("playerCard.accept"), enabled = !befriending) { befriend { state.acceptFriendRequest(asked) } }
+                    state.friendRequestsSent.any { it.to == info.uid } ->
+                        Text("Demande envoyée", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = Palette.secondary, modifier = top.height(46.dp).testTag("playerCard.sent"))
+                    else -> TonalButton("Ajouter en ami", top.fillMaxWidth().testTag("playerCard.addFriend"), enabled = !befriending) { befriend { state.sendFriendRequest(info.uid, info.name) } }
                 }
             }
             message?.let { Text(it, fontSize = 13.sp, color = Palette.secondary, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 10.dp)) }

@@ -362,15 +362,53 @@ struct FriendsBoard: View {
     @State private var message: String?
     @State private var failed = false
     @State private var card: PlayerCardInfo?
+    @State private var answering: String?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
+            if !state.friendRequestsIn.isEmpty { requests }
             FriendCodeCards { Task { await refresh(force: true) } }
             if let message { Text(message).scaledFont(13).foregroundStyle(Palette.secondary).padding(.horizontal, 4) }
             board
         }
-        .task(id: (state.uid ?? "") + "-" + String(refreshToken) + "-" + String(state.rankingsVersion)) { await refresh() }
+        .task(id: (state.uid ?? "") + "-" + String(refreshToken) + "-" + String(state.rankingsVersion)) {
+            await state.refreshFriendRequests(force: refreshToken > 0)
+            await refresh()
+        }
         .playerCard($card)
+    }
+
+    /// 1.7.3: the friend requests sent to me from a player card.
+    private var requests: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            SectionKicker(text: "Demandes d’ami").padding(.horizontal, 4)
+            VStack(spacing: 0) {
+                ForEach(Array(state.friendRequestsIn.enumerated()), id: \.element.id) { index, request in
+                    if index > 0 { Rectangle().fill(Palette.line).frame(height: 1) }
+                    HStack(spacing: 10) {
+                        AvatarView(name: request.fromName, colorIndex: state.avatar(of: request.from), size: 32, sign: state.sign(of: request.from))
+                        Text(request.fromName).scaledFont(15, .semibold).lineLimit(1)
+                        Spacer(minLength: 6)
+                        Button("Refuser") { answer(request, accept: false) }
+                            .scaledFont(13, .semibold).foregroundStyle(Palette.secondary).padding(.horizontal, 10).frame(height: 34)
+                            .accessibilityIdentifier("friendRequest.refuse")
+                        Button("Accepter") { answer(request, accept: true) }
+                            .scaledFont(13, .bold).foregroundStyle(Palette.onAccent).padding(.horizontal, 14).frame(height: 34)
+                            .background(Capsule().fill(Palette.accent)).accessibilityIdentifier("friendRequest.accept")
+                    }
+                    .padding(.horizontal, 14).frame(minHeight: 54).disabled(answering != nil)
+                }
+            }.glassPanel(radius: 22, padding: 0)
+        }
+    }
+    private func answer(_ request: FriendRequest, accept: Bool) {
+        guard answering == nil else { return }
+        Haptics.selection(); answering = request.id; message = nil
+        Task {
+            defer { answering = nil }
+            do { if accept { try await state.acceptFriendRequest(request) } else { try await state.refuseFriendRequest(request) } }
+            catch { message = CloudError.message(error); Haptics.retry() }
+        }
     }
 
     @ViewBuilder private var board: some View {

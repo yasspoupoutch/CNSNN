@@ -31,6 +31,8 @@ export async function deleteAccountData(db, uid, fs) {
   for (const name of ['dailyResults', 'dailySessions', 'reports', 'playerReports']) refs.push(...(await owned(name)).map((d) => d.ref));
   // Friend challenges, sent or received: they carry the player's name.
   for (const field of ['from', 'to']) refs.push(...(await owned('challenges', field)).map((d) => d.ref));
+  // 1.7.3 friend requests, sent or received.
+  for (const field of ['from', 'to']) refs.push(...(await owned('friendRequests', field)).map((d) => d.ref));
   refs.push(...(await owned('challengeInvites', 'from')).map((d) => d.ref));
   // Live duels, and the place in the waiting line for a random opponent.
   for (const field of ['from', 'to']) refs.push(...(await owned('duels', field)).map((d) => d.ref));

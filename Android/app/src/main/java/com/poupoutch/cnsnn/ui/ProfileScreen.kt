@@ -133,7 +133,7 @@ fun ProfileScreen(state: AppViewModel) {
         // settings wait in "Aide, règles et confidentialité". iPhone: ProfileView.
         // 1.7.3 (Yasin 24 Dec, mockup notes/profil/propositions-2026-12-24.png): my player card, the one the others
         // see when they touch my pseudo. Touch the avatar for its colour and sign. iPhone: ProfileView.
-        LaunchedEffect(state.uid) { state.duels.refresh(state) }
+        LaunchedEffect(state.uid) { state.duels.refresh(state); state.refreshFriendRequests() }
         SectionCard(radius = 28.dp, padding = 16.dp) {
             Box(Modifier.fillMaxWidth()) {
                 PlayerCardFace(PlayerCardInfo(state.uid ?: "", state.progress.username, state.avatar, state.sign, Format.wordsFound(state.wordsFound), state.streak),
@@ -154,7 +154,7 @@ fun ProfileScreen(state: AppViewModel) {
                 DuelRow(state) { state.liveDuelRequest = "hub" }
                 Divider()
             }
-            NavRow("Mes amis", Icons.Outlined.Group, Modifier.testTag("profile.friends")) { friends = true }
+            NavRow("Mes amis", Icons.Outlined.Group, Modifier.testTag("profile.friends"), count = state.friendRequestsIn.size) { friends = true }
             Divider()
             NavRow("Proposer un mot", Icons.Outlined.AddComment, Modifier.testTag("profile.propose")) { needingRules("propose") }
             Divider()
@@ -250,10 +250,14 @@ private fun DuelRow(state: AppViewModel, open: () -> Unit) {
 }
 
 @Composable
-private fun NavRow(title: String, icon: ImageVector, modifier: Modifier = Modifier, onClick: () -> Unit) {
+private fun NavRow(title: String, icon: ImageVector, modifier: Modifier = Modifier, count: Int = 0, onClick: () -> Unit) {
     Row(modifier.fillMaxWidth().clickable(onClick = onClick).heightIn(min = 58.dp).padding(horizontal = 18.dp), verticalAlignment = Alignment.CenterVertically) {
         Icon(icon, null, tint = Palette.secondary)
         Text(title, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f).padding(start = 14.dp))
+        // 1.7.3: friend requests waiting.
+        if (count > 0) Box(Modifier.padding(end = 6.dp).heightIn(min = 22.dp).background(Palette.accent, CircleShape).padding(horizontal = 7.dp), contentAlignment = Alignment.Center) {
+            Text("$count", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Palette.onAccent)
+        }
         Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = Palette.tertiary)
     }
 }

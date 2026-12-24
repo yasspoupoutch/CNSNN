@@ -1094,3 +1094,37 @@ test('a normal day refuses a variant',async()=>{
  await seed(`dailyPuzzles/${day}`,{consonants:'CHCLT',category:'Général',difficulty:'Facile'});
  await assertFails(setDoc(doc(user(),`dailySessions/alice_${day}`),{userId:'alice',day,cardId:`secret-${day}`,startedAt:serverTimestamp(),hintUsed:false,variant:1}));
 });
+
+test('friend requests: one per pair, accepted into both lists or refused',async()=>{
+ await signUp(); await signUp('bob','Bob'); await signUp('carol','Carol');
+ const alice=user('alice'),bob=user('bob'),carol=user('carol');
+ const ask={from:'alice',fromName:'Alice',to:'bob',toName:'Bob',createdAt:serverTimestamp()};
+ // The id says who to whom, and only the sender writes it.
+ await assertFails(setDoc(doc(alice,'friendRequests/alice_carol'),ask));
+ await assertFails(setDoc(doc(carol,'friendRequests/alice_bob'),ask));
+ await assertFails(setDoc(doc(alice,'friendRequests/alice_alice'),{...ask,to:'alice'}));
+ await assertFails(setDoc(doc(alice,'friendRequests/alice_bob'),{...ask,extra:1}));
+ await assertSucceeds(setDoc(doc(alice,'friendRequests/alice_bob'),ask));
+ // Sent once: no second one over it.
+ await assertFails(setDoc(doc(alice,'friendRequests/alice_bob'),ask));
+ // Seen by both, not by others.
+ await assertSucceeds(getDoc(doc(bob,'friendRequests/alice_bob')));
+ await assertFails(getDoc(doc(carol,'friendRequests/alice_bob')));
+ await assertSucceeds(getDocs(query(collection(bob,'friendRequests'),where('to','==','bob'))));
+ await assertFails(getDocs(collection(carol,'friendRequests')));
+ // Nobody but Bob can put themself in Alice's list with it.
+ await assertFails(setDoc(doc(carol,'users/alice/friends/carol'),{username:'Carol',addedAt:serverTimestamp()}));
+ await assertFails(setDoc(doc(alice,'users/bob/friends/alice'),{username:'Alice',addedAt:serverTimestamp()}));
+ // Bob accepts: both lists and the request gone, in one batch.
+ const b=writeBatch(bob);
+ b.set(doc(bob,'users/alice/friends/bob'),{username:'Bob',addedAt:serverTimestamp()});
+ b.set(doc(bob,'users/bob/friends/alice'),{username:'Alice',addedAt:serverTimestamp()});
+ b.delete(doc(bob,'friendRequests/alice_bob'));
+ await assertSucceeds(b.commit());
+ // Gone: it opens nothing any more.
+ await assertFails(setDoc(doc(bob,'users/alice/friends/bob'),{username:'Bob',addedAt:serverTimestamp()}));
+ // Refused (deleted) by the one it was sent to, or taken back by the sender; not by others.
+ await assertSucceeds(setDoc(doc(carol,'friendRequests/carol_bob'),{...ask,from:'carol',fromName:'Carol'}));
+ await assertFails(deleteDoc(doc(alice,'friendRequests/carol_bob')));
+ await assertSucceeds(deleteDoc(doc(bob,'friendRequests/carol_bob')));
+});

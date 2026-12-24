@@ -58,7 +58,7 @@ struct ProfileView: View {
                         .accessibilityIdentifier("profile.rename")
                 }
                 .glassCard(radius: 28, padding: 16)
-                .task(id: state.uid) { await state.duels.refresh(state: state) }
+                .task(id: state.uid) { await state.duels.refresh(state: state); await state.refreshFriendRequests() }
                 SectionKicker(text: "Mes récompenses").padding(.horizontal, 4).padding(.top, 4)
                 RewardTiles()
                 SectionKicker(text: "Jouer ensemble").padding(.horizontal, 4).padding(.top, 4)
@@ -67,7 +67,7 @@ struct ProfileView: View {
                         Button { duel = true } label: { duelRow }.accessibilityIdentifier("profile.duels")
                         Rectangle().fill(Palette.line).frame(height: 1)
                     }
-                    Button { friends = true } label: { row("Mes amis", symbol: "person.2") }
+                    Button { friends = true } label: { row("Mes amis", symbol: "person.2", count: state.friendRequestsIn.count) }
                         .accessibilityIdentifier("profile.friends")
                     Rectangle().fill(Palette.line).frame(height: 1)
                     Button { needingRules(.propose) } label: { row("Proposer un mot", symbol: "plus.bubble") }
@@ -185,11 +185,16 @@ struct ProfileView: View {
             Image(systemName: "chevron.right").font(.system(size: 13, weight: .semibold)).foregroundStyle(Palette.tertiary)
         }.padding(.horizontal, 18).frame(minHeight: 58).contentShape(Rectangle())
     }
-    private func row(_ title: String, symbol: String) -> some View {
+    private func row(_ title: String, symbol: String, count: Int = 0) -> some View {
         HStack(spacing: 14) {
             Image(systemName: symbol).font(.system(size: 17, weight: .semibold)).foregroundStyle(Palette.secondary).frame(width: 24)
             Text(title).scaledFont(16, .semibold).foregroundStyle(Palette.foreground)
             Spacer()
+            // 1.7.3: friend requests waiting.
+            if count > 0 {
+                Text("\(count)").scaledFont(12, .bold).foregroundStyle(Palette.onAccent).frame(minWidth: 22, minHeight: 22)
+                    .background(Capsule().fill(Palette.accent)).accessibilityLabel(count > 1 ? "\(count) demandes d’ami" : "1 demande d’ami")
+            }
             Image(systemName: "chevron.right").font(.system(size: 13, weight: .semibold)).foregroundStyle(Palette.tertiary)
         }.padding(.horizontal, 18).frame(minHeight: 58).contentShape(Rectangle())
     }

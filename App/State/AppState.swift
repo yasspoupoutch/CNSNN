@@ -247,6 +247,7 @@ import CNSNNCore
         // A Grille or Phrase started by the account that leaves never goes on to the next one (Yasin, 5 Dec).
         Self.clearDefiRuns()
         uid = nil; isAnonymous = true; email = nil; isAdmin = false; isSuspended = false; official = nil; challenges = []; challengesReadAt = nil; rankings = Rankings()
+        friendRequestsIn = []; friendRequestsSent = []
         ChallengeWatch.setActive(false)
         progress = CNSNNCore.Progress(); cards = SeedCards.all + ExtraCards.all
         local = LocalRepository(); persist()
@@ -736,6 +737,40 @@ import CNSNNCore
         if let turn = open.filter({ $0.1 == .yourTurn }).min(by: { $0.0.createdMs < $1.0.createdMs }) { return turn }
         if let playing = open.first(where: { $0.1 == .playing }) { return playing }
         return open.first { $0.1 == .waiting }
+    }
+    // MARK: Friend requests (1.7.3, from a player card)
+
+    /// Sent to me and sent by me, waiting; read with Profil and Mes amis, at most every 2 minutes.
+    var friendRequestsIn: [FriendRequest] = []
+    var friendRequestsSent: [FriendRequest] = []
+    @ObservationIgnored private var friendRequestsRead: (uid: String, at: Date)?
+    func refreshFriendRequests(force: Bool = false) async {
+        guard let cloud, let uid, !isServerFull else { return }
+        if !force, let read = friendRequestsRead, read.uid == uid, Date().timeIntervalSince(read.at) < 120 { return }
+        guard let found = try? await cloud.friendRequests(uid: uid), self.uid == uid else { return }
+        friendRequestsIn = found.incoming; friendRequestsSent = found.sent
+        friendRequestsRead = (uid, Date())
+    }
+    func sendFriendRequest(to player: String, name: String) async throws {
+        guard let cloud, let uid else { throw CloudError.offline }
+        if isSuspended { throw CloudError.suspended }
+        let mine = FriendRequest(id: uid + "_" + player, from: uid, fromName: progress.username, to: player, toName: name)
+        do { try await cloud.sendFriendRequest(uid: uid, username: progress.username, to: player, toName: name) }
+        catch where CloudError.code(error) == .permissionDenied {
+            // Already sent (from another phone): shown as sent.
+        }
+        if !friendRequestsSent.contains(mine) { friendRequestsSent.append(mine) }
+    }
+    func acceptFriendRequest(_ request: FriendRequest) async throws {
+        guard let cloud, let uid else { throw CloudError.offline }
+        try await cloud.acceptFriendRequest(request, uid: uid, username: progress.username.isEmpty ? "Joueur" : progress.username)
+        friendRequestsIn.removeAll { $0.id == request.id }
+        rankingsVersion += 1
+    }
+    func refuseFriendRequest(_ request: FriendRequest) async throws {
+        guard let cloud else { throw CloudError.offline }
+        try await cloud.dropFriendRequest(request)
+        friendRequestsIn.removeAll { $0.id == request.id }
     }
     func challengeTally(friend: String? = nil) -> ChallengeTally {
         guard let uid else { return ChallengeTally() }
