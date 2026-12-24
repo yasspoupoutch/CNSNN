@@ -532,7 +532,7 @@ private fun PseudoOffer(state: AppViewModel, close: () -> Unit) {
  * Accepted or not, it is never asked again; it stays in Profil.
  */
 @Composable
-private fun ReminderOffer(state: AppViewModel, due: Boolean, paused: Boolean = false) {
+internal fun ReminderOffer(state: AppViewModel, due: Boolean, paused: Boolean = false, waitMs: Long = 800) {
     val context = LocalContext.current
     // Kept across rotation and process death: the question is asked only once.
     var asking by rememberSaveable { mutableStateOf(false) }
@@ -542,7 +542,7 @@ private fun ReminderOffer(state: AppViewModel, due: Boolean, paused: Boolean = f
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted -> if (granted) turnOn() }
     LaunchedEffect(due, paused) {
         if (!due || paused) return@LaunchedEffect
-        delay(800)
+        delay(waitMs)
         state.askedThisLaunch = true
         // Cleared only now: clearing the key before the pause cancelled this effect at once, so the
         // offer never showed (and was marked as made). Leaving the home page during the pause keeps it pending.

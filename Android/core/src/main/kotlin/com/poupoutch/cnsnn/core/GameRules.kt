@@ -152,8 +152,20 @@ object CardPicker {
      */
     const val BEGINNER_WORDS = 5
     fun classicWordsFound(progress: Progress): Int = progress.attempts.count { it.correct && it.mode == GameMode.CLASSIC }
+    /**
+     * Yasin 24 Dec (thread "Améliorer le premier jour des nouveaux"): the first words stay a real challenge,
+     * but never an expression, a place, a film or a footballer (DR BNJR, Saint-Christophe-et-Niévès…):
+     * one everyday word. A category chosen on purpose keeps its own cards.
+     */
+    val BEGINNER_LEFT_OUT = setOf(Category.GEOGRAPHY, Category.CINEMA, Category.FOOTBALL)
+    fun isBeginnerWord(card: Card, category: Category?): Boolean {
+        if (card.wordFull.any { it == ' ' || it == '-' || it == '\'' || it == '’' }) return false
+        return category != null || card.category !in BEGINNER_LEFT_OUT
+    }
     fun deal(cards: List<Card>, category: Category?, difficulty: Difficulty?, progress: Progress): List<Card> {
         if (difficulty == null && classicWordsFound(progress) < BEGINNER_WORDS) {
+            val first = candidates(cards.filter { isBeginnerWord(it, category) }, category, Difficulty.EASY, progress.recentCards)
+            if (first.isNotEmpty()) return first
             val easy = candidates(cards, category, Difficulty.EASY, progress.recentCards)
             if (easy.isNotEmpty()) return easy
         }

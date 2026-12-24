@@ -185,8 +185,18 @@ public enum CardPicker {
     public static func classicWordsFound(_ progress: Progress) -> Int {
         progress.attempts.filter { $0.correct && $0.mode == .classic }.count
     }
+    /// Yasin 24 Dec (thread "Améliorer le premier jour des nouveaux"): the first words stay a real challenge,
+    /// but never an expression, a place, a film or a footballer (DR BNJR, Saint-Christophe-et-Niévès…):
+    /// one everyday word. A category chosen on purpose keeps its own cards.
+    public static let beginnerLeftOut: Set<Category> = [.geography, .cinema, .football]
+    public static func isBeginnerWord(_ card: Card, category: Category?) -> Bool {
+        guard !card.wordFull.contains(where: { $0 == " " || $0 == "-" || $0 == "'" || $0 == "’" }) else { return false }
+        return category != nil || !beginnerLeftOut.contains(card.category)
+    }
     public static func deal(cards: [Card], category: Category?, difficulty: Difficulty?, progress: Progress) -> [Card] {
         if difficulty == nil, classicWordsFound(progress) < beginnerWords {
+            let first = candidates(cards: cards.filter { isBeginnerWord($0, category: category) }, category: category, difficulty: .easy, recent: progress.recentCards)
+            if !first.isEmpty { return first }
             let easy = candidates(cards: cards, category: category, difficulty: .easy, recent: progress.recentCards)
             if !easy.isEmpty { return easy }
         }

@@ -253,6 +253,12 @@ private fun GameContent(state: AppViewModel, game: GameViewModel, mode: GameMode
         }
         if (defiRain) VowelRain(count = 110)
         PseudoOfferOnResult(state, ready = LocalTutorialDemo.current == null && result != null && sheetShown)
+        // Yasin 24 Dec (thread "Améliorer le premier jour des nouveaux"): the reminder is offered right on the
+        // Mot du jour result, 2 s after it shows, no longer at the first return home: since 1.7.2 a new player goes
+        // straight from the Mot du jour into Classique, and the one who closes the app from there never saw it.
+        // Once only; leaving within the 2 s keeps it pending for the home page, as before.
+        ReminderOffer(state, due = mode == GameMode.DAILY && game.catchUpDay == null && LocalTutorialDemo.current == null &&
+            result != null && sheetShown && !isTesting() && state.local.reminderOfferDue, waitMs = 2000)
         val word = game.card?.wordFull?.uppercase()
         celebration?.let { id ->
             if (word != null) androidx.compose.runtime.key(id) {

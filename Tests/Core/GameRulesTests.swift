@@ -99,6 +99,17 @@ final class GameRulesTests: XCTestCase {
   for i in 0..<10 { p.attempts.append(Attempt(cardID: "c\(i)", mode: .classic, correct: true, timeMs: 1000, points: 0, date: Date())) }
   XCTAssertEqual(Set(CardPicker.deal(cards: [easy, hard], category: nil, difficulty: nil, progress: p).map(\.id)), ["e", "h"])
  }
+ /// The first words are one everyday word: no expression, place, film or footballer, unless that category was chosen.
+ func testBeginnerWordsAreEverydayWords() {
+  let shirt = Card(id: "s", wordFull: "Chemise", hint: "Un vêtement à boutons et à col.", category: .objects, difficulty: .easy)
+  let hello = Card(id: "b", wordFull: "Dire bonjour", hint: "Saluer.", category: .verbs, difficulty: .easy)
+  let place = Card(id: "g", wordFull: "Vercors", hint: "Un massif.", category: .geography, difficulty: .easy)
+  let p = Progress()
+  XCTAssertEqual(CardPicker.deal(cards: [shirt, hello, place], category: nil, difficulty: nil, progress: p).map(\.id), ["s"])
+  XCTAssertEqual(CardPicker.deal(cards: [place, hello], category: .geography, difficulty: nil, progress: p).map(\.id), ["g"])
+  // Nothing everyday left: any easy card rather than none.
+  XCTAssertEqual(CardPicker.deal(cards: [hello], category: nil, difficulty: nil, progress: p).map(\.id), ["b"])
+ }
  func testPersistenceAndStreak() throws {
   let today=try XCTUnwrap(ISO8601DateFormatter().date(from:"2026-10-06T12:00:00Z"))
   var p=Progress();p.username="Alice"
