@@ -99,7 +99,7 @@ extension Unlockable {
         switch self {
         case .survival: .survival
         case .sprint: .sprint
-        case .duo: .duo
+        case .duo: .defi
         case .duel: .duel
         case .tournament: .tournament
         }
@@ -108,7 +108,7 @@ extension Unlockable {
         switch self {
         case .survival: PlayMode.survival.tint
         case .sprint: PlayMode.sprint.tint
-        case .duo: PlayMode.duo.tint
+        case .duo: Palette.accent
         case .duel: Palette.duelText
         case .tournament: Palette.foreground
         }
@@ -189,7 +189,7 @@ struct InGameUnlocks: ViewModifier {
                         switch item {
                         case .survival: next?(GameRoute(mode: .classic, play: .survival))
                         case .sprint: next?(GameRoute(mode: .classic, play: .sprint))
-                        case .duo: next?(GameRoute(mode: .classic, play: .duo))
+                        case .duo: next?(GameRoute(mode: .classic, defi: .grid, endless: true))
                         case .duel: state.challengeRequest += 1
                         case .tournament: next?(GameRoute(mode: .classic, tournament: true))
                         }
@@ -280,7 +280,7 @@ struct ProgressionMomentView: View {
     private var title: String {
         switch moment {
         case .unlocked(.duel), .unlocked(.tournament): "Duel et Tournoi débloqués"
-        case .unlocked(.sprint), .unlocked(.duo): "Sprint et Double sens débloqués"
+        case .unlocked(.sprint), .unlocked(.duo): "Sprint et Grilles en illimité débloqués"
         case .unlocked(let item): "\(item.title) débloquée"
         case .milestone(let words): "\(Format.number(words)) mots trouvés"
         case .badge(let badge): "Badge " + GoldWord.badgeNames[min(max(badge, 1), 6) - 1]
@@ -298,6 +298,7 @@ struct ProgressionMomentView: View {
     private var playLabel: String {
         switch moment {
         case .unlocked(.duel), .unlocked(.tournament): "Lancer un duel"
+        case .unlocked(.duo): "Jouer une grille"
         case .unlocked(let item): "Jouer en \(item.title)"
         case .milestone, .badge, .dailyBadge: "Continuer"
         }

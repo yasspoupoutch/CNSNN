@@ -325,7 +325,7 @@ struct MainShell: View {
             switch item {
             case .survival: game = GameRoute(mode: .classic, play: .survival)
             case .sprint: game = GameRoute(mode: .classic, play: .sprint)
-            case .duo: game = GameRoute(mode: .classic, play: .duo)
+            case .duo: game = GameRoute(mode: .classic, defi: .grid, endless: true)
             case .duel: tab = .play; state.challengeRequest += 1
             case .tournament: game = GameRoute(mode: .classic, tournament: true)
             }

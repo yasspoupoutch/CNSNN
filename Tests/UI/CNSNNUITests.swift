@@ -77,18 +77,14 @@ final class CNSNNUITests: XCTestCase {
         let app = XCUIApplication()
         app.launchArguments = ["--uitesting", "--mode-seed=42"]
         app.launch()
-        let duo = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Double sens.")).firstMatch
+        let duo = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Survie.")).firstMatch
         XCTAssertTrue(duo.waitForExistence(timeout: 5))
         duo.tap()
-        for round in 1...5 {
-            let skipRound = app.buttons["Passer la manche et voir les mots"]
-            XCTAssertTrue(skipRound.waitForExistence(timeout: 5))
-            skipRound.tap()
-            let go = app.buttons[round == 5 ? "Voir le résultat" : "Manche suivante"]
-            XCTAssertTrue(go.waitForExistence(timeout: 5))
-            go.tap()
-        }
-        XCTAssertTrue(app.staticTexts["Partie terminée"].waitForExistence(timeout: 5))
+        // A first game: Survie, three skips cost the three lives (Double sens left the home page, 24 Dec).
+        let skipLife = app.buttons["Passer ce mot, une vie en moins"]
+        XCTAssertTrue(skipLife.waitForExistence(timeout: 5))
+        for _ in 0..<3 { skipLife.tap() }
+        XCTAssertTrue(app.staticTexts["Plus de vies…"].waitForExistence(timeout: 5))
         XCTAssertFalse(app.staticTexts["Votre pseudo"].waitForExistence(timeout: 3), "No pseudo window over the result")
         let home = app.buttons["Accueil"]
         XCTAssertTrue(home.waitForExistence(timeout: 5))
@@ -103,19 +99,15 @@ final class CNSNNUITests: XCTestCase {
         app.launchArguments = ["--uitesting", "--ask-ads", "--pseudo", "Camille", "--mode-seed=42"]
         app.launch()
         let alert = app.alerts["Aider CNSNN à se faire connaître ?"]
-        let duo = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Double sens.")).firstMatch
+        let duo = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Survie.")).firstMatch
         XCTAssertTrue(duo.waitForExistence(timeout: 5))
         XCTAssertFalse(alert.exists, "Nothing asked before a first game")
         duo.tap()
-        for round in 1...5 {
-            let skipRound = app.buttons["Passer la manche et voir les mots"]
-            XCTAssertTrue(skipRound.waitForExistence(timeout: 5))
-            skipRound.tap()
-            let go = app.buttons[round == 5 ? "Voir le résultat" : "Manche suivante"]
-            XCTAssertTrue(go.waitForExistence(timeout: 5))
-            go.tap()
-        }
-        XCTAssertTrue(app.staticTexts["Partie terminée"].waitForExistence(timeout: 5))
+        // A first game: Survie, three skips cost the three lives (Double sens left the home page, 24 Dec).
+        let skipLife = app.buttons["Passer ce mot, une vie en moins"]
+        XCTAssertTrue(skipLife.waitForExistence(timeout: 5))
+        for _ in 0..<3 { skipLife.tap() }
+        XCTAssertTrue(app.staticTexts["Plus de vies…"].waitForExistence(timeout: 5))
         app.buttons["Accueil"].tap()
         XCTAssertTrue(alert.waitForExistence(timeout: 8))
         alert.buttons["Non merci"].tap()
@@ -141,7 +133,7 @@ final class CNSNNUITests: XCTestCase {
         XCTAssertFalse(app.alerts["Aider CNSNN à se faire connaître ?"].waitForExistence(timeout:3))
     }
 
-    /// Survie, Sprint and Double sens from the home page: lives lost, a Sprint stopped, rounds skipped, results and records.
+    /// Survie, Sprint and Grilles en illimité from the home page: lives lost, a Sprint stopped, a grid opened, results and records.
     @MainActor func testModesFromHome() {
         let app = XCUIApplication()
         app.launchArguments = ["--uitesting", "--mode-seed=42", "--pseudo", "Camille"]
@@ -185,20 +177,12 @@ final class CNSNNUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Sprint arrêté"].waitForExistence(timeout: 5))
         app.buttons["Accueil"].tap()
 
-        // Double sens: five rounds given up, their words shown, then the results.
-        let duo = tile("Double sens")
-        XCTAssertTrue(duo.waitForExistence(timeout: 5))
-        duo.tap()
-        for round in 1...5 {
-            let skipRound = app.buttons["Passer la manche et voir les mots"]
-            XCTAssertTrue(skipRound.waitForExistence(timeout: 5))
-            skipRound.tap()
-            let go = app.buttons[round == 5 ? "Voir le résultat" : "Manche suivante"]
-            XCTAssertTrue(go.waitForExistence(timeout: 5))
-            go.tap()
-        }
-        XCTAssertTrue(app.staticTexts["Partie terminée"].waitForExistence(timeout: 5))
-        app.buttons["Accueil"].tap()
+        // Grilles en illimité (in Double sens's place, 24 Dec): a grid opens with its hidden words, then closes.
+        let endless = tile("Grilles en illimité")
+        XCTAssertTrue(endless.waitForExistence(timeout: 5))
+        endless.tap()
+        XCTAssertTrue(app.staticTexts["MOTS CACHÉS"].waitForExistence(timeout: 5))
+        app.buttons["Fermer"].firstMatch.tap()
 
         // The DUEL card opens the duel sheet (offline here: it says so).
         let challenge = app.buttons["duelCard"]

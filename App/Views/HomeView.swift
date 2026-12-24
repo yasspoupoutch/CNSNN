@@ -35,6 +35,7 @@ struct HomeView: View {
     /// buttons, and a swipe that ends on them must not open the game (Yasin's TestFlight 1.7, 4 Dec).
     @State private var swipingTop = false
     @AppStorage(Holiday.previewKey) private var preview = ""
+    @AppStorage(EndlessGridCount.key) private var endlessDone = 0
     /// A holiday (Noël, Nouvel An, Épiphanie): its pictures on the cards, as in notes/grille-6x6/fetes.
     private var holiday: Holiday? { _ = preview; return Holiday.of(todayKey) }
     private var todayAttempt: Attempt? { state.progress.attempts.first { $0.dailyKey == todayKey } }
@@ -624,7 +625,8 @@ struct HomeView: View {
                          detail: Format.wordsFound(state.wordsFound), inProgress: false) {
                     showClassic = true
                 }
-                ForEach(anyLocked ? [PlayMode.survival, .sprint, .duo] : PlayMode.allCases) { mode in
+                // Grilles en illimité take Double sens's place (Yasin, 24 Dec): same unlock, at 10 words.
+                ForEach(anyLocked ? [PlayMode.survival, .sprint] : [PlayMode.sprint, .survival]) { mode in
                     let item = Unlockable.allCases.first { $0.mode == mode }
                     let left = item.map { state.wordsLeft($0) } ?? 0
                     ModeTile(picto: mode.picto, tint: mode.tint, title: mode.title, tagline: mode.tagline,
@@ -637,8 +639,20 @@ struct HomeView: View {
                         play(GameRoute(mode: .classic, play: mode))
                     }
                 }
+                endlessTile
             }
             if anyLocked { duelTournament }
+        }
+    }
+
+    private var endlessTile: some View {
+        let left = state.wordsLeft(.duo)
+        return ModeTile(picto: .defi, tint: Palette.accent, title: "Grilles en illimité", tagline: "Une nouvelle grille à chaque partie.",
+                        detail: endlessDone > 0 ? Format.number(endlessDone) + (endlessDone > 1 ? " grilles terminées" : " grille terminée") : "Première partie",
+                        inProgress: false, lock: left > 0 ? (left, Unlockable.duo.words) : nil,
+                        fresh: state.freshlyOpened.contains(Unlockable.duo.rawValue)) {
+            state.freshlyOpened.remove(Unlockable.duo.rawValue)
+            play(GameRoute(mode: .classic, defi: .grid, endless: true))
         }
     }
 

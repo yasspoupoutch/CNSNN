@@ -123,7 +123,7 @@ import java.util.Locale
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun HomeScreen(state: AppViewModel, play: (GameMode, Category?, Difficulty?) -> Unit, playMode: (PlayMode) -> Unit, playChallenge: (String) -> Unit,
-               playCatchUp: (String) -> Unit, playDefi: (DefiKind) -> Unit = {}) {
+               playCatchUp: (String) -> Unit, playDefi: (DefiKind) -> Unit = {}, playEndless: () -> Unit = {}) {
     var classic by rememberSaveable { mutableStateOf(false) }
     /** The missed day the player tapped in the week strip, asked before its clock starts. */
     var catchUp by rememberSaveable { mutableStateOf<String?>(null) }
@@ -172,7 +172,7 @@ fun HomeScreen(state: AppViewModel, play: (GameMode, Category?, Difficulty?) -> 
             Text(CloudError.serverFull(), fontSize = 14.sp, color = Palette.secondary)
         }
         TopCards(state, today, playDefi, { kind, day -> defiCatchUp = kind.key + "/" + day }) { DailyCard(state, today, play = { play(GameMode.DAILY, null, null) }, catchUp = { catchUp = it }) }
-        Modes(state, openClassic = { classic = true }, playMode = playMode, openChallenges = { challenges = true }, playChallenge = { playChallenge(it.id) })
+        Modes(state, openClassic = { classic = true }, playMode = playMode, openChallenges = { challenges = true }, playChallenge = { playChallenge(it.id) }, playEndless = playEndless)
         Row(Modifier.fillMaxWidth().padding(bottom = 16.dp), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
             Icon(if (state.uid == null) Icons.Filled.CloudOff else Icons.Filled.CloudDone, null, Modifier.size(16.dp), tint = Palette.tertiary)
             Text(syncLabel(state), style = MaterialTheme.typography.bodySmall, color = Palette.tertiary, modifier = Modifier.padding(start = 6.dp))
@@ -219,12 +219,16 @@ fun HomeScreen(state: AppViewModel, play: (GameMode, Category?, Difficulty?) -> 
 
 /** Classique, Sprint, Survie and Double sens: two columns, one when the text is very large. */
 @Composable
-private fun Modes(state: AppViewModel, openClassic: () -> Unit, playMode: (PlayMode) -> Unit, openChallenges: () -> Unit, playChallenge: (com.poupoutch.cnsnn.core.Challenge) -> Unit) {
+private fun Modes(state: AppViewModel, openClassic: () -> Unit, playMode: (PlayMode) -> Unit, openChallenges: () -> Unit, playChallenge: (com.poupoutch.cnsnn.core.Challenge) -> Unit,
+                  playEndless: () -> Unit) {
     val runs = remember(state.progress) { PlayMode.entries.filter { it != PlayMode.SPRINT && state.local.loadRun(it)?.finished == false }.toSet() }
     // 1.7.1 (notes/modes-a-debloquer): while something is still locked, Classique and the modes come first, Duel and
     // Tournoi last; once all is open, the usual order.
     val anyLocked = Unlockable.entries.any { !state.isOpen(it) }
-    val order = if (anyLocked) listOf(PlayMode.SURVIVAL, PlayMode.SPRINT, PlayMode.DUO) else PlayMode.entries
+    // Grilles en illimité take Double sens's place (Yasin, 24 Dec): same unlock, at 10 words.
+    val order = if (anyLocked) listOf(PlayMode.SURVIVAL, PlayMode.SPRINT) else listOf(PlayMode.SPRINT, PlayMode.SURVIVAL)
+    val endlessDone = state.local.endlessGrids
+    val endlessLeft = state.wordsLeft(Unlockable.DUO)
     val tiles = listOf(Tile(Picto.CLASSIC, Palette.foreground, "Classique", "Jouez sans limite.", Format.wordsFound(state.wordsFound), false, open = openClassic)) +
         order.map { mode ->
             // The player holds the Sprint record: a gold crown on the card.
@@ -238,6 +242,11 @@ private fun Modes(state: AppViewModel, openClassic: () -> Unit, playMode: (PlayM
                 if (item != null) state.freshlyOpened = state.freshlyOpened - item.key
                 playMode(mode)
             }
+        } + Tile(Picto.DEFI, Palette.accent, "Grilles en illimité", "Une nouvelle grille à chaque partie.",
+            if (endlessDone > 0) Format.number(endlessDone) + (if (endlessDone > 1) " grilles terminées" else " grille terminée") else "Première partie", false,
+            lock = if (endlessLeft > 0) endlessLeft to Unlockable.DUO.words else null, fresh = Unlockable.DUO.key in state.freshlyOpened) {
+            state.freshlyOpened = state.freshlyOpened - Unlockable.DUO.key
+            playEndless()
         }
     val duelTournament = @Composable {
         DuelTournamentCards(state, { state.freshlyOpened = state.freshlyOpened - Unlockable.DUEL.key; openChallenges() },

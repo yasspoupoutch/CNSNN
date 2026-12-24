@@ -222,7 +222,7 @@ internal val stepTitles = listOf("Mot du jour", "Grille du jour", "Phrase du jou
  */
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
-fun DefiScreen(state: AppViewModel, playDaily: () -> Unit, play: (DefiKind) -> Unit, playEndless: () -> Unit = {}) {
+fun DefiScreen(state: AppViewModel, playDaily: () -> Unit, play: (DefiKind) -> Unit) {
     var today by remember { mutableStateOf(DailySchedule.key()) }
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
     LaunchedEffect(Unit) { while (true) { delay(30_000); now = System.currentTimeMillis(); today = DailySchedule.key() } }
@@ -268,8 +268,6 @@ fun DefiScreen(state: AppViewModel, playDaily: () -> Unit, play: (DefiKind) -> U
                 if (steps[step]) DoneRow(state, step, today, if (step == 0) null else open)
                 else OpenCard(step, today, holiday, step == firstOpen) { haptics.selection(); open() }
             }
-            // Once today's grid is done: as many more grids as the player wants (no ranking).
-            if (steps[1]) EndlessRow(state.local.endlessGrids) { haptics.selection(); playEndless() }
             RewardLine(state, steps.all { it }) { colors = true }
             Spacer(Modifier.height(16.dp))
         }
@@ -298,23 +296,6 @@ private fun WeekStrip(state: AppViewModel, today: String) {
 }
 
 /** Title, the word or phrase found, and "0:51 · 12e / 55 joueurs". */
-@Composable
-private fun EndlessRow(done: Int, open: () -> Unit) {
-    Surface(Modifier.fillMaxWidth().testTag("defi.endless").clickable(onClick = open),
-        shape = RoundedCornerShape(24.dp), color = Palette.surface.copy(alpha = 0.82f), contentColor = Palette.foreground,
-        border = androidx.compose.foundation.BorderStroke(1.dp, Palette.border)) {
-        Row(Modifier.padding(horizontal = 18.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("∞", fontSize = 28.sp, fontWeight = FontWeight.Bold, color = Palette.accent, textAlign = TextAlign.Center, modifier = Modifier.width(30.dp))
-            Column(Modifier.weight(1f).padding(start = 14.dp)) {
-                Text("Grilles en illimité", fontWeight = FontWeight.Bold, fontSize = 17.sp, maxLines = 1)
-                Text(if (done > 0) "${Format.number(done)} " + (if (done > 1) "grilles terminées" else "grille terminée") else "Une nouvelle grille à chaque partie",
-                    fontSize = 13.sp, color = Palette.secondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            }
-            Text("›", fontSize = 24.sp, color = Palette.tertiary, modifier = Modifier.padding(start = 8.dp))
-        }
-    }
-}
-
 @Composable
 private fun DoneRow(state: AppViewModel, step: Int, today: String, open: (() -> Unit)?) {
     val (detail, line) = when (step) {

@@ -133,14 +133,14 @@ fun FreshBadge(modifier: Modifier = Modifier) {
 val Unlockable.picto: Picto get() = when (this) {
     Unlockable.SURVIVAL -> Picto.SURVIVAL
     Unlockable.SPRINT -> Picto.SPRINT
-    Unlockable.DUO -> Picto.DUO
+    Unlockable.DUO -> Picto.DEFI
     Unlockable.DUEL -> Picto.DUEL
     Unlockable.TOURNAMENT -> Picto.TOURNAMENT
 }
 val Unlockable.tint: Color get() = when (this) {
     Unlockable.SURVIVAL -> PlayMode.SURVIVAL.tint
     Unlockable.SPRINT -> PlayMode.SPRINT.tint
-    Unlockable.DUO -> PlayMode.DUO.tint
+    Unlockable.DUO -> Palette.accent
     Unlockable.DUEL -> Duel.text
     Unlockable.TOURNAMENT -> Palette.foreground
 }
@@ -184,7 +184,7 @@ fun InGameUnlocks(state: com.poupoutch.cnsnn.state.AppViewModel, active: Boolean
             when (item) {
                 Unlockable.SURVIVAL -> openAfter?.invoke("mode/" + com.poupoutch.cnsnn.core.PlayMode.SURVIVAL.key)
                 Unlockable.SPRINT -> openAfter?.invoke("mode/" + com.poupoutch.cnsnn.core.PlayMode.SPRINT.key)
-                Unlockable.DUO -> openAfter?.invoke("mode/" + com.poupoutch.cnsnn.core.PlayMode.DUO.key)
+                Unlockable.DUO -> openAfter?.invoke("illimite")
                 Unlockable.TOURNAMENT -> openAfter?.invoke("tournament")
                 Unlockable.DUEL -> { state.challengeRequest++; openAfter?.invoke("") }
             }
@@ -279,7 +279,7 @@ fun ProgressionMoment(moment: Progression.Moment, wordsFound: Int, play: (() -> 
 private fun momentTitle(moment: Progression.Moment): String = when (moment) {
     is Progression.Moment.Unlocked -> when (moment.item) {
         Unlockable.DUEL, Unlockable.TOURNAMENT -> "Duel et Tournoi débloqués"
-        Unlockable.SPRINT, Unlockable.DUO -> "Sprint et Double sens débloqués"
+        Unlockable.SPRINT, Unlockable.DUO -> "Sprint et Grilles en illimité débloqués"
         Unlockable.SURVIVAL -> "Survie débloquée"
     }
     is Progression.Moment.Milestone -> "${Format.number(moment.words)} mots trouvés"
@@ -296,6 +296,7 @@ private fun momentSubtitle(moment: Progression.Moment, wordsFound: Int): String 
 private fun momentPlayLabel(moment: Progression.Moment): String = when (moment) {
     is Progression.Moment.Unlocked -> when (moment.item) {
         Unlockable.DUEL, Unlockable.TOURNAMENT -> "Lancer un duel"
+        Unlockable.DUO -> "Jouer une grille"
         else -> "Jouer en ${moment.item.title}"
     }
     else -> "Continuer"
