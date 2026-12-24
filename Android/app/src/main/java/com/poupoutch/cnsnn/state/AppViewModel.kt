@@ -129,6 +129,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         if (saved != null) finishInterruptedSprint()
         // 1.7.1 progression: taken once, at the first launch of a version that has it (a phone that had played keeps every mode).
         if (local.progressionVeteran == null && !com.poupoutch.cnsnn.ui.isTesting()) local.progressionVeteran = progress.hasPlayedAFirstGame
+        // 1.7.2 news (Duel, Grilles en illimité): taken once, at the first launch of 1.7.2; only a phone that had played.
+        if (local.whatsNew172 == null && !com.poupoutch.cnsnn.ui.isTesting()) local.whatsNew172 = progress.hasPlayedAFirstGame
         viewModelScope.launch { connect() }
     }
 
@@ -811,15 +813,21 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     var updateSeen by mutableStateOf(local.updateSeen)
     var messagesSeen by mutableStateOf(local.messagesSeen)
     private var appConfigReadAt = 0L
+    /** 1.7.2: this phone played before 1.7.2 and has not seen the news yet. */
+    var whatsNewPending by mutableStateOf(local.whatsNew172 == true && !com.poupoutch.cnsnn.ui.isTesting())
+    /** "Voir" on the news: the home page goes down to "Jouer aussi" (HomeScreen), the new cards say NOUVEAU. */
+    var showModes by mutableStateOf(false)
     /** What to say now: a forced update, Yasin's message, or a new version. */
     val appNotice: com.poupoutch.cnsnn.core.AppNotice?
         get() = com.poupoutch.cnsnn.core.AppNotice.next(appConfig, com.poupoutch.cnsnn.BuildConfig.VERSION_NAME, "android", uid,
-            DailySchedule.key(), updateSeen, messagesSeen)
+            DailySchedule.key(), updateSeen, messagesSeen,
+            if (whatsNewPending) com.poupoutch.cnsnn.core.AppNotice.news(isOpen(com.poupoutch.cnsnn.core.Unlockable.DUEL), isOpen(com.poupoutch.cnsnn.core.Unlockable.DUO)) else null)
     fun markSeen(notice: com.poupoutch.cnsnn.core.AppNotice) {
         when (notice) {
             is com.poupoutch.cnsnn.core.AppNotice.Update -> { updateSeen = notice.latest; local.updateSeen = notice.latest }
             is com.poupoutch.cnsnn.core.AppNotice.Message -> { messagesSeen = (messagesSeen + notice.message.id).toList().takeLast(50).toSet(); local.messagesSeen = messagesSeen }
             com.poupoutch.cnsnn.core.AppNotice.Forced -> Unit
+            is com.poupoutch.cnsnn.core.AppNotice.WhatsNew -> { whatsNewPending = false; local.whatsNew172 = false }
         }
     }
     /** One read of `meta/app`, at most every 6 hours, and the app version written on the profile once per version. */

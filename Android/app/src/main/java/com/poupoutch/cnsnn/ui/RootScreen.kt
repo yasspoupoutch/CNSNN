@@ -432,7 +432,12 @@ private fun MainShell(state: AppViewModel, play: (GameMode, Category?, Difficult
         notice = nextNotice
     }
     (if (nextNotice is com.poupoutch.cnsnn.core.AppNotice.Forced) nextNotice else notice)?.let { shown ->
-        AppNoticeScreen(shown) { notice = null }
+        AppNoticeScreen(shown, seeNews = { news ->
+            // 1.7.2 news, "Voir": the Jouer tab goes down to the new cards, which say NOUVEAU until played (this launch).
+            state.freshlyOpened = state.freshlyOpened +
+                listOfNotNull(com.poupoutch.cnsnn.core.Unlockable.DUEL.key.takeIf { news.duel }, com.poupoutch.cnsnn.core.Unlockable.DUO.key.takeIf { news.grids })
+            tab = Tab.PLAY; state.showModes = true
+        }) { notice = null }
     }
     // 1.7.1: Monday's weekly result, once, or the admin's preview.
     WeeklyResultPresenter(state) { play(GameMode.DAILY, null, null) }

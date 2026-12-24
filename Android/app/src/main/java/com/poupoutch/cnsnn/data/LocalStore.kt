@@ -188,6 +188,10 @@ class LocalStore(context: Context) {
     var appConfig: com.poupoutch.cnsnn.core.AppConfig?
         get() = prefs.getString("appConfig", null)?.let { runCatching { ProgressJson.decodeFromString(com.poupoutch.cnsnn.core.AppConfig.serializer(), it) }.getOrNull() }
         set(value) { prefs.edit().putString("appConfig", value?.let { ProgressJson.encodeToString(com.poupoutch.cnsnn.core.AppConfig.serializer(), it) }).apply() }
+    /** 1.7.2 news (Duel, Grilles en illimité): true while this phone, which played before 1.7.2, has not seen them; null before. */
+    var whatsNew172: Boolean?
+        get() = if (prefs.contains("whatsNew.1.7.2")) prefs.getBoolean("whatsNew.1.7.2", false) else null
+        set(value) { if (value == null) prefs.edit().remove("whatsNew.1.7.2").apply() else prefs.edit().putBoolean("whatsNew.1.7.2", value).apply() }
     var updateSeen: String?
         get() = prefs.getString("update.seen", null)
         set(value) { prefs.edit().putString("update.seen", value).apply() }

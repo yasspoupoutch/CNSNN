@@ -47,4 +47,16 @@ class AppNoticeTest {
         assertTrue(shows(AppMessage("a", "T", "x", until = "2026-12-25")))
         assertFalse(shows(AppMessage("a", "T", "x", until = "2026-12-24")))
     }
+
+    @Test fun whatsNewOnlyWhatIsOpenAfterMessageBeforeUpdate() {
+        assertNull(AppNotice.news(duelOpen = false, gridsOpen = false))
+        val news = AppNotice.news(duelOpen = true, gridsOpen = false)
+        assertEquals(AppNotice.WhatsNew(duel = true, grids = false), news)
+        fun call(config: AppConfig?) = AppNotice.next(config, "1.7.2", "android", "u1", "2026-12-25", null, emptySet(), news)
+        assertEquals(news, call(null))
+        assertEquals(news, call(AppConfig(latest = "1.7.3")))
+        val message = AppMessage("noel", "T", "x")
+        assertEquals(AppNotice.Message(message), call(AppConfig(message = message)))
+        assertEquals(AppNotice.Forced, call(AppConfig(minimum = "1.7.3")))
+    }
 }

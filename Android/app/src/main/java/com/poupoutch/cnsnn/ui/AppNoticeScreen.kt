@@ -12,7 +12,10 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
@@ -29,6 +32,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -44,7 +48,7 @@ import com.poupoutch.cnsnn.core.AppNotice
  * Same texts as the iPhone's AppNoticeView.
  */
 @Composable
-fun AppNoticeScreen(notice: AppNotice, close: () -> Unit) {
+fun AppNoticeScreen(notice: AppNotice, seeNews: (AppNotice.WhatsNew) -> Unit = {}, close: () -> Unit) {
     val context = LocalContext.current
     val forced = notice is AppNotice.Forced
     fun openStore() {
@@ -57,14 +61,17 @@ fun AppNoticeScreen(notice: AppNotice, close: () -> Unit) {
         AppNotice.Forced -> "Une nouvelle version vous attend"
         is AppNotice.Update -> "Nouvelle version de CNSNN"
         is AppNotice.Message -> notice.message.title
+        is AppNotice.WhatsNew -> "Du nouveau dans CNSNN !"
     }
     val text = when (notice) {
         AppNotice.Forced -> "Mettez CNSNN à jour pour continuer à jouer. Votre progression est gardée."
         is AppNotice.Update -> "Elle est prête dans le store, avec plein de nouveautés."
         is AppNotice.Message -> notice.message.text
+        is AppNotice.WhatsNew -> ""
     }
     val button = when (notice) {
         is AppNotice.Message -> notice.message.button?.takeIf { it.isNotBlank() } ?: "Super !"
+        is AppNotice.WhatsNew -> "Voir"
         else -> "Mettre à jour"
     }
     val primary = {
@@ -72,6 +79,7 @@ fun AppNoticeScreen(notice: AppNotice, close: () -> Unit) {
             AppNotice.Forced -> openStore()
             is AppNotice.Update -> { openStore(); close() }
             is AppNotice.Message -> close()
+            is AppNotice.WhatsNew -> { seeNews(notice); close() }
         }
     }
     val content: @Composable () -> Unit = {
@@ -81,6 +89,13 @@ fun AppNoticeScreen(notice: AppNotice, close: () -> Unit) {
                 Modifier.size(if (forced) 130.dp else 96.dp))
             Text(title, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold, color = Palette.foreground, textAlign = TextAlign.Center)
             if (text.isNotBlank()) Text(text, fontSize = 15.sp, color = Palette.secondary, textAlign = TextAlign.Center)
+            (notice as? AppNotice.WhatsNew)?.let { news ->
+                // 1.7.2 news: one line per new thing open for this player (texts of notes/nouveautes-maj, variant B).
+                Column(Modifier.fillMaxWidth().padding(top = 6.dp)) {
+                    if (news.duel) NewsRow("Le Duel", "Gagnez des Éclairs, défiez en Chrono 1 min") { BoltSign(22.dp) }
+                    if (news.grids) NewsRow("Grilles en illimité", "Une nouvelle grille à chaque partie") { PictoIcon(Picto.DEFI, Palette.accent, 22.dp) }
+                }
+            }
             (notice as? AppNotice.Message)?.message?.signature?.takeIf { it.isNotBlank() }?.let {
                 Text(it, fontSize = 13.sp, color = Palette.tertiary, textAlign = TextAlign.Center)
             }
@@ -104,6 +119,20 @@ fun AppNoticeScreen(notice: AppNotice, close: () -> Unit) {
                 Box(Modifier.fillMaxWidth().background(Brush.verticalGradient(listOf(Color(0xFF2E2660), Color(0xFF10122A))), shape)
                     .border(1.dp, Color.White.copy(alpha = 0.16f), shape).clickable(remember { MutableInteractionSource() }, null) {}
                     .then(bars).padding(start = 22.dp, end = 22.dp, top = 22.dp, bottom = 26.dp), contentAlignment = Alignment.TopCenter) { content() }
+            }
+        }
+    }
+}
+
+@Composable
+private fun NewsRow(title: String, line: String, icon: @Composable () -> Unit) {
+    Column(Modifier.fillMaxWidth()) {
+        Box(Modifier.fillMaxWidth().height(1.dp).background(Color.White.copy(alpha = 0.12f)))
+        Row(Modifier.fillMaxWidth().padding(vertical = 10.dp).semantics(mergeDescendants = true) {}, verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.width(28.dp), contentAlignment = Alignment.Center) { icon() }
+            Column(Modifier.padding(start = 12.dp)) {
+                Text(title, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = Palette.foreground)
+                Text(line, fontSize = 13.sp, color = Palette.secondary)
             }
         }
     }

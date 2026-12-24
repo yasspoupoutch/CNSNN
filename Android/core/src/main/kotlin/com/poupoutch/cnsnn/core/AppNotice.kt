@@ -30,8 +30,14 @@ sealed interface AppNotice {
     data class Update(val latest: String) : AppNotice
     /** Yasin's message, not shown yet on this phone. */
     data class Message(val message: AppMessage) : AppNotice
+    /** 1.7.2 (Yasin 25 Dec 2026, variant B of notes/nouveautes-maj): once, to a player who played before this
+     *  version, what is new further down the home page and already open for them. */
+    data class WhatsNew(val duel: Boolean, val grids: Boolean) : AppNotice
 
     companion object {
+        /** The news to show to a player who played before 1.7.2: only what is open for them, nothing if neither is. */
+        fun news(duelOpen: Boolean, gridsOpen: Boolean): AppNotice? = if (duelOpen || gridsOpen) WhatsNew(duelOpen, gridsOpen) else null
+
         /** -1, 0 or 1: "1.7.10" is after "1.7.9"; missing parts count as 0 ("1.8" == "1.8.0"). */
         fun compare(a: String, b: String): Int {
             val x = a.split('.').map { it.trim().toIntOrNull() ?: 0 }
@@ -43,14 +49,16 @@ sealed interface AppNotice {
             return 0
         }
 
-        /** What to show now, if anything. `platform` is "ios" or "android"; `today` is yyyy-MM-dd. */
+        /** What to show now, if anything. `platform` is "ios" or "android"; `today` is yyyy-MM-dd; `whatsNew` the news
+         *  still to show on this phone (needs no `meta/app`), after a message, before an update. */
         fun next(config: AppConfig?, version: String, platform: String, uid: String?, today: String,
-                 updateSeen: String?, messagesSeen: Set<String>): AppNotice? {
-            if (config == null || version.isEmpty()) return null
+                 updateSeen: String?, messagesSeen: Set<String>, whatsNew: AppNotice? = null): AppNotice? {
+            if (config == null || version.isEmpty()) return whatsNew
             val minimum = config.minimum?.trim().orEmpty()
             if (minimum.isNotEmpty() && compare(version, minimum) < 0) return Forced
             val message = config.message
             if (message != null && shows(message, version, platform, uid, today) && message.id !in messagesSeen) return Message(message)
+            if (whatsNew != null) return whatsNew
             val latest = config.latest?.trim().orEmpty()
             if (latest.isNotEmpty() && compare(version, latest) < 0 && updateSeen != latest) return Update(latest)
             return null

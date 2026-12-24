@@ -59,4 +59,19 @@ final class AppNoticeTests: XCTestCase {
         XCTAssertFalse(shows(AppMessage(id: "", title: "T", text: "x")))
         XCTAssertFalse(shows(AppMessage(id: "a", title: " ", text: "")))
     }
+
+    func testWhatsNewOnlyWhatIsOpenAfterMessageBeforeUpdate() {
+        XCTAssertNil(AppNotice.news(duelOpen: false, gridsOpen: false))
+        let news = AppNotice.news(duelOpen: true, gridsOpen: false)
+        XCTAssertEqual(news, .whatsNew(duel: true, grids: false))
+        let call = { (config: AppConfig?) in
+            AppNotice.next(config: config, version: "1.7.2", platform: "ios", uid: "u1", today: "2026-12-25",
+                           updateSeen: nil, messagesSeen: [], whatsNew: news)
+        }
+        XCTAssertEqual(call(nil), news)
+        XCTAssertEqual(call(AppConfig(latest: "1.7.3")), news)
+        let message = AppMessage(id: "noel", title: "T", text: "x")
+        XCTAssertEqual(call(AppConfig(message: message)), .message(message))
+        XCTAssertEqual(call(AppConfig(minimum: "1.7.3")), .forced)
+    }
 }

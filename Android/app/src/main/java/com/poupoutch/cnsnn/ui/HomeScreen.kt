@@ -85,6 +85,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.Modifier
@@ -159,7 +161,15 @@ fun HomeScreen(state: AppViewModel, play: (GameMode, Category?, Difficulty?) -> 
     }
     // A holiday (Noël, Nouvel An, Épiphanie): its pictures on the cards, as in notes/grille-6x6/fetes. Drawn only.
     val holiday = Holiday.of(today)
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).statusBarsPadding().padding(horizontal = 20.dp)
+    // 1.7.2 news, "Voir": down to "Jouer aussi", where the Duel and the grids are.
+    val scroll = rememberScrollState()
+    var modesY by remember { mutableStateOf(0) }
+    LaunchedEffect(state.showModes) {
+        if (!state.showModes) return@LaunchedEffect
+        delay(350); state.showModes = false
+        scroll.animateScrollTo(modesY, androidx.compose.animation.core.tween(600))
+    }
+    Column(Modifier.fillMaxSize().verticalScroll(scroll).statusBarsPadding().padding(horizontal = 20.dp)
         .holidayPicture(holiday, Holiday.Spot.BRANCH, 150.dp, Alignment.TopStart, x = (-38).dp, y = (-34).dp)
         .holidayPicture(holiday, Holiday.Spot.HANGING, 40.dp, Alignment.TopEnd, x = (-4).dp, y = (-40).dp)
         .holidayPicture(holiday, Holiday.Spot.YEAR, 250.dp, Alignment.TopCenter, x = 50.dp, y = (-58).dp)
@@ -172,7 +182,7 @@ fun HomeScreen(state: AppViewModel, play: (GameMode, Category?, Difficulty?) -> 
             Text(CloudError.serverFull(), fontSize = 14.sp, color = Palette.secondary)
         }
         TopCards(state, today, playDefi, { kind, day -> defiCatchUp = kind.key + "/" + day }) { DailyCard(state, today, play = { play(GameMode.DAILY, null, null) }, catchUp = { catchUp = it }) }
-        Modes(state, openClassic = { classic = true }, playMode = playMode, openChallenges = { state.liveDuelRequest = "hub" }, playChallenge = { playChallenge(it.id) }, playEndless = playEndless)
+        Box(Modifier.onGloballyPositioned { modesY = it.positionInParent().y.toInt() }) { Modes(state, openClassic = { classic = true }, playMode = playMode, openChallenges = { state.liveDuelRequest = "hub" }, playChallenge = { playChallenge(it.id) }, playEndless = playEndless) }
         Row(Modifier.fillMaxWidth().padding(bottom = 16.dp), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
             Icon(if (state.uid == null) Icons.Filled.CloudOff else Icons.Filled.CloudDone, null, Modifier.size(16.dp), tint = Palette.tertiary)
             Text(syncLabel(state), style = MaterialTheme.typography.bodySmall, color = Palette.tertiary, modifier = Modifier.padding(start = 6.dp))

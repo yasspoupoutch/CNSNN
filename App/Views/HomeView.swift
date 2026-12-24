@@ -19,6 +19,7 @@ struct HomeView: View {
     /// Bumped when a saved game changes, so "Partie en cours" stays right.
     @State private var savedRuns = ModeRunStore.inProgress()
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     var play: (GameRoute) -> Void
 
     /// The day on screen, moved on at midnight and whenever the app comes back (a notification tap
@@ -44,6 +45,7 @@ struct HomeView: View {
     }
 
     var body: some View {
+        ScrollViewReader { reader in
         ScrollView {
             VStack(spacing: 16) {
                 header
@@ -54,12 +56,21 @@ struct HomeView: View {
                         .glassPanel(radius: 24, padding: 16).accessibilityIdentifier("home.serverFull")
                 }
                 topCards
-                modes
+                modes.id("home.modes")
                 Label(syncLabel, systemImage: state.uid == nil ? "iphone" : "checkmark.icloud")
                     .font(.footnote).foregroundStyle(Palette.tertiary).padding(.top, 4)
             }.padding(.horizontal, 20).padding(.top, 8)
             .background(alignment: .top) { if let holiday { holidayTop(holiday) } }
         }.tabBarInset().scrollIndicators(.hidden)
+        // 1.7.2 news, "Voir": down to "Jouer aussi", where the Duel and the grids are.
+        .onChange(of: state.showModes, initial: true) { _, show in
+            guard show else { return }
+            Task {
+                try? await Task.sleep(for: .seconds(0.35)); state.showModes = false
+                withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.6)) { reader.scrollTo("home.modes", anchor: .top) }
+            }
+        }
+        }
         .onReceive(NotificationCenter.default.publisher(for: UserDefaults.didChangeNotification).receive(on: RunLoop.main)) { _ in
             let runs = ModeRunStore.inProgress()
             if runs != savedRuns { savedRuns = runs }

@@ -84,6 +84,11 @@ import CNSNNCore
         if !RuntimeFlags.isTesting, UserDefaults.standard.object(forKey: Self.veteranKey) == nil {
             UserDefaults.standard.set(progress.hasPlayedAFirstGame, forKey: Self.veteranKey)
         }
+        // 1.7.2 news (Duel, Grilles en illimité): taken once, at the first launch of 1.7.2; only a phone that had played.
+        if !RuntimeFlags.isTesting, UserDefaults.standard.object(forKey: Self.whatsNewKey) == nil {
+            UserDefaults.standard.set(progress.hasPlayedAFirstGame, forKey: Self.whatsNewKey)
+        }
+        whatsNewPending = UserDefaults.standard.bool(forKey: Self.whatsNewKey)
     }
 
     // MARK: Saving
@@ -637,9 +642,15 @@ import CNSNNCore
     /// What to say now: a forced update, Yasin's message, or a new version (see Core/AppNotice.swift).
     var appNotice: AppNotice? {
         guard !RuntimeFlags.isTesting, !ScreenshotDemo.isActive else { return nil }
+        let news = whatsNewPending ? AppNotice.news(duelOpen: isOpen(.duel), gridsOpen: isOpen(.duo)) : nil
         return AppNotice.next(config: appConfig, version: Self.appVersion, platform: "ios", uid: uid, today: DailySchedule.key(),
-                              updateSeen: updateSeen, messagesSeen: messagesSeen)
+                              updateSeen: updateSeen, messagesSeen: messagesSeen, whatsNew: news)
     }
+    /// 1.7.2: true while this phone, which played before 1.7.2, has not seen the news yet (false once seen).
+    static let whatsNewKey = "cnsnn.whatsNew.1.7.2"
+    var whatsNewPending = false
+    /// "Voir" on the news: the home page goes down to "Jouer aussi" (HomeView), the new cards say NOUVEAU.
+    var showModes = false
     func markSeen(_ notice: AppNotice) {
         switch notice {
         case .forced: break
@@ -648,6 +659,8 @@ import CNSNNCore
         case .message(let message):
             messagesSeen.insert(message.id)
             UserDefaults.standard.set(Array(messagesSeen.suffix(50)), forKey: "cnsnn.messages.seen")
+        case .whatsNew:
+            whatsNewPending = false; UserDefaults.standard.set(false, forKey: Self.whatsNewKey)
         }
     }
     /// One read of `meta/app`, at most every 6 hours, and the app version written on the profile once per version.

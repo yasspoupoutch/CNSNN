@@ -209,6 +209,8 @@ struct MainShell: View {
                 AppNoticeView(notice: shown) { notice = nil }.transition(.opacity).zIndex(10)
             }
         }
+        // 1.7.2 news, "Voir": back on the Jouer tab, whose page goes down to the new cards.
+        .onChange(of: state.showModes) { _, show in if show { tab = .play } }
         .onChange(of: state.appNotice, initial: true) { _, next in
             guard let next, next != .forced, notice == nil, !state.askedThisLaunch else { return }
             Task {
