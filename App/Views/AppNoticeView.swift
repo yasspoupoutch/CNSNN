@@ -58,7 +58,7 @@ struct AppNoticeView: View {
     }
 
     private var yoyo: some View {
-        let id = { if case .update = notice { return "facile" }; return "eureka" }()
+        let id: String = { if case .update = notice { return "facile" }; return "eureka" }()
         return Group {
             if let emote = DuelEmotes.all.first(where: { $0.id == id }) { EmotePicture(emote: emote) }
         }
