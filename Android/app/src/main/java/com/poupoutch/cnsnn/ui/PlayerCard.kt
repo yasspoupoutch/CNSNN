@@ -3,6 +3,7 @@ package com.poupoutch.cnsnn.ui
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -89,7 +90,7 @@ fun PlayerCardSheet(state: AppViewModel, info: PlayerCardInfo, close: () -> Unit
         read = true
     }
     ModalBottomSheet(close, containerColor = Palette.surfaceHigh) {
-        Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 28.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 20.dp).padding(bottom = 28.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             PlayerCardFace(info, state.champions?.badge(info.uid), rating, read)
             if (canChallenge) {
                 androidx.compose.material3.Button({ haptics.selection(); asking = true }, Modifier.padding(top = 16.dp).fillMaxWidth().height(56.dp).testTag("playerCard.challenge"),

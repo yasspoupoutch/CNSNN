@@ -435,7 +435,8 @@ private fun ClueText(card: Card) {
                     BoardLetters(consonants, size, modifier = Modifier.semantics { contentDescription = "Consonnes : " + WordEngine.spoken(consonants) })
                 }
                 Text("${shown.category.label} · ${shown.difficulty.label}", fontSize = 12.sp, color = Palette.tertiary, modifier = Modifier.padding(top = 4.dp))
-                Text("« ${shown.hint} »", style = Type.serifItalic(if (tight) 20 else 22), textAlign = TextAlign.Center,
+                // A three-line expression keeps room for its letters (Galaxy S9: Le Fabuleux Destin d’Amélie Poulain): a smaller clue.
+                Text("« ${shown.hint} »", style = Type.serifItalic(if (lines >= 3) 17 else if (tight) 20 else 22), textAlign = TextAlign.Center,
                     modifier = Modifier.padding(top = if (tight) 6.dp else 12.dp, bottom = 6.dp, start = 10.dp, end = 10.dp))
             }
         }

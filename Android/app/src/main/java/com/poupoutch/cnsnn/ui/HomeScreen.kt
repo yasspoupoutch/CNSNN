@@ -2,6 +2,7 @@ package com.poupoutch.cnsnn.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.heightIn
@@ -611,7 +612,7 @@ private fun spoken(status: CatchUp.Status): String = when (status) {
 private fun ClassicCard(state: AppViewModel, play: (Category?, Difficulty?) -> Unit) {
     var category by rememberSaveable { mutableStateOf<Category?>(null) }
     var difficulty by rememberSaveable { mutableStateOf<Difficulty?>(null) }
-    Column(Modifier.padding(start = 24.dp, end = 24.dp, bottom = 28.dp)) {
+    Column(Modifier.navigationBarsPadding().padding(start = 24.dp, end = 24.dp, bottom = 28.dp)) {
         Kicker("Classique")
         Text("Jouez sans limite", style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(top = 10.dp))
         // 1.7.1: the word milestones (every mode) in place of the old Classique levels.

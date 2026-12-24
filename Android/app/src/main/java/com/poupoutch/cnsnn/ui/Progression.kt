@@ -11,6 +11,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -355,7 +356,7 @@ fun BadgeLadderSheet(highlight: Int, close: () -> Unit) {
     var shown by remember { mutableIntStateOf(if (reduceMotion) 6 else 0) }
     LaunchedEffect(Unit) { if (!reduceMotion) for (i in 1..6) { delay(90); shown = i } }
     androidx.compose.material3.ModalBottomSheet(close, containerColor = Palette.surfaceHigh) {
-        Column(Modifier.padding(horizontal = 22.dp).padding(bottom = 28.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Column(Modifier.navigationBarsPadding().padding(horizontal = 22.dp).padding(bottom = 28.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text("Les badges du Mot d’or", fontSize = 22.sp, fontWeight = FontWeight.Bold)
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 repeat(7) { Box(Modifier.size(14.dp).background(Palette.accent, CircleShape)) }
@@ -623,7 +624,7 @@ fun DailyBadgeLadder(found: Int? = null, highlight: Int? = null, close: () -> Un
     val reached = if (found != null) com.poupoutch.cnsnn.core.DailyBadge.level(found) else (highlight ?: 0)
     androidx.compose.material3.ModalBottomSheet(close, sheetState = androidx.compose.material3.rememberModalBottomSheetState(skipPartiallyExpanded = true),
         containerColor = Palette.surfaceHigh) {
-        Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 22.dp).padding(bottom = 28.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Column(Modifier.navigationBarsPadding().verticalScroll(rememberScrollState()).padding(horizontal = 22.dp).padding(bottom = 28.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text("Vos badges", fontSize = 24.sp, fontWeight = FontWeight.Bold)
             Text("Chaque Mot du jour trouvé compte, même sans série. Les premiers viennent vite, les suivants demandent de la constance.",
                 fontSize = 14.sp, color = Palette.secondary, modifier = Modifier.padding(bottom = 6.dp))
