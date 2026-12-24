@@ -195,6 +195,8 @@ private fun GameContent(state: AppViewModel, game: GameViewModel, mode: GameMode
     var celebration by remember { mutableStateOf<Long?>(null) }
     var veiled by remember { mutableStateOf(false) }
     var sheetShown by remember { mutableStateOf(true) }
+    // Gold vowels when this Mot du jour finishes the Défi du jour (ResultSheet asks for them).
+    var defiRain by remember { mutableStateOf(false) }
     LaunchedEffect(result?.id) {
         if (result?.correct == true && game.celebrate && !reduceMotion && !game.tutorial) {
             game.celebrate = false; sheetShown = false; celebration = System.nanoTime()
@@ -245,10 +247,11 @@ private fun GameContent(state: AppViewModel, game: GameViewModel, mode: GameMode
             result?.let {
                 ResultSheet(state, it, game.card, mode, game.finishedHere && game.wrongAnswers == 0 && game.hintsTaken == 0, game.standing,
                     game.pendingOfficial, game.ranked, game.usedHint, game.usedVowels, game.wrongAnswers, game.officialMs(it), catchUp = game.catchUpDay != null,
-                    letters = game.lettersUsed, revealedWord = game.revealedWord,
+                    letters = game.lettersUsed, revealedWord = game.revealedWord, fresh = game.finishedHere, rain = { defiRain = true },
                     next = { game.next(state) }, close = close)
             }
         }
+        if (defiRain) VowelRain(count = 110)
         PseudoOfferOnResult(state, ready = LocalTutorialDemo.current == null && result != null && sheetShown)
         val word = game.card?.wordFull?.uppercase()
         celebration?.let { id ->
@@ -622,8 +625,26 @@ private fun Key(text: String, vowel: Boolean, width: Dp, height: Dp, enabled: Bo
 @Composable
 private fun ResultSheet(state: AppViewModel, result: Attempt, card: Card?, mode: GameMode, firstTry: Boolean, standing: DailyStanding?,
                         pending: Boolean, ranked: Boolean, usedHint: Boolean, usedVowels: Boolean, wrongAnswers: Int, officialMs: Int, catchUp: Boolean,
-                        letters: Int = 0, revealedWord: Boolean = false, next: () -> Unit, close: () -> Unit) {
+                        letters: Int = 0, revealedWord: Boolean = false, fresh: Boolean = false, rain: () -> Unit = {}, next: () -> Unit, close: () -> Unit) {
     val context = LocalContext.current
+    // The Défi du jour finished by this Mot du jour (Yasin 24 Dec, B): after the word's reveal, the 3-vowel sound,
+    // a tick on each of its notes, the rain on its boom.
+    val completesDefi = mode == GameMode.DAILY && !catchUp && fresh &&
+        com.poupoutch.cnsnn.core.DefiProgress.complete(state.progress, result.dailyKey ?: com.poupoutch.cnsnn.core.DailySchedule.key())
+    var ticks by remember { mutableIntStateOf(0) }
+    val haptics = rememberHaptics()
+    val reduceMotion = rememberReduceMotion()
+    LaunchedEffect(completesDefi) {
+        if (!completesDefi || ticks > 0) return@LaunchedEffect
+        if (isTesting() || reduceMotion) { ticks = 3; return@LaunchedEffect }
+        delay(1200)
+        val notes = DuelSound.WORD_LANDINGS[2]
+        DuelSound.wordFound(context, 3)
+        var clock = 0f
+        notes.forEachIndexed { index, note -> delay(((note - clock) * 1000).toLong()); clock = note; ticks = index + 1; haptics.key() }
+        delay((DuelSound.WORD_BOOM * 1000).toLong())
+        haptics.burst(); rain()
+    }
     Surface(Modifier.fillMaxWidth().padding(horizontal = 8.dp).navigationBarsPadding().padding(bottom = 8.dp), shape = RoundedCornerShape(40.dp),
         color = Palette.surfaceHigh, border = androidx.compose.foundation.BorderStroke(1.dp, Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.3f), Palette.border)))) {
         Column(Modifier.padding(horizontal = 22.dp, vertical = 26.dp), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -690,7 +711,12 @@ private fun ResultSheet(state: AppViewModel, result: Attempt, card: Card?, mode:
                 style = MaterialTheme.typography.bodySmall, color = Palette.tertiary, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 14.dp))
             else if (mode == GameMode.CLASSIC) TextButton(close, Modifier.padding(top = 6.dp)) { Text("Retour à l’accueil", color = Palette.secondary) }
             else {
-                Text(if (pending) "Votre partie est gardée sur ce téléphone et sera validée au retour du réseau." else "Votre défi du jour est enregistré. À demain !",
+                if (completesDefi) {
+                    // In place of the line below: the three steps tick, then "Défi du jour terminé, bravo !".
+                    Box(Modifier.padding(top = 14.dp)) { DefiTicks(ticks) }
+                    Text("Défi du jour terminé, bravo !", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = Palette.mint,
+                        modifier = Modifier.padding(top = 8.dp).alpha(if (ticks < 3) 0f else 1f))
+                } else Text(if (pending) "Votre partie est gardée sur ce téléphone et sera validée au retour du réseau." else "Votre défi du jour est enregistré. À demain !",
                     style = MaterialTheme.typography.bodySmall, color = Palette.tertiary, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 14.dp))
                 // The form lives in Profil: this keeps it in sight once a day.
                 TextButton({ state.proposeRequest++; close() }, Modifier.testTag("result.propose")) { Text("Une idée de mot ? Proposez-la", color = Palette.secondary, fontWeight = FontWeight.SemiBold) }

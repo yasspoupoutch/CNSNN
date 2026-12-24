@@ -579,9 +579,13 @@ private struct NewRecordReveal: View {
 struct VowelRain: View {
     private struct Drop { let letter: String, x: Double, size: Double, delay: Double, duration: Double, turn: Double }
     /// Drawn once: kept in @State, so the screen redrawing (the results opening) never moves them mid-fall.
-    @State private var drops: [Drop] = (0..<46).map { index in
-        Drop(letter: String(Array("AEIOU")[index % 5]), x: .random(in: 0...1), size: .random(in: 18...52),
-             delay: .random(in: 0...0.9), duration: .random(in: 2.2...3.8), turn: .random(in: -270...270))
+    @State private var drops: [Drop]
+    /// 46 drops after a Sprint record; more when the whole Défi du jour is done (Yasin 24 Dec: "plus de confetti").
+    init(count: Int = 46) {
+        _drops = State(initialValue: (0..<count).map { index in
+            Drop(letter: String(Array("AEIOU")[index % 5]), x: .random(in: 0...1), size: .random(in: 18...52),
+                 delay: .random(in: 0...0.9), duration: .random(in: 2.2...3.8), turn: .random(in: -270...270))
+        })
     }
     @State private var start = Date()
     var body: some View {
