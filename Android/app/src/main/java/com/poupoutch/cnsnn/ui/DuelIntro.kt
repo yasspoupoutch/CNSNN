@@ -92,17 +92,19 @@ fun DuelIntro(state: AppViewModel, mine: LiveDuel.Side, other: LiveDuel.Side, st
             if (!still && t > 0.22f) drawRect(Color.White, alpha = 0.55f * (1 - part(t, 0.22f, 0.5f)))
         }
         val drift = if (still) 0f else (t - 0.72f).coerceAtLeast(0f) * 7 * density
-        Player(state, mine, Alignment.Start, maxWidth * 0.46f, Modifier.align(Alignment.TopStart).padding(start = 22.dp, top = maxHeight * 0.13f)
+        // Smaller on a short phone, so the name stays beside the lightning.
+        val face = minOf(104.dp, maxHeight * 0.135f)
+        Player(state, mine, Alignment.Start, face, maxWidth * 0.38f, Modifier.align(Alignment.TopStart).padding(start = 22.dp, top = maxHeight * 0.12f)
             .graphicsLayer { translationX = -(1 - faces) * w * 0.6f - gone * w + drift; this.alpha = shown.coerceIn(0f, 1f) })
-        Player(state, other, Alignment.End, maxWidth * 0.52f, Modifier.align(Alignment.BottomEnd).padding(end = 22.dp, bottom = maxHeight * 0.13f)
+        Player(state, other, Alignment.End, face, maxWidth * 0.46f, Modifier.align(Alignment.BottomEnd).padding(end = 22.dp, bottom = maxHeight * 0.12f)
             .graphicsLayer { translationX = (1 - faces) * w * 0.6f + gone * w - drift; this.alpha = shown.coerceIn(0f, 1f) })
     }
 }
 
 @Composable
-private fun Player(state: AppViewModel, side: LiveDuel.Side, align: Alignment.Horizontal, width: Dp, modifier: Modifier) {
+private fun Player(state: AppViewModel, side: LiveDuel.Side, align: Alignment.Horizontal, face: Dp, width: Dp, modifier: Modifier) {
     Column(modifier.width(width), horizontalAlignment = align) {
-        Avatar(side.name, state.avatarOf(side.uid), 104.dp, sign = state.signOf(side.uid))
+        Avatar(side.name, state.avatarOf(side.uid), face, sign = state.signOf(side.uid))
         // One line whatever the pseudo: smaller when it is long.
         var size by remember(side.name) { mutableIntStateOf(30) }
         Text(side.name, fontSize = size.sp, lineHeight = (size * 1.2f).sp, fontWeight = FontWeight.Black, color = Color.White, maxLines = 1, softWrap = false,

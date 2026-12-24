@@ -82,7 +82,7 @@ fun DuelFace(state: AppViewModel, side: LiveDuel.Side, name: String, size: Dp, e
             Avatar(side.name, state.avatarOf(side.uid), size, Modifier.alpha(seen)
                 .then(if (crowned) Modifier.border(3.dp, Palette.accent, CircleShape) else Modifier), sign = state.signOf(side.uid))
             Box(Modifier.size(size), contentAlignment = Alignment.Center) {
-                androidx.compose.animation.AnimatedVisibility(emote != null, Modifier.requiredSize(size * 1.65f).offset(y = -size * (if (size > 70.dp) 0.24f else 0.14f)),
+                androidx.compose.animation.AnimatedVisibility(emote != null, Modifier.requiredSize(size * 1.65f).offset(y = -size * (if (size > 75.dp) 0.24f else 0.14f)),
                     enter = if (reduce) fadeIn() else scaleIn(spring(Spring.DampingRatioMediumBouncy, Spring.StiffnessMediumLow), 0.4f) + fadeIn(), exit = fadeOut()) {
                     EmoteSticker(emote, side.name)
                 }

@@ -58,7 +58,7 @@ struct DuelFace<Below: View>: View {
                                 .transition(reduceMotion ? .opacity : .asymmetric(insertion: .scale(scale: 0.4).combined(with: .opacity), removal: .opacity))
                         }
                     }
-                    .frame(width: size * 1.65, height: size * 1.65).offset(y: -size * (size > 70 ? 0.24 : 0.14)).allowsHitTesting(false)
+                    .frame(width: size * 1.65, height: size * 1.65).offset(y: -size * (size > 75 ? 0.24 : 0.14)).allowsHitTesting(false)
                 }
                 .animation(reduceMotion ? .easeOut(duration: 0.2) : .spring(response: 0.34, dampingFraction: 0.58), value: emote)
             if !name.isEmpty { Text(name).scaledFont(size > 70 ? 17 : 13, .bold).lineLimit(1).minimumScaleFactor(0.7).padding(.top, size > 70 ? 8 : 3) }

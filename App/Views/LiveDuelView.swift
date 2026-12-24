@@ -342,7 +342,7 @@ struct LiveDuelView: View {
                     faces(duel, uid: uid, size: short ? 72 : 92, winner: winner) { side in
                         Text(score(side, duel)).font(Typo.wordmark(25)).lineLimit(1).minimumScaleFactor(0.6)
                             .foregroundStyle(side.uid == winner ? Palette.mint : Palette.duelFaint).padding(.top, 2)
-                    }.padding(.top, short ? 0 : 18) // On a short iPhone the emotes stay in sight above the buttons.
+                    }.padding(.top, short ? 12 : 26) // Room for the emotes, taller than the faces.
                     Text(title(result, me: me, other: other, chrono: duel.mode == .chrono)).font(Typo.serifItalic(result == .lost ? 30 : 42))
                         .foregroundStyle(result == .won ? Palette.mint : result == .lost ? Palette.foreground : Palette.duelBlueText)
                         .multilineTextAlignment(.center).padding(.top, short ? 6 : 18).accessibilityIdentifier("duelResult")

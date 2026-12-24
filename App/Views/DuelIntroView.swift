@@ -44,6 +44,8 @@ struct DuelIntroView: View {
         let drift = still ? 0 : max(0, t - 0.72) * 7
         let w = Double(size.width), h = Double(size.height)
         let slide = (1 - shut + gone) * w * 1.1
+        // Smaller on a short iPhone, so the name stays beside the lightning.
+        let face = min(104, h * 0.135)
         let left = Palette.avatar(state.avatar(of: mine.uid)), right = Palette.avatar(state.avatar(of: other.uid))
         return ZStack {
             Canvas { context, _ in
@@ -56,20 +58,20 @@ struct DuelIntroView: View {
                 }
             }
             .offset(x: shake).opacity(alpha)
-            player(mine, align: .leading, width: w * 0.46)
+            player(mine, align: .leading, face: face, width: w * 0.38)
                 .offset(x: -(1 - faces) * w * 0.6 - gone * w + drift)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-                .padding(.leading, 22).padding(.top, h * 0.13).opacity(shown)
-            player(other, align: .trailing, width: w * 0.52)
+                .padding(.leading, 22).padding(.top, h * 0.12).opacity(shown)
+            player(other, align: .trailing, face: face, width: w * 0.46)
                 .offset(x: (1 - faces) * w * 0.6 + gone * w - drift)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
-                .padding(.trailing, 22).padding(.bottom, h * 0.13).opacity(shown)
+                .padding(.trailing, 22).padding(.bottom, h * 0.12).opacity(shown)
         }
     }
 
-    private func player(_ side: LiveDuel.Side, align: HorizontalAlignment, width: Double) -> some View {
+    private func player(_ side: LiveDuel.Side, align: HorizontalAlignment, face: Double, width: Double) -> some View {
         VStack(alignment: align, spacing: 0) {
-            AvatarView(name: side.name, colorIndex: state.avatar(of: side.uid), size: 104, sign: state.sign(of: side.uid))
+            AvatarView(name: side.name, colorIndex: state.avatar(of: side.uid), size: face, sign: state.sign(of: side.uid))
             // One line whatever the pseudo: smaller when it is long.
             Text(side.name).font(.system(size: 30, weight: .black)).lineLimit(1).minimumScaleFactor(0.43).foregroundStyle(.white).padding(.top, 10)
             if let bolts = side.bolts { Text(DuelText.bolts(bolts)).font(.system(size: 19, weight: .bold)).foregroundStyle(Palette.accent) }

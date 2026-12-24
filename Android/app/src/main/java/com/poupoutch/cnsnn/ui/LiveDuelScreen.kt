@@ -368,7 +368,8 @@ private fun ColumnScope.Result(state: AppViewModel, duelVm: LiveDuelViewModel, d
     Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()), horizontalAlignment = Alignment.CenterHorizontally) {
         val winner = when (result) { LiveDuel.Result.WON -> me.uid; LiveDuel.Result.LOST -> other.uid; else -> null }
         // On a short phone everything is a little closer: the emotes stay in sight above the buttons.
-        Spacer(Modifier.height(if (short) 0.dp else 18.dp))
+        // Room above the faces for the emotes, which are taller.
+        Spacer(Modifier.height(if (short) 12.dp else 26.dp))
         Faces(state, duelVm, duel, uid, wallNow, if (short) 72.dp else 92.dp, winner) { side ->
             Text(score(side), fontFamily = Fonts.wordmark, fontWeight = FontWeight.Black, fontSize = 25.sp, maxLines = 1,
                 color = if (side.uid == winner) Palette.mint else DuelBlue.faint, modifier = Modifier.padding(top = 2.dp))
