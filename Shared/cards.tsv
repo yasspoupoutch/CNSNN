@@ -5,7 +5,7 @@
 M	Cuisine	Tomate	Un fruit rouge qu’on range souvent parmi les légumes.
 D	Cuisine	Fraise	Un petit fruit rouge parsemé de graines.
 D	Cuisine	Banane	Un fruit jaune qu’on épluche, le préféré des singes.
-F	Général	Carotte	Un légume orange qui croque sous la dent.
+F	Cuisine	Carotte	Un légume orange qui croque sous la dent.
 D	Cuisine	Salade	On la mélange avec de la vinaigrette.
 D	Cuisine	Omelette	On casse des œufs dans la poêle pour la préparer.
 M	Cuisine	Biscuit	Un petit gâteau sec qu’on trempe parfois dans le lait.
@@ -20,7 +20,7 @@ F	Cuisine	Glace	Un dessert froid servi en cornet.
 M	Général	Matin	Le début de la journée.
 M	Cuisine	Brioche	Une viennoiserie moelleuse au beurre.
 M	Cuisine	Courgette	Un légume vert allongé de la ratatouille.
-D	Général	Aubergine	Un légume violet à la peau brillante.
+D	Cuisine	Aubergine	Un légume violet à la peau brillante.
 D	Cuisine	Poireau	Un légume long, blanc et vert, idéal en soupe.
 M	Cuisine	Framboise	Un petit fruit rouge, cousin de la mûre.
 F	Cuisine	Vinaigrette	La sauce classique de la salade verte.
@@ -37,7 +37,7 @@ M	Nature	Coquillage	On le ramasse sur la plage et on croit y entendre la mer.
 M	Général	Poubelle	On y jette les déchets.
 M	Cuisine	Myrtille	Une petite baie bleue des sous-bois.
 M	Cuisine	Pâtisserie	La boutique des gâteaux et des tartes.
-M	Nature	Bonhomme de neige	On le construit l’hiver, avec une carotte pour nez.
+M	Général	Bonhomme de neige	On le construit l’hiver, avec une carotte pour nez.
 D	Général	Aquarelle	Une peinture légère, diluée à l’eau.
 D	Cuisine	Mille-feuille	Un gâteau à étages de pâte feuilletée et de crème.
 M	Cuisine	Cassoulet	Des haricots blancs et des saucisses, spécialité de Castelnaudary.
@@ -180,7 +180,7 @@ M	Nature	Marée basse	Le moment où la mer se retire loin du rivage.
 D	Nature	Canicule	Une longue période de très forte chaleur.
 F	Nature	Verglas	Une fine couche de glace qui rend la route glissante.
 M	Nature	Grêlon	Une bille de glace qui tombe pendant l’orage.
-M	Cuisine	Mardi gras	Le jour où l’on se déguise et mange des crêpes.
+M	Général	Mardi gras	Le jour où l’on se déguise et mange des crêpes.
 M	Général	Saint-Valentin	La fête des amoureux, le 14 février.
 M	Général	Poisson d’avril	Une farce qu’on accroche dans le dos le 1er avril.
 M	Général	Anagramme	Un mot formé en mélangeant les lettres d’un autre.
@@ -305,7 +305,7 @@ F	Animaux	Papillon de nuit	Un insecte ailé attiré par les lampes le soir.
 D	Animaux	Ver	Un petit animal tout mou et sans pattes.
 F	Animaux	Lapin nain	Une petite race de lapin de compagnie.
 F	Animaux	Cheval de course	On parie sur lui à l’hippodrome.
-F	Animaux	Mouton noir	On le dit de celui qui se démarque du groupe.
+F	Général	Mouton noir	On le dit de celui qui se démarque du groupe.
 D	Animaux	Chiot	Le petit du chien.
 D	Animaux	Veau	Le petit de la vache.
 D	Animaux	Ourson	Le petit de l’ours.
@@ -368,7 +368,7 @@ D	Cuisine	Prune	Un petit fruit violet ou jaune, la mirabelle en est une.
 D	Cuisine	Raisin	Il pousse en grappes dans les vignes.
 D	Cuisine	Mangue	Un fruit tropical à la chair orange et au gros noyau plat.
 D	Cuisine	Noisette	Un petit fruit sec adoré des écureuils.
-D	Général	Noix	Un fruit sec dont la coque ressemble à un petit cerveau.
+D	Cuisine	Noix	Un fruit sec dont la coque ressemble à un petit cerveau.
 M	Cuisine	Châtaigne	On la grille en automne, cachée dans sa bogue piquante.
 F	Cuisine	Pomme de terre	On en fait des frites et de la purée.
 M	Cuisine	Haricot	Un légume vert et fin, ou une graine blanche en sauce.
@@ -440,7 +440,7 @@ F	Sports	Basket	On marque en lançant le ballon dans un panier.
 F	Sports	Rugby	Un sport avec un ballon ovale et des mêlées.
 M	Général	Cirque	Un spectacle sous un chapiteau avec des clowns et des acrobates.
 F	Métiers	Clown	Il a un nez rouge et fait rire les enfants.
-M	Général	Magicien	Il sort un lapin de son chapeau.
+M	Métiers	Magicien	Il sort un lapin de son chapeau.
 M	Général	Sorcière	Elle vole sur un balai avec un chapeau pointu.
 F	Général	Princesse	La fille d’un roi dans les contes.
 M	Général	Chevalier	Il porte une armure et combat à cheval.
@@ -485,13 +485,13 @@ D	Corps et science	Main	Elle a cinq doigts.
 D	Corps et science	Pied	On marche dessus.
 D	Corps et science	Genou	L’articulation au milieu de la jambe.
 D	Corps et science	Nez	On sent les odeurs avec lui.
-M	Général	Ventre	On le remplit quand on mange.
+M	Corps et science	Ventre	On le remplit quand on mange.
 D	Corps et science	Épaule	Elle relie le bras au corps.
 M	Corps et science	Doigt	On en a dix aux mains.
 M	Corps et science	Cerveau	L’organe qui pense, dans la tête.
 F	Général	Supermarché	Un grand magasin où l’on pousse un chariot.
 F	Général	Marché	On y achète fruits et légumes en plein air.
-M	Cuisine	Boucherie	Le magasin où l’on achète la viande.
+M	Général	Boucherie	Le magasin où l’on achète la viande.
 M	Général	Poste	On y envoie des lettres et des colis.
 M	Général	Banque	On y garde son argent.
 D	Général	Mairie	On s’y marie devant le maire.
@@ -533,7 +533,7 @@ F	Général	Blanc	La couleur de la neige.
 M	Corps et science	Cercle	Une figure toute ronde.
 M	Corps et science	Carré	Une figure à quatre côtés égaux.
 F	Corps et science	Triangle	Une figure à trois côtés.
-F	Général	Rectangle	La forme d’une porte ou d’une feuille A4.
+F	Corps et science	Rectangle	La forme d’une porte ou d’une feuille A4.
 M	Général	Cent	Dix fois dix.
 M	Général	Mille	Dix fois cent.
 D	Général	Douze	Une douzaine d’œufs.
@@ -559,7 +559,7 @@ D	Général	Domino	Un jeu de petites pièces à points qu’on aligne.
 D	Général	Lego	Des petites briques en plastique à emboîter.
 D	Général	Toupie	Un jouet qui tourne sur sa pointe.
 F	Général	Bulle de savon	On la souffle et elle éclate.
-F	Nature	Château de sable	On le construit sur la plage avec une pelle et un seau.
+F	Général	Château de sable	On le construit sur la plage avec une pelle et un seau.
 F	Général	Robot ménager	Un appareil qui hache et mixe en cuisine.
 D	Objets	Lit	On dort dedans.
 D	Objets	Armoire	Un grand meuble où l’on range les vêtements.
@@ -887,7 +887,7 @@ M	Général	Grenade	Un fruit rempli de grains rouges, ou une arme qui explose.
 M	Cuisine	Litchi	Un petit fruit à coque rose et à chair blanche.
 D	Cuisine	Papaye	Un fruit tropical orange aux graines noires.
 D	Cuisine	Goyave	Un fruit tropical parfumé à chair rose.
-D	Général	Nectarine	Une pêche à peau lisse.
+D	Cuisine	Nectarine	Une pêche à peau lisse.
 M	Cuisine	Mirabelle	Une petite prune jaune de Lorraine.
 M	Cuisine	Groseille	Un petit fruit rouge acide en grappe.
 D	Cuisine	Cassis	Un petit fruit noir dont on fait de la liqueur.
@@ -949,7 +949,7 @@ F	Cuisine	Chouquette	Un petit chou parsemé de grains de sucre.
 M	Cuisine	Beignet	Une pâte frite, parfois fourrée de confiture.
 D	Cuisine	Cookie	Un biscuit aux pépites de chocolat.
 M	Cuisine	Muffin	Un petit gâteau rond en caissette.
-M	Général	Brownie	Un gâteau carré très chocolaté.
+M	Cuisine	Brownie	Un gâteau carré très chocolaté.
 M	Cuisine	Cheesecake	Un gâteau au fromage frais.
 D	Cuisine	Donut	Un beignet en forme d’anneau.
 M	Cuisine	Pancake	Une petite crêpe épaisse américaine.
@@ -967,7 +967,7 @@ D	Cuisine	Smoothie	Une boisson épaisse de fruits mixés.
 F	Cuisine	Sirop	On le mélange à l’eau pour la parfumer.
 M	Cuisine	Tisane	Une infusion de plantes du soir.
 D	Cuisine	Cidre	Une boisson pétillante de pommes, en Normandie et en Bretagne.
-F	Général	Champagne	Le vin pétillant des grandes fêtes.
+F	Cuisine	Champagne	Le vin pétillant des grandes fêtes.
 D	Cuisine	Apéritif	Le moment où l’on grignote avant le repas.
 M	Cuisine	Brunch	Un repas entre le petit-déjeuner et le déjeuner.
 M	Cuisine	Barbecue	On y grille des saucisses dehors.
@@ -986,7 +986,7 @@ M	Cuisine	Carbonara	Des pâtes aux lardons et au jaune d’œuf.
 M	Cuisine	Pâte à tartiner	On l’étale sur le pain, elle est souvent au chocolat et noisette.
 F	Métiers	Architecte	Il dessine les plans des maisons.
 D	Métiers	Avocate	Elle défend ses clients au tribunal.
-D	Général	Juge	Il rend la justice au tribunal.
+D	Métiers	Juge	Il rend la justice au tribunal.
 F	Métiers	Journaliste	Il écrit les articles du journal.
 F	Métiers	Photographe	Son métier est de prendre des photos.
 M	Métiers	Électricien	Il installe les prises et les câbles.
@@ -1015,11 +1015,11 @@ M	Métiers	Styliste	Il dessine des vêtements de mode.
 F	Métiers	Mannequin	Il défile pour présenter des vêtements.
 D	Métiers	Acteur	Il joue un rôle dans un film.
 D	Métiers	Écrivain	Il écrit des romans.
-D	Général	Poète	Il écrit des vers.
+D	Métiers	Poète	Il écrit des vers.
 F	Métiers	Sculpteur	Il taille le marbre ou modèle l’argile.
 M	Métiers	Musicien	Il joue d’un instrument.
 M	Métiers	Chef d’orchestre	Il dirige les musiciens avec une baguette.
-M	Général	Danseuse étoile	La plus haute distinction du ballet.
+M	Métiers	Danseuse étoile	La plus haute distinction du ballet.
 M	Métiers	Jongleur	Il lance et rattrape plusieurs balles à la fois.
 D	Métiers	Acrobate	Il fait des sauts périlleux au cirque.
 M	Métiers	Dompteur	Il fait obéir les fauves au cirque.
@@ -1029,14 +1029,14 @@ M	Métiers	Chimiste	Il mélange des produits dans des éprouvettes.
 M	Métiers	Inventeur	Il imagine des machines nouvelles.
 M	Métiers	Explorateur	Il part découvrir des terres inconnues.
 F	Métiers	Détective	Il mène l’enquête comme Sherlock Holmes.
-D	Général	Espion	Un agent secret comme James Bond.
+D	Métiers	Espion	Un agent secret comme James Bond.
 F	Métiers	Gendarme	Un militaire qui fait la police à la campagne.
 M	Métiers	Militaire	Il sert dans l’armée.
-M	Général	Ministre	Un membre du gouvernement.
-F	Général	Président	Le chef de l’État en France.
+M	Métiers	Ministre	Un membre du gouvernement.
+F	Métiers	Président	Le chef de l’État en France.
 D	Métiers	Maire	Il dirige la commune.
-D	Général	Député	Il vote les lois à l’Assemblée nationale.
-F	Général	Ambassadeur	Il représente son pays à l’étranger.
+D	Métiers	Député	Il vote les lois à l’Assemblée nationale.
+F	Métiers	Ambassadeur	Il représente son pays à l’étranger.
 M	Général	Pharaon	Le roi de l’Égypte ancienne.
 D	Général	Empereur	Napoléon en fut un.
 M	Général	Mousquetaire	D’Artagnan en est un.
@@ -1075,7 +1075,7 @@ M	Corps et science	Colonne vertébrale	Elle tient le dos droit.
 F	Corps et science	Cheville	L’articulation entre la jambe et le pied.
 F	Corps et science	Poignet	L’articulation entre la main et le bras.
 D	Corps et science	Coude	L’articulation au milieu du bras.
-F	Général	Nombril	Le petit creux au milieu du ventre.
+F	Corps et science	Nombril	Le petit creux au milieu du ventre.
 M	Corps et science	Sourcil	Une ligne de poils au-dessus de l’œil.
 D	Corps et science	Paupière	Elle se ferme sur l’œil.
 D	Corps et science	Cil	Un petit poil au bord de la paupière.
@@ -1090,8 +1090,8 @@ M	Corps et science	Empreinte digitale	Le dessin unique au bout des doigts.
 M	Corps et science	Sang	Il coule dans les veines.
 M	Corps et science	Hoquet	Un petit spasme qui fait « hic ».
 M	Corps et science	Éternuement	Un « atchoum » soudain.
-M	Général	Bâillement	On le fait quand on est fatigué.
-F	Général	Ronflement	Un bruit qu’on fait parfois en dormant.
+M	Corps et science	Bâillement	On le fait quand on est fatigué.
+F	Corps et science	Ronflement	Un bruit qu’on fait parfois en dormant.
 M	Corps et science	Varicelle	Une maladie d’enfant avec des boutons qui grattent.
 F	Corps et science	Grippe	Une maladie d’hiver avec fièvre et courbatures.
 D	Corps et science	Angine	Une maladie qui fait mal à la gorge.
@@ -1155,7 +1155,7 @@ F	Sports	Triathlon	Natation, vélo et course à pied enchaînés.
 M	Sports	Tour de France	La grande course cycliste de juillet.
 M	Sports	Maillot jaune	Le leader du Tour le porte.
 M	Sports	Tir à l’arc	Un sport où l’on vise une cible avec des flèches.
-M	Général	Deltaplane	Une grande aile pour planer depuis une montagne.
+M	Sports	Deltaplane	Une grande aile pour planer depuis une montagne.
 D	Général	Sudoku	Une grille de chiffres de 1 à 9 à remplir.
 M	Général	Devinette	Une question amusante dont il faut trouver la réponse.
 M	Général	Charade	Mon premier, mon second, mon tout.
@@ -1640,14 +1640,14 @@ M	Objets	Gamelle	L’écuelle où mange le chien.
 D	Objets	Litière	Le bac où le chat fait ses besoins.
 M	Objets	Cage	On y met le hamster.
 M	Objets	Clapier	La cage des lapins.
-M	Objets	Poulailler	La maison des poules.
-D	Objets	Étable	L’abri des vaches.
-D	Objets	Écurie	L’abri des chevaux.
-M	Objets	Porcherie	L’abri des cochons.
-D	Objets	Bergerie	L’abri des moutons.
-F	Objets	Grange	On y stocke le foin.
+M	Général	Poulailler	La maison des poules.
+D	Général	Étable	L’abri des vaches.
+D	Général	Écurie	L’abri des chevaux.
+M	Général	Porcherie	L’abri des cochons.
+D	Général	Bergerie	L’abri des moutons.
+F	Général	Grange	On y stocke le foin.
 M	Objets	Botte de foin	Un gros ballot d’herbe sèche.
-D	Objets	Silo	Une grande tour pour stocker le grain.
+D	Général	Silo	Une grande tour pour stocker le grain.
 M	Objets	Moissonneuse	Une grosse machine qui récolte le blé.
 M	Objets	Charrue	On laboure la terre avec.
 M	Objets	Fer à cheval	On le cloue sous le sabot, il porte bonheur.
@@ -1825,7 +1825,7 @@ M	Général	Dactylographie	L’art de taper à la machine.
 M	Général	Déambulation	Une promenade sans but précis.
 F	Sports	Décathlon	Une épreuve d’athlétisme en dix disciplines.
 F	Cuisine	Dégustation	On y goûte des vins ou des fromages.
-M	Général	Démangeaison	Une envie de se gratter.
+M	Corps et science	Démangeaison	Une envie de se gratter.
 M	Général	Dénouement	La fin d’une histoire.
 F	Général	Dépaysement	Le changement d’habitudes en voyage.
 M	Général	Dérision	La moquerie de soi ou des autres.
@@ -1834,7 +1834,7 @@ D	Général	Diaporama	Une suite d’images projetées.
 M	Général	Diplomatie	L’art de négocier entre pays.
 M	Général	Dirigeable	Un ballon allongé à moteur.
 F	Général	Discothèque	On y danse la nuit.
-F	Général	Dramaturge	Il écrit des pièces de théâtre.
+F	Métiers	Dramaturge	Il écrit des pièces de théâtre.
 D	Métiers	Ébéniste	Il fabrique de beaux meubles en bois.
 D	Général	Échafaudage	Une structure de tubes pour travailler sur une façade.
 M	Nature	Éclipse	La Lune cache le Soleil.
@@ -1870,7 +1870,7 @@ F	Général	Fresque	Une peinture sur un mur.
 M	Cuisine	Friandise	Une petite douceur sucrée.
 D	Général	Galimatias	Un discours confus et incompréhensible.
 M	Général	Gargouille	Une sculpture de monstre qui crache l’eau des toits.
-M	Métiers	Gastronome	Il aime la bonne cuisine.
+M	Général	Gastronome	Il aime la bonne cuisine.
 M	Général	Généalogie	L’étude de son arbre familial.
 M	Métiers	Géomètre	Il mesure les terrains.
 M	Général	Gourmet	Un fin connaisseur en bonne chère.
@@ -1886,7 +1886,7 @@ F	Général	Hospitalité	L’art de bien recevoir ses invités.
 M	Général	Hypnose	Un état de sommeil provoqué.
 F	Corps et science	Hypothèse	Une supposition à vérifier.
 M	Nature	Iceberg	Un énorme bloc de glace qui flotte.
-M	Général	Illusionniste	Un magicien qui trompe nos yeux.
+M	Métiers	Illusionniste	Un magicien qui trompe nos yeux.
 M	Général	Imagination	La faculté d’inventer des histoires.
 M	Général	Imprimerie	Gutenberg l’a inventée en Europe.
 F	Général	Improvisation	Jouer sans avoir rien préparé.
@@ -2628,7 +2628,7 @@ D	Animaux	Coati	Un cousin du raton laveur au long museau.
 D	Animaux	Gerboise	Un rongeur du désert qui saute comme un kangourou.
 D	Animaux	Putois	Un petit carnivore à l’odeur forte.
 D	Animaux	Ténia	Un ver solitaire parasite.
-D	Animaux	Amibe	Un être unicellulaire qui change de forme.
+D	Corps et science	Amibe	Un être unicellulaire qui change de forme.
 D	Animaux	Ouistiti pygmée	Le plus petit singe du monde.
 F	Animaux	Drill	Un singe d’Afrique de l’Ouest au visage noir.
 D	Animaux	Cheval de Przewalski	Le dernier cheval sauvage de Mongolie.
@@ -2686,7 +2686,7 @@ M	Animaux	Bombyx	Le papillon du ver à soie.
 D	Animaux	Dytique	Un gros coléoptère nageur.
 D	Animaux	Fourmilion	Une larve qui creuse des pièges dans le sable.
 D	Animaux	Épeire	Une araignée qui tisse une toile ronde.
-D	Animaux	Paramécie	Un être unicellulaire en forme de chausson.
+D	Corps et science	Paramécie	Un être unicellulaire en forme de chausson.
 M	Animaux	Hydre	Un petit animal d’eau douce, ou un monstre à plusieurs têtes.
 D	Animaux	Moa	Un oiseau géant disparu de Nouvelle-Zélande.
 D	Animaux	Kéa	Un perroquet des montagnes néo-zélandaises très malin.
@@ -2695,7 +2695,7 @@ D	Animaux	Ratel	Un carnivore intrépide qui pille les ruches.
 # Cartes ajoutées en version 1.5 (1 990 mots) : verbes, adjectifs, expressions, couleurs, métiers, personnages célèbres, marques (nom seulement) et un peu de football facile.
 M	Verbes	Manger	Ce qu’on fait à table avec une fourchette.
 D	Verbes	Boire	Ce qu’on fait quand on a soif.
-F	Général	Dormir	Ce qu’on fait la nuit, les yeux fermés.
+F	Verbes	Dormir	Ce qu’on fait la nuit, les yeux fermés.
 D	Verbes	Courir	Aller très vite sur ses deux jambes.
 F	Verbes	Marcher	Avancer un pied après l’autre.
 D	Verbes	Sauter	Quitter le sol d’un bond.
@@ -2769,7 +2769,7 @@ F	Verbes	Frapper	Toquer à la porte.
 F	Verbes	Sonner	Ce que fait le réveil le matin.
 D	Verbes	Couper	Trancher avec des ciseaux.
 M	Verbes	Coller	Fixer avec de la glue.
-M	Général	Plier	Faire un pli dans une feuille ou un vêtement.
+M	Verbes	Plier	Faire un pli dans une feuille ou un vêtement.
 D	Verbes	Coudre	Assembler du tissu avec du fil et une aiguille.
 M	Verbes	Tricoter	Faire une écharpe avec de la laine et deux aiguilles.
 M	Verbes	Repasser	Enlever les plis d’un vêtement avec un fer.
@@ -2875,7 +2875,7 @@ M	Cuisine	Tarte	Une pâte garnie de fruits, cuite au four.
 D	Cuisine	Purée	Des pommes de terre écrasées.
 D	Cuisine	Melon	Un fruit d’été rond à la chair orange.
 D	Cuisine	Poire	Un fruit en forme de goutte.
-M	Général	Pêche	Un fruit à la peau duveteuse.
+M	Cuisine	Pêche	Un fruit à la peau duveteuse.
 F	Cuisine	Petit pois	De petites billes vertes dans une cosse.
 D	Cuisine	Chou	Un légume rond et feuillu, vert ou rouge.
 M	Cuisine	Citrouille	Elle devient un carrosse pour Cendrillon.
@@ -2946,7 +2946,7 @@ M	Général	Coup de main	Une petite aide.
 F	Général	Bon appétit	Ce qu’on dit avant de manger.
 M	Général	Fête des mères	Le dimanche où l’on gâte maman, au printemps.
 M	Général	Fête de la musique	Le 21 juin, on joue dans les rues.
-F	Cuisine	Salle à manger	La pièce où l’on prend ses repas.
+F	Général	Salle à manger	La pièce où l’on prend ses repas.
 F	Général	Salle de classe	La pièce de l’école où l’on fait cours.
 M	Général	Cour de récréation	On y joue entre deux cours.
 M	Général	Boîte de nuit	On y danse jusqu’au matin.
@@ -2980,7 +2980,7 @@ F	Général	Fou rire	Un rire qu’on n’arrive plus à arrêter.
 M	Général	Chair de poule	Les petits boutons sur la peau quand on a froid.
 F	Corps et science	Mal de tête	Une migraine.
 F	Corps et science	Mal de dos	Une douleur fréquente quand on porte trop lourd.
-M	Général	Bosse	Elle pousse sur le front après un choc.
+M	Corps et science	Bosse	Elle pousse sur le front après un choc.
 D	Corps et science	Écharde	Un petit éclat de bois planté sous la peau.
 D	Général	Piqûre	Ce que fait le moustique, ou l’infirmière.
 F	Nature	Boule de neige	On la lance en hiver.
@@ -3003,8 +3003,8 @@ M	Général	Queue de cheval	Des cheveux attachés en arrière par un élastique.
 D	Général	Tresse	Trois mèches de cheveux entremêlées.
 F	Général	Chignon	Les cheveux enroulés sur le haut de la tête.
 M	Général	Frange	Les cheveux coupés droit sur le front.
-M	Général	Calvitie	Quand on perd ses cheveux.
-M	Général	Fossette	Un petit creux sur la joue quand on sourit.
+M	Corps et science	Calvitie	Quand on perd ses cheveux.
+M	Corps et science	Fossette	Un petit creux sur la joue quand on sourit.
 M	Corps et science	Grain de beauté	Un petit point brun sur la peau.
 M	Corps et science	Tatouage	Un dessin à l’encre sous la peau.
 M	Corps et science	Appareil dentaire	Il redresse les dents des ados.
@@ -3297,8 +3297,8 @@ F	Métiers	Steward	Il sert les passagers dans l’avion.
 F	Métiers	Contrôleur	Il vérifie les billets dans le train.
 D	Métiers	Douanier	Il fouille les valises à la frontière.
 M	Métiers	Soldat	Un militaire qui sert dans l’armée.
-D	Général	Amiral	Le plus haut grade de la marine.
-F	Général	Général	Un officier de haut rang dans l’armée.
+D	Métiers	Amiral	Le plus haut grade de la marine.
+F	Métiers	Général	Un officier de haut rang dans l’armée.
 F	Métiers	Diplomate	Il représente son pays à l’étranger.
 F	Métiers	Interprète	Il traduit à l’oral.
 F	Métiers	Traducteur	Il fait passer un texte d’une langue à une autre.
@@ -3314,7 +3314,7 @@ F	Métiers	Présentateur	Il présente le journal télévisé.
 F	Métiers	Chroniqueur	Il donne son avis chaque semaine dans une émission.
 M	Métiers	Physicien	Un savant comme Einstein.
 F	Métiers	Mathématicien	Un savant des nombres, comme Pythagore.
-F	Général	Philosophe	Un penseur comme Socrate.
+F	Métiers	Philosophe	Un penseur comme Socrate.
 F	Métiers	Historien	Il étudie le passé.
 M	Sports	Plongeur	Il descend sous l’eau avec des bouteilles.
 M	Sports	Surfeur	Il glisse sur les vagues avec sa planche.
@@ -3328,38 +3328,38 @@ D	Objets	Yacht	Un bateau de luxe de milliardaire.
 F	Objets	Tramway	Il roule sur des rails au milieu de la ville.
 D	Objets	Rail	Le train roule dessus.
 D	Objets	Aiguillage	Il permet au train de changer de voie.
-M	Géographie	Passage à niveau	Là où la route croise la voie ferrée.
-F	Géographie	Carrefour	Là où plusieurs routes se croisent.
-D	Géographie	Caniveau	L’eau de pluie coule dedans le long du trottoir.
+M	Général	Passage à niveau	Là où la route croise la voie ferrée.
+F	Général	Carrefour	Là où plusieurs routes se croisent.
+D	Général	Caniveau	L’eau de pluie coule dedans le long du trottoir.
 M	Objets	Feu orange	Il annonce le rouge.
 M	Objets	Ralentisseur	Une bosse sur la route qui oblige à freiner.
-M	Géographie	Impasse	Une rue sans issue.
-D	Géographie	Ruelle	Une petite rue étroite.
-M	Géographie	Place	L’espace dégagé au centre du village, souvent avec une fontaine.
+M	Général	Impasse	Une rue sans issue.
+D	Général	Ruelle	Une petite rue étroite.
+M	Général	Place	L’espace dégagé au centre du village, souvent avec une fontaine.
 M	Objets	Statue	Une sculpture qui représente quelqu’un.
-F	Géographie	Monument	La tour Eiffel en est un.
-M	Géographie	Basilique	Le Sacré-Cœur en est une.
-D	Géographie	Mosquée	Un lieu de prière avec un minaret.
-M	Géographie	Pagode	Un temple asiatique à plusieurs toits.
-M	Géographie	Monastère	Les moines y vivent.
-F	Géographie	Couvent	Les religieuses y vivent.
-D	Géographie	Cloître	Une galerie à colonnes autour d’un jardin d’abbaye.
-F	Géographie	Clocher	La tour de l’église.
+F	Général	Monument	La tour Eiffel en est un.
+M	Général	Basilique	Le Sacré-Cœur en est une.
+D	Général	Mosquée	Un lieu de prière avec un minaret.
+M	Général	Pagode	Un temple asiatique à plusieurs toits.
+M	Général	Monastère	Les moines y vivent.
+F	Général	Couvent	Les religieuses y vivent.
+D	Général	Cloître	Une galerie à colonnes autour d’un jardin d’abbaye.
+F	Général	Clocher	La tour de l’église.
 M	Objets	Vitrail	Une fenêtre d’église en verre coloré.
-M	Géographie	Crypte	Une salle souterraine sous une église.
-D	Géographie	Obélisque	Une colonne égyptienne au milieu de la Concorde.
-F	Géographie	Rempart	La muraille qui protège une ville.
-F	Géographie	Citadelle	Une forteresse qui domine une ville.
-F	Géographie	Forteresse	Un château fort très protégé.
-D	Géographie	Tour de contrôle	D’où l’on guide les avions à l’aéroport.
-F	Géographie	Pavillon	Une maison individuelle avec un petit jardin.
-D	Géographie	Moulin	Ses ailes tournent avec le vent.
-D	Animaux	Ruche	La maison des abeilles.
-M	Animaux	Terrier	Le trou où vit le lapin.
-D	Animaux	Tanière	Le repaire de l’ours ou du loup.
-D	Animaux	Volière	Une grande cage à oiseaux.
-D	Animaux	Vivarium	Une cage vitrée pour les serpents et les lézards.
-M	Géographie	Serre	Une maison de verre pour les plantes.
+M	Général	Crypte	Une salle souterraine sous une église.
+D	Général	Obélisque	Une colonne égyptienne au milieu de la Concorde.
+F	Général	Rempart	La muraille qui protège une ville.
+F	Général	Citadelle	Une forteresse qui domine une ville.
+F	Général	Forteresse	Un château fort très protégé.
+D	Général	Tour de contrôle	D’où l’on guide les avions à l’aéroport.
+F	Général	Pavillon	Une maison individuelle avec un petit jardin.
+D	Général	Moulin	Ses ailes tournent avec le vent.
+D	Nature	Ruche	La maison des abeilles.
+M	Nature	Terrier	Le trou où vit le lapin.
+D	Nature	Tanière	Le repaire de l’ours ou du loup.
+D	Objets	Volière	Une grande cage à oiseaux.
+D	Objets	Vivarium	Une cage vitrée pour les serpents et les lézards.
+M	Général	Serre	Une maison de verre pour les plantes.
 M	Géographie	Potager	Le jardin des légumes.
 M	Géographie	Verger	Un terrain planté d’arbres fruitiers.
 F	Géographie	Vignoble	Des rangées de vigne à perte de vue.
@@ -3389,10 +3389,10 @@ D	Géographie	Isthme	Une bande de terre entre deux mers, comme Panama.
 M	Géographie	Gouffre	Un trou très profond.
 D	Géographie	Cratère	Le trou au sommet d’un volcan.
 D	Géographie	Geyser	Un jet d’eau chaude qui jaillit du sol.
-M	Géographie	Séisme	Un tremblement de terre.
+M	Nature	Séisme	Un tremblement de terre.
 F	Nature	Sécheresse	Une longue période sans pluie.
 M	Nature	Tornade	Un tourbillon de vent qui détruit tout.
-M	Général	Cyclone	Une énorme tempête tournante.
+M	Nature	Cyclone	Une énorme tempête tournante.
 D	Nature	Mousson	La saison des pluies en Inde.
 F	Nature	Blizzard	Une tempête de neige glaciale.
 M	Nature	Givre	Une fine couche de glace blanche le matin.
@@ -3484,17 +3484,17 @@ D	Cuisine	Reine-claude	Une prune verte et sucrée.
 M	Cuisine	Quetsche	Une prune violette d’Alsace.
 M	Cuisine	Nutella	Une pâte à tartiner aux noisettes très connue.
 M	Objets	Playmobil	De petits personnages en plastique allemands.
-F	Général	Coca-Cola	Le soda le plus célèbre au monde.
+F	Cuisine	Coca-Cola	Le soda le plus célèbre au monde.
 D	Cuisine	Orangina	Une boisson qu’il faut secouer.
-M	Général	Perrier	Une eau gazeuse française en bouteille verte.
-D	Général	Evian	Une eau minérale des Alpes.
+M	Cuisine	Perrier	Une eau gazeuse française en bouteille verte.
+D	Cuisine	Evian	Une eau minérale des Alpes.
 D	Cuisine	Haribo	Des bonbons en forme d’ours en gélatine.
 M	Cuisine	Kinder	Ses œufs en chocolat cachent une surprise.
-M	Général	Ferrero Rocher	Une bouchée en papier doré.
-M	Général	Kit Kat	« Have a break », une barre à casser.
+M	Cuisine	Ferrero Rocher	Une bouchée en papier doré.
+M	Cuisine	Kit Kat	« Have a break », une barre à casser.
 M	Cuisine	Twix	Deux barres de biscuit et caramel.
 F	Cuisine	Snickers	Une barre chocolatée aux cacahuètes.
-F	Général	Pringles	Des chips en tube.
+F	Cuisine	Pringles	Des chips en tube.
 D	Cuisine	Oreo	Un biscuit noir fourré de crème blanche.
 M	Cuisine	Petit Écolier	Un biscuit avec une tablette de chocolat dessus.
 D	Cuisine	Danette	Une crème dessert au chocolat.
@@ -3554,9 +3554,9 @@ D	Objets	Dior	Une maison de haute couture parisienne.
 D	Objets	Louis Vuitton	Une marque de sacs de luxe.
 M	Objets	Hermès	Une maison de luxe célèbre pour ses foulards.
 D	Objets	Ikea	Un magasin suédois de meubles à monter.
-F	Général	McDonald’s	Une chaîne de fast-food au M jaune.
-M	Général	Burger King	Une chaîne de fast-food du Whopper.
-F	Général	Starbucks	Une chaîne de cafés à la sirène verte.
+F	Cuisine	McDonald’s	Une chaîne de fast-food au M jaune.
+M	Cuisine	Burger King	Une chaîne de fast-food du Whopper.
+F	Cuisine	Starbucks	Une chaîne de cafés à la sirène verte.
 M	Cinéma	Disney	Le studio de Mickey.
 F	Cinéma	Marvel	Le studio des Avengers.
 D	Objets	Bic	Le célèbre stylo à quatre couleurs.
@@ -3962,8 +3962,8 @@ F	Général	Notification	Une petite alerte qui s’affiche sur le téléphone.
 F	Général	Bluetooth	Il relie sans fil les écouteurs au téléphone.
 M	Objets	Souris sans fil	Elle déplace le curseur sans câble.
 D	Général	Capture d’écran	Une photo de ce qui s’affiche sur le téléphone.
-M	Général	Influenceur	Il donne des conseils à ses abonnés sur les réseaux.
-D	Général	Youtubeur	Il publie des vidéos sur la plateforme rouge.
+M	Métiers	Influenceur	Il donne des conseils à ses abonnés sur les réseaux.
+D	Métiers	Youtubeur	Il publie des vidéos sur la plateforme rouge.
 F	Général	Streaming	Regarder une vidéo en direct sur internet, sans la télécharger.
 F	Général	Podcast	Une émission audio à écouter quand on veut.
 D	Général	Abonné	Celui qui suit un compte sur les réseaux.
@@ -4000,14 +4000,14 @@ D	Objets	Jade	Une pierre verte très prisée en Chine.
 D	Objets	Ambre	Une résine fossile couleur miel.
 F	Objets	Cristal	Un verre très pur qui tinte.
 F	Sports	Bronze	La médaille de la troisième place.
-D	Général	Cuivre	Un métal orangé des fils électriques.
+D	Corps et science	Cuivre	Un métal orangé des fils électriques.
 F	Corps et science	Plomb	Un métal lourd et gris, autrefois dans l’essence.
 D	Corps et science	Étain	Un métal gris et malléable des vieilles cuillères et des chopes.
 F	Corps et science	Zinc	Le métal des toits de Paris.
 M	Corps et science	Aluminium	Le métal du papier qui emballe les restes.
 D	Corps et science	Acier	Un fer très solide.
 M	Corps et science	Titane	Un métal léger et résistant des prothèses.
-M	Général	Platine	Un métal précieux plus rare que l’or.
+M	Corps et science	Platine	Un métal précieux plus rare que l’or.
 F	Général	Charbon	Le combustible noir des mineurs.
 F	Général	Pétrole	L’or noir.
 D	Corps et science	Uranium	Le combustible des centrales nucléaires.
@@ -4343,7 +4343,7 @@ M	Verbes	Découper	Suivre les pointillés avec des ciseaux.
 F	Verbes	Gonfler	Souffler dans un ballon.
 D	Verbes	Éclater	Ce que fait la bulle de savon.
 M	Verbes	Exploser	Ce que fait la bombe.
-F	Général	Briller	Ce que font les étoiles.
+F	Verbes	Briller	Ce que font les étoiles.
 M	Verbes	Clignoter	Ce que fait le phare de la voiture avant de tourner.
 F	Verbes	Chatouiller	Faire rire en touchant sous les bras.
 M	Verbes	Pincer	Ce que fait le crabe avec ses pinces.
@@ -4377,19 +4377,19 @@ M	Verbes	Se promener	Faire une balade.
 F	Verbes	Se cacher	Ce qu’on fait à cache-cache.
 M	Verbes	Se dépêcher	Aller vite parce qu’on est en retard.
 M	Verbes	Se moquer	Rire de quelqu’un.
-F	Général	Se brosser les dents	Ce qu’on fait matin et soir devant le lavabo.
-F	Général	Faire la vaisselle	Laver les assiettes après le repas.
-F	Général	Mettre la table	Poser assiettes et couverts avant le repas.
-F	Général	Faire les courses	Remplir son chariot au supermarché.
-F	Général	Faire la sieste	Dormir un peu après le déjeuner.
+F	Verbes	Se brosser les dents	Ce qu’on fait matin et soir devant le lavabo.
+F	Verbes	Faire la vaisselle	Laver les assiettes après le repas.
+F	Verbes	Mettre la table	Poser assiettes et couverts avant le repas.
+F	Verbes	Faire les courses	Remplir son chariot au supermarché.
+F	Verbes	Faire la sieste	Dormir un peu après le déjeuner.
 F	Sports	Faire du vélo	Pédaler dans la rue.
-F	Général	Faire la fête	S’amuser toute la nuit avec ses amis.
-F	Général	Prendre le bus	Monter dans le véhicule de transport en commun, à l’arrêt.
-F	Général	Prendre une douche	Se laver debout sous le jet d’eau.
-F	Général	Avoir faim	Quand le ventre gargouille.
-F	Général	Avoir peur	Quand on tremble devant un film d’horreur.
-M	Général	Avoir de la chance	Gagner au loto, par exemple.
-F	Général	Dire bonjour	Saluer quelqu’un le matin.
+F	Verbes	Faire la fête	S’amuser toute la nuit avec ses amis.
+F	Verbes	Prendre le bus	Monter dans le véhicule de transport en commun, à l’arrêt.
+F	Verbes	Prendre une douche	Se laver debout sous le jet d’eau.
+F	Verbes	Avoir faim	Quand le ventre gargouille.
+F	Verbes	Avoir peur	Quand on tremble devant un film d’horreur.
+M	Verbes	Avoir de la chance	Gagner au loto, par exemple.
+F	Verbes	Dire bonjour	Saluer quelqu’un le matin.
 F	Verbes	Raccrocher	Mettre fin à l’appel.
 F	Verbes	Décrocher	Répondre au téléphone.
 M	Verbes	Toquer	Frapper doucement à la porte.
@@ -4471,7 +4471,7 @@ D	Verbes	Échouer	Le contraire de réussir.
 M	Verbes	Rater	Manquer sa cible.
 F	Verbes	Réviser	Relire ses cours avant l’examen.
 M	Verbes	Mémoriser	Apprendre par cœur.
-D	Général	Copier	Regarder sur la feuille du voisin.
+D	Verbes	Copier	Regarder sur la feuille du voisin.
 D	Verbes	Recopier	Écrire une deuxième fois au propre.
 F	Verbes	Souligner	Tracer un trait sous un mot.
 M	Verbes	Effacer	Ce que fait la gomme.
@@ -4485,7 +4485,7 @@ F	Corps et science	Hanche	On y pose les mains en signe d’impatience.
 M	Corps et science	Poitrine	Le haut du torse.
 M	Corps et science	Crâne	Les os de la tête.
 D	Corps et science	Veine	Un vaisseau qui ramène le sang au cœur.
-D	Général	Salive	On en a plein la bouche devant un bon plat.
+D	Corps et science	Salive	On en a plein la bouche devant un bon plat.
 M	Corps et science	Narine	L’un des deux trous du nez.
 M	Corps et science	Gencive	La chair rose autour des dents.
 D	Corps et science	Molaire	Une grosse dent du fond pour mâcher.
@@ -4494,7 +4494,7 @@ D	Corps et science	Nuque	L’arrière du cou.
 D	Corps et science	Aisselle	Le creux sous le bras.
 M	Corps et science	Index	Le doigt qui montre.
 D	Corps et science	Auriculaire	Le petit doigt.
-M	Général	Chevelure	L’ensemble des cheveux.
+M	Corps et science	Chevelure	L’ensemble des cheveux.
 M	Corps et science	Pellicule	De petites peaux blanches sur les épaules, ou un film d’appareil photo.
 D	Corps et science	Ride	Un pli de la peau qui vient avec l’âge.
 M	Corps et science	Cicatrice	La marque laissée par une blessure.
@@ -4504,8 +4504,8 @@ D	Corps et science	Toux	On la soigne avec du sirop.
 M	Corps et science	Migraine	Un violent mal de tête.
 D	Corps et science	Entorse	Une cheville tordue.
 F	Corps et science	Fracture	Un os cassé.
-M	Général	Brûlure	Ce qu’on se fait en touchant le four.
-D	Général	Coupure	Ce qu’on se fait avec un couteau.
+M	Corps et science	Brûlure	Ce qu’on se fait en touchant le four.
+D	Corps et science	Coupure	Ce qu’on se fait avec un couteau.
 M	Corps et science	Hématome	Un bleu.
 M	Corps et science	Comprimé	Un médicament à avaler avec un verre d’eau.
 F	Corps et science	Sirop pour la toux	Un médicament sucré pour la gorge.
@@ -5177,7 +5177,7 @@ M	Métiers	Huissier	Il vient constater ou saisir les biens.
 F	Métiers	Chef	Celui qui commande en cuisine.
 F	Métiers	Charcutier	Il vend du jambon et des saucissons.
 M	Métiers	Esthéticienne	Elle fait les soins du visage et l’épilation.
-M	Général	Danseur	Il bouge en rythme sur scène.
+M	Métiers	Danseur	Il bouge en rythme sur scène.
 F	Métiers	Développeur	Il écrit le code des applications.
 F	Métiers	Technicien	Il installe et répare le matériel.
 F	Métiers	Carrossier	Il répare la tôle des voitures accidentées.
@@ -5185,10 +5185,10 @@ D	Métiers	Routier	Il conduit un camion sur de longues distances.
 M	Métiers	Chauffeur de taxi	Il conduit des clients contre paiement.
 M	Métiers	Paysagiste	Il dessine et entretient les jardins.
 M	Métiers	Garde forestier	Il surveille les bois.
-F	Général	Colonel	Un officier supérieur de l’armée.
-M	Général	Lieutenant	Un officier sous le capitaine.
-F	Général	Sergent	Un sous-officier qui commande quelques soldats.
-F	Général	Caporal	Le premier grade au-dessus du simple soldat.
+F	Métiers	Colonel	Un officier supérieur de l’armée.
+M	Métiers	Lieutenant	Un officier sous le capitaine.
+F	Métiers	Sergent	Un sous-officier qui commande quelques soldats.
+F	Métiers	Caporal	Le premier grade au-dessus du simple soldat.
 M	Métiers	Pilote de chasse	Il vole dans un avion militaire.
 M	Métiers	Sous-marinier	Un marin qui vit sous la mer.
 M	Métiers	Instituteur	Le maître d’école d’autrefois.
@@ -5219,22 +5219,22 @@ F	Métiers	Producteur	Il finance un film ou un album.
 D	Métiers	Doubleur	Il prête sa voix aux acteurs étrangers.
 M	Métiers	Ingénieur du son	Il règle les micros et la table de mixage.
 M	Métiers	Disc-jockey	Il passe les disques en soirée.
-F	Général	Rappeur	Il pose des rimes sur un beat.
-M	Général	Slameur	Il déclame des poèmes sur scène.
-M	Général	Beatmaker	Il compose les instrumentales du rap.
+F	Métiers	Rappeur	Il pose des rimes sur un beat.
+M	Métiers	Slameur	Il déclame des poèmes sur scène.
+M	Métiers	Beatmaker	Il compose les instrumentales du rap.
 M	Métiers	Pianiste	Il joue sur un clavier noir et blanc.
-M	Général	Guitariste	Il gratte six cordes.
+M	Métiers	Guitariste	Il gratte six cordes.
 M	Métiers	Violoniste	Il joue avec un archet.
-F	Général	Trompettiste	Il souffle dans un cuivre à pistons.
+F	Métiers	Trompettiste	Il souffle dans un cuivre à pistons.
 F	Métiers	Saxophoniste	Il joue d’un instrument doré du jazz.
-M	Général	Flûtiste	Il souffle dans un instrument traversier.
-M	Général	Harpiste	Il pince les cordes d’un grand instrument triangulaire.
+M	Métiers	Flûtiste	Il souffle dans un instrument traversier.
+M	Métiers	Harpiste	Il pince les cordes d’un grand instrument triangulaire.
 M	Métiers	Accordéoniste	Il joue du piano à bretelles.
 M	Métiers	Bassiste	Il joue des notes graves à quatre cordes.
 D	Métiers	Choriste	Il chante dans les chœurs derrière le chanteur.
 M	Général	Ténor	Un chanteur d’opéra à la voix aiguë.
 D	Général	Baryton	Une voix d’homme entre ténor et basse.
-M	Général	Typhon	Un cyclone d’Asie.
+M	Nature	Typhon	Un cyclone d’Asie.
 M	Nature	Foudre	Elle tombe du ciel pendant l’orage.
 D	Nature	Crue	Quand la rivière déborde.
 M	Nature	Éruption	Quand le volcan crache sa lave.
@@ -5242,9 +5242,9 @@ M	Nature	Forêt tropicale	Une jungle humide et chaude.
 F	Nature	Sommet	Le point le plus haut de la montagne.
 F	Nature	Versant	Un côté de la montagne.
 D	Nature	Chute d’eau	Une rivière qui tombe d’une falaise.
-D	Nature	Écluse	Elle fait monter ou descendre les bateaux sur un canal.
-D	Nature	Digue	Un mur qui retient la mer.
-D	Nature	Jetée	Une avancée de pierre dans la mer, au bout du port.
+D	Général	Écluse	Elle fait monter ou descendre les bateaux sur un canal.
+D	Général	Digue	Un mur qui retient la mer.
+D	Général	Jetée	Une avancée de pierre dans la mer, au bout du port.
 M	Corps et science	Planète	La Terre en est une.
 M	Nature	Croissant de lune	La lune en forme de virgule.
 M	Corps et science	Combinaison spatiale	Le costume des astronautes.
@@ -5261,7 +5261,7 @@ F	Corps et science	Calcium	Il rend les os solides.
 F	Corps et science	Hydrogène	Le H de H2O.
 M	Corps et science	Carbone	L’élément du charbon et du diamant.
 D	Corps et science	Azote	Il compose la plus grande partie de l’air.
-D	Général	Hélium	Le gaz qui fait voler les ballons et change la voix.
+D	Corps et science	Hélium	Le gaz qui fait voler les ballons et change la voix.
 F	Verbes	Accrocher	Suspendre un tableau au mur.
 F	Verbes	Accompagner	Aller quelque part avec quelqu’un.
 M	Verbes	Admirer	Regarder avec émerveillement.
@@ -5275,7 +5275,7 @@ D	Verbes	Apercevoir	Voir de loin.
 D	Verbes	Apparaître	Se montrer soudain.
 M	Verbes	Apporter	Venir avec quelque chose.
 F	Verbes	Approcher	Venir plus près.
-M	Général	Arracher	Enlever en tirant fort, comme une dent.
+M	Verbes	Arracher	Enlever en tirant fort, comme une dent.
 M	Verbes	Attacher	Boucler sa ceinture.
 M	Verbes	Attaquer	Passer à l’offensive.
 D	Verbes	Atteindre	Arriver jusqu’au but.
@@ -5526,7 +5526,7 @@ M	Objets	Carte grise	Le papier officiel de la voiture.
 M	Objets	Radar	Il flashe les voitures trop rapides.
 M	Objets	Bus scolaire	Il emmène les enfants à l’école.
 M	Objets	Train de nuit	On y dort en couchette pendant le voyage.
-D	Objets	Quai de gare	On y attend le train.
+D	Général	Quai de gare	On y attend le train.
 M	Objets	Billet de train	On le présente au contrôleur.
 M	Objets	Valise à roulettes	Un bagage qu’on tire derrière soi.
 M	Objets	Carte d’embarquement	On la montre pour monter dans l’avion.
@@ -5549,14 +5549,14 @@ M	Objets	Patin à glace	Une chaussure à lame.
 M	Objets	Combinaison de ski	La tenue chaude des pistes.
 D	Objets	Après-ski	Une botte chaude pour la station.
 F	Objets	Forfait	Le ticket pour les remontées mécaniques.
-D	Objets	Piste noire	La plus difficile pour skier.
+D	Général	Piste noire	La plus difficile pour skier.
 M	Objets	Tire-fesses	Un remonte-pente avec une perche.
-M	Objets	Refuge	Un abri en haute montagne.
-M	Objets	Station de ski	Un village de vacances d’hiver.
-M	Général	Kumquat	Une toute petite orange qu’on mange avec la peau.
-M	Général	Brugnon	Une pêche à peau lisse, cousine de la nectarine.
+M	Général	Refuge	Un abri en haute montagne.
+M	Général	Station de ski	Un village de vacances d’hiver.
+M	Cuisine	Kumquat	Une toute petite orange qu’on mange avec la peau.
+M	Cuisine	Brugnon	Une pêche à peau lisse, cousine de la nectarine.
 M	Cuisine	Physalis	Un petit fruit orange dans une lanterne de feuilles sèches.
-M	Général	Carambole	Un fruit jaune qui fait des étoiles quand on le coupe.
+M	Cuisine	Carambole	Un fruit jaune qui fait des étoiles quand on le coupe.
 D	Cuisine	Durian	Un fruit d’Asie à piquants, célèbre pour son odeur.
 D	Cuisine	Pitaya	Le fruit du dragon, rose à chair blanche.
 M	Cuisine	Banane plantain	Une grosse banane qu’on mange cuite.
@@ -5677,7 +5677,7 @@ D	Sports	Formule 1	Les monoplaces les plus rapides.
 D	Sports	Rallye	Une course de voitures sur routes et pistes.
 F	Sports	Motocross	Des motos qui sautent sur des bosses de terre.
 D	Sports	Parkour	Franchir les obstacles de la ville en courant et sautant.
-M	Verbes	Roller	Des patins à roulettes.
+M	Sports	Roller	Des patins à roulettes.
 M	Sports	Kickboxing	La boxe avec les pieds.
 D	Sports	Capoeira	Un art martial dansé du Brésil.
 M	Sports	Football américain	Un sport au ballon ovale avec des casques.
@@ -5748,7 +5748,7 @@ F	Nature	Mistral	Le vent froid de Provence.
 M	Nature	Tramontane	Le vent du Roussillon.
 M	Nature	Sirocco	Le vent chaud du Sahara.
 M	Nature	Anticyclone	Il apporte le beau temps.
-D	Nature	Girouette	Elle indique la direction du vent sur le toit.
+D	Objets	Girouette	Elle indique la direction du vent sur le toit.
 M	Nature	Humidité	L’eau qu’il y a dans l’air.
 M	Nature	Congère	Un tas de neige poussé par le vent.
 M	Nature	Stalagmite	Elle monte du sol de la grotte.
