@@ -171,11 +171,11 @@ private fun LaunchScreen(loading: Boolean) {
 @Composable
 private fun AppNavigation(state: AppViewModel) {
     val nav = rememberNavController()
-    // "Duel en direct" from the challenge sheet, once it has closed.
+    // The Duel screen, a live duel or the tournament, asked from anywhere.
     LaunchedEffect(state.liveDuelRequest) {
         val start = state.liveDuelRequest ?: return@LaunchedEffect
         state.liveDuelRequest = null
-        nav.navigate(if (start == "tournament") "tournament" else "live/$start")
+        nav.navigate(when (start) { "tournament" -> "tournament"; "hub" -> "duel"; else -> "live/$start" }) { launchSingleTop = true }
     }
     // 1.7.1 progression: what is open when a game opens, compared once back on the home page (a Défi chain keeps the first).
     DisposableEffect(nav) {
@@ -238,7 +238,10 @@ private fun AppNavigation(state: AppViewModel) {
             ChallengeScreen(state, entry.arguments?.getString("id") ?: "") { nav.popBackStack() }
         }
         composable("live/{start}", arguments = listOf(navArgument("start") { type = NavType.StringType })) { entry ->
-            LiveDuelScreen(state, entry.arguments?.getString("start") ?: "random") { nav.popBackStack() }
+            LiveDuelScreen(state, entry.arguments?.getString("start") ?: "random", playChallenge = { nav.popBackStack(); nav.navigate("challenge/$it") }) { nav.popBackStack() }
+        }
+        composable("duel") {
+            DuelHubScreen(state, live = { nav.navigate("live/$it") }, play = { nav.navigate("challenge/${it.id}") }) { nav.popBackStack() }
         }
         composable("tournament") { TournamentScreen(state, play = { nav.navigate("tournament/$it") }) { nav.popBackStack() } }
         composable("tournament/{round}", arguments = listOf(navArgument("round") { type = NavType.IntType })) { entry ->

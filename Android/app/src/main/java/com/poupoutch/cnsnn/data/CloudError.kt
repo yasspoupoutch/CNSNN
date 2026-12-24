@@ -36,6 +36,7 @@ class CloudError(val kind: Kind) : Exception(kind.message) {
         INVITE_TAKEN("Quelqu’un a déjà rejoint ce défi. Demandez un nouveau lien."),
         INVITE_EXPIRED("Ce défi a expiré : on a 48 h pour le rejoindre. Demandez un nouveau lien."),
         DUEL_UPDATE("Votre adversaire a une autre version de l’appli : ce duel ne peut pas se jouer. Mettez CNSNN à jour, puis relancez un duel."),
+        REVENGE_SENT("Votre revanche est déjà partie pour ce duel."),
         DUEL_GONE("Ce duel n’existe plus : votre ami l’a annulé ou il a expiré. Demandez-lui un nouveau code."),
         USERNAME_TAKEN("Ce pseudo est déjà pris. Choisissez-en un autre."),
         USERNAME_INVALID("Ce pseudo ne peut pas contenir de « / ». Choisissez-en un autre."),

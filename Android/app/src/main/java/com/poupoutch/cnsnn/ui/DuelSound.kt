@@ -80,6 +80,14 @@ object DuelSound {
         } else play(context, wordSounds[index])
     }
 
+    /** The opponent found a word: the one-note version of the found word's sound, quiet. */
+    fun scored(context: Context) {
+        val sounds = pool ?: return
+        val audio = context.getSystemService(Context.AUDIO_SERVICE) as? AudioManager ?: return
+        if (audio.ringerMode != AudioManager.RINGER_MODE_NORMAL || synchronized(loaded) { poolIds[0] !in loaded }) return
+        sounds.play(poolIds[0], 0.35f, 0.35f, 1, 0, 1f)
+    }
+
     private fun play(context: Context, sound: Int) {
         val audio = context.getSystemService(Context.AUDIO_SERVICE) as? AudioManager ?: return
         if (audio.ringerMode != AudioManager.RINGER_MODE_NORMAL) return
