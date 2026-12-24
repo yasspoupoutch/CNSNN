@@ -248,7 +248,7 @@ internal fun LaterChallenges(state: AppViewModel, uid: String, now: Long, friend
                 haptics.selection(); setSending("link"); setMessage(null)
                 scope.launch {
                     try { play(state.sendOpenChallenge()) }
-                    catch (e: Exception) { setMessage(CloudError.message(e)); haptics.retry() }
+                    catch (e: Exception) { android.util.Log.w("CNSNN", "Défi par lien", e); setMessage(CloudError.message(e)); haptics.retry() }
                     finally { setSending(null) }
                 }
             }

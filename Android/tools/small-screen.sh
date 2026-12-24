@@ -24,6 +24,7 @@ adb shell pm grant com.poupoutch.cnsnn android.permission.POST_NOTIFICATIONS || 
 adb shell settings put system font_scale 1.15
 adb shell am instrument -w -e class com.poupoutch.cnsnn.SmallScreenTest -e smallScreen true \
   com.poupoutch.cnsnn.test/androidx.test.runner.AndroidJUnitRunner | tee "$out/instrument.log"
+adb logcat -d -t 4000 '*:W' > "$out/logcat.log" || true
 # Then the longest expressions, on the profile SmallScreenTest just made.
 adb shell am instrument -w -e class com.poupoutch.cnsnn.LongWordsTest -e smallScreen true \
   com.poupoutch.cnsnn.test/androidx.test.runner.AndroidJUnitRunner | tee "$out/instrument-mots-longs.log"

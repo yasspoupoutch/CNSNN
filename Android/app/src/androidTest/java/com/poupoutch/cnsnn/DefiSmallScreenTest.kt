@@ -3,6 +3,7 @@ package com.poupoutch.cnsnn
 import android.graphics.Bitmap
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -77,6 +78,7 @@ class DefiSmallScreenTest {
         rule.waitUntil(20_000) { has("Défi") }
         rule.onNodeWithText("Défi").performClick()
         rule.waitUntil(10_000) { rule.onAllNodes(hasTestTag("defi.open.$step")).fetchSemanticsNodes().isNotEmpty() }
+        runCatching { rule.onNodeWithTag("defi.open.$step").performScrollTo() }
         rule.onNodeWithTag("defi.open.$step").performClick()
     }
 

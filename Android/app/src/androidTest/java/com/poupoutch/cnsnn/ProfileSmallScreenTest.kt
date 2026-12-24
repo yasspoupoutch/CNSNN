@@ -49,7 +49,7 @@ class ProfileSmallScreenTest {
         rule.waitUntil(5_000) { rule.onAllNodes(hasText("Ma collection")).fetchSemanticsNodes().size > 1 }
         shot("39-profil-collection")
         rule.onNodeWithContentDescription("Fermer").performClick()
-        rule.onNodeWithTag("profile.avatar").performClick()
+        rule.onNodeWithTag("profile.avatar").performScrollTo().performClick()
         rule.waitUntil(5_000) { rule.onAllNodes(hasText("Mon avatar")).fetchSemanticsNodes().isNotEmpty() }
         shot("40-profil-avatar")
         rule.onNodeWithContentDescription("Fermer").performClick()
