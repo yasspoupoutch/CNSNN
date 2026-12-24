@@ -1,0 +1,2017 @@
+# English cards for the English version (2.0): Classique, Sprint and Survie in English.
+# One card per line, tab-separated: difficulty (F easy, M medium, D hard), category, word, clue, French translation (for review only).
+# Difficulty is set from the consonants: D = 2 consonants or fewer, or half the letters are vowels; F = 4 consonants or more and few vowels.
+# A E I O U Y are vowels, like in French. US spelling. Native proofreading still to do.
+# Scripts/generate_content.py validates them and writes Core/EnglishCards.swift and EnglishCards.kt.
+D	Animaux	Cat	A pet that purrs and chases mice.	chat
+D	Animaux	Dog	A loyal pet that barks and wags its tail.	chien
+M	Animaux	Horse	You can ride it and it neighs.	cheval
+D	Animaux	Cow	A farm animal that gives us milk.	vache
+M	Animaux	Sheep	A farm animal covered in wool.	mouton
+D	Animaux	Goat	A farm animal with a beard that climbs rocks.	chèvre
+F	Animaux	Chicken	A farm bird that lays eggs.	poule
+M	Animaux	Duck	A bird that quacks and swims on ponds.	canard
+F	Animaux	Rabbit	A small animal with long ears that loves carrots.	lapin
+D	Animaux	Mouse	A tiny rodent that loves cheese.	souris
+D	Animaux	Lion	The king of the jungle with a big mane.	lion
+M	Animaux	Tiger	A big orange cat with black stripes.	tigre
+F	Animaux	Elephant	The biggest land animal, with a trunk.	éléphant
+M	Animaux	Giraffe	The tallest animal, with a very long neck.	girafe
+M	Animaux	Zebra	A wild horse with black and white stripes.	zèbre
+D	Animaux	Monkey	A clever animal that swings from tree to tree.	singe
+D	Animaux	Bear	A big furry animal that sleeps all winter.	ours
+M	Animaux	Wolf	A wild animal that howls at the moon.	loup
+D	Animaux	Fox	A clever wild animal with a bushy red tail.	renard
+D	Animaux	Deer	A forest animal whose male has antlers.	cerf
+F	Animaux	Squirrel	A small animal with a fluffy tail that hides nuts.	écureuil
+F	Animaux	Hedgehog	A small animal covered in spines.	hérisson
+M	Animaux	Frog	A green animal that jumps and croaks.	grenouille
+F	Animaux	Turtle	A slow animal that carries its shell.	tortue
+M	Animaux	Snake	A long animal with no legs that hisses.	serpent
+F	Animaux	Lizard	A small reptile that loves warm rocks.	lézard
+M	Animaux	Crocodile	A huge reptile with powerful jaws that lives in rivers.	crocodile
+F	Animaux	Shark	A big fish with sharp teeth feared by swimmers.	requin
+M	Animaux	Whale	The largest animal in the ocean.	baleine
+F	Animaux	Dolphin	A smart sea mammal that jumps out of the waves.	dauphin
+M	Animaux	Octopus	A sea animal with eight arms.	pieuvre
+M	Animaux	Crab	A sea animal that walks sideways.	crabe
+F	Animaux	Lobster	A big red shellfish with claws.	homard
+F	Animaux	Jellyfish	A see-through sea animal that can sting.	méduse
+F	Animaux	Starfish	A sea animal shaped like a star.	étoile de mer
+D	Animaux	Seal	A sea mammal that claps its flippers.	phoque
+M	Animaux	Penguin	A black and white bird that cannot fly.	manchot
+D	Animaux	Owl	A night bird that hoots.	hibou
+D	Animaux	Eagle	A large bird of prey.	aigle
+F	Animaux	Parrot	A colorful bird that can repeat words.	perroquet
+D	Animaux	Pigeon	A gray bird often seen in city squares.	pigeon
+M	Animaux	Swan	A white bird with a long elegant neck.	cygne
+M	Animaux	Crow	A black bird that caws.	corbeau
+F	Animaux	Sparrow	A small brown bird often seen in gardens.	moineau
+M	Animaux	Robin	A small bird with a red breast.	rouge-gorge
+F	Animaux	Flamingo	A pink bird standing on one leg.	flamant rose
+M	Animaux	Peacock	A bird that spreads its colorful tail like a fan.	paon
+F	Animaux	Ostrich	The biggest bird, too heavy to fly.	autruche
+F	Animaux	Butterfly	An insect with colorful wings that was once a caterpillar.	papillon
+D	Animaux	Bee	An insect that makes honey.	abeille
+D	Animaux	Ant	A tiny insect that lives in a colony.	fourmi
+F	Animaux	Spider	It has eight legs and spins a web.	araignée
+D	Animaux	Mosquito	A small insect whose bite itches.	moustique
+D	Animaux	Fly	A buzzing insect that lands on your food.	mouche
+M	Animaux	Ladybug	A red insect with black spots.	coccinelle
+M	Animaux	Snail	A slow animal that carries its house.	escargot
+M	Animaux	Worm	A long soft animal that lives in the soil.	ver
+M	Animaux	Camel	A desert animal with humps on its back.	chameau
+D	Animaux	Kangaroo	An Australian animal that hops and has a pouch.	kangourou
+D	Animaux	Koala	An Australian animal that hugs trees and eats leaves.	koala
+M	Animaux	Panda	A black and white bear that eats bamboo.	panda
+M	Animaux	Gorilla	The biggest ape, it beats its chest.	gorille
+M	Animaux	Hippo	A huge animal that spends its day in rivers.	hippopotame
+M	Animaux	Rhino	A big animal with a horn on its nose.	rhinocéros
+M	Animaux	Leopard	A big spotted cat that climbs trees.	léopard
+M	Animaux	Cheetah	The fastest land animal.	guépard
+D	Animaux	Beaver	An animal that builds dams with its teeth.	castor
+M	Animaux	Otter	A playful animal that floats on its back.	loutre
+D	Animaux	Bat	A flying mammal that hangs upside down.	chauve-souris
+D	Animaux	Donkey	A farm animal with long ears that brays.	âne
+D	Animaux	Turkey	A big bird often eaten at Thanksgiving.	dinde
+D	Animaux	Goose	A big bird that honks.	oie
+M	Animaux	Rooster	A farm bird that crows at dawn.	coq
+D	Animaux	Pony	A small horse.	poney
+F	Animaux	Hamster	A small pet that runs on a wheel.	hamster
+F	Animaux	Goldfish	A small orange pet fish.	poisson rouge
+F	Animaux	Salmon	A fish that swims upstream to lay eggs.	saumon
+D	Animaux	Tuna	A big fish often found in cans.	thon
+D	Animaux	Oyster	A shellfish that can hide a pearl.	huître
+D	Animaux	Mole	A small animal that digs tunnels underground.	taupe
+M	Animaux	Raccoon	An animal with a black mask that raids trash cans.	raton laveur
+F	Animaux	Skunk	A black and white animal with a very bad smell.	moufette
+D	Animaux	Moose	A huge deer of the north with wide antlers.	élan
+M	Animaux	Buffalo	A large wild ox.	buffle
+D	Animaux	Jaguar	A big spotted cat of South America.	jaguar
+F	Animaux	Panther	A big black wild cat.	panthère
+D	Animaux	Hyena	A wild animal that seems to laugh.	hyène
+F	Animaux	Walrus	A sea animal with long tusks.	morse
+D	Animaux	Seahorse	A small fish shaped like a horse.	hippocampe
+M	Animaux	Squid	A sea animal with ten arms that squirts ink.	calmar
+F	Animaux	Shrimp	A small pink shellfish.	crevette
+F	Animaux	Caterpillar	A crawling insect that becomes a butterfly.	chenille
+F	Animaux	Grasshopper	A green insect that jumps very high.	sauterelle
+F	Animaux	Dragonfly	An insect with four shiny wings that flies over ponds.	libellule
+F	Animaux	Scorpion	An animal with pincers and a stinging tail.	scorpion
+M	Animaux	Wasp	A yellow and black insect that stings.	guêpe
+D	Animaux	Beetle	An insect with a hard shell.	scarabée
+F	Animaux	Cockroach	A brown insect hard to get rid of in kitchens.	cafard
+D	Animaux	Flea	A tiny jumping insect that bothers dogs.	puce
+D	Animaux	Toad	A bumpy cousin of the frog.	crapaud
+M	Animaux	Tadpole	A baby frog that swims.	têtard
+M	Animaux	Puppy	A baby dog.	chiot
+F	Animaux	Kitten	A baby cat.	chaton
+M	Animaux	Lamb	A baby sheep.	agneau
+M	Animaux	Calf	A baby cow.	veau
+D	Animaux	Foal	A baby horse.	poulain
+F	Animaux	Chick	A baby hen, small and yellow.	poussin
+D	Animaux	Cub	A baby lion or bear.	lionceau
+M	Animaux	Fawn	A baby deer.	faon
+F	Animaux	Duckling	A baby duck.	caneton
+M	Animaux	Bull	A male cow with horns.	taureau
+D	Animaux	Hen	A female chicken.	poule
+M	Animaux	Llama	A woolly animal from the Andes that spits.	lama
+D	Animaux	Alpaca	A fluffy cousin of the llama.	alpaga
+F	Animaux	Chimpanzee	A clever ape very close to humans.	chimpanzé
+F	Animaux	Sloth	A very slow animal that hangs from branches.	paresseux
+M	Animaux	Armadillo	An animal covered with armor that rolls into a ball.	tatou
+D	Animaux	Anteater	An animal with a long nose that eats ants.	fourmilier
+M	Animaux	Porcupine	A rodent covered in long sharp quills.	porc-épic
+F	Animaux	Badger	A striped animal that digs burrows.	blaireau
+D	Animaux	Weasel	A small thin hunter with a long body.	belette
+F	Animaux	Ferret	A playful pet with a long body.	furet
+D	Animaux	Guinea pig	A small rodent kept as a pet that squeaks.	cochon d’Inde
+D	Animaux	Rat	A large rodent with a long tail.	rat
+M	Animaux	Pelican	A bird with a big pouch under its beak.	pélican
+M	Animaux	Seagull	A white bird of the seaside.	mouette
+M	Animaux	Heron	A tall gray bird that fishes in ponds.	héron
+F	Animaux	Stork	A tall white bird said to bring babies.	cigogne
+F	Animaux	Woodpecker	A bird that knocks on tree trunks.	pic-vert
+F	Animaux	Hummingbird	A tiny bird that hovers in front of flowers.	colibri
+F	Animaux	Falcon	A fast bird of prey.	faucon
+M	Animaux	Vulture	A bird that feeds on dead animals.	vautour
+D	Animaux	Canary	A small yellow singing bird.	canari
+D	Animaux	Toucan	A tropical bird with a huge colorful beak.	toucan
+F	Animaux	Blackbird	A dark bird with an orange beak that sings at dawn.	merle
+F	Animaux	Swallow	A bird that arrives with spring.	hirondelle
+M	Animaux	Chameleon	A lizard that changes color.	caméléon
+D	Animaux	Iguana	A big green lizard.	iguane
+F	Animaux	Python	A big snake that squeezes its prey.	python
+M	Animaux	Cobra	A snake that spreads its hood.	cobra
+M	Animaux	Alligator	A big reptile of Florida swamps.	alligator
+D	Animaux	Tortoise	A turtle that lives on land and can live very long.	tortue terrestre
+M	Animaux	Sardine	A small fish packed tightly in cans.	sardine
+M	Animaux	Trout	A freshwater fish with spots.	truite
+D	Animaux	Cod	A fish often used in fish and chips.	morue
+D	Animaux	Eel	A fish shaped like a snake.	anguille
+F	Animaux	Stingray	A flat fish with a stinging tail.	raie
+M	Animaux	Clam	A shellfish that closes tight.	palourde
+F	Animaux	Mussel	A black shellfish that grows on rocks.	moule
+F	Animaux	Puffin	A seabird with a colorful beak.	macareux
+M	Animaux	Polar bear	A white bear of the Arctic.	ours polaire
+D	Animaux	Reindeer	An animal that pulls a sleigh in the snow.	renne
+D	Animaux	Hare	A wild rabbit with very long legs.	lièvre
+F	Animaux	Chipmunk	A small striped squirrel.	tamia
+D	Animaux	Boar	A wild hairy animal with tusks.	sanglier
+D	Animaux	Mule	The child of a horse and a donkey.	mule
+D	Animaux	Yak	A hairy ox of the Himalayas.	yack
+M	Animaux	Bison	A big hairy animal of the American plains.	bison
+M	Animaux	Gazelle	A graceful and fast African animal.	gazelle
+D	Animaux	Antelope	A fast animal of the savanna with horns.	antilope
+M	Animaux	Lynx	A wild cat with tufts on its ears.	lynx
+D	Animaux	Coyote	A wild dog of North America that howls.	coyote
+M	Animaux	Meerkat	A small animal that stands up to keep watch.	suricate
+M	Animaux	Lemur	A Madagascar animal with a striped tail.	lémurien
+D	Animaux	Manatee	A gentle sea cow.	lamantin
+D	Animaux	Orca	A black and white killer whale.	orque
+F	Animaux	Narwhal	A whale with a long tusk like a unicorn.	narval
+M	Animaux	Piranha	A small fish with sharp teeth in the Amazon.	piranha
+F	Animaux	Cricket	An insect that chirps at night.	grillon
+M	Animaux	Termite	An insect that eats wood.	termite
+M	Animaux	Moth	An insect that flies toward lights at night.	papillon de nuit
+M	Animaux	Centipede	A crawling animal with many legs.	mille-pattes
+M	Animaux	Slug	A snail without a shell.	limace
+D	Animaux	Pet	An animal you keep at home.	animal de compagnie
+M	Animaux	Herd	A big group of cows or elephants.	troupeau
+F	Animaux	Flock	A group of birds or sheep.	troupeau
+M	Animaux	Nest	A bird’s home made of twigs.	nid
+M	Animaux	Feather	Birds are covered with them.	plume
+D	Animaux	Paw	A dog’s foot.	patte
+D	Animaux	Tail	A dog wags it when happy.	queue
+D	Animaux	Fur	The soft hair of an animal.	fourrure
+D	Animaux	Beak	The hard mouth of a bird.	bec
+M	Animaux	Wing	A bird uses it to fly.	aile
+M	Animaux	Claw	A sharp nail of a cat or a bird.	griffe
+M	Animaux	Horn	A rhino has one on its nose.	corne
+D	Animaux	Hoof	The hard foot of a horse.	sabot
+D	Animaux	Mane	The long hair on a lion’s neck.	crinière
+F	Animaux	Whisker	A long hair on a cat’s face.	moustache
+F	Animaux	Shell	A turtle hides inside it.	carapace
+D	Animaux	Fin	A fish uses it to swim.	nageoire
+M	Animaux	Gill	A fish breathes through it.	branchie
+M	Animaux	Tusk	A long tooth of an elephant.	défense
+F	Animaux	Antler	A branch-like horn of a deer.	bois de cerf
+F	Animaux	Kennel	A small house for a dog.	niche
+F	Animaux	Burrow	A rabbit’s hole in the ground.	terrier
+D	Animaux	Hive	The home of bees.	ruche
+D	Animaux	Web	A spider spins it.	toile
+D	Animaux	Cage	A home with bars for a bird.	cage
+D	Animaux	Zoo	A place where you can see wild animals.	zoo
+M	Cuisine	Apple	A red or green fruit that keeps the doctor away.	pomme
+D	Cuisine	Banana	A long yellow fruit that monkeys love.	banane
+D	Cuisine	Orange	A fruit that shares its name with a color.	orange
+M	Cuisine	Lemon	A sour yellow fruit.	citron
+F	Cuisine	Strawberry	A small red fruit covered with seeds.	fraise
+F	Cuisine	Cherry	A small red fruit with a stone that grows in pairs.	cerise
+M	Cuisine	Grape	A small fruit that grows in bunches.	raisin
+D	Cuisine	Pear	A fruit shaped like a light bulb.	poire
+M	Cuisine	Peach	A soft fruit with fuzzy skin.	pêche
+M	Cuisine	Pineapple	A tropical fruit with a spiky crown.	ananas
+F	Cuisine	Watermelon	A big green fruit, red and juicy inside.	pastèque
+M	Cuisine	Melon	A round summer fruit with orange flesh.	melon
+M	Cuisine	Mango	A sweet tropical fruit with a big flat stone.	mangue
+D	Cuisine	Kiwi	A brown hairy fruit, green inside.	kiwi
+M	Cuisine	Coconut	A hard brown fruit full of white flesh and juice.	noix de coco
+M	Cuisine	Plum	A small purple fruit with a stone.	prune
+M	Cuisine	Apricot	A small orange fruit with a stone.	abricot
+F	Cuisine	Raspberry	A small red berry, soft and hollow.	framboise
+M	Cuisine	Blueberry	A small dark berry often put in muffins.	myrtille
+D	Cuisine	Avocado	A green fruit used to make guacamole.	avocat
+D	Cuisine	Tomato	A red fruit often treated as a vegetable.	tomate
+F	Cuisine	Carrot	An orange vegetable that rabbits love.	carotte
+D	Cuisine	Potato	A vegetable used to make fries.	pomme de terre
+D	Cuisine	Onion	A vegetable that makes you cry when you cut it.	oignon
+F	Cuisine	Garlic	A strong-smelling bulb used in many dishes.	ail
+F	Cuisine	Cucumber	A long green vegetable, cool and crunchy.	concombre
+M	Cuisine	Lettuce	A green leafy vegetable used in salads.	laitue
+M	Cuisine	Cabbage	A round leafy vegetable.	chou
+F	Cuisine	Broccoli	A green vegetable that looks like a small tree.	brocoli
+F	Cuisine	Spinach	A green leafy vegetable said to make you strong.	épinard
+F	Cuisine	Pepper	A spice that makes you sneeze.	poivre
+F	Cuisine	Mushroom	It grows in the forest and has a cap.	champignon
+F	Cuisine	Pumpkin	A big orange vegetable carved at Halloween.	citrouille
+M	Cuisine	Corn	Yellow kernels that pop in the microwave.	maïs
+D	Cuisine	Pea	A small green ball that grows in a pod.	petit pois
+D	Cuisine	Bean	A seed that grows in a pod, often baked.	haricot
+D	Cuisine	Celery	A crunchy green stalk.	céleri
+F	Cuisine	Eggplant	A purple vegetable.	aubergine
+F	Cuisine	Zucchini	A long green summer squash.	courgette
+F	Cuisine	Radish	A small red root with a peppery taste.	radis
+D	Cuisine	Beet	A dark red root vegetable.	betterave
+M	Cuisine	Bread	It is baked from flour and comes in loaves.	pain
+F	Cuisine	Butter	A yellow spread made from cream.	beurre
+D	Cuisine	Cheese	Made from milk, mice love it.	fromage
+M	Cuisine	Milk	A white drink that comes from cows.	lait
+D	Cuisine	Egg	Hens lay it.	œuf
+D	Cuisine	Rice	Small white grains eaten a lot in Asia.	riz
+M	Cuisine	Pasta	An Italian dish of noodles.	pâtes
+M	Cuisine	Pizza	A round Italian dish with tomato and cheese.	pizza
+F	Cuisine	Burger	A sandwich with a beef patty in a round bun.	burger
+F	Cuisine	Sandwich	Two slices of bread with something in between.	sandwich
+D	Cuisine	Soup	A hot liquid dish eaten with a spoon.	soupe
+M	Cuisine	Salad	A dish of mixed leaves with dressing.	salade
+D	Cuisine	Cake	A sweet treat with candles for a birthday.	gâteau
+D	Cuisine	Cookie	A small sweet biscuit, sometimes with chocolate chips.	cookie
+M	Cuisine	Chocolate	A sweet brown treat made from cocoa.	chocolat
+M	Cuisine	Candy	Sweets that children love.	bonbon
+D	Cuisine	Honey	A sweet golden food made by bees.	miel
+M	Cuisine	Sugar	It makes coffee sweet.	sucre
+M	Cuisine	Salt	White grains that make food tasty.	sel
+M	Cuisine	Flour	White powder used to bake bread.	farine
+D	Cuisine	Jam	Fruit cooked with sugar to spread on toast.	confiture
+D	Cuisine	Yogurt	A creamy dairy food eaten with a spoon.	yaourt
+M	Cuisine	Cream	The thick part of milk, often whipped.	crème
+D	Cuisine	Coffee	A hot brown drink that wakes you up.	café
+D	Cuisine	Tea	A hot drink made with leaves.	thé
+D	Cuisine	Juice	A drink made by squeezing fruit.	jus
+M	Cuisine	Water	The most important drink of all.	eau
+D	Cuisine	Lemonade	A sweet and sour yellow drink.	limonade
+M	Cuisine	Pancake	A flat round cake cooked in a pan, often with syrup.	crêpe
+F	Cuisine	Waffle	A crispy cake with a grid pattern.	gaufre
+F	Cuisine	Croissant	A buttery French pastry shaped like a crescent.	croissant
+M	Cuisine	Donut	A sweet fried ring.	beignet
+F	Cuisine	Muffin	A small cake baked in a cup.	muffin
+M	Cuisine	Cupcake	A small cake with frosting on top.	cupcake
+D	Cuisine	Pie	A baked dish with a crust and filling.	tarte
+D	Cuisine	Ice cream	A cold sweet dessert served in a cone.	glace
+F	Cuisine	Popcorn	A snack eaten at the movies.	pop-corn
+F	Cuisine	Chips	Thin crispy slices of fried potato.	chips
+M	Cuisine	Fries	Long strips of fried potato.	frites
+F	Cuisine	Ketchup	A red tomato sauce for fries.	ketchup
+F	Cuisine	Mustard	A yellow spicy sauce for hot dogs.	moutarde
+D	Cuisine	Mayonnaise	A white sauce made with eggs and oil.	mayonnaise
+M	Cuisine	Vinegar	A sour liquid used in salad dressing.	vinaigre
+D	Cuisine	Oil	A liquid used for frying.	huile
+D	Cuisine	Noodle	A long thin strip of pasta.	nouille
+F	Cuisine	Spaghetti	Long thin pasta often served with tomato sauce.	spaghetti
+M	Cuisine	Lasagna	Layers of pasta, meat and cheese baked in the oven.	lasagnes
+D	Cuisine	Omelet	Beaten eggs cooked in a pan.	omelette
+M	Cuisine	Steak	A thick slice of beef.	steak
+F	Cuisine	Meatball	A small ball of meat.	boulette
+M	Cuisine	Fish	Eaten on Fridays by some families.	poisson
+M	Cuisine	Sushi	A Japanese dish of rice and raw fish.	sushi
+D	Cuisine	Taco	A folded Mexican tortilla with filling.	taco
+M	Cuisine	Burrito	A Mexican wrap filled with rice and beans.	burrito
+M	Cuisine	Curry	A spicy dish from India.	curry
+M	Cuisine	Kebab	Meat cooked on a skewer.	kebab
+M	Cuisine	Toast	A slice of bread browned in a machine.	toast
+D	Cuisine	Cereal	Breakfast grains eaten with milk.	céréales
+D	Cuisine	Oatmeal	A warm breakfast porridge.	flocons d’avoine
+D	Cuisine	Peanut	A nut that grows underground.	cacahuète
+F	Cuisine	Almond	An oval nut used in marzipan.	amande
+F	Cuisine	Walnut	A nut that looks like a little brain.	noix
+F	Cuisine	Hazelnut	A small round nut used in chocolate spreads.	noisette
+F	Cuisine	Chestnut	A brown nut roasted in winter.	châtaigne
+D	Cuisine	Olive	A small green or black fruit that gives oil.	olive
+F	Cuisine	Cinnamon	A sweet brown spice made from bark.	cannelle
+M	Cuisine	Vanilla	A sweet flavor from a black pod.	vanille
+F	Cuisine	Ginger	A spicy root used in cookies and tea.	gingembre
+M	Cuisine	Basil	A fragrant herb used in pesto.	basilic
+M	Cuisine	Parsley	A green herb sprinkled on dishes.	persil
+M	Cuisine	Mint	A fresh-tasting herb used in tea.	menthe
+D	Cuisine	Sauce	A liquid served with a dish to add flavor.	sauce
+M	Cuisine	Gravy	A brown sauce made from meat juices.	sauce au jus
+F	Cuisine	Dessert	The sweet course at the end of a meal.	dessert
+F	Cuisine	Breakfast	The first meal of the day.	petit-déjeuner
+F	Cuisine	Lunch	The meal at noon.	déjeuner
+F	Cuisine	Dinner	The evening meal.	dîner
+F	Cuisine	Snack	A small bite between meals.	en-cas
+F	Cuisine	Picnic	A meal eaten outdoors on a blanket.	pique-nique
+D	Cuisine	Recipe	Instructions to cook a dish.	recette
+F	Cuisine	Kitchen	The room where you cook.	cuisine
+D	Cuisine	Oven	You bake a cake inside it.	four
+F	Cuisine	Fridge	It keeps food cold.	frigo
+M	Cuisine	Freezer	It keeps ice cream frozen.	congélateur
+M	Cuisine	Stove	You cook on top of it.	cuisinière
+D	Cuisine	Pan	A flat pot for frying.	poêle
+D	Cuisine	Pot	A deep pan for boiling.	casserole
+M	Cuisine	Knife	You use it to cut.	couteau
+M	Cuisine	Fork	It has prongs and helps you eat.	fourchette
+M	Cuisine	Spoon	You eat soup with it.	cuillère
+M	Cuisine	Plate	You put your food on it.	assiette
+M	Cuisine	Bowl	A deep dish for cereal.	bol
+D	Cuisine	Cup	You drink tea from it.	tasse
+D	Cuisine	Mug	A big cup for hot drinks.	mug
+F	Cuisine	Glass	You drink water from it.	verre
+F	Cuisine	Napkin	You wipe your mouth with it.	serviette
+D	Cuisine	Teapot	You pour tea from it.	théière
+F	Cuisine	Kettle	It boils water.	bouilloire
+F	Cuisine	Blender	A machine that makes smoothies.	mixeur
+M	Cuisine	Toaster	A machine that browns bread.	grille-pain
+M	Cuisine	Microwave	It heats food in a few minutes.	micro-ondes
+M	Cuisine	Apron	You wear it to keep clean while cooking.	tablier
+M	Cuisine	Chef	The head cook of a restaurant.	chef
+D	Cuisine	Menu	The list of dishes in a restaurant.	menu
+D	Cuisine	Waiter	He brings your food at the restaurant.	serveur
+D	Cuisine	Bakery	A shop that sells bread.	boulangerie
+D	Cuisine	Smoothie	A thick drink of blended fruit.	smoothie
+F	Cuisine	Milkshake	A thick drink of milk and ice cream.	milk-shake
+M	Cuisine	Syrup	A sweet sticky liquid poured on pancakes.	sirop
+M	Cuisine	Caramel	Melted sugar that turns golden brown.	caramel
+F	Cuisine	Marshmallow	A soft white candy roasted over a fire.	guimauve
+F	Cuisine	Lollipop	A candy on a stick.	sucette
+M	Cuisine	Biscuit	A small dry cake.	biscuit
+M	Cuisine	Brownie	A square chocolate cake.	brownie
+M	Cuisine	Tart	A small open pie with fruit.	tartelette
+F	Cuisine	Cracker	A thin dry salty biscuit.	cracker
+F	Cuisine	Dumpling	A small ball of dough, often steamed.	ravioli chinois
+D	Cuisine	Ravioli	Small squares of pasta filled with meat or cheese.	ravioli
+M	Cuisine	Risotto	A creamy Italian rice dish.	risotto
+D	Cuisine	Couscous	Small grains of semolina from North Africa.	couscous
+F	Cuisine	Hummus	A dip made from chickpeas.	houmous
+M	Cuisine	Falafel	A fried ball of chickpeas.	falafel
+D	Cuisine	Guacamole	A green dip made from avocado.	guacamole
+M	Cuisine	Salsa	A spicy tomato dip.	salsa
+M	Cuisine	Nacho	A tortilla chip covered with cheese.	nacho
+F	Cuisine	Tortilla	A thin flat Mexican bread.	tortilla
+M	Cuisine	Bagel	A bread roll with a hole in the middle.	bagel
+F	Cuisine	Pretzel	A salty bread twisted into a knot.	bretzel
+D	Cuisine	Bun	A small round bread roll.	petit pain
+D	Cuisine	Loaf	A whole piece of bread.	miche
+M	Cuisine	Slice	A thin piece cut from a loaf.	tranche
+F	Cuisine	Crumb	A tiny bit of bread.	miette
+D	Cuisine	Yolk	The yellow part of an egg.	jaune d’œuf
+F	Cuisine	Grapefruit	A big bitter citrus fruit.	pamplemousse
+D	Cuisine	Lime	A small green citrus fruit.	citron vert
+D	Cuisine	Fig	A soft sweet fruit full of tiny seeds.	figue
+D	Cuisine	Date	A sweet brown fruit from a palm tree.	datte
+D	Cuisine	Raisin	A dried grape.	raisin sec
+M	Cuisine	Prune	A dried plum.	pruneau
+M	Cuisine	Pomegranate	A red fruit full of juicy seeds.	grenade
+D	Cuisine	Papaya	An orange tropical fruit with black seeds.	papaye
+F	Cuisine	Lentil	A small flat seed cooked in soups.	lentille
+F	Cuisine	Chickpea	A round seed used to make hummus.	pois chiche
+D	Cuisine	Tofu	A white food made from soybeans.	tofu
+F	Cuisine	Sprout	A tiny young cabbage, loved or hated.	chou de Bruxelles
+M	Cuisine	Artichoke	A vegetable whose leaves you eat one by one.	artichaut
+M	Cuisine	Asparagus	A long green spear eaten in spring.	asperge
+D	Cuisine	Leek	A long vegetable used in soups.	poireau
+F	Cuisine	Turnip	A white and purple root vegetable.	navet
+D	Cuisine	Yam	A sweet orange root vegetable.	igname
+M	Cuisine	Chili	A very hot little pepper.	piment
+F	Cuisine	Nutmeg	A spice often grated on mashed potatoes.	noix de muscade
+F	Cuisine	Saffron	A precious red spice that turns rice yellow.	safran
+M	Cuisine	Thyme	A small herb used in stews.	thym
+M	Objets	Chair	You sit on it.	chaise
+M	Objets	Table	You eat your meals on it.	table
+D	Objets	Bed	You sleep in it.	lit
+D	Objets	Sofa	A long soft seat in the living room.	canapé
+M	Objets	Lamp	It lights up your desk.	lampe
+F	Objets	Clock	It tells the time on the wall.	horloge
+F	Objets	Watch	A small clock worn on the wrist.	montre
+F	Objets	Mirror	You see yourself in it.	miroir
+F	Objets	Window	A glass opening in a wall.	fenêtre
+D	Objets	Door	You open it to enter a room.	porte
+D	Objets	Key	It opens a lock.	clé
+M	Objets	Lock	A key opens it.	serrure
+D	Objets	Book	You read it page by page.	livre
+D	Objets	Pen	You write with ink using it.	stylo
+F	Objets	Pencil	You write with it and can erase.	crayon
+D	Objets	Eraser	It removes pencil marks.	gomme
+M	Objets	Ruler	You draw straight lines with it.	règle
+F	Objets	Scissors	You cut paper with them.	ciseaux
+D	Objets	Glue	It sticks things together.	colle
+M	Objets	Paper	You write on sheets of it.	papier
+D	Objets	Notebook	A book of blank pages for notes.	cahier
+F	Objets	Backpack	A bag carried on your back to school.	sac à dos
+D	Objets	Envelope	You put a letter inside it.	enveloppe
+F	Objets	Stamp	You stick it on a letter before mailing.	timbre
+M	Objets	Phone	You call your friends with it.	téléphone
+F	Objets	Computer	A machine to work and browse the internet.	ordinateur
+F	Objets	Laptop	A computer you can fold and carry.	ordinateur portable
+F	Objets	Tablet	A flat screen you touch.	tablette
+D	Objets	Keyboard	You type on it.	clavier
+F	Objets	Screen	The part of a TV that shows pictures.	écran
+D	Objets	Camera	You take photos with it.	appareil photo
+D	Objets	Radio	You listen to music and news on it.	radio
+D	Objets	Television	You watch shows on it.	télévision
+D	Objets	Remote	It changes the TV channel from the sofa.	télécommande
+F	Objets	Headphones	You wear them to listen to music.	casque
+M	Objets	Battery	It powers your devices.	pile
+F	Objets	Charger	It fills your phone with power.	chargeur
+M	Objets	Cable	A long wire that connects devices.	câble
+F	Objets	Umbrella	It protects you from rain.	parapluie
+F	Objets	Wallet	You keep your money in it.	portefeuille
+M	Objets	Purse	A small bag for money.	porte-monnaie
+D	Objets	Bag	You carry your things in it.	sac
+D	Objets	Suitcase	You pack your clothes in it for a trip.	valise
+F	Objets	Bottle	It holds water and has a cap.	bouteille
+D	Objets	Box	A container made of cardboard.	boîte
+F	Objets	Basket	You carry fruit in it.	panier
+F	Objets	Bucket	You carry water in it.	seau
+F	Objets	Candle	It gives light with a small flame.	bougie
+F	Objets	Match	You strike it to make fire.	allumette
+F	Objets	Lighter	It makes a small flame with a click.	briquet
+M	Objets	Broom	You sweep the floor with it.	balai
+F	Objets	Sponge	You wash dishes with it.	éponge
+D	Objets	Soap	You wash your hands with it.	savon
+M	Objets	Towel	You dry yourself with it.	serviette
+F	Objets	Toothbrush	You clean your teeth with it.	brosse à dents
+F	Objets	Toothpaste	You put it on your brush.	dentifrice
+M	Objets	Comb	You fix your hair with its teeth.	peigne
+F	Objets	Brush	A tool with bristles for hair or paint.	brosse
+M	Objets	Shampoo	You wash your hair with it.	shampoing
+F	Objets	Pillow	You rest your head on it.	oreiller
+F	Objets	Blanket	It keeps you warm in bed.	couverture
+M	Objets	Sheet	A cloth that covers the mattress.	drap
+F	Objets	Carpet	It covers the floor.	tapis
+M	Objets	Curtain	It covers the window.	rideau
+F	Objets	Shelf	A board on the wall to hold books.	étagère
+F	Objets	Drawer	A box that slides out of a desk.	tiroir
+F	Objets	Closet	You hang your clothes in it.	placard
+M	Objets	Desk	A table for work or homework.	bureau
+M	Objets	Stool	A seat with no back.	tabouret
+F	Objets	Bench	A long seat in a park.	banc
+F	Objets	Ladder	You climb it to reach high places.	échelle
+F	Objets	Hammer	You hit nails with it.	marteau
+D	Objets	Nail	You hit it with a hammer.	clou
+F	Objets	Screw	You turn it into wood.	vis
+F	Objets	Screwdriver	You turn screws with it.	tournevis
+D	Objets	Saw	It cuts wood back and forth.	scie
+F	Objets	Drill	It makes holes in the wall.	perceuse
+D	Objets	Rope	A thick cord for climbing or tying.	corde
+M	Objets	Chain	A row of metal rings.	chaîne
+M	Objets	Bell	It rings.	cloche
+F	Objets	Whistle	You blow into it to make a sharp sound.	sifflet
+M	Objets	Balloon	You blow it up for a party.	ballon de baudruche
+D	Objets	Kite	It flies in the wind on a string.	cerf-volant
+M	Objets	Doll	A toy that looks like a little person.	poupée
+M	Objets	Teddy bear	A soft toy children hug at night.	ours en peluche
+F	Objets	Puzzle	You fit pieces together to make a picture.	puzzle
+D	Objets	Dice	Cubes with dots you roll in board games.	dés
+D	Objets	Toy	A thing children play with.	jouet
+M	Objets	Robot	A machine that can move by itself.	robot
+M	Objets	Bicycle	It has two wheels and pedals.	vélo
+F	Objets	Skateboard	A board with four wheels.	skateboard
+D	Objets	Car	A vehicle with four wheels.	voiture
+D	Objets	Bus	A big vehicle that carries many people.	bus
+M	Objets	Train	It runs on rails.	train
+M	Objets	Plane	It flies in the sky with passengers.	avion
+D	Objets	Boat	It floats on water.	bateau
+M	Objets	Ship	A very big boat.	navire
+F	Objets	Truck	A big vehicle that carries goods.	camion
+F	Objets	Helicopter	It flies with blades on top.	hélicoptère
+F	Objets	Rocket	It flies into space.	fusée
+M	Objets	Submarine	A ship that goes under water.	sous-marin
+F	Objets	Tractor	A farm vehicle.	tracteur
+F	Objets	Motorcycle	A heavy bike with an engine.	moto
+M	Objets	Scooter	A small vehicle you push with your foot.	trottinette
+D	Objets	Taxi	A car you pay to ride in.	taxi
+M	Objets	Ambulance	It rushes sick people to the hospital.	ambulance
+M	Objets	Wheel	It is round and turns.	roue
+D	Objets	Tire	The rubber part of a wheel.	pneu
+D	Objets	Engine	It makes a car move.	moteur
+F	Objets	Shirt	You wear it with buttons.	chemise
+F	Objets	Pants	You wear them on your legs.	pantalon
+F	Objets	Dress	A one-piece garment with a skirt.	robe
+F	Objets	Skirt	A garment that hangs from the waist.	jupe
+F	Objets	Jacket	A short coat.	veste
+D	Objets	Coat	You wear it outside in winter.	manteau
+M	Objets	Sweater	A warm knitted top.	pull
+D	Objets	Hat	You wear it on your head.	chapeau
+D	Objets	Cap	A hat with a visor.	casquette
+F	Objets	Scarf	You wrap it around your neck in winter.	écharpe
+M	Objets	Glove	You wear it on your hand.	gant
+M	Objets	Sock	You wear it inside your shoe.	chaussette
+D	Objets	Shoe	You wear it on your foot.	chaussure
+D	Objets	Boot	A tall shoe for rain or snow.	botte
+F	Objets	Sandal	An open shoe for summer.	sandale
+F	Objets	Slipper	A soft shoe worn at home.	chausson
+M	Objets	Belt	It holds your pants up.	ceinture
+D	Objets	Tie	Men wear it around the neck with a suit.	cravate
+F	Objets	Pocket	You put your hands in it.	poche
+F	Objets	Button	It closes your shirt.	bouton
+F	Objets	Zipper	It closes a jacket by sliding.	fermeture éclair
+M	Objets	Pajamas	You wear them to sleep.	pyjama
+F	Objets	Swimsuit	You wear it at the beach.	maillot de bain
+F	Objets	Glasses	They help you see better.	lunettes
+F	Objets	Sunglasses	Dark glasses for sunny days.	lunettes de soleil
+M	Objets	Ring	A circle of gold worn on a finger.	bague
+F	Objets	Necklace	Jewelry worn around the neck.	collier
+F	Objets	Bracelet	Jewelry worn on the wrist.	bracelet
+M	Objets	Earring	Jewelry worn on the ear.	boucle d’oreille
+F	Objets	Crown	A king wears it.	couronne
+M	Objets	Mask	It covers your face.	masque
+F	Objets	Helmet	A hard hat that protects your head.	casque
+M	Objets	Flag	A piece of cloth with a country’s colors.	drapeau
+D	Objets	Map	It shows you the way.	carte
+F	Objets	Compass	It always points north.	boussole
+M	Objets	Tent	A shelter for camping.	tente
+F	Objets	Flashlight	A small lamp you hold in your hand.	lampe torche
+F	Objets	Binoculars	They help you see far away.	jumelles
+M	Objets	Telescope	It helps you see the stars.	télescope
+F	Objets	Microscope	It helps you see tiny things.	microscope
+F	Objets	Magnet	It attracts metal.	aimant
+F	Objets	Thermometer	It measures temperature.	thermomètre
+M	Objets	Scale	It tells you your weight.	balance
+F	Objets	Calendar	It shows the days of the year.	calendrier
+M	Objets	Alarm	It wakes you up in the morning.	réveil
+D	Objets	Fan	It blows cool air in summer.	ventilateur
+D	Objets	Heater	It warms up a room.	radiateur
+D	Objets	Vacuum	It sucks up dust from the floor.	aspirateur
+D	Objets	Iron	It removes wrinkles from clothes.	fer à repasser
+F	Objets	Washing machine	It cleans your clothes.	machine à laver
+F	Objets	Trash can	You throw garbage into it.	poubelle
+F	Objets	Hanger	You hang a shirt on it.	cintre
+D	Objets	Vase	You put flowers in it.	vase
+M	Objets	Frame	It holds a picture on the wall.	cadre
+F	Objets	Painting	A picture made with a brush.	tableau
+F	Objets	Poster	A big printed picture on a wall.	affiche
+D	Objets	Guitar	A string instrument with six strings.	guitare
+D	Objets	Piano	An instrument with black and white keys.	piano
+M	Objets	Drum	You hit it to make a beat.	tambour
+D	Objets	Violin	A small string instrument played with a bow.	violon
+F	Objets	Trumpet	A brass instrument you blow into.	trompette
+M	Objets	Flute	A thin instrument you blow across.	flûte
+F	Objets	Microphone	It makes your voice louder.	micro
+M	Objets	Speaker	It plays music out loud.	enceinte
+F	Objets	Ticket	You need it to take the train or see a film.	billet
+D	Objets	Coin	A round piece of money.	pièce
+F	Objets	Banknote	A paper piece of money.	billet de banque
+M	Objets	Card	A small piece of thick paper, like a birthday one.	carte
+M	Objets	Gift	A present wrapped in paper.	cadeau
+F	Objets	Ribbon	A strip of fabric tied in a bow.	ruban
+D	Objets	Needle	A thin tool for sewing.	aiguille
+F	Objets	Thread	You put it through a needle.	fil
+F	Objets	Buttonhole	A small slit where a button goes.	boutonnière
+D	Objets	Wire	A thin metal thread.	fil de fer
+D	Objets	Pipe	A tube that carries water.	tuyau
+D	Objets	Tap	Water comes out of it.	robinet
+M	Objets	Sink	You wash your hands in it.	lavabo
+F	Objets	Bathtub	You take a bath in it.	baignoire
+F	Objets	Shower	You stand under it to wash.	douche
+D	Objets	Toilet	The bathroom seat you flush.	toilettes
+M	Objets	Fence	It surrounds a garden.	clôture
+D	Objets	Gate	A door in a fence.	portail
+D	Objets	Roof	It covers the top of a house.	toit
+M	Objets	Wall	It separates rooms.	mur
+M	Objets	Floor	You walk on it.	sol
+M	Objets	Ceiling	The top of a room.	plafond
+F	Objets	Stairs	You climb them to go up a floor.	escalier
+D	Objets	Elevator	It takes you up without stairs.	ascenseur
+M	Objets	Chimney	Smoke goes out through it.	cheminée
+M	Objets	Mailbox	Letters arrive in it.	boîte aux lettres
+F	Objets	Doorbell	Visitors ring it.	sonnette
+F	Objets	Wheelbarrow	A garden cart with one wheel.	brouette
+F	Objets	Shovel	You dig with it.	pelle
+D	Objets	Rake	You gather leaves with it.	râteau
+D	Objets	Hose	You water the garden with it.	tuyau d’arrosage
+F	Objets	Swing	A seat that goes back and forth in a park.	balançoire
+M	Objets	Slide	You go down it at the playground.	toboggan
+F	Objets	Cradle	A baby’s bed that rocks.	berceau
+F	Objets	Stroller	A baby rides in it.	poussette
+D	Objets	Bib	A baby wears it while eating.	bavoir
+D	Objets	Pacifier	A baby sucks on it.	tétine
+D	Objets	Diaper	A baby wears it.	couche
+D	Objets	Tray	You carry dishes on it.	plateau
+D	Objets	Jar	A glass pot with a lid for jam.	bocal
+D	Objets	Can	A metal container for food.	conserve
+D	Objets	Lid	It covers a pot.	couvercle
+F	Objets	Straw	You drink through it.	paille
+M	Objets	Cork	It closes a bottle.	bouchon
+D	Objets	Opener	It opens cans.	ouvre-boîte
+F	Objets	Grater	It shreds cheese.	râpe
+F	Objets	Rolling pin	You flatten dough with it.	rouleau à pâtisserie
+F	Objets	Whisk	It beats eggs.	fouet
+M	Objets	Ladle	A big spoon for soup.	louche
+F	Objets	Chopsticks	Two sticks for eating in Asia.	baguettes
+F	Objets	Thermos	It keeps drinks hot.	thermos
+F	Objets	Lunchbox	You carry your meal to school in it.	boîte à goûter
+M	Objets	Spray	A can that sends out a fine mist.	spray
+M	Objets	Perfume	It makes you smell nice.	parfum
+F	Objets	Lipstick	It colors your lips.	rouge à lèvres
+M	Objets	Razor	It shaves your beard.	rasoir
+M	Objets	Hairdryer	It dries your hair with hot air.	sèche-cheveux
+M	Objets	Bandage	It covers a wound.	pansement
+F	Objets	Crutch	It helps you walk with a broken leg.	béquille
+F	Objets	Wheelchair	A chair with wheels.	fauteuil roulant
+F	Objets	Armchair	A comfy chair with arms.	fauteuil
+F	Objets	Hammock	A bed of net hung between two trees.	hamac
+F	Objets	Sleeping bag	You sleep in it when camping.	sac de couchage
+F	Objets	Anchor	It holds a boat in place.	ancre
+D	Objets	Sail	The wind pushes it to move a boat.	voile
+F	Objets	Paddle	You row a canoe with it.	pagaie
+D	Objets	Canoe	A light boat you paddle.	canoë
+M	Objets	Raft	A flat boat made of logs.	radeau
+M	Objets	Parachute	It slows your fall from a plane.	parachute
+F	Objets	Trampoline	You bounce on it.	trampoline
+M	Objets	Skate	A boot with a blade for ice.	patin
+M	Objets	Sled	You slide down snow on it.	luge
+D	Objets	Ski	A long board to slide on snow.	ski
+F	Objets	Marble	A small glass ball to play with.	bille
+F	Objets	Puppet	A toy moved with strings or your hand.	marionnette
+D	Objets	Crayon	A wax stick for coloring.	craie grasse
+F	Objets	Chalk	You write on the blackboard with it.	craie
+F	Objets	Blackboard	The teacher writes on it.	tableau noir
+M	Objets	Globe	A round map of the world.	globe
+D	Objets	Dictionary	A book of words and their meanings.	dictionnaire
+F	Objets	Newspaper	You read the news printed on it.	journal
+D	Objets	Magazine	A thin book with photos, out every month.	magazine
+M	Objets	Novel	A long story in a book.	roman
+D	Objets	Diary	A secret book where you write your days.	journal intime
+F	Objets	Passport	You need it to travel abroad.	passeport
+M	Objets	Receipt	The shop gives it to you after you pay.	ticket de caisse
+M	Objets	Plug	You push it into the wall socket.	prise
+F	Objets	Switch	You press it to turn the light on.	interrupteur
+M	Objets	Bulb	It lights up when you turn on the lamp.	ampoule
+M	Objets	Antenna	It catches signals on the roof.	antenne
+F	Objets	Printer	It puts your documents on paper.	imprimante
+F	Objets	Joystick	A stick to control a video game.	manette
+M	Objets	Console	A machine to play video games on TV.	console
+D	Nature	Sun	It shines in the sky during the day.	soleil
+D	Nature	Moon	It lights up the night sky.	lune
+M	Nature	Star	It twinkles in the night sky.	étoile
+D	Nature	Sky	It is blue on a nice day.	ciel
+M	Nature	Cloud	It is white and fluffy and floats in the sky.	nuage
+D	Nature	Rain	Water that falls from the clouds.	pluie
+M	Nature	Snow	White flakes that fall in winter.	neige
+M	Nature	Wind	Moving air that makes trees sway.	vent
+F	Nature	Storm	Bad weather with thunder and lightning.	orage
+F	Nature	Thunder	The loud rumble after lightning.	tonnerre
+F	Nature	Lightning	A flash of light in a storm.	éclair
+M	Nature	Rainbow	Seven colors in the sky after rain.	arc-en-ciel
+D	Nature	Fog	A thick cloud near the ground.	brouillard
+D	Nature	Ice	Frozen water.	glace
+F	Nature	Frost	A thin white layer of ice on cold mornings.	givre
+D	Nature	Hail	Small balls of ice falling from the sky.	grêle
+D	Nature	Tree	It has a trunk, branches and leaves.	arbre
+F	Nature	Flower	It blooms in spring and smells nice.	fleur
+D	Nature	Rose	A flower with thorns, symbol of love.	rose
+M	Nature	Tulip	A colorful spring flower from Holland.	tulipe
+D	Nature	Daisy	A white flower with a yellow heart.	marguerite
+F	Nature	Sunflower	A tall yellow flower that turns toward the light.	tournesol
+D	Nature	Lily	A tall white flower with a strong scent.	lys
+D	Nature	Leaf	It is green and falls in autumn.	feuille
+F	Nature	Branch	A tree’s arm.	branche
+D	Nature	Root	The part of a plant under the ground.	racine
+F	Nature	Trunk	The thick body of a tree.	tronc
+D	Nature	Seed	A plant grows from it.	graine
+F	Nature	Grass	Green blades covering a lawn.	herbe
+M	Nature	Bush	A small low tree.	buisson
+F	Nature	Forest	A large area full of trees.	forêt
+F	Nature	Jungle	A thick tropical forest.	jungle
+F	Nature	Desert	A dry land of sand.	désert
+D	Nature	Mountain	A very high hill.	montagne
+M	Nature	Hill	A small mountain.	colline
+D	Nature	Valley	Low land between mountains.	vallée
+M	Nature	River	Water flowing to the sea.	rivière
+D	Nature	Lake	A large body of fresh water.	lac
+M	Nature	Pond	A small lake where ducks swim.	étang
+D	Nature	Ocean	A huge body of salt water.	océan
+D	Nature	Sea	Salt water near the beach.	mer
+M	Nature	Beach	Sand by the sea.	plage
+D	Nature	Wave	Water that rolls onto the beach.	vague
+M	Nature	Sand	Tiny grains on the beach.	sable
+F	Nature	Island	Land surrounded by water.	île
+D	Nature	Cave	A big hole in a mountain.	grotte
+M	Nature	Rock	A hard piece of stone.	rocher
+M	Nature	Stone	A small rock.	pierre
+F	Nature	Pebble	A small smooth stone on the beach.	galet
+M	Nature	Volcano	A mountain that spits lava.	volcan
+F	Nature	Waterfall	A river dropping from a cliff.	cascade
+F	Nature	Cliff	A high steep rock face.	falaise
+M	Nature	Glacier	A huge river of ice.	glacier
+F	Nature	Swamp	Wet muddy land.	marais
+D	Nature	Mud	Wet dirt.	boue
+M	Nature	Dirt	Soil on the ground.	terre
+M	Nature	Dust	Tiny grains on old furniture.	poussière
+D	Nature	Fire	It burns and gives heat.	feu
+M	Nature	Smoke	It rises from a fire.	fumée
+F	Nature	Spring	The season when flowers bloom.	printemps
+F	Nature	Summer	The hottest season.	été
+D	Nature	Autumn	The season when leaves fall.	automne
+F	Nature	Winter	The coldest season.	hiver
+D	Nature	Season	One of the four parts of the year.	saison
+M	Nature	Weather	It can be sunny or rainy.	météo
+F	Nature	Sunset	When the sun goes down.	coucher de soleil
+M	Nature	Sunrise	When the sun comes up.	lever de soleil
+M	Nature	Dawn	The very beginning of the day.	aube
+M	Nature	Dusk	The end of the day, when it gets dark.	crépuscule
+F	Nature	Night	When it is dark and we sleep.	nuit
+D	Nature	Day	When the sun is up.	jour
+F	Nature	Shadow	A dark shape that follows you in the sun.	ombre
+F	Nature	Planet	Earth is one of them.	planète
+M	Nature	Earth	The planet we live on.	Terre
+M	Nature	Comet	A star with a long tail.	comète
+D	Nature	Galaxy	A huge group of stars.	galaxie
+D	Nature	Universe	Everything that exists.	univers
+M	Nature	Space	Astronauts travel there.	espace
+F	Nature	Palm tree	A tree with big leaves on tropical beaches.	palmier
+D	Nature	Oak	A tall tree that gives acorns.	chêne
+D	Nature	Pine	A tree with needles.	pin
+M	Nature	Maple	A tree whose leaf is on Canada’s flag.	érable
+F	Nature	Cactus	A prickly desert plant.	cactus
+M	Nature	Moss	Soft green carpet on rocks.	mousse
+M	Nature	Fern	A green plant with feathery leaves.	fougère
+F	Nature	Thorn	A sharp point on a rose stem.	épine
+M	Nature	Petal	A colored part of a flower.	pétale
+M	Nature	Stem	The long part holding a flower.	tige
+M	Nature	Acorn	The nut of an oak tree.	gland
+D	Nature	Pinecone	The woody fruit of a pine tree.	pomme de pin
+F	Nature	Garden	A place where flowers and vegetables grow.	jardin
+M	Nature	Field	Open land on a farm.	champ
+D	Nature	Meadow	A field of grass and wildflowers.	prairie
+M	Nature	Farm	Where animals and crops are raised.	ferme
+F	Nature	Harvest	Gathering the crops.	récolte
+M	Nature	Wheat	A grain used to make flour.	blé
+D	Nature	Hay	Dried grass for horses.	foin
+F	Nature	Puddle	A small pool of rain on the ground.	flaque
+M	Nature	Drop	A tiny bit of water.	goutte
+D	Nature	Breeze	A light gentle wind.	brise
+M	Nature	Tornado	A spinning storm.	tornade
+M	Nature	Hurricane	A huge storm over the ocean.	ouragan
+M	Nature	Flood	When water covers the land.	inondation
+D	Nature	Earthquake	When the ground shakes.	tremblement de terre
+F	Nature	Drought	A long time without rain.	sécheresse
+M	Nature	Climate	The usual weather of a place.	climat
+M	Nature	Horizon	Where the sky meets the sea.	horizon
+M	Nature	Coral	A colorful sea reef.	corail
+D	Nature	Reef	A ridge of coral in the sea.	récif
+D	Nature	Tide	The sea rising and falling each day.	marée
+M	Nature	Shore	The edge of the sea.	rivage
+D	Nature	Bay	A curved part of the coast.	baie
+F	Nature	Stream	A small river.	ruisseau
+F	Nature	Spring water	Fresh water coming out of the ground.	eau de source
+D	Nature	Peak	The top of a mountain.	sommet
+D	Nature	Canyon	A deep valley with steep sides.	canyon
+D	Nature	Dune	A hill of sand.	dune
+D	Nature	Oasis	A green spot in the desert.	oasis
+F	Nature	Blossom	The flowers of a fruit tree.	fleur d’arbre
+D	Nature	Bud	A flower before it opens.	bourgeon
+D	Nature	Vine	A climbing plant.	vigne
+D	Nature	Ivy	A climbing plant on walls.	lierre
+D	Nature	Weed	An unwanted plant in the garden.	mauvaise herbe
+F	Nature	Clover	A small plant whose four-leaf kind is lucky.	trèfle
+M	Nature	Dandelion	A yellow flower whose seeds you blow.	pissenlit
+M	Nature	Poppy	A red flower in the fields.	coquelicot
+F	Nature	Lavender	A purple flower that smells good.	lavande
+F	Nature	Orchid	An elegant tropical flower.	orchidée
+D	Nature	Bamboo	A tall grass loved by pandas.	bambou
+F	Nature	Willow	A tree whose branches hang down.	saule
+F	Nature	Birch	A tree with white bark.	bouleau
+D	Nature	Log	A piece of a fallen tree.	bûche
+M	Nature	Twig	A tiny branch.	brindille
+M	Nature	Bark	The skin of a tree.	écorce
+D	Nature	Soil	Plants grow in it.	sol
+F	Nature	Crystal	A clear shiny mineral.	cristal
+M	Nature	Diamond	The hardest stone, very precious.	diamant
+M	Nature	Gold	A precious yellow metal.	or
+F	Nature	Silver	A shiny gray precious metal.	argent
+F	Nature	Copper	A reddish metal used in wires.	cuivre
+M	Nature	Metal	Iron and steel are made of it.	métal
+D	Nature	Oxygen	The gas we breathe.	oxygène
+D	Nature	Air	We breathe it.	air
+F	Nature	Snowflake	A tiny ice star falling from the sky.	flocon
+D	Nature	Icicle	A spike of ice hanging from a roof.	stalactite de glace
+F	Nature	Snowman	A figure made of snow with a carrot nose.	bonhomme de neige
+M	Nature	Avalanche	A huge slide of snow down a mountain.	avalanche
+M	Nature	Mist	A light fog.	brume
+D	Nature	Dew	Morning drops on the grass.	rosée
+D	Nature	Heat	It makes you sweat in summer.	chaleur
+M	Nature	Cold	The feeling in winter.	froid
+M	Nature	Eclipse	When the moon hides the sun.	éclipse
+D	Nature	Meteor	A shooting star.	météore
+D	Nature	Asteroid	A big space rock.	astéroïde
+M	Nature	Orbit	The path of a planet around the sun.	orbite
+M	Nature	Jupiter	The biggest planet.	Jupiter
+M	Nature	Mars	The red planet.	Mars
+F	Nature	Saturn	The planet with beautiful rings.	Saturne
+M	Nature	Venus	The hottest planet.	Vénus
+M	Nature	Mercury	The planet closest to the sun.	Mercure
+D	Nature	Nature	Plants, animals and landscapes together.	nature
+F	Nature	Environment	The world around us we must protect.	environnement
+F	Nature	Pollen	A yellow powder carried by bees.	pollen
+F	Nature	Nectar	A sweet juice in flowers.	nectar
+M	Nature	Path	A small road in the woods.	sentier
+M	Nature	Trail	A path for hiking.	piste
+F	Nature	Campfire	A fire made outdoors when camping.	feu de camp
+D	Nature	Pear tree	A tree that gives pears.	poirier
+F	Nature	Orchard	A field of fruit trees.	verger
+D	Nature	Greenhouse	A glass house for plants.	serre
+F	Nature	Landscape	The view of the countryside.	paysage
+M	Nature	Skyline	The outline of buildings against the sky.	ligne d’horizon
+F	Géographie	France	The country of the Eiffel Tower.	France
+F	Géographie	England	The country of Big Ben and the Queen’s palace.	Angleterre
+M	Géographie	Spain	The country of flamenco and paella.	Espagne
+D	Géographie	Italy	The country shaped like a boot.	Italie
+M	Géographie	Germany	The country of Berlin.	Allemagne
+F	Géographie	Portugal	The country of Lisbon.	Portugal
+D	Géographie	Greece	The country of the Acropolis.	Grèce
+M	Géographie	Ireland	The green island of shamrocks.	Irlande
+F	Géographie	Scotland	The land of kilts and bagpipes.	Écosse
+M	Géographie	Wales	A country of the UK with a red dragon on its flag.	pays de Galles
+M	Géographie	Belgium	The country of Brussels and waffles.	Belgique
+F	Géographie	Switzerland	The country of watches and chocolate.	Suisse
+F	Géographie	Netherlands	The country of tulips and windmills.	Pays-Bas
+F	Géographie	Sweden	A Nordic country with a yellow cross on its flag.	Suède
+D	Géographie	Norway	The country of fjords.	Norvège
+F	Géographie	Denmark	The country of Copenhagen.	Danemark
+F	Géographie	Finland	The land of a thousand lakes.	Finlande
+M	Géographie	Iceland	An island of geysers and volcanoes.	Islande
+F	Géographie	Poland	The country of Warsaw.	Pologne
+D	Géographie	Austria	The country of Vienna.	Autriche
+D	Géographie	Russia	The biggest country in the world.	Russie
+D	Géographie	Ukraine	The country of Kyiv.	Ukraine
+M	Géographie	Egypt	The country of the pyramids.	Égypte
+M	Géographie	Morocco	The country of Marrakesh.	Maroc
+D	Géographie	Algeria	The biggest country in Africa.	Algérie
+D	Géographie	Tunisia	A North African country with Carthage.	Tunisie
+M	Géographie	Senegal	The country of Dakar.	Sénégal
+D	Géographie	Nigeria	The most populated country in Africa.	Nigeria
+D	Géographie	Kenya	A country famous for safaris and runners.	Kenya
+M	Géographie	South Africa	The country of Cape Town.	Afrique du Sud
+F	Géographie	Madagascar	A big island off Africa, home of lemurs.	Madagascar
+D	Géographie	Canada	The country of maple syrup.	Canada
+D	Géographie	Mexico	The country of tacos and sombreros.	Mexique
+F	Géographie	Brazil	The country of the Amazon and carnival.	Brésil
+M	Géographie	Argentina	The country of tango.	Argentine
+M	Géographie	Chile	A very long and thin country.	Chili
+D	Géographie	Peru	The country of Machu Picchu.	Pérou
+D	Géographie	Colombia	The country of Bogota.	Colombie
+D	Géographie	Cuba	The Caribbean island of Havana.	Cuba
+D	Géographie	Jamaica	The island of reggae.	Jamaïque
+M	Géographie	China	The country of the Great Wall.	Chine
+M	Géographie	Japan	The land of the rising sun.	Japon
+D	Géographie	Korea	A country split into North and South.	Corée
+D	Géographie	India	The country of the Taj Mahal.	Inde
+F	Géographie	Pakistan	The country of Karachi.	Pakistan
+F	Géographie	Thailand	The country of Bangkok.	Thaïlande
+M	Géographie	Vietnam	The country of Hanoi.	Viêt Nam
+D	Géographie	Indonesia	A country of thousands of islands, like Bali.	Indonésie
+F	Géographie	Philippines	An Asian country of islands with Manila.	Philippines
+D	Géographie	Australia	The land of kangaroos.	Australie
+F	Géographie	New Zealand	A country of two islands near Australia.	Nouvelle-Zélande
+D	Géographie	Saudi Arabia	The country of Mecca.	Arabie saoudite
+D	Géographie	Iran	The country of Tehran.	Iran
+M	Géographie	Lebanon	The country of Beirut and cedar trees.	Liban
+F	Géographie	Jordan	The country of Petra.	Jordanie
+M	Géographie	Qatar	A small rich country of Doha.	Qatar
+M	Géographie	Paris	The capital of France.	Paris
+F	Géographie	London	The capital of England.	Londres
+F	Géographie	Madrid	The capital of Spain.	Madrid
+D	Géographie	Rome	The capital of Italy.	Rome
+F	Géographie	Berlin	The capital of Germany.	Berlin
+F	Géographie	Lisbon	The capital of Portugal.	Lisbonne
+F	Géographie	Athens	The capital of Greece.	Athènes
+F	Géographie	Dublin	The capital of Ireland.	Dublin
+F	Géographie	Brussels	The capital of Belgium.	Bruxelles
+F	Géographie	Amsterdam	The capital of the Netherlands.	Amsterdam
+D	Géographie	Vienna	The capital of Austria.	Vienne
+D	Géographie	Prague	The capital of the Czech Republic.	Prague
+F	Géographie	Moscow	The capital of Russia.	Moscou
+D	Géographie	Cairo	The capital of Egypt.	Le Caire
+D	Géographie	Tokyo	The capital of Japan.	Tokyo
+M	Géographie	Beijing	The capital of China.	Pékin
+D	Géographie	Seoul	The capital of South Korea.	Séoul
+F	Géographie	Bangkok	The capital of Thailand.	Bangkok
+M	Géographie	Delhi	The capital region of India.	Delhi
+D	Géographie	Ottawa	The capital of Canada.	Ottawa
+F	Géographie	Washington	The capital of the United States.	Washington
+M	Géographie	New York	The Big Apple.	New York
+M	Géographie	Chicago	The Windy City.	Chicago
+D	Géographie	Miami	A sunny Florida city with beaches.	Miami
+F	Géographie	Boston	A Massachusetts city famous for its tea party.	Boston
+F	Géographie	Los Angeles	The city of Hollywood.	Los Angeles
+F	Géographie	San Francisco	The city of the Golden Gate Bridge.	San Francisco
+M	Géographie	Seattle	A rainy city, home of a famous coffee chain.	Seattle
+M	Géographie	Texas	The Lone Star State.	Texas
+D	Géographie	California	The Golden State.	Californie
+M	Géographie	Florida	The Sunshine State.	Floride
+D	Géographie	Alaska	The biggest and coldest US state.	Alaska
+D	Géographie	Hawaii	A US state made of islands in the Pacific.	Hawaï
+M	Géographie	Toronto	The biggest city in Canada.	Toronto
+F	Géographie	Montreal	A French-speaking city in Canada.	Montréal
+D	Géographie	Sydney	The Australian city with a famous opera house.	Sydney
+D	Géographie	Dubai	A city with the tallest tower in the world.	Dubaï
+F	Géographie	Istanbul	A city between Europe and Asia.	Istanbul
+D	Géographie	Venice	An Italian city of canals and gondolas.	Venise
+M	Géographie	Barcelona	A Spanish city on the sea with Gaudí buildings.	Barcelone
+M	Géographie	Marseille	A big French port on the Mediterranean.	Marseille
+F	Géographie	Edinburgh	The capital of Scotland.	Édimbourg
+F	Géographie	Manchester	A big English city in the northwest.	Manchester
+M	Géographie	Liverpool	The English city of the Beatles.	Liverpool
+F	Géographie	Oxford	An English city with a famous university.	Oxford
+D	Géographie	Mumbai	India’s biggest city, home of Bollywood.	Bombay
+D	Géographie	Rio	A Brazilian city with a giant statue on a hill.	Rio
+M	Géographie	Singapore	A city-state in Southeast Asia.	Singapour
+F	Géographie	Hong Kong	A big city with skyscrapers in southern China.	Hong Kong
+D	Géographie	Europe	The continent of France.	Europe
+D	Géographie	Africa	The continent of the Sahara.	Afrique
+D	Géographie	Asia	The biggest continent.	Asie
+D	Géographie	America	The continent of Columbus’s voyage.	Amérique
+F	Géographie	Antarctica	The frozen continent at the South Pole.	Antarctique
+F	Géographie	Arctic	The cold area around the North Pole.	Arctique
+F	Géographie	Atlantic	The ocean between Europe and America.	Atlantique
+M	Géographie	Pacific	The biggest ocean.	Pacifique
+M	Géographie	Mediterranean	The sea between Europe and Africa.	Méditerranée
+D	Géographie	Sahara	The biggest hot desert.	Sahara
+D	Géographie	Amazon	The biggest river in South America.	Amazone
+D	Géographie	Nile	The longest river in Africa.	Nil
+F	Géographie	Thames	The river of London.	Tamise
+D	Géographie	Seine	The river of Paris.	Seine
+F	Géographie	Mississippi	A great American river with steamboats.	Mississippi
+M	Géographie	Alps	The mountains of Switzerland.	Alpes
+D	Géographie	Himalaya	The highest mountains in the world.	Himalaya
+M	Géographie	Everest	The highest mountain in the world.	Everest
+M	Géographie	Andes	The long mountains of South America.	Andes
+M	Géographie	Rockies	The big mountains of western North America.	Rocheuses
+D	Géographie	Niagara	Famous falls between Canada and the USA.	Niagara
+M	Géographie	Caribbean	The sea of tropical islands.	Caraïbes
+D	Géographie	Equator	The line around the middle of the Earth.	équateur
+F	Géographie	North Pole	The top of the Earth.	pôle Nord
+F	Géographie	Continent	Africa is one of them.	continent
+M	Géographie	Country	A nation with its own flag.	pays
+D	Géographie	City	A big town.	ville
+M	Géographie	Town	A place smaller than a city.	ville
+M	Géographie	Village	A small town in the countryside.	village
+M	Géographie	Capital	The main city of a country.	capitale
+F	Géographie	Border	The line between two countries.	frontière
+M	Géographie	Coast	The land along the sea.	côte
+M	Géographie	Peninsula	Land almost surrounded by water.	péninsule
+M	Géographie	Eiffel Tower	The iron tower of Paris.	tour Eiffel
+F	Géographie	Big Ben	The famous clock tower of London.	Big Ben
+M	Géographie	Pyramid	An ancient tomb in Egypt.	pyramide
+M	Géographie	Colosseum	The ancient arena of Rome.	Colisée
+F	Géographie	Great Wall	The very long wall in China.	Grande Muraille
+M	Géographie	Statue of Liberty	The green lady with a torch in New York.	statue de la Liberté
+F	Géographie	Taj Mahal	A white marble palace in India.	Taj Mahal
+M	Géographie	Hollywood	The famous movie district of Los Angeles.	Hollywood
+D	Géographie	Broadway	The New York street of musicals.	Broadway
+F	Géographie	Manhattan	The New York island of skyscrapers.	Manhattan
+M	Géographie	Britain	The island of England, Scotland and Wales.	Grande-Bretagne
+D	Géographie	USA	The country of the Stars and Stripes.	États-Unis
+D	Géographie	Mali	The West African country of Timbuktu.	Mali
+M	Géographie	Ghana	A West African country famous for cocoa.	Ghana
+D	Géographie	Ethiopia	An African country famous for its coffee.	Éthiopie
+D	Géographie	Bolivia	A South American country high in the Andes.	Bolivie
+D	Géographie	Venezuela	The country of the highest waterfall.	Venezuela
+D	Géographie	Croatia	A country with a coast full of islands on the Adriatic.	Croatie
+M	Géographie	Hungary	The country of Budapest.	Hongrie
+D	Géographie	Romania	The country of Bucharest.	Roumanie
+M	Géographie	Malta	A small island country in the Mediterranean.	Malte
+D	Géographie	Monaco	A tiny rich country on the French Riviera.	Monaco
+F	Géographie	Luxembourg	A small country between France and Germany.	Luxembourg
+D	Géographie	Malaysia	The country of Kuala Lumpur.	Malaisie
+M	Géographie	Nepal	The country of Mount Everest.	Népal
+D	Verbes	Run	Move fast on your feet.	courir
+M	Verbes	Walk	Move on foot at a normal pace.	marcher
+M	Verbes	Jump	Push off the ground into the air.	sauter
+M	Verbes	Swim	Move through water with your arms and legs.	nager
+D	Verbes	Eat	Put food in your mouth and swallow.	manger
+F	Verbes	Drink	Swallow a liquid.	boire
+M	Verbes	Sleep	What you do in bed at night.	dormir
+D	Verbes	Read	Look at words and understand them.	lire
+M	Verbes	Write	Put words on paper.	écrire
+M	Verbes	Sing	Make music with your voice.	chanter
+M	Verbes	Dance	Move to the rhythm of music.	danser
+D	Verbes	Play	Have fun with a game.	jouer
+M	Verbes	Work	Do your job.	travailler
+D	Verbes	Cook	Prepare a meal.	cuisiner
+M	Verbes	Clean	Remove the dirt.	nettoyer
+M	Verbes	Wash	Clean with water and soap.	laver
+D	Verbes	Open	The opposite of close.	ouvrir
+M	Verbes	Close	The opposite of open.	fermer
+D	Verbes	Buy	Pay to get something.	acheter
+M	Verbes	Sell	Give something for money.	vendre
+D	Verbes	Give	Hand something to someone.	donner
+D	Verbes	Take	Get hold of something.	prendre
+F	Verbes	Throw	Send a ball through the air.	lancer
+F	Verbes	Catch	Grab a ball in the air.	attraper
+M	Verbes	Push	Press something away from you.	pousser
+M	Verbes	Pull	Draw something toward you.	tirer
+M	Verbes	Laugh	What you do at a funny joke.	rire
+D	Verbes	Cry	Tears fall when you do this.	pleurer
+M	Verbes	Smile	Curve your lips when you are happy.	sourire
+M	Verbes	Speak	Say words out loud.	parler
+F	Verbes	Listen	Pay attention to sounds.	écouter
+D	Verbes	Look	Turn your eyes toward something.	regarder
+D	Verbes	See	What your eyes do.	voir
+D	Verbes	Hear	What your ears do.	entendre
+F	Verbes	Smell	What your nose does.	sentir
+M	Verbes	Touch	Feel with your fingers.	toucher
+F	Verbes	Think	Use your brain.	penser
+M	Verbes	Know	Have information in your head.	savoir
+M	Verbes	Learn	Get new knowledge.	apprendre
+M	Verbes	Teach	Help students learn.	enseigner
+F	Verbes	Forget	Not remember.	oublier
+F	Verbes	Remember	Keep in your memory.	se souvenir
+D	Verbes	Love	Care deeply for someone.	aimer
+D	Verbes	Hate	The opposite of love.	détester
+M	Verbes	Want	Wish to have something.	vouloir
+D	Verbes	Need	Must have something.	avoir besoin
+M	Verbes	Help	Give someone a hand.	aider
+D	Verbes	Wait	Stay until something happens.	attendre
+F	Verbes	Start	Begin something.	commencer
+F	Verbes	Finish	Get to the end.	finir
+M	Verbes	Stop	Do not go on.	arrêter
+D	Verbes	Win	Come first in a game.	gagner
+D	Verbes	Lose	The opposite of win.	perdre
+M	Verbes	Find	Discover what you were looking for.	trouver
+F	Verbes	Search	Look for something.	chercher
+D	Verbes	Hide	Put something where no one can see it.	cacher
+M	Verbes	Build	Make a house or a tower.	construire
+M	Verbes	Break	Smash into pieces.	casser
+D	Verbes	Fix	Repair something broken.	réparer
+D	Verbes	Cut	Use scissors or a knife.	couper
+M	Verbes	Draw	Make a picture with a pencil.	dessiner
+M	Verbes	Paint	Color with a brush.	peindre
+F	Verbes	Climb	Go up a tree or a wall.	grimper
+M	Verbes	Fall	Drop to the ground.	tomber
+D	Verbes	Sit	Rest on a chair.	s’asseoir
+F	Verbes	Stand	Be on your feet.	être debout
+M	Verbes	Drive	Steer a car.	conduire
+D	Verbes	Ride	Travel on a horse or a bike.	monter
+F	Verbes	Travel	Go on a journey.	voyager
+D	Verbes	Arrive	Reach your destination.	arriver
+D	Verbes	Leave	Go away.	partir
+D	Verbes	Come	Move toward here.	venir
+F	Verbes	Return	Come back.	revenir
+M	Verbes	Enter	Go inside.	entrer
+M	Verbes	Shout	Speak very loudly.	crier
+F	Verbes	Whisper	Speak very quietly.	chuchoter
+D	Verbes	Ask	Put a question.	demander
+F	Verbes	Answer	Reply to a question.	répondre
+M	Verbes	Call	Phone someone.	appeler
+M	Verbes	Send	Mail a letter.	envoyer
+D	Verbes	Receive	Get a letter or a gift.	recevoir
+D	Verbes	Pay	Give money for something.	payer
+F	Verbes	Spend	Use your money.	dépenser
+D	Verbes	Save	Keep money for later.	économiser
+M	Verbes	Count	Say numbers in order.	compter
+D	Verbes	Choose	Pick one among many.	choisir
+D	Verbes	Decide	Make up your mind.	décider
+D	Verbes	Try	Make an attempt.	essayer
+M	Verbes	Succeed	Do what you wanted to do.	réussir
+D	Verbes	Fail	Not succeed.	échouer
+D	Verbes	Believe	Think something is true.	croire
+M	Verbes	Dream	See pictures in your sleep.	rêver
+D	Verbes	Wake	Stop sleeping.	se réveiller
+M	Verbes	Breathe	Take air in and out.	respirer
+M	Verbes	Cough	Clear your throat noisily.	tousser
+D	Verbes	Sneeze	What your nose makes you do: achoo!	éternuer
+D	Verbes	Yawn	Open your mouth wide when tired.	bâiller
+F	Verbes	Blink	Close and open your eyes quickly.	cligner
+M	Verbes	Wink	Close one eye as a sign.	faire un clin d’œil
+M	Verbes	Kiss	Touch with your lips.	embrasser
+D	Verbes	Hug	Put your arms around someone.	serrer dans ses bras
+M	Verbes	Shake	Move quickly up and down.	secouer
+M	Verbes	Clap	Hit your hands together to applaud.	applaudir
+F	Verbes	Knock	Tap on a door.	frapper
+M	Verbes	Kick	Hit with your foot.	donner un coup de pied
+D	Verbes	Bite	Cut with your teeth.	mordre
+M	Verbes	Chew	Use your teeth on gum.	mâcher
+M	Verbes	Taste	Try food with your tongue.	goûter
+D	Verbes	Bake	Cook in the oven.	cuire au four
+D	Verbes	Boil	Heat water until it bubbles.	bouillir
+D	Verbes	Fry	Cook in hot oil.	frire
+D	Verbes	Mix	Stir things together.	mélanger
+D	Verbes	Pour	Make a liquid flow from a jug.	verser
+M	Verbes	Fill	Make full.	remplir
+M	Verbes	Empty	Take everything out.	vider
+M	Verbes	Carry	Hold while moving.	porter
+M	Verbes	Hold	Keep in your hand.	tenir
+M	Verbes	Lift	Raise up.	soulever
+D	Verbes	Move	Change place.	bouger
+M	Verbes	Turn	Rotate like a wheel.	tourner
+M	Verbes	Roll	Move by turning over and over.	rouler
+D	Verbes	Bounce	Hit the ground and come back up.	rebondir
+M	Verbes	Float	Stay on top of the water.	flotter
+M	Verbes	Grow	Get bigger.	grandir
+F	Verbes	Shrink	Get smaller.	rétrécir
+M	Verbes	Melt	Turn from ice to water.	fondre
+D	Verbes	Freeze	Turn to ice.	geler
+M	Verbes	Burn	Be on fire.	brûler
+M	Verbes	Shine	Give off light.	briller
+M	Verbes	Share	Give part to others.	partager
+F	Verbes	Borrow	Take for a while and give back.	emprunter
+M	Verbes	Lend	Give for a while.	prêter
+M	Verbes	Steal	Take without asking.	voler
+D	Verbes	Lie	Not tell the truth.	mentir
+M	Verbes	Promise	Say you will surely do something.	promettre
+D	Verbes	Agree	Have the same opinion.	être d’accord
+D	Verbes	Argue	Disagree with angry words.	se disputer
+M	Verbes	Forgive	Stop being angry with someone.	pardonner
+F	Verbes	Thank	Say you are grateful.	remercier
+D	Verbes	Invite	Ask someone to come to your party.	inviter
+M	Verbes	Visit	Go to see someone.	rendre visite
+D	Verbes	Meet	See someone and get to know them.	rencontrer
+M	Verbes	Celebrate	Have a party for a special day.	fêter
+M	Verbes	Shop	Go to the stores.	faire les courses
+M	Verbes	Relax	Rest and calm down.	se détendre
+M	Verbes	Rest	Take a break.	se reposer
+M	Verbes	Hurry	Go fast because you are late.	se dépêcher
+F	Verbes	Practice	Do again and again to get better.	s’entraîner
+M	Verbes	Explain	Make something clear.	expliquer
+F	Verbes	Understand	Get the meaning.	comprendre
+M	Verbes	Guess	Give an answer without knowing for sure.	deviner
+D	Verbes	Imagine	Picture in your mind.	imaginer
+D	Verbes	Create	Make something new.	créer
+F	Verbes	Invent	Create something never made before.	inventer
+F	Verbes	Discover	Find for the first time.	découvrir
+M	Verbes	Explore	Travel to find new places.	explorer
+D	Verbes	Escape	Get away.	s’échapper
+M	Verbes	Chase	Run after.	poursuivre
+F	Verbes	Follow	Go behind.	suivre
+D	Verbes	Lead	Go first and guide.	mener
+F	Verbes	Protect	Keep safe.	protéger
+F	Verbes	Attack	Charge at an enemy.	attaquer
+F	Verbes	Fight	Battle with someone.	se battre
+F	Verbes	Change	Make different.	changer
+F	Verbes	Collect	Gather things as a hobby.	collectionner
+F	Verbes	Plant	Put a seed in the ground.	planter
+M	Verbes	Pick	Choose or gather fruit.	cueillir
+M	Verbes	Fold	Bend paper in half.	plier
+D	Verbes	Sew	Use a needle and thread.	coudre
+M	Verbes	Knit	Make a scarf with needles and wool.	tricoter
+D	Verbes	Wear	Have clothes on.	porter
+M	Verbes	Shave	Remove hair with a razor.	se raser
+F	Verbes	Smash	Break violently.	fracasser
+F	Verbes	Splash	Make water fly around.	éclabousser
+D	Verbes	Dive	Jump head first into water.	plonger
+M	Verbes	Surf	Ride the waves on a board.	surfer
+M	Verbes	Spin	Turn round and round.	tourner sur soi-même
+F	Verbes	Crawl	Move on hands and knees.	ramper
+D	Verbes	Tiptoe	Walk quietly on your toes.	marcher sur la pointe des pieds
+M	Verbes	Snore	Make noise while sleeping.	ronfler
+F	Verbes	Giggle	Laugh in a silly way.	glousser
+F	Verbes	Scream	Shout in fear.	hurler
+F	Verbes	Wonder	Ask yourself.	se demander
+M	Verbes	Worry	Feel nervous about something.	s’inquiéter
+D	Corps et science	Head	The top part of your body.	tête
+D	Corps et science	Hair	It grows on your head and you comb it.	cheveux
+D	Corps et science	Face	The front of your head.	visage
+D	Corps et science	Ear	You listen with it.	oreille
+D	Corps et science	Nose	You smell with it.	nez
+M	Corps et science	Mouth	You eat and speak with it.	bouche
+D	Corps et science	Lip	The soft edge of your mouth.	lèvre
+M	Corps et science	Tooth	You bite with it.	dent
+D	Corps et science	Tongue	You taste with it.	langue
+M	Corps et science	Cheek	The soft side of your face.	joue
+M	Corps et science	Chin	The bottom of your face.	menton
+M	Corps et science	Neck	It holds your head.	cou
+F	Corps et science	Shoulder	Where your arm joins your body.	épaule
+D	Corps et science	Arm	It goes from your shoulder to your hand.	bras
+M	Corps et science	Elbow	The middle joint of your arm.	coude
+M	Corps et science	Hand	It has five fingers.	main
+F	Corps et science	Finger	You have ten of them on your hands.	doigt
+F	Corps et science	Thumb	The short thick finger.	pouce
+F	Corps et science	Nail polish	It colors your fingernails.	vernis à ongles
+F	Corps et science	Chest	The front of your body above your belly.	poitrine
+M	Corps et science	Belly	It grows when you eat too much.	ventre
+M	Corps et science	Back	The part of your body behind you.	dos
+D	Corps et science	Leg	You walk on it.	jambe
+D	Corps et science	Knee	The middle joint of your leg.	genou
+D	Corps et science	Foot	You stand on it.	pied
+D	Corps et science	Toe	You have ten of them on your feet.	orteil
+D	Corps et science	Heel	The back of your foot.	talon
+M	Corps et science	Ankle	The joint between your leg and foot.	cheville
+F	Corps et science	Wrist	You wear a watch on it.	poignet
+M	Corps et science	Skin	It covers your whole body.	peau
+D	Corps et science	Bone	Your skeleton is made of them.	os
+F	Corps et science	Skeleton	All the bones of your body.	squelette
+F	Corps et science	Skull	The bone around your brain.	crâne
+M	Corps et science	Brain	You think with it.	cerveau
+M	Corps et science	Heart	It beats in your chest.	cœur
+M	Corps et science	Lung	You breathe with it.	poumon
+F	Corps et science	Stomach	Food goes there after you swallow.	estomac
+M	Corps et science	Blood	The red liquid in your veins.	sang
+F	Corps et science	Muscle	It makes your body move.	muscle
+F	Corps et science	Throat	Food goes down it.	gorge
+D	Corps et science	Eyebrow	Hair above your eye.	sourcil
+D	Corps et science	Eyelash	A small hair on the edge of the eyelid.	cil
+M	Corps et science	Beard	Hair on a man’s chin.	barbe
+F	Corps et science	Mustache	Hair above a man’s lip.	moustache
+D	Corps et science	Forehead	The top of your face.	front
+D	Corps et science	Hip	The side of your body below your waist.	hanche
+M	Corps et science	Waist	The middle of your body where a belt goes.	taille
+M	Corps et science	Palm	The inside of your hand.	paume
+M	Corps et science	Fist	A closed hand.	poing
+F	Corps et science	Belly button	A small hole in the middle of your tummy.	nombril
+M	Corps et science	Sweat	Water on your skin when you are hot.	sueur
+D	Corps et science	Tear	A drop that falls from your eye when you cry.	larme
+M	Corps et science	Fever	A high body temperature when you are sick.	fièvre
+D	Corps et science	Flu	An illness with fever in winter.	grippe
+D	Corps et science	Headache	A pain in your head.	mal de tête
+D	Corps et science	Medicine	It helps you get better.	médicament
+M	Corps et science	Pill	A small tablet you swallow.	pilule
+M	Corps et science	Vaccine	A shot that protects from disease.	vaccin
+F	Corps et science	Hospital	A place where sick people are treated.	hôpital
+F	Corps et science	Health	Being well and not sick.	santé
+M	Corps et science	Science	The study of how the world works.	science
+D	Corps et science	Atom	The tiniest piece of matter.	atome
+M	Corps et science	Cell	The tiny unit of life.	cellule
+M	Corps et science	Germ	A tiny thing that can make you sick.	microbe
+M	Corps et science	Virus	It gives you a cold.	virus
+D	Corps et science	Energy	It makes things move or work.	énergie
+M	Corps et science	Gravity	It makes apples fall to the ground.	gravité
+F	Corps et science	Magnetism	The force of a magnet.	magnétisme
+M	Corps et science	Electricity	It powers lamps and machines.	électricité
+F	Corps et science	Light	It lets you see in the dark.	lumière
+M	Corps et science	Sound	What you hear.	son
+M	Corps et science	Temperature	How hot or cold it is.	température
+F	Corps et science	Experiment	A test in a science lab.	expérience
+D	Corps et science	Laboratory	A room where scientists work.	laboratoire
+M	Corps et science	Math	The school subject of numbers.	maths
+F	Corps et science	Number	One, two, three are examples.	nombre
+F	Corps et science	Circle	A perfectly round shape.	cercle
+D	Corps et science	Square	A shape with four equal sides.	carré
+F	Corps et science	Triangle	A shape with three sides.	triangle
+F	Corps et science	Rectangle	A shape with four right angles, longer than wide.	rectangle
+D	Corps et science	Cube	A box shape with six equal faces.	cube
+F	Corps et science	Sphere	A shape like a ball.	sphère
+M	Corps et science	Angle	The space between two lines that meet.	angle
+D	Corps et science	Line	A long thin mark.	ligne
+D	Corps et science	Dot	A tiny round mark.	point
+D	Corps et science	Zero	The number for nothing.	zéro
+F	Corps et science	Hundred	Ten times ten.	cent
+F	Corps et science	Thousand	Ten times a hundred.	mille
+M	Corps et science	Million	A thousand thousands.	million
+M	Corps et science	Half	One of two equal parts.	moitié
+F	Corps et science	Percent	Out of a hundred.	pour cent
+M	Corps et science	Meter	A unit of length.	mètre
+F	Corps et science	Kilogram	A unit of weight.	kilogramme
+M	Corps et science	Liter	A unit for liquids.	litre
+F	Corps et science	Second	Sixty of them make a minute.	seconde
+D	Corps et science	Minute	Sixty of them make an hour.	minute
+D	Corps et science	Hour	Sixty minutes.	heure
+D	Corps et science	Week	Seven days.	semaine
+F	Corps et science	Month	About thirty days.	mois
+D	Corps et science	Year	Twelve months.	année
+M	Corps et science	Century	A hundred years.	siècle
+D	Corps et science	Dinosaur	A giant reptile that lived long ago.	dinosaure
+F	Corps et science	Fossil	The trace of an ancient animal in stone.	fossile
+F	Corps et science	Robotics	The science of building robots.	robotique
+M	Corps et science	Astronaut	A person who travels into space.	astronaute
+M	Corps et science	Satellite	A machine that orbits the Earth.	satellite
+F	Corps et science	Internet	The worldwide network of computers.	internet
+M	Corps et science	Website	A page you visit on the internet.	site web
+F	Corps et science	Password	A secret word to log in.	mot de passe
+D	Corps et science	Email	A message sent by internet.	e-mail
+D	Corps et science	Video	Moving pictures you watch on a screen.	vidéo
+M	Corps et science	Photo	A picture taken with a camera.	photo
+M	Corps et science	Machine	A device with moving parts.	machine
+M	Corps et science	Invention	Something created for the first time.	invention
+F	Corps et science	Chemistry	The science of substances.	chimie
+F	Corps et science	Physics	The science of matter and energy.	physique
+D	Corps et science	Biology	The science of living things.	biologie
+M	Corps et science	History	The study of the past.	histoire
+M	Corps et science	Geography	The study of countries and maps.	géographie
+D	Corps et science	Language	English is one of them.	langue
+F	Corps et science	Alphabet	The letters from A to Z.	alphabet
+F	Corps et science	Letter	A is the first one.	lettre
+M	Corps et science	Word	A group of letters with a meaning.	mot
+F	Corps et science	Sentence	A group of words that ends with a period.	phrase
+M	Corps et science	Vowel	A, E, I, O, U are examples.	voyelle
+F	Corps et science	Consonant	B, C, D are examples.	consonne
+F	Corps et science	Breath	Air going in and out of your lungs.	souffle
+M	Corps et science	Pulse	The beat you feel in your wrist.	pouls
+D	Corps et science	Vein	A tube that carries blood.	veine
+M	Corps et science	Nerve	It carries messages to your brain.	nerf
+M	Corps et science	Liver	An organ that cleans the blood.	foie
+D	Corps et science	Kidney	An organ that cleans the blood and makes urine.	rein
+M	Corps et science	Spine	The column of bones in your back.	colonne vertébrale
+D	Corps et science	Rib	A curved bone around your chest.	côte
+D	Corps et science	Jaw	The bone that moves when you chew.	mâchoire
+D	Corps et science	Gum	The pink flesh around your teeth.	gencive
+F	Corps et science	Freckle	A small brown spot on the skin.	tache de rousseur
+F	Corps et science	Wrinkle	A line on old skin.	ride
+M	Corps et science	Scar	A mark left by a healed wound.	cicatrice
+D	Corps et science	Bruise	A blue mark after a bump.	bleu
+F	Corps et science	Blister	A bubble on your skin from new shoes.	ampoule
+M	Corps et science	Allergy	When your body reacts to pollen or cats.	allergie
+F	Corps et science	Hiccup	A little jump in your throat after drinking too fast.	hoquet
+D	Corps et science	Memory	Your brain stores it.	mémoire
+M	Corps et science	Speed	How fast something goes.	vitesse
+F	Corps et science	Weight	How heavy something is.	poids
+F	Corps et science	Height	How tall something is.	hauteur
+F	Corps et science	Length	How long something is.	longueur
+D	Corps et science	Volume	How much space something fills.	volume
+D	Corps et science	Molecule	A group of atoms.	molécule
+M	Corps et science	Planetarium	A dome where you watch the stars.	planétarium
+F	Métiers	Doctor	He or she treats sick people.	médecin
+M	Métiers	Nurse	She or he cares for patients at the hospital.	infirmier
+M	Métiers	Teacher	A person who teaches in a school.	professeur
+F	Métiers	Farmer	A person who grows crops and raises animals.	agriculteur
+M	Métiers	Baker	A person who makes bread.	boulanger
+F	Métiers	Butcher	A person who sells meat.	boucher
+M	Métiers	Pilot	A person who flies a plane.	pilote
+F	Métiers	Driver	A person who drives a bus or a taxi.	chauffeur
+F	Métiers	Firefighter	A person who puts out fires.	pompier
+M	Métiers	Police officer	A person who keeps the peace.	policier
+F	Métiers	Dentist	A doctor for your teeth.	dentiste
+D	Métiers	Vet	A doctor for animals.	vétérinaire
+D	Métiers	Lawyer	A person who defends you in court.	avocat
+M	Métiers	Judge	A person who decides in court.	juge
+F	Métiers	Artist	A person who paints or sculpts.	artiste
+M	Métiers	Painter	A person who paints walls or pictures.	peintre
+F	Métiers	Singer	A person who sings.	chanteur
+F	Métiers	Dancer	A person who dances on stage.	danseur
+M	Métiers	Actor	A person who plays in movies.	acteur
+F	Métiers	Writer	A person who writes books.	écrivain
+F	Métiers	Journalist	A person who reports the news.	journaliste
+F	Métiers	Photographer	A person who takes pictures.	photographe
+D	Métiers	Musician	A person who plays music.	musicien
+D	Métiers	Engineer	A person who designs machines and bridges.	ingénieur
+F	Métiers	Architect	A person who designs buildings.	architecte
+F	Métiers	Scientist	A person who does experiments.	scientifique
+F	Métiers	Plumber	A person who fixes pipes.	plombier
+M	Métiers	Electrician	A person who fixes wires.	électricien
+F	Métiers	Carpenter	A person who works with wood.	charpentier
+F	Métiers	Mechanic	A person who fixes cars.	mécanicien
+F	Métiers	Gardener	A person who looks after gardens.	jardinier
+F	Métiers	Fisherman	A person who catches fish.	pêcheur
+D	Métiers	Sailor	A person who works on a ship.	marin
+M	Métiers	Soldier	A person who serves in the army.	soldat
+F	Métiers	Postman	A person who delivers letters.	facteur
+M	Métiers	Cashier	A person who takes your money at the store.	caissier
+F	Métiers	Hairdresser	A person who cuts hair.	coiffeur
+D	Métiers	Tailor	A person who makes suits.	tailleur
+M	Métiers	Secretary	A person who answers calls in an office.	secrétaire
+M	Métiers	Manager	A person in charge of a team.	responsable
+M	Métiers	Boss	The person in charge.	patron
+F	Métiers	President	The leader of a country.	président
+M	Métiers	King	He wears a crown and rules a country.	roi
+D	Métiers	Queen	The wife of a king or a ruler herself.	reine
+F	Métiers	Prince	The son of a king.	prince
+F	Métiers	Princess	The daughter of a king.	princesse
+F	Métiers	Clown	A funny person at the circus.	clown
+M	Métiers	Acrobat	A circus performer who does flips.	acrobate
+M	Métiers	Detective	A person who solves mysteries.	détective
+D	Métiers	Spy	A secret agent.	espion
+M	Métiers	Guard	A person who keeps watch.	gardien
+M	Métiers	Lifeguard	A person who watches swimmers at the beach.	maître-nageur
+M	Métiers	Coach	A person who trains a team.	entraîneur
+D	Métiers	Referee	A person who blows the whistle in a match.	arbitre
+M	Métiers	Athlete	A person who does sports.	athlète
+F	Métiers	Student	A person who studies.	étudiant
+F	Métiers	Professor	A teacher at a university.	professeur
+M	Métiers	Librarian	A person who works with books in a library.	bibliothécaire
+F	Métiers	Pharmacist	A person who sells medicine.	pharmacien
+M	Métiers	Surgeon	A doctor who operates.	chirurgien
+M	Métiers	Builder	A person who builds houses.	maçon
+M	Métiers	Miner	A person who works underground.	mineur
+F	Métiers	Banker	A person who works in a bank.	banquier
+F	Métiers	Designer	A person who creates clothes or objects.	designer
+F	Métiers	Programmer	A person who writes code.	programmeur
+F	Métiers	Translator	A person who changes a text into another language.	traducteur
+D	Métiers	Guide	A person who shows tourists around.	guide
+M	Métiers	Captain	The person in charge of a ship.	capitaine
+D	Métiers	Pirate	A sea robber with a hook and a parrot.	pirate
+F	Métiers	Knight	A soldier in armor on a horse.	chevalier
+D	Métiers	Cowboy	A rider who takes care of cattle.	cow-boy
+F	Métiers	Shepherd	A person who looks after sheep.	berger
+D	Métiers	Beekeeper	A person who keeps bees.	apiculteur
+F	Métiers	Florist	A person who sells flowers.	fleuriste
+M	Métiers	Jeweler	A person who sells rings and necklaces.	bijoutier
+F	Métiers	Waitress	She serves food at the restaurant.	serveuse
+F	Métiers	Babysitter	A person who looks after children.	baby-sitter
+M	Métiers	Nanny	A woman who looks after children at home.	nounou
+D	Métiers	Mayor	The leader of a town.	maire
+F	Métiers	Astronomer	A scientist who studies the stars.	astronome
+F	Métiers	Explorer	A person who discovers new lands.	explorateur
+F	Métiers	Inventor	A person who invents things.	inventeur
+F	Métiers	Director	A person who makes films.	réalisateur
+F	Métiers	Producer	A person who pays for a film.	producteur
+M	Métiers	Model	A person who wears clothes in fashion shows.	mannequin
+M	Métiers	Volunteer	A person who works for free.	bénévole
+M	Métiers	Janitor	A person who cleans a building.	concierge
+F	Sports	Tennis	A sport played with a racket over a net.	tennis
+F	Sports	Basketball	A sport where you throw a ball into a hoop.	basket
+F	Sports	Baseball	An American sport with a bat and four bases.	baseball
+M	Sports	Rugby	A sport with an oval ball and scrums.	rugby
+D	Sports	Hockey	A sport played on ice with sticks and a puck.	hockey
+M	Sports	Golf	A sport where you hit a small ball into holes.	golf
+F	Sports	Boxing	A sport where you fight with gloves.	boxe
+D	Sports	Judo	A Japanese martial art with throws.	judo
+D	Sports	Karate	A martial art with kicks and chops.	karaté
+F	Sports	Cycling	The sport of racing bikes.	cyclisme
+F	Sports	Swimming	The sport of racing in a pool.	natation
+F	Sports	Running	The sport of going fast on foot.	course
+F	Sports	Marathon	A very long running race of 42 kilometers.	marathon
+F	Sports	Skiing	The sport of sliding down snowy slopes.	ski
+F	Sports	Surfing	The sport of riding waves.	surf
+F	Sports	Volleyball	A sport where you hit a ball over a high net with your hands.	volley
+F	Sports	Handball	A team sport where you throw the ball into a goal with your hand.	handball
+F	Sports	Badminton	A sport with rackets and a shuttlecock.	badminton
+F	Sports	Table tennis	Ping-pong.	tennis de table
+F	Sports	Chess	A board game with kings and queens.	échecs
+F	Sports	Checkers	A board game with round pieces that jump.	dames
+M	Sports	Archery	The sport of shooting arrows.	tir à l’arc
+F	Sports	Fencing	The sport of fighting with swords.	escrime
+F	Sports	Gymnastics	A sport of flips and balance beams.	gymnastique
+F	Sports	Wrestling	A sport where you pin your opponent.	lutte
+F	Sports	Rowing	The sport of racing boats with oars.	aviron
+M	Sports	Sailing	The sport of racing boats with the wind.	voile
+F	Sports	Climbing	The sport of going up walls and rocks.	escalade
+F	Sports	Skating	The sport of gliding on ice.	patinage
+D	Sports	Yoga	Stretching and breathing to relax.	yoga
+D	Sports	Team	A group of players.	équipe
+D	Sports	Player	A person in a game.	joueur
+D	Sports	Goal	When the ball goes into the net.	but
+M	Sports	Score	The number of points.	score
+F	Sports	Winner	The one who comes first.	gagnant
+F	Sports	Champion	The best player of a competition.	champion
+M	Sports	Medal	A prize given to the winner.	médaille
+F	Sports	Trophy	A cup given to the winner.	trophée
+F	Sports	Olympics	The world’s biggest sports games every four years.	Jeux olympiques
+M	Sports	Stadium	A big place to watch a match.	stade
+D	Sports	Race	A contest to see who is fastest.	course
+F	Sports	Racket	You hit a tennis ball with it.	raquette
+D	Sports	Net	The ball goes over it in tennis.	filet
+M	Sports	Ball	It is round and bounces.	balle
+M	Sports	Puck	A flat black disk used in hockey.	palet
+D	Sports	Hoop	A ring you throw a basketball into.	panier
+M	Sports	Sneaker	A sports shoe.	basket
+D	Sports	Jersey	A shirt with a number on the back.	maillot
+F	Sports	Finish line	The end of a race.	ligne d’arrivée
+F	Sports	Bowling	A game where you knock down pins with a ball.	bowling
+F	Sports	Darts	A game where you throw small arrows at a board.	fléchettes
+F	Sports	Skateboarding	The sport of riding a board with wheels.	skate
+D	Sports	Kayak	A narrow boat you paddle.	kayak
+F	Sports	Hiking	Long walks in nature.	randonnée
+F	Sports	Jogging	Running slowly to stay fit.	jogging
+F	Sports	Training	Practice to get better at a sport.	entraînement
+F	Sports	Fitness	Being in good physical shape.	forme
+F	Sports	Sprint	A short race at full speed.	sprint
+D	Sports	Relay	A race where runners pass a baton.	relais
+F	Sports	Hurdle	A barrier runners jump over.	haie
+F	Sports	Diving	The sport of jumping into a pool from a board.	plongeon
+D	Sports	Teammate	A player on your side.	coéquipier
+F	Sports	Championship	A competition to find the best.	championnat
+F	Sports	Tournament	A competition with many games.	tournoi
+F	Sports	Rematch	A second game after a loss.	revanche
+D	Général	Idea	Something that suddenly pops into your head.	idée
+D	Général	House	A building where a family lives.	maison
+D	Général	Home	The place where you live.	foyer
+D	Général	Room	A part of a house with walls.	pièce
+M	Général	Bedroom	The room where you sleep.	chambre
+F	Général	Bathroom	The room where you take a shower.	salle de bain
+D	Général	Garage	The car sleeps there.	garage
+M	Général	Attic	The room under the roof.	grenier
+F	Général	Basement	The room under the house.	sous-sol
+M	Général	Balcony	A small platform outside a window.	balcon
+F	Général	School	Children learn there.	école
+F	Général	Classroom	The room where a class is taught.	salle de classe
+M	Général	Library	A place full of books to borrow.	bibliothèque
+D	Général	Museum	A place where you see old and precious things.	musée
+M	Général	Park	A green place in the city with trees.	parc
+F	Général	Street	A road in a town.	rue
+D	Général	Road	Cars drive on it.	route
+F	Général	Bridge	It crosses over a river.	pont
+M	Général	Tower	A tall narrow building.	tour
+F	Général	Castle	A big stone building with towers for a king.	château
+D	Général	Palace	A grand home for a king.	palais
+M	Général	Hotel	You sleep there on vacation.	hôtel
+F	Général	Restaurant	You eat there and pay.	restaurant
+F	Général	Market	A place with stalls selling fresh food.	marché
+F	Général	Supermarket	A big shop for groceries.	supermarché
+M	Général	Bank	You keep your money there.	banque
+F	Général	Post office	You send letters there.	poste
+M	Général	Station	You catch the train there.	gare
+M	Général	Airport	Planes take off from there.	aéroport
+F	Général	Harbor	Boats stop there.	port
+D	Général	Cinema	You watch films there.	cinéma
+M	Général	Theater	You watch plays there.	théâtre
+F	Général	Circus	A show with clowns and acrobats.	cirque
+F	Général	Playground	A place with swings and slides.	aire de jeux
+D	Général	Office	A place where people work at desks.	bureau
+M	Général	Factory	A place where things are made by machines.	usine
+F	Général	Prison	A place where criminals are locked up.	prison
+D	Général	Family	Parents and children together.	famille
+F	Général	Mother	Your mom.	mère
+F	Général	Father	Your dad.	père
+F	Général	Brother	A boy with the same parents as you.	frère
+F	Général	Sister	A girl with the same parents as you.	sœur
+F	Général	Grandmother	Your mother’s mother.	grand-mère
+F	Général	Grandfather	Your father’s father.	grand-père
+M	Général	Uncle	Your father’s brother.	oncle
+D	Général	Aunt	Your mother’s sister.	tante
+D	Général	Cousin	The child of your uncle.	cousin
+D	Général	Baby	A very young child.	bébé
+F	Général	Child	A young person.	enfant
+D	Général	Boy	A young male.	garçon
+M	Général	Girl	A young female.	fille
+D	Général	Man	An adult male.	homme
+M	Général	Woman	An adult female.	femme
+F	Général	Friend	A person you like and trust.	ami
+F	Général	Neighbor	A person who lives next door.	voisin
+F	Général	Husband	A married man.	mari
+D	Général	Wife	A married woman.	épouse
+M	Général	Twin	A brother or sister born the same day.	jumeau
+F	Général	Parent	A mother or a father.	parent
+D	Général	Teenager	A person between thirteen and nineteen.	adolescent
+F	Général	Birthday	The day you were born, celebrated each year.	anniversaire
+F	Général	Wedding	The day two people get married.	mariage
+M	Général	Party	A fun gathering with music.	fête
+D	Général	Holiday	A day off to celebrate.	jour férié
+D	Général	Vacation	A long break from work or school.	vacances
+F	Général	Christmas	A holiday on December 25.	Noël
+M	Général	Halloween	The night of costumes and candy.	Halloween
+D	Général	New Year	The holiday on January 1.	Nouvel An
+M	Général	Weekend	Saturday and Sunday.	week-end
+D	Général	Monday	The first day of the week.	lundi
+D	Général	Tuesday	The day after Monday.	mardi
+M	Général	Wednesday	The middle of the week.	mercredi
+F	Général	Thursday	The day before Friday.	jeudi
+D	Général	Friday	The last day of the school week.	vendredi
+D	Général	Saturday	The first day of the weekend.	samedi
+D	Général	Sunday	The last day of the weekend.	dimanche
+D	Général	January	The first month of the year.	janvier
+D	Général	February	The shortest month.	février
+F	Général	March	The month spring begins.	mars
+M	Général	April	The month of pranks on the first day.	avril
+D	Général	May	The fifth month.	mai
+D	Général	June	The month summer begins.	juin
+D	Général	July	The month of the American national holiday.	juillet
+D	Général	August	The eighth month.	août
+F	Général	September	The month school starts again.	septembre
+M	Général	October	The month of Halloween.	octobre
+F	Général	November	The month of Thanksgiving.	novembre
+F	Général	December	The month of Christmas.	décembre
+F	Général	Morning	The start of the day.	matin
+M	Général	Afternoon	After lunch, before evening.	après-midi
+M	Général	Evening	The end of the day.	soir
+D	Général	Today	This very day.	aujourd’hui
+F	Général	Tomorrow	The day after today.	demain
+D	Général	Yesterday	The day before today.	hier
+D	Général	Time	The clock measures it.	temps
+D	Général	Future	What will happen later.	futur
+M	Général	Past	What happened before.	passé
+D	Général	Red	The color of strawberries.	rouge
+D	Général	Blue	The color of the sky.	bleu
+M	Général	Green	The color of grass.	vert
+D	Général	Yellow	The color of bananas.	jaune
+F	Général	Black	The color of the night.	noir
+M	Général	White	The color of snow.	blanc
+M	Général	Pink	The color of flamingos.	rose
+F	Général	Purple	The color of grapes.	violet
+F	Général	Brown	The color of chocolate.	marron
+D	Général	Gray	The color of clouds before rain.	gris
+M	Général	Color	Red and blue are examples.	couleur
+M	Général	Happy	Feeling joy.	heureux
+D	Général	Sad	Feeling unhappy.	triste
+M	Général	Angry	Feeling mad.	en colère
+F	Général	Scared	Feeling fear.	effrayé
+M	Général	Tired	Needing sleep.	fatigué
+F	Général	Hungry	Needing food.	affamé
+F	Général	Thirsty	Needing a drink.	assoiffé
+M	Général	Bored	Having nothing fun to do.	ennuyé
+M	Général	Excited	Very happy and eager.	excité
+M	Général	Proud	Pleased with what you did.	fier
+D	Général	Shy	Afraid to talk to people.	timide
+M	Général	Brave	Not afraid.	courageux
+M	Général	Kind	Nice to others.	gentil
+M	Général	Funny	It makes you laugh.	drôle
+F	Général	Smart	Very clever.	intelligent
+D	Général	Lazy	Not wanting to work.	paresseux
+D	Général	Busy	Having a lot to do.	occupé
+M	Général	Rich	Having a lot of money.	riche
+D	Général	Poor	Having little money.	pauvre
+D	Général	Big	The opposite of small.	grand
+F	Général	Small	The opposite of big.	petit
+M	Général	Tall	A giraffe is very much this.	grand
+F	Général	Short	The opposite of long.	court
+M	Général	Long	The opposite of short.	long
+M	Général	Fast	The opposite of slow.	rapide
+M	Général	Slow	The opposite of fast.	lent
+D	Général	Hot	The opposite of cold.	chaud
+M	Général	Warm	A little hot.	tiède
+D	Général	Cool	A little cold.	frais
+D	Général	New	The opposite of old.	neuf
+D	Général	Old	The opposite of new.	vieux
+D	Général	Young	The opposite of old for a person.	jeune
+D	Général	Good	The opposite of bad.	bon
+D	Général	Bad	The opposite of good.	mauvais
+D	Général	Easy	The opposite of difficult.	facile
+F	Général	Difficult	The opposite of easy.	difficile
+D	Général	Heavy	The opposite of light.	lourd
+M	Général	Soft	The opposite of hard.	doux
+M	Général	Hard	The opposite of soft.	dur
+M	Général	Full	The opposite of empty.	plein
+M	Général	Dirty	The opposite of clean.	sale
+D	Général	Wet	The opposite of dry.	mouillé
+D	Général	Dry	The opposite of wet.	sec
+D	Général	Loud	The opposite of quiet.	bruyant
+D	Général	Quiet	The opposite of loud.	calme
+M	Général	Dark	The opposite of bright.	sombre
+F	Général	Bright	Full of light.	lumineux
+D	Général	Beautiful	Very pretty.	beau
+D	Général	Ugly	The opposite of beautiful.	laid
+D	Général	Cute	A puppy is very much this.	mignon
+F	Général	Strong	The opposite of weak.	fort
+D	Général	Weak	The opposite of strong.	faible
+M	Général	Sweet	Like sugar.	sucré
+M	Général	Salty	Like the sea.	salé
+D	Général	Sour	Like a lemon.	acide
+F	Général	Bitter	Like black coffee.	amer
+M	Général	Spicy	Like chili.	épicé
+F	Général	Fresh	Just made or just picked.	frais
+M	Général	Round	Shaped like a ball.	rond
+M	Général	Flat	With no bumps.	plat
+F	Général	Sharp	A knife edge is this.	tranchant
+D	Général	True	Not false.	vrai
+M	Général	False	Not true.	faux
+F	Général	Right	The opposite of left.	droite
+M	Général	Left	The opposite of right.	gauche
+M	Général	Down	The opposite of up.	bas
+D	Général	Inside	The opposite of outside.	dedans
+D	Général	Outside	The opposite of inside.	dehors
+D	Général	Near	The opposite of far.	près
+D	Général	Far	The opposite of near.	loin
+D	Général	Early	Before the right time.	tôt
+D	Général	Late	After the right time.	tard
+D	Général	Always	At all times.	toujours
+M	Général	Never	At no time.	jamais
+M	Général	Sometimes	From time to time.	parfois
+M	Général	Often	Many times.	souvent
+F	Général	Together	With each other.	ensemble
+D	Général	Alone	With nobody.	seul
+D	Général	Yes	The opposite of no.	oui
+M	Général	Hello	A word to greet someone.	bonjour
+D	Général	Goodbye	A word when you leave.	au revoir
+D	Général	Please	A polite word when you ask.	s’il vous plaît
+D	Général	Thank you	Polite words after a gift.	merci
+M	Général	Sorry	What you say after a mistake.	pardon
+M	Général	Welcome	What you say to a new guest.	bienvenue
+D	Général	Joy	Great happiness.	joie
+D	Général	Fear	The feeling when you see a ghost.	peur
+M	Général	Anger	A strong mad feeling.	colère
+D	Général	Hope	Wishing for something good.	espoir
+M	Général	Luck	Good fortune.	chance
+D	Général	Peace	When there is no war.	paix
+D	Général	War	Fighting between countries.	guerre
+M	Général	Freedom	Being free.	liberté
+F	Général	Truth	What is true.	vérité
+F	Général	Secret	Something you must not tell.	secret
+F	Général	Surprise	Something you did not expect.	surprise
+M	Général	Mistake	Something done wrong.	erreur
+F	Général	Problem	Something hard to solve.	problème
+D	Général	Question	You ask it and wait for an answer.	question
+D	Général	Reason	Why something happens.	raison
+M	Général	Story	A tale told to children.	histoire
+D	Général	Joke	Something said to make people laugh.	blague
+D	Général	Game	Something you play for fun.	jeu
+M	Général	Music	Sounds that form songs.	musique
+M	Général	Song	Music with words.	chanson
+D	Général	Movie	A story you watch at the cinema.	film
+M	Général	Show	A performance on stage or TV.	spectacle
+M	Général	Picture	A drawing or a photo.	image
+M	Général	News	Information about what just happened.	informations
+M	Général	Message	A note you send.	message
+D	Général	Name	What people call you.	nom
+D	Général	Age	How old you are.	âge
+F	Général	Address	Where you live, written on letters.	adresse
+D	Général	Money	You pay with it.	argent
+M	Général	Price	How much something costs.	prix
+F	Général	Dollar	The money of the United States.	dollar
+D	Général	Euro	The money of France.	euro
+D	Général	Job	The work you do to earn money.	métier
+M	Général	Plan	An idea of what you will do.	plan
+M	Général	Wish	Something you want very much.	souhait
+M	Général	Prize	What you get for winning.	prix
+F	Général	Present	A gift for your birthday.	cadeau
+D	Général	Advice	A helpful suggestion.	conseil
+M	Général	Habit	Something you do regularly.	habitude
+M	Général	Hobby	Something you do for fun in your free time.	passe-temps
+M	Général	Adventure	An exciting journey.	aventure
+D	Général	Journey	A long trip.	voyage
+M	Général	Trip	A short journey.	excursion
+D	Général	Treasure	Gold and jewels hidden in a chest.	trésor
+M	Général	Mystery	Something nobody can explain.	mystère
+F	Général	Monster	A scary creature.	monstre
+M	Général	Giant	A very big person in fairy tales.	géant
+D	Général	Hero	A brave person who saves people.	héros
+M	Général	Superhero	A hero with special powers and a cape.	super-héros
+D	Général	Emoji	A small picture in a text message.	émoji
+D	Général	Selfie	A photo you take of yourself.	selfie
+D	Général	Video game	A game played on a screen.	jeu vidéo
+F	Général	Podcast	A radio show you listen to online.	podcast
+F	Général	Playlist	A list of songs.	playlist
+F	Général	Hashtag	A word after a # sign.	hashtag
+M	Général	Blog	An online diary.	blog
+D	Général	App	A program on your phone.	appli
+M	Général	Birthday cake	A cake with candles.	gâteau d’anniversaire
+F	Général	Class	A group of students learning together.	classe
+F	Général	Lesson	What the teacher teaches in one hour.	leçon
+F	Général	Homework	School work you do at home.	devoirs
+D	Général	Exam	A big test at school.	examen
+M	Général	Test	Questions to check what you know.	contrôle
+M	Général	Grade	A mark you get on a test.	note
+F	Général	Recess	A break between classes.	récréation
+D	Général	University	A school for adults after high school.	université
+M	Général	Diploma	A paper you get when you finish school.	diplôme
+M	Général	Uniform	The same clothes worn by all students.	uniforme
+F	Général	Principal	The head of a school.	directeur
+M	Général	Pupil	A child at school.	élève
+D	Général	Art	Painting, music and drawing.	art
+F	Général	Sport	Physical activity like running.	sport
+M	Général	Science fair	A school show of experiments.	expo-sciences
+F	Général	Concert	A show where musicians play live.	concert
+F	Général	Festival	A big celebration with music and shows.	festival
+D	Général	Parade	People marching in the street to celebrate.	défilé
+F	Général	Fireworks	Colorful explosions in the night sky.	feu d’artifice
+M	Général	Costume	Clothes you wear to dress up.	déguisement
+D	Général	Invitation	A card asking you to come to a party.	invitation
+M	Général	Guest	A person invited to your home.	invité
+M	Général	Host	The person who welcomes the guests.	hôte
+F	Général	Crowd	A big group of people.	foule
+D	Général	People	Men, women and children.	gens
+F	Général	Person	A human being.	personne
+M	Général	Human	A man, a woman or a child.	humain
+F	Général	World	The whole Earth.	monde
+D	Général	Nation	A country and its people.	nation
+F	Général	Flagpole	A tall pole holding a flag.	mât
+F	Général	Government	The people who run a country.	gouvernement
+D	Général	Law	A rule everyone must follow.	loi
+D	Général	Rule	What you must or must not do.	règle
+D	Général	Vote	Choosing in an election.	vote
+D	Général	Election	When people choose a president.	élection
+D	Général	Army	A country’s soldiers.	armée
+D	Général	Police	They catch thieves.	police
+M	Général	Thief	A person who steals.	voleur
+M	Général	Crime	Something against the law.	crime
+M	Général	Justice	Fairness under the law.	justice
+M	Général	Court	The place where a judge decides.	tribunal
+D	Général	Empire	A huge kingdom ruled by an emperor.	empire
+F	Général	Kingdom	A country ruled by a king.	royaume
+M	Général	Emperor	The ruler of an empire.	empereur
+F	Général	Beginning	The start of something.	début
+D	Général	End	The last part.	fin
+F	Général	Middle	The center of something.	milieu
+F	Général	Center	The middle point.	centre
+D	Général	Side	The left or right part.	côté
+D	Général	Top	The highest part.	sommet
+F	Général	Bottom	The lowest part.	fond
+F	Général	Front	The part that faces forward.	avant
+F	Général	Corner	Where two walls meet.	coin
+D	Général	Edge	The outside limit of something.	bord
+M	Général	Shape	Round or square, for example.	forme
+D	Général	Size	How big something is.	taille
+D	Général	Piece	A part of something.	morceau
+M	Général	Part	A piece of a whole.	partie
+M	Général	Group	A few people together.	groupe
+D	Général	Pair	Two of the same thing.	paire
+M	Général	Dozen	Twelve of something.	douzaine
+F	Général	Nothing	Not anything.	rien
+F	Général	Everything	All things.	tout
+D	Général	Somebody	A person you don’t name.	quelqu’un
+D	Général	Everybody	All the people.	tout le monde
+D	Général	Nobody	Not one person.	personne
+M	Général	Somewhere	In a place you don’t name.	quelque part
+D	Général	Everywhere	In all places.	partout
+D	Général	Maybe	Perhaps.	peut-être
+D	Général	Okay	All right.	d’accord
+F	Général	Thanksgiving	An American holiday with a turkey dinner.	Thanksgiving
+D	Général	Easter	The spring holiday of chocolate eggs.	Pâques
+M	Général	Valentine	A card you send on February 14.	carte de la Saint-Valentin
+F	Général	Snowball	A ball of snow you throw at friends.	boule de neige
+F	Général	Sandcastle	A castle you build at the beach.	château de sable
+D	Général	Fairy tale	A story that starts with once upon a time.	conte de fées
+F	Général	Legend	An old story told for ages.	légende
+D	Général	Poem	Words that often rhyme.	poème
+M	Général	Rhyme	Words that end with the same sound.	rime
+F	Général	Chapter	A part of a book.	chapitre
+D	Général	Page	One side of a sheet in a book.	page
+M	Général	Title	The name of a book.	titre
+D	Général	Author	The person who wrote a book.	auteur
+D	Général	Headline	The big title of a newspaper article.	gros titre
+M	Général	Comic	A story told with drawings.	bande dessinée
+M	Général	Cartoon	A funny animated film.	dessin animé
+D	Général	Series	A show with many episodes.	série
+D	Général	Episode	One part of a TV series.	épisode
+F	Général	Channel	A TV station.	chaîne
+D	Général	Audience	The people who watch a show.	public
+M	Général	Stage	Where actors perform.	scène
+M	Général	Ticket office	Where you buy tickets.	guichet
+D	Général	Queue	A line of people waiting.	file d’attente
+D	Général	Choice	What you pick.	choix
+F	Général	Chance	An opportunity.	occasion
+F	Général	Danger	Something that can hurt you.	danger
+F	Général	Accident	Something bad that happens by surprise.	accident
+M	Général	Emergency	A situation needing help right away.	urgence
+M	Général	Fire alarm	It rings when there is smoke.	alarme incendie
+D	Général	Safety	Being protected from danger.	sécurité
+M	Général	Silence	No sound at all.	silence
+D	Général	Noise	A loud unpleasant sound.	bruit
+D	Général	Voice	The sound you make when you speak.	voix
+D	Général	Echo	A sound that comes back in a cave.	écho
+D	Général	Smiley	A round yellow happy face.	smiley
+F	Général	Laughter	The sound of people laughing.	rires
+F	Général	Kindness	Being nice to others.	gentillesse
+D	Général	Patience	Being able to wait calmly.	patience
+D	Général	Courage	Being brave.	courage
+F	Général	Talent	A natural gift for something.	talent
+F	Général	Success	Getting what you aimed for.	réussite
+M	Général	Victory	Winning a battle or a game.	victoire
+D	Général	Defeat	Losing a battle.	défaite
+F	Général	Effort	Hard work to do something.	effort
+M	Général	Sleepover	A night when friends sleep at your home.	soirée pyjama
+F	Général	Pillow fight	A fun battle with cushions.	bataille d’oreillers
+M	Général	Hide and seek	A game where one counts and the others hide.	cache-cache
+D	Général	Tag	A game where you chase and touch others.	chat perché
+F	Général	Riddle	A question that is a puzzle.	devinette
+D	Général	Quiz	A short game of questions.	quiz
+F	Général	Crossword	A grid puzzle of words.	mots croisés
+F	Général	Card game	A game played with a deck.	jeu de cartes
+M	Général	Board game	A game played on a table with pieces.	jeu de société
+M	Général	Level	A stage in a video game.	niveau
+M	Général	Point	One unit of score.	point
+F	Général	Record	The best score ever.	record
+M	Général	Bonus	Something extra you get.	bonus
+F	Général	Reward	A gift for doing well.	récompense
+F	Général	Challenge	A difficult task you try.	défi
+D	Général	Duel	A fight between two people.	duel
+M	Général	Hint	A small clue to help you.	indice
+D	Général	Clue	A sign that helps solve a mystery.	indice
+D	Général	Solution	The answer to a problem.	solution
+M	Général	Calm	Peaceful and quiet.	calme
+F	Général	Gentle	Soft and kind.	doux
+D	Général	Polite	Saying please and thank you.	poli
+D	Général	Rude	Not polite.	impoli
+F	Général	Honest	Always telling the truth.	honnête
+D	Général	Famous	Known by everyone.	célèbre
+F	Général	Strange	Not normal.	étrange
+F	Général	Normal	Like usual, nothing special.	normal
+M	Général	Special	Not like the others.	spécial
+F	Général	Perfect	Without any mistake.	parfait
+F	Général	Important	Worth a lot of attention.	important
+M	Général	Dangerous	It can hurt you.	dangereux
+D	Général	Safe	Out of danger.	en sécurité
+D	Général	Free	It costs nothing.	gratuit
+M	Général	Expensive	It costs a lot.	cher
+M	Général	Cheap	It costs little.	bon marché
+F	Général	Pretty	Nice to look at.	joli
+D	Général	Huge	Very very big.	énorme
+D	Général	Tiny	Very very small.	minuscule
+F	Général	Narrow	Not wide.	étroit
+D	Général	Wide	Not narrow.	large
+D	Général	Deep	Going far down.	profond
+F	Général	Thick	Not thin.	épais
+M	Général	Thin	Not thick.	mince
+F	Général	Smooth	Not rough.	lisse
+M	Général	Rough	Not smooth.	rugueux
+M	Général	Crazy	Totally wild.	fou
+M	Général	Silly	A bit foolish.	bête
+F	Général	Clever	Quick to understand.	malin
+M	Général	Lucky	Having good luck.	chanceux
+F	Général	Friendly	Nice to people.	amical
+D	Général	Lonely	Sad to be alone.	seul
+M	Général	Nervous	Worried before a test.	nerveux
+F	Général	Surprised	Not expecting it.	surpris
+D	Général	Curious	Wanting to know everything.	curieux
+D	Général	Jealous	Wanting what others have.	jaloux
+F	Général	Grateful	Thankful.	reconnaissant
+D	Général	Sleepy	Wanting to sleep.	somnolent
+M	Général	Sick	Not well.	malade
+M	Général	Healthy	In good health.	en bonne santé
+D	Général	Alive	Not dead.	vivant
+D	Général	Ready	Prepared.	prêt
+F	Général	Finished	All done, nothing left.	terminé
+F	Général	Living room	The room with the sofa and the TV.	salon
+F	Général	Dining room	The room where you eat.	salle à manger
+M	Général	Hallway	A long passage between rooms.	couloir
+D	Général	Yard	The grass around a house.	cour
+D	Général	Driveway	The path where you park your car at home.	allée
+F	Général	Apartment	A home in a big building.	appartement
+F	Général	Building	A house, an office or a tower.	bâtiment
+F	Général	Skyscraper	A very tall building.	gratte-ciel
+M	Général	Cabin	A small wooden house in the woods.	cabane
+D	Général	Hut	A very simple small house.	hutte
+D	Général	Igloo	A house made of snow blocks.	igloo
+F	Général	Lighthouse	A tower with a light for ships.	phare
+F	Général	Windmill	A building with sails turned by the wind.	moulin à vent
+D	Général	Fountain	Water spraying in a square.	fontaine
+D	Général	Statue	A sculpture of a person.	statue
+F	Général	Monument	A building built to remember something.	monument
+F	Général	Tunnel	A passage under a mountain.	tunnel
+M	Général	Highway	A big fast road.	autoroute
+F	Général	Traffic	Lots of cars on the road.	circulation
+F	Général	Traffic light	Red, yellow and green lights for cars.	feu rouge
+F	Général	Parking	A place to leave your car.	parking
+F	Général	Sidewalk	The path for people beside a road.	trottoir
+F	Général	Crosswalk	White stripes where you cross the street.	passage piéton
+M	Général	Neighborhood	The area around your home.	quartier
+M	Général	Countryside	Land outside the cities.	campagne
+F	Général	Downtown	The center of a city.	centre-ville
+D	Général	Subway	An underground train.	métro
+F	Général	Passenger	A person traveling in a vehicle.	passager
+M	Général	Tourist	A person visiting a place on vacation.	touriste
+M	Général	Luggage	Your bags for a trip.	bagages
+D	Général	Souvenir	A little thing you bring back from a trip.	souvenir
+F	Général	Postcard	A picture card sent from vacation.	carte postale
+F	Général	Camping	Sleeping in a tent outdoors.	camping
+F	Général	Sunscreen	Cream that protects you from sunburn.	crème solaire
+F	Général	Sunburn	Red skin after too much sun.	coup de soleil
+D	Général	Tan	Brown skin after the sun.	bronzage
+F	Général	Sunshine	The light of the sun.	soleil
+D	Général	Deadline	The last day to finish something.	date limite
+M	Général	Meeting	When people get together to talk.	réunion
+F	Général	Project	A big piece of planned work.	projet
+F	Général	Teamwork	Working well together.	travail d’équipe
+D	Général	Salary	Money you earn for your work.	salaire
+F	Général	Customer	A person who buys in a shop.	client
+F	Général	Business	A company that sells things.	entreprise
+M	Général	Company	A business.	société
+F	Général	Brand	The name of a company’s products.	marque
+D	Général	Logo	The picture symbol of a brand.	logo
+F	Général	Advertisement	A message to make you buy something.	publicité
+D	Général	Sale	When prices go down.	soldes
+F	Général	Discount	A lower price.	réduction
+M	Général	Cash	Money in coins and notes.	espèces
+F	Général	Credit card	A plastic card to pay.	carte bancaire
+F	Général	Savings	Money you keep for later.	économies
+F	Général	Piggy bank	A little box shaped like an animal for coins.	tirelire
+D	Général	Raincoat	A coat for rainy days.	imperméable
+D	Général	Hoodie	A sweatshirt with a hood.	sweat à capuche
+M	Général	Jeans	Blue pants made of denim.	jean
+F	Général	Shorts	Short pants for summer.	short
+F	Général	T-shirt	A simple top with short sleeves.	tee-shirt
+M	Général	Underwear	Clothes worn under other clothes.	sous-vêtements
+F	Général	Mitten	A glove without fingers.	moufle
+D	Général	Beanie	A warm knitted hat.	bonnet
+F	Général	Handbag	A bag a woman carries.	sac à main
+M	Général	Fashion	The latest style of clothes.	mode
+M	Général	Style	A way of dressing.	style
+M	Général	Haircut	A visit to the hairdresser gives you one.	coupe de cheveux
+D	Général	Ponytail	Hair tied at the back of the head.	queue de cheval
+M	Général	Braid	Hair woven in three strands.	tresse
+M	Général	Curl	A round lock of hair.	boucle
+D	Général	Makeup	Colors you put on your face.	maquillage
+D	Général	Tattoo	A drawing inked on the skin.	tatouage
+M	Général	Alphabet soup	Soup with letter-shaped pasta.	soupe alphabet
+F	Général	Blindfold	A cloth tied over the eyes.	bandeau
+M	Général	Treasure map	A map that shows where gold is hidden.	carte au trésor
+F	Général	Spaceship	A vehicle that travels to the stars.	vaisseau spatial
+D	Général	Alien	A creature from another planet.	extraterrestre
+D	Général	UFO	A flying saucer.	ovni
+M	Général	Caveman	A man who lived in prehistoric times.	homme des cavernes
+F	Général	Viking	A Nordic warrior with a horned helmet.	viking
+D	Général	Samurai	A Japanese warrior with a sword.	samouraï
+M	Général	Ninja	A Japanese warrior dressed in black.	ninja
+F	Général	Snow globe	A glass ball with snow inside.	boule à neige
+M	Général	Candy cane	A red and white striped Christmas candy.	sucre d’orge
+F	Général	Gingerbread	A spicy cake shaped like a little man.	pain d’épices
+F	Général	Christmas tree	A fir tree decorated with lights.	sapin de Noël
+M	Général	Santa	The man in red who brings presents.	père Noël
+F	Général	Stocking	A big sock hung for Christmas gifts.	chaussette de Noël
+F	Général	Ornament	A shiny ball on the Christmas tree.	boule de Noël
+F	Général	Wreath	A circle of leaves hung on the door.	couronne
+F	Général	Garland	A string of decorations.	guirlande
+F	Général	Bicycle helmet	A hard hat for riding a bike.	casque de vélo
+F	Général	Roller coaster	A fast ride with loops at a theme park.	montagnes russes
+D	Général	Carousel	A merry-go-round with wooden horses.	manège
+F	Général	Sandbox	A box of sand where kids play.	bac à sable
+D	Général	Treehouse	A little house built in a tree.	cabane dans un arbre
+M	Général	Bonfire	A big fire outdoors for a celebration.	feu de joie
+F	Général	Lantern	A lamp you carry with a handle.	lanterne
+F	Général	Hourglass	It measures time with falling sand.	sablier
+M	Général	Telephone booth	A small cabin with a phone in the street.	cabine téléphonique
+F	Général	Confetti	Tiny pieces of colored paper thrown at parties.	confettis
+F	Général	Bubble	A round ball of soap that floats.	bulle
+M	Général	Puzzle piece	One bit of a jigsaw.	pièce de puzzle
+D	Général	Keychain	A ring that holds your keys.	porte-clés

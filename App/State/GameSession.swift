@@ -84,7 +84,7 @@ import CNSNNCore
             // App Store screenshots: always the same public Classique card.
             card = ScreenshotDemo.classicCard
         } else {
-            card = CardPicker.candidates(cards: state.cards, category: category, difficulty: difficulty, recent: state.progress.recentCards).randomElement()
+            card = CardPicker.candidates(cards: state.playCards, category: category, difficulty: difficulty, recent: state.progress.recentCards).randomElement()
         }
     }
 

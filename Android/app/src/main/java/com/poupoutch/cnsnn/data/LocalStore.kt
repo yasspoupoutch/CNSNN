@@ -33,6 +33,10 @@ class LocalStore(context: Context) {
     }
     fun save(progress: Progress, scope: String? = null) { prefs.edit().putString(key(scope), progress.toJson()).apply() }
     fun erase(scope: String? = null) { prefs.edit().remove(key(scope)).apply() }
+    /** 2.0: the language of the words ("fr", "en"), null until the player picked one. */
+    var language: String?
+        get() = prefs.getString("language", null)
+        set(value) { prefs.edit().putString("language", value).apply() }
     /** Mot d'or hints taken on this phone, per Sunday (they come back when the screen reopens). */
     /** 1.7.1 progression: this phone had already played before 1.7.1 (taken once, at its first launch; null before). */
     var progressionVeteran: Boolean?

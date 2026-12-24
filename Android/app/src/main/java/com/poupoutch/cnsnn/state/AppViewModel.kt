@@ -61,6 +61,14 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     var progress by mutableStateOf(Progress()); private set
     var cards by mutableStateOf(SeedCards.all + ExtraCards.all); private set
+    /** 2.0: the language of the words played in Classique, Sprint and Survie (French until chosen, and while closed). */
+    var language by mutableStateOf(if (languagesOpen) com.poupoutch.cnsnn.core.GameLanguage.stored(local.language) else com.poupoutch.cnsnn.core.GameLanguage.FR); private set
+    /** First launch only, and only while the languages are open. */
+    var askLanguage by mutableStateOf(languagesOpen && local.language == null)
+    /** The Classique cards of the chosen language: the English ones have no community cards yet. */
+    val playCards: List<Card> get() = if (language == com.poupoutch.cnsnn.core.GameLanguage.FR) cards else language.builtInCards
+    val languageChosen: Boolean get() = local.language != null
+    fun chooseLanguage(choice: com.poupoutch.cnsnn.core.GameLanguage) { language = choice; local.language = choice.code; askLanguage = false }
     var error by mutableStateOf<String?>(null)
     var isBusy by mutableStateOf(false); private set
     var uid by mutableStateOf<String?>(null); private set
@@ -981,6 +989,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         @androidx.annotation.VisibleForTesting var testPseudo: String? = null
         /** Interface tests: play as a brand-new player, with the 1.7.1 locked modes. */
         @androidx.annotation.VisibleForTesting var testNewPlayer = false
+        /** 2.0: the language picker, closed until the English version opens to everyone (interface tests open it). */
+        @androidx.annotation.VisibleForTesting var languagesOpen = false
         const val REFUSED_NAME = "Ce pseudo n’est pas autorisé. Choisissez-en un autre."
         const val SUSPENDED_TEXT = "Votre compte est suspendu par la modération : le mot du jour classé, les propositions et les signalements ne sont plus disponibles. Contactez le support depuis votre profil."
     }

@@ -13,6 +13,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.Language
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -209,6 +210,10 @@ fun ProfileScreen(state: AppViewModel) {
             verticalArrangement = Arrangement.spacedBy(14.dp)) {
             AdMeasurementSettings()
             SectionCard(padding = 0.dp, radius = 24.dp) {
+                if (AppViewModel.languagesOpen) {
+                    NavRow("Langue · ${state.language.title}", Icons.Outlined.Language, Modifier.testTag("profile.language")) { state.askLanguage = true }
+                    Divider()
+                }
                 NavRow("Revoir le tutoriel", Icons.AutoMirrored.Outlined.HelpOutline, Modifier.testTag("profile.tutorial")) { help = false; state.tutorialRequest++ }
                 Divider()
                 NavRow("Contacter le support", Icons.Outlined.Email) {

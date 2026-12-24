@@ -38,7 +38,10 @@ class ModeRandom private constructor(private var state: Long, @Suppress("unused"
 
 /** The verified built-in cards played in Sprint and Survie, in the same order as on the iPhone. */
 object ModeCatalogue {
+    /** The French cards: also the words of duels and tournaments, shared between players. */
     val cards: List<Card> by lazy { (SeedCards.all + ExtraCards.all).sortedBy { it.id } }
+    val english: List<Card> by lazy { EnglishCards.all.sortedBy { it.id } }
+    fun cards(language: GameLanguage): List<Card> = if (language == GameLanguage.EN) english else cards
 }
 
 object ModePicker {
@@ -79,8 +82,10 @@ object ModePicker {
 class SprintGame private constructor(
     val random: ModeRandom,
     val recent: List<String>,
+    /** The language of the words (2.0); games saved by older versions have none, they were French. */
+    val language: GameLanguage = GameLanguage.FR,
 ) {
-    constructor(seed: ULong, recent: List<String> = emptyList()) : this(ModeRandom(seed), recent) { draw() }
+    constructor(seed: ULong, recent: List<String> = emptyList(), language: GameLanguage = GameLanguage.FR) : this(ModeRandom(seed), recent, language) { draw() }
 
     var card: Card? = null; private set
     val used: MutableList<String> = mutableListOf()
@@ -127,7 +132,7 @@ class SprintGame private constructor(
     fun stop() { finished = true }
 
     private fun draw() {
-        card = ModePicker.next(ModeCatalogue.cards, WEIGHTS, used.toSet(), recent.toSet(), random)
+        card = ModePicker.next(ModeCatalogue.cards(language), WEIGHTS, used.toSet(), recent.toSet(), random)
         card?.let { used += it.id } ?: run { finished = true }
     }
 
@@ -159,8 +164,10 @@ object SprintRecords {
 class SurvivalGame private constructor(
     val random: ModeRandom,
     val recent: List<String>,
+    /** The language of the words (2.0); games saved by older versions have none, they were French. */
+    val language: GameLanguage = GameLanguage.FR,
 ) {
-    constructor(seed: ULong, recent: List<String> = emptyList()) : this(ModeRandom(seed), recent) { draw() }
+    constructor(seed: ULong, recent: List<String> = emptyList(), language: GameLanguage = GameLanguage.FR) : this(ModeRandom(seed), recent, language) { draw() }
 
     var card: Card? = null; private set
     val used: MutableList<String> = mutableListOf()
@@ -205,7 +212,7 @@ class SurvivalGame private constructor(
     fun abandon() { finished = true }
 
     private fun draw() {
-        card = ModePicker.next(ModeCatalogue.cards, weights(level), used.toSet(), recent.toSet(), random)
+        card = ModePicker.next(ModeCatalogue.cards(language), weights(level), used.toSet(), recent.toSet(), random)
         card?.let { used += it.id } ?: run { finished = true }
     }
 

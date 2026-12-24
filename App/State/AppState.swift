@@ -5,6 +5,11 @@ import CNSNNCore
 @MainActor @Observable final class AppState {
     var progress = CNSNNCore.Progress()
     var cards = SeedCards.all + ExtraCards.all
+    /// 2.0: the language of the words played in Classique, Sprint and Survie (French until chosen).
+    var language = LanguageGate.stored
+    /// The Classique cards of the chosen language: the English ones have no community cards yet.
+    var playCards: [Card] { language == .fr ? cards : language.builtInCards }
+    func setLanguage(_ choice: GameLanguage) { language = choice; LanguageGate.save(choice) }
     var error: String?
     /// Set by a game won on the daily word when the rating prompt is due; shown once that game is closed.
     var reviewPending = false
@@ -389,6 +394,7 @@ import CNSNNCore
         if let day = FirebaseRepository.secretDay(cardID: id) { return progress.dailyWords?[day] }
         if let published = publishedDaily, published.card.id == id { return published.card }
         return DailyPool.card(id: id) ?? cards.first(where: { $0.id == id }) ?? ModeCatalogue.cards.first(where: { $0.id == id })
+            ?? (id.hasPrefix("en-") ? ModeCatalogue.english.first(where: { $0.id == id }) : nil)
     }
 
     // MARK: Mot du jour

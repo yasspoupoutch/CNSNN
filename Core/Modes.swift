@@ -35,7 +35,10 @@ public struct ModeRandom: Codable, Sendable, Equatable {
 /// The verified built-in cards played in Sprint and Survie (community cards stay in Classique),
 /// in a fixed order so both platforms draw the same card from the same seed.
 public enum ModeCatalogue {
+    /// The French cards: also the words of duels and tournaments, shared between players.
     public static let cards: [Card] = (SeedCards.all + ExtraCards.all).sorted { $0.id < $1.id }
+    public static let english: [Card] = EnglishCards.all.sorted { $0.id < $1.id }
+    public static func cards(for language: GameLanguage) -> [Card] { language == .en ? english : cards }
 }
 
 public enum ModePicker {
@@ -84,9 +87,11 @@ public struct SprintGame: Codable, Sendable {
     public var missed: [String]?
     public var penaltyMs = 0
     public var finished = false
+    /// The language of the words (2.0): games saved by older versions have none, they were French.
+    public var language: GameLanguage?
 
-    public init(seed: UInt64, recent: [String] = []) {
-        random = ModeRandom(seed: seed); self.recent = recent
+    public init(seed: UInt64, recent: [String] = [], language: GameLanguage = .fr) {
+        random = ModeRandom(seed: seed); self.recent = recent; self.language = language == .fr ? nil : language
         draw()
     }
 
@@ -121,7 +126,7 @@ public struct SprintGame: Codable, Sendable {
     public mutating func stop() { finished = true }
 
     private mutating func draw() {
-        card = ModePicker.next(pool: ModeCatalogue.cards, weights: Self.weights, used: Set(used), recent: Set(recent), random: &random)
+        card = ModePicker.next(pool: ModeCatalogue.cards(for: language ?? .fr), weights: Self.weights, used: Set(used), recent: Set(recent), random: &random)
         if let card { used.append(card.id) } else { finished = true }
     }
 
@@ -162,9 +167,11 @@ public struct SurvivalGame: Codable, Sendable {
     public var missed: [String]?
     public var livesGained = 0
     public var finished = false
+    /// The language of the words (2.0): games saved by older versions have none, they were French.
+    public var language: GameLanguage?
 
-    public init(seed: UInt64, recent: [String] = []) {
-        random = ModeRandom(seed: seed); self.recent = recent
+    public init(seed: UInt64, recent: [String] = [], language: GameLanguage = .fr) {
+        random = ModeRandom(seed: seed); self.recent = recent; self.language = language == .fr ? nil : language
         draw()
     }
 
@@ -199,7 +206,7 @@ public struct SurvivalGame: Codable, Sendable {
     public mutating func abandon() { finished = true }
 
     private mutating func draw() {
-        card = ModePicker.next(pool: ModeCatalogue.cards, weights: Self.weights(level: level), used: Set(used), recent: Set(recent), random: &random)
+        card = ModePicker.next(pool: ModeCatalogue.cards(for: language ?? .fr), weights: Self.weights(level: level), used: Set(used), recent: Set(recent), random: &random)
         if let card { used.append(card.id) } else { finished = true }
     }
 
