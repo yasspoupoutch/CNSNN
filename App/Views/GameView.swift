@@ -32,6 +32,8 @@ struct GameView: View {
     /// The found word bursting into letters (and the Mot du jour place), before the result sheet.
     @State private var celebration: UUID?
     @State private var sheetShown = true
+    /// Gold vowels when this Mot du jour finishes the Défi du jour (ResultSheet asks for them).
+    @State private var defiRain = false
     /// Where the board's letters sit on screen: the vowels land there, then the word bursts from there.
     @State private var boardFrame: CGRect = .zero
     /// The board's letters leave once the celebration has drawn its first image (never a moment with no word).
@@ -57,11 +59,12 @@ struct GameView: View {
                     Spacer()
                     ResultSheet(result: result, card: session.card, mode: mode, firstTry: finishedHere && session.wrongAnswers == 0 && session.hintsTaken == 0,
                                 usedHint: session.usedHint, usedVowels: session.usedVowels, letters: session.lettersUsed, revealedWord: session.revealedWord, standing: session.standing, pending: session.pendingOfficial, ranked: session.ranked,
-                                catchUp: catchUpDay != nil, next: nextCard, close: { dismiss() })
+                                catchUp: catchUpDay != nil, fresh: finishedHere, rain: { defiRain = true }, next: nextCard, close: { dismiss() })
                         .padding(.horizontal, 8)
                 }.readableWidth().transition(.move(edge: .bottom))
                 }
             }
+            if defiRain { VowelRain(count: 110).ignoresSafeArea() }
             if let celebration, let card = session.card {
                 let from = session.placed ?? card.wordNoVowels
                 WordCelebration(word: card.wordFull.uppercased(), from: from.uppercased(), boardSize: from.count > 5 ? 64 : 88, origin: boardFrame, showsRank: mode == .daily && session.ranked && catchUpDay == nil,
@@ -416,8 +419,17 @@ private struct ResultSheet: View {
     var pending: Bool
     var ranked: Bool
     var catchUp = false
+    /// Just played here (not a result reopened): the whole Défi may have been finished by this word.
+    var fresh = false
+    /// Gold vowels over the whole screen (the game's), when this word finishes the Défi du jour.
+    var rain: () -> Void = {}
     var next: () -> Void
     var close: () -> Void
+    /// The Défi du jour finished by this Mot du jour (Yasin 24 Dec, B): its steps tick on the sound, then the rain.
+    @State private var ticks = 0
+    private var completesDefi: Bool {
+        mode == .daily && !catchUp && fresh && DefiProgress.complete(state.progress, day: result.dailyKey ?? state.defiToday)
+    }
 
     /// The hints' price ("+30 s", "+1 min") or "non".
     private var hintsTile: String {
@@ -501,8 +513,15 @@ private struct ResultSheet: View {
             } else if mode == .classic {
                 Button("Retour à l’accueil", action: close).scaledFont(15, .medium).foregroundStyle(Palette.secondary).padding(.top, 14)
             } else {
-                Text(pending ? "Votre partie est gardée sur cet iPhone et sera validée au retour du réseau." : "Votre défi du jour est enregistré. À demain !")
-                    .scaledFont(13).foregroundStyle(Palette.tertiary).multilineTextAlignment(.center).padding(.top, 14)
+                if completesDefi {
+                    // In place of the line below: the three steps tick, then "Défi du jour terminé, bravo !".
+                    DefiTicks(done: ticks).padding(.top, 14)
+                    Text("Défi du jour terminé, bravo !").scaledFont(14, .semibold).foregroundStyle(Palette.mint).padding(.top, 8)
+                        .opacity(ticks < 3 ? 0 : 1)
+                } else {
+                    Text(pending ? "Votre partie est gardée sur cet iPhone et sera validée au retour du réseau." : "Votre défi du jour est enregistré. À demain !")
+                        .scaledFont(13).foregroundStyle(Palette.tertiary).multilineTextAlignment(.center).padding(.top, 14)
+                }
                 // The form lives in Profil: this keeps it in sight once a day.
                 Button("Une idée de mot ? Proposez-la") { Haptics.selection(); state.proposeRequest += 1; close() }
                     .scaledFont(13, .semibold).foregroundStyle(Palette.secondary).hitTarget().padding(.top, 6)
@@ -517,6 +536,25 @@ private struct ResultSheet: View {
                 .shadow(color: Palette.glassShadow, radius: 30, y: -20)
         }
         .onAppear { reveal(card?.wordFull.uppercased() ?? "") }
+        .task { await cheer() }
+    }
+
+    /// After the word's own reveal on this sheet: the 3-vowel sound, a tick on each of its notes, the rain on its boom.
+    @MainActor private func cheer() async {
+        guard completesDefi, ticks == 0 else { return }
+        guard !reduceMotion, !RuntimeFlags.isTesting else { ticks = 3; return }
+        try? await Task.sleep(for: .seconds(1.2))
+        let notes = WordSound.landings[2]
+        WordSound.play(vowels: 3)
+        var clock = 0.0
+        for (index, note) in notes.enumerated() {
+            try? await Task.sleep(for: .seconds(note - clock)); clock = note
+            withAnimation(.spring(response: 0.3, dampingFraction: 0.5)) { ticks = index + 1 }
+            Haptics.key()
+        }
+        try? await Task.sleep(for: .seconds(WordSound.boom))
+        Haptics.burst()
+        rain()
     }
 
     /// The Défi step still to play today, the Phrase first (nil once both are done).

@@ -911,8 +911,8 @@ struct DefiResultView: View {
     }
 }
 
-/// The three steps of the Défi, ticked one by one when it is finished.
-private struct DefiTicks: View {
+/// The three steps of the Défi, ticked one by one when it is finished (here and on the Mot du jour's result sheet).
+struct DefiTicks: View {
     var done: Int
     var body: some View {
         HStack(spacing: 8) {

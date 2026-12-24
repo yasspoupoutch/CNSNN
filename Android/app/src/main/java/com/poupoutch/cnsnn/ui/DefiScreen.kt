@@ -974,9 +974,9 @@ private fun DefiResultCard(state: AppViewModel, kind: DefiKind, answer: String, 
     }
 }
 
-/** The three steps of the Défi, ticked one by one when it is finished (the iPhone's DefiTicks). */
+/** The three steps of the Défi, ticked one by one when it is finished, here and on the Mot du jour's result (the iPhone's DefiTicks). */
 @Composable
-private fun DefiTicks(done: Int) {
+internal fun DefiTicks(done: Int) {
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.semantics(mergeDescendants = true) { contentDescription = "Mot du jour, Grille et Phrase réussis" }) {
         listOf("Mot", "Grille", "Phrase").forEachIndexed { index, label ->
             val on = index < done
