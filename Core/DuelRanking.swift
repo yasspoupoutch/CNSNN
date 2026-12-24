@@ -102,31 +102,38 @@ public enum DuelMatch {
     }
 }
 
-/// What players send each other during a duel. The id travels, never the picture: today an emoji, later an
-/// animated Yoyo under the same id. `bolts`: the Éclairs that open it (0: everyone has it).
+/// What players send each other during a duel: Yoyo, animated, with a sound. The id travels and names the files
+/// (App/Resources/Emotes, Android assets/emotes and drawable emote_<id>). `ms`: how long the animation plays.
+/// `bolts`: the best Éclairs that open it for good (0: everyone has it).
 public struct DuelEmote: Sendable, Equatable, Identifiable {
     public let id: String
-    public let emoji: String
     public let label: String
+    public let ms: Int
     public let bolts: Int
-    public init(id: String, emoji: String, label: String, bolts: Int = 0) { self.id = id; self.emoji = emoji; self.label = label; self.bolts = bolts }
+    public init(id: String, label: String, ms: Int, bolts: Int = 0) { self.id = id; self.label = label; self.ms = ms; self.bolts = bolts }
 }
 
 public enum DuelEmotes {
     public static let all = [
-        DuelEmote(id: "langue", emoji: "😜", label: "Tire la langue"),
-        DuelEmote(id: "chapeau", emoji: "🎩", label: "Chapeau !"),
-        DuelEmote(id: "dur", emoji: "😭", label: "Trop dur"),
-        DuelEmote(id: "facile", emoji: "😎", label: "Trop facile"),
+        DuelEmote(id: "mdr", label: "Mort de rire", ms: 1767),
+        DuelEmote(id: "pleure", label: "Snif…", ms: 3167),
+        DuelEmote(id: "facile", label: "Trop facile", ms: 3167),
+        DuelEmote(id: "respect", label: "Respect", ms: 3433),
+        DuelEmote(id: "reflexion", label: "Je réfléchis…", ms: 3367, bolts: 10),
+        DuelEmote(id: "quoi", label: "Quoi ?!", ms: 2367, bolts: 20),
+        DuelEmote(id: "eureka", label: "Eurêka !", ms: 2600, bolts: 35),
+        DuelEmote(id: "tictac", label: "Tic tac !", ms: 2933, bolts: 60),
+        DuelEmote(id: "rage", label: "Grrr !", ms: 2933, bolts: 100),
     ]
-    /// One emote every 5 s; a received one stays 2.5 s next to its player.
+    /// One emote every 5 s: longer than any of them.
     public static let everyMs = 5_000
-    public static let shownMs = 2_500
 
     /// Nil for an emote of a newer version: nothing is shown.
     public static func of(_ id: String?) -> DuelEmote? { all.first { $0.id == id } }
     public static func owned(best: Int, among: [DuelEmote] = all) -> [DuelEmote] { among.filter { best >= $0.bolts } }
     public static func next(best: Int, among: [DuelEmote] = all) -> DuelEmote? { among.filter { best < $0.bolts }.min { $0.bolts < $1.bolts } }
+    /// The one a duel has just opened, when the best Éclairs went from `before` to `after`.
+    public static func opened(before: Int, after: Int, among: [DuelEmote] = all) -> DuelEmote? { among.filter { $0.bolts > before && $0.bolts <= after }.max { $0.bolts < $1.bolts } }
 }
 
 /// The last duels of the player, kept on the phone and brought up to date with the new ones only.

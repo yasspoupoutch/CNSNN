@@ -201,6 +201,15 @@ extension View {
         word.currentTime = 0
         word.play()
     }
+    private static var emotePlayer: AVAudioPlayer?
+    /// An emote's own sound (App/Resources/Emotes/<id>.mp3). One at a time: the newest takes over.
+    static func emote(_ emote: DuelEmote, volume: Float) {
+        guard !RuntimeFlags.isTesting, let url = EmoteArt.url(emote, "mp3"), let player = try? AVAudioPlayer(contentsOf: url) else { return }
+        try? AVAudioSession.sharedInstance().setCategory(.ambient, options: .mixWithOthers)
+        player.volume = volume
+        player.play()
+        emotePlayer = player
+    }
 }
 
 /// The found word's sound (App/Resources/word-found1…8.m4a, the same files as Android's res/raw/word_found1…8):

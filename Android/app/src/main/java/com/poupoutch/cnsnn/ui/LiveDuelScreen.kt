@@ -17,9 +17,10 @@ import androidx.compose.material3.AssistChip
 import androidx.compose.material3.AssistChipDefaults
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.draw.scale
+import androidx.compose.foundation.Image
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.Dp
 import com.poupoutch.cnsnn.core.DuelBolts
-import com.poupoutch.cnsnn.core.DuelEmotes
 import com.poupoutch.cnsnn.core.DuelLog
 import com.poupoutch.cnsnn.core.DuelMode
 import com.poupoutch.cnsnn.core.Site
@@ -60,6 +61,8 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.key
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -120,12 +123,21 @@ fun LiveDuelScreen(state: AppViewModel, start: String, playChallenge: (String) -
     LaunchedEffect(Unit) { DuelSound.warmWord(context) }
     // The opponent found a word: felt and heard, softly.
     LaunchedEffect(duelVm.scoredTick) { if (duelVm.scoredTick > 0) { haptics.burst(); DuelSound.scored(context) } }
-    LaunchedEffect(duelVm.theirEmoteAt) { if (duelVm.theirEmoteAt > 0) haptics.selection() }
+    // Each emote has its sound: softer from the other player while the words are being played.
+    LaunchedEffect(duelVm.theirEmoteAt) {
+        if (duelVm.theirEmoteAt > 0) { haptics.selection(); duelVm.theirEmote?.let { DuelSound.emote(context, it, if (duelState == LiveDuel.State.Playing) 0.35f else 0.8f) } }
+    }
+    LaunchedEffect(duelVm.myEmoteAt) { if (duelVm.myEmoteAt > 0) duelVm.myEmote?.let { DuelSound.emote(context, it, 0.6f) } }
     LaunchedEffect(tick) {
         duelVm.checkRematch(state)
         if (duelState == LiveDuel.State.Finished) duelVm.finishChrono(state)
     }
     val opponent = if (duel != null && uid != null && !duel.isOpen) duel.theirs(uid) else null
+    // "Trouvé !": the lightning, once per duel, when enough of the five seconds is left.
+    var introducing by remember { mutableStateOf("") }
+    var introduced by rememberSaveable { mutableStateOf("") }
+    val intro = duel != null && duelState == LiveDuel.State.Countdown && introduced != duel.id && (introducing == duel.id || (duel.startMs ?: 0) - now > DUEL_INTRO_S * 1000 + 700)
+    if (intro) introducing = duel!!.id
 
     Box(Modifier.fillMaxSize()) {
         AmbientBackground(dimmed = duelVm.phase == LiveDuelViewModel.Phase.Live)
@@ -172,6 +184,7 @@ fun LiveDuelScreen(state: AppViewModel, start: String, playChallenge: (String) -
             }
         }
         }
+        if (intro && duel != null && uid != null) key(duel.id) { DuelIntro(state, duel.mine(uid), duel.theirs(uid), strike = { haptics.burst() }) { introduced = duel.id } }
     }
 
     if (confirmQuit) AlertDialog({ confirmQuit = false },
@@ -274,10 +287,10 @@ private fun ColumnScope.Live(state: AppViewModel, duelVm: LiveDuelViewModel, due
 private fun Faces(state: AppViewModel, duelVm: LiveDuelViewModel, duel: LiveDuel, uid: String, wallNow: Long, size: Dp, winner: String? = null, below: @Composable (LiveDuel.Side) -> Unit) {
     val mine = duel.mine(uid); val other = duel.theirs(uid)
     Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.Bottom) {
-        DuelFace(state, mine, "Vous", size, duelVm.myEmote.takeIf { wallNow - duelVm.myEmoteAt < DuelEmotes.SHOWN_MS }, emoteOnLeft = false,
+        DuelFace(state, mine, "Vous", size, duelVm.myShownEmote(wallNow),
             crowned = winner == mine.uid, faded = winner == other.uid) { below(mine) }
         Text("VS", fontFamily = Fonts.wordmark, fontWeight = FontWeight.Black, fontSize = 24.sp, color = DuelBlue.faint, modifier = Modifier.align(Alignment.CenterVertically))
-        DuelFace(state, other, other.name, size, duelVm.theirEmote.takeIf { wallNow - duelVm.theirEmoteAt < DuelEmotes.SHOWN_MS }, emoteOnLeft = true,
+        DuelFace(state, other, other.name, size, duelVm.theirShownEmote(wallNow),
             crowned = winner == other.uid, faded = winner == mine.uid) { below(other) }
     }
 }
@@ -295,11 +308,12 @@ private fun Versus(state: AppViewModel, duelVm: LiveDuelViewModel, duel: LiveDue
     val left = duel.leftMs(now)
     Row(Modifier.padding(top = if (low) 4.dp else 0.dp), verticalAlignment = Alignment.CenterVertically) {
     if (leave != null) IconButton(leave) { Icon(Icons.Filled.Close, "Quitter") }
-    Surface(Modifier.weight(1f), shape = RoundedCornerShape(24.dp), color = Color.Transparent, border = DuelBlue.border) {
-        Row(Modifier.background(DuelBlue.card).padding(horizontal = if (low) 12.dp else 6.dp, vertical = if (low) 4.dp else 8.dp).semantics(mergeDescendants = true) {
+    // Not a Surface: it would cut the emotes, which are bigger than the line.
+    Box(Modifier.weight(1f).background(DuelBlue.card, RoundedCornerShape(24.dp)).border(DuelBlue.border, RoundedCornerShape(24.dp))) {
+        Row(Modifier.padding(horizontal = if (low) 12.dp else 6.dp, vertical = if (low) 4.dp else 8.dp).semantics(mergeDescendants = true) {
             contentDescription = "Vous $found, ${other.name} ${other.found}" + if (other.quit) ", a quitté" else if (other.finished) ", a fini" else ""
         }, verticalAlignment = Alignment.CenterVertically) {
-            DuelFace(state, mine, if (low) "" else "Vous", if (low) 36.dp else 46.dp, duelVm.myEmote.takeIf { wallNow - duelVm.myEmoteAt < DuelEmotes.SHOWN_MS }, emoteOnLeft = false)
+            DuelFace(state, mine, if (low) "" else "Vous", if (low) 36.dp else 46.dp, duelVm.myShownEmote(wallNow))
             Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     Score(found, found >= other.found)
@@ -313,7 +327,7 @@ private fun Versus(state: AppViewModel, duelVm: LiveDuelViewModel, duel: LiveDue
                     color = if (scored && news != null || chrono && left <= 10_000) Palette.accent else DuelBlue.text, modifier = if (scored && news != null) Modifier.testTag("duelScored") else Modifier)
             }
             DuelFace(state, other, if (low) "" else if (other.quit) "parti" else if (other.finished && !chrono) "a fini" else other.name, if (low) 36.dp else 46.dp,
-                duelVm.theirEmote.takeIf { wallNow - duelVm.theirEmoteAt < DuelEmotes.SHOWN_MS }, emoteOnLeft = true)
+                duelVm.theirShownEmote(wallNow))
         }
     }
     }
@@ -439,7 +453,12 @@ private fun Gained(state: AppViewModel, duelVm: LiveDuelViewModel, duel: LiveDue
             Text("$change ⚡", fontSize = 20.sp, fontWeight = FontWeight.Black, color = if (won) Palette.accent else Palette.foreground)
             Text("éclairs · total ${gain.total}", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = Palette.secondary, modifier = Modifier.padding(start = 8.dp))
         }
-        state.duels.standing?.let { standing ->
+        val opened = gain.opened
+        if (opened != null) Row(Modifier.padding(top = 4.dp).testTag("emoteOpened"), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Image(painterResource(emotePicture(opened)), null, Modifier.size(30.dp))
+            Text("Nouvelle réaction : ${opened.label}", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = Palette.accent)
+        }
+        else state.duels.standing?.let { standing ->
             val next = standing.next
             Text(when {
                 next == null -> "Vous êtes ${place(standing.rank)} du classement !"

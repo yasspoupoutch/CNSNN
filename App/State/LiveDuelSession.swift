@@ -150,7 +150,7 @@ import CNSNNCore
                     lea += 1
                     current.to.done = lea
                     if lea == 2 { current.to.skips = 1 }
-                    if lea == 3 { current.to.emote = "langue"; current.to.emoteMs = startMs + elapsed }
+                    if lea == 3 { current.to.emote = "mdr"; current.to.emoteMs = startMs + elapsed }
                     if lea == ChallengeRules.words { current.to.finishedMs = startMs + elapsed }
                 }
                 if elapsed % 4_000 == 0, mine < ChallengeRules.words, let card = game.card {
@@ -300,13 +300,13 @@ import CNSNNCore
 
     // MARK: Emotes
 
-    /// The emotes open to this player (all of them today, some with Éclairs later).
+    /// The emotes open to this player: four from the start, the others with their best Éclairs.
     func emotes(_ state: AppState) -> [DuelEmote] { DuelEmotes.owned(best: state.duels.rating?.best ?? 0) }
     /// One every 5 s.
     var emoteReady: Bool { !Self.within(DuelEmotes.everyMs, myEmoteAt) }
-    /// The emote each player shows right now.
-    var myShownEmote: DuelEmote? { Self.within(DuelEmotes.shownMs, myEmoteAt) ? myEmote : nil }
-    var theirShownEmote: DuelEmote? { Self.within(DuelEmotes.shownMs, theirEmoteAt) ? theirEmote : nil }
+    /// The emote each player shows right now: as long as its animation.
+    var myShownEmote: DuelEmote? { myEmote.flatMap { Self.within($0.ms, myEmoteAt) ? $0 : nil } }
+    var theirShownEmote: DuelEmote? { theirEmote.flatMap { Self.within($0.ms, theirEmoteAt) ? $0 : nil } }
     private static func within(_ ms: Int, _ date: Date?) -> Bool { date.map { Date().timeIntervalSince($0) * 1000 < Double(ms) } ?? false }
     func send(_ emote: DuelEmote, state: AppState) {
         guard let duel, duel.startMs != nil, emoteReady else { return }

@@ -31,7 +31,7 @@ struct DuelBlueSurface: ViewModifier {
     }
 }
 
-/// A player of a duel: the avatar, a crown above for the winner, an emote that pops beside it.
+/// A player of a duel: the avatar, a crown above for the winner, an emote that plays in its place.
 struct DuelFace<Below: View>: View {
     @Environment(AppState.self) private var state
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -39,8 +39,6 @@ struct DuelFace<Below: View>: View {
     var name: String
     var size: CGFloat
     var emote: DuelEmote?
-    /// On which side of the avatar the emote pops: towards the middle of the screen, never over the word.
-    var emoteOnLeft: Bool
     var crowned = false
     var faded = false
     @ViewBuilder var below: Below
@@ -49,18 +47,20 @@ struct DuelFace<Below: View>: View {
         VStack(spacing: 0) {
             if crowned { Image(systemName: "crown.fill").font(.system(size: size * 0.26, weight: .semibold)).foregroundStyle(Palette.accent).padding(.bottom, 4).accessibilityLabel("Gagnant") }
             AvatarView(name: side.name, colorIndex: state.avatar(of: side.uid), size: size, sign: state.sign(of: side.uid))
-                .opacity(faded ? 0.75 : 1)
                 .overlay { if crowned { Circle().strokeBorder(Palette.accent, lineWidth: 3) } }
-                .overlay(alignment: emoteOnLeft ? .topLeading : .topTrailing) {
+                .opacity(emote != nil ? 0 : faded ? 0.75 : 1)
+                .overlay {
+                    // Yoyo takes the avatar's place while it plays, bigger, never over the word.
                     ZStack {
                         if let emote {
-                            EmoteBubble(emote: emote, from: side.name, size: size * 0.72)
-                                .transition(reduceMotion ? .opacity : .scale(scale: 0.2, anchor: emoteOnLeft ? .bottomTrailing : .bottomLeading).combined(with: .opacity))
+                            EmoteMovie(emote: emote).id(emote.id)
+                                .accessibilityElement(children: .ignore).accessibilityLabel("\(side.name) : \(emote.label)").accessibilityIdentifier("emoteBubble")
+                                .transition(reduceMotion ? .opacity : .asymmetric(insertion: .scale(scale: 0.4).combined(with: .opacity), removal: .opacity))
                         }
                     }
-                    .animation(reduceMotion ? .easeOut(duration: 0.2) : .spring(response: 0.34, dampingFraction: 0.58), value: emote)
-                    .offset(x: emoteOnLeft ? -size * 0.55 : size * 0.55, y: -size * 0.12)
+                    .frame(width: size * 1.65, height: size * 1.65).offset(y: -size * (size > 70 ? 0.24 : 0.14)).allowsHitTesting(false)
                 }
+                .animation(reduceMotion ? .easeOut(duration: 0.2) : .spring(response: 0.34, dampingFraction: 0.58), value: emote)
             if !name.isEmpty { Text(name).scaledFont(size > 70 ? 17 : 13, .bold).lineLimit(1).minimumScaleFactor(0.7).padding(.top, size > 70 ? 8 : 3) }
             below
         }
@@ -68,35 +68,32 @@ struct DuelFace<Below: View>: View {
     }
 }
 extension DuelFace where Below == EmptyView {
-    init(side: LiveDuel.Side, name: String, size: CGFloat, emote: DuelEmote?, emoteOnLeft: Bool) {
-        self.init(side: side, name: name, size: size, emote: emote, emoteOnLeft: emoteOnLeft) { EmptyView() }
+    init(side: LiveDuel.Side, name: String, size: CGFloat, emote: DuelEmote?) {
+        self.init(side: side, name: name, size: size, emote: emote) { EmptyView() }
     }
 }
 
-private struct EmoteBubble: View {
-    var emote: DuelEmote
-    var from: String
-    var size: CGFloat
-    var body: some View {
-        Text(emote.emoji).font(.system(size: size * 0.56))
-            .frame(width: size, height: size)
-            .background(RoundedRectangle(cornerRadius: size * 0.4, style: .continuous).fill(.white))
-            .accessibilityElement(children: .ignore).accessibilityLabel("\(from) : \(emote.label)").accessibilityIdentifier("emoteBubble")
-    }
-}
-
-/// The emotes the player owns, small and side by side; faint until the next one can go.
+/// The emotes the player owns, small and side by side (they slide when there are many); faint until the next one can go.
 struct EmoteRow: View {
     var emotes: [DuelEmote]
     var ready: Bool
     var size: CGFloat
     var send: (DuelEmote) -> Void
     var body: some View {
+        ViewThatFits(in: .horizontal) {
+            row
+            // The last one fades out: others are hidden after it.
+            ScrollView(.horizontal) { row.padding(.trailing, 24) }.scrollIndicators(.hidden)
+                .mask { HStack(spacing: 0) { Color.black; LinearGradient(colors: [.black, .clear], startPoint: .leading, endPoint: .trailing).frame(width: 30) } }
+        }
+        .animation(.easeOut(duration: 0.2), value: ready)
+    }
+    private var row: some View {
         HStack(spacing: size * 0.14) {
             ForEach(emotes) { emote in
                 let shape = RoundedRectangle(cornerRadius: size * 0.34, style: .continuous)
                 Button { Haptics.selection(); send(emote) } label: {
-                    Text(emote.emoji).font(.system(size: size * 0.5)).frame(width: size, height: size)
+                    EmotePicture(emote: emote).frame(width: size * 0.9, height: size * 0.9).frame(width: size, height: size)
                         .background(shape.fill(Palette.fill1)).overlay(shape.strokeBorder(Palette.line, lineWidth: 1))
                         .contentShape(shape)
                 }
@@ -104,6 +101,5 @@ struct EmoteRow: View {
                 .accessibilityLabel(emote.label).accessibilityIdentifier("emote-" + emote.id)
             }
         }
-        .animation(.easeOut(duration: 0.2), value: ready)
     }
 }

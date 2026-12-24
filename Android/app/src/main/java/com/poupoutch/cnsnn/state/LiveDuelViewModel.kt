@@ -168,7 +168,7 @@ class LiveDuelViewModel : ViewModel() {
                     lea++
                     current = current.copy(to = current.to.copy(done = lea, skips = if (lea >= 2) 1 else 0,
                         finishedMs = if (lea == ChallengeRules.WORDS) startMs + elapsed else null,
-                        emote = if (lea >= 3) "langue" else null, emoteMs = if (lea >= 3) startMs + 9_000 else null))
+                        emote = if (lea >= 3) "mdr" else null, emoteMs = if (lea >= 3) startMs + 9_000 else null))
                 }
                 val card = game.card
                 if (elapsed % 4_000 == 0L && mine < ChallengeRules.WORDS && card != null) {
@@ -304,10 +304,13 @@ class LiveDuelViewModel : ViewModel() {
 
     // ---- Emotes
 
-    /** The emotes open to this player (all of them today, some with Éclairs later). */
+    /** The emotes open to this player: four from the start, the others with their best Éclairs. */
     fun emotes(state: AppViewModel): List<DuelEmote> = DuelEmotes.owned(state.duels.rating?.best ?: 0)
     /** One every 5 s. */
     fun emoteReady(nowMs: Long) = nowMs - myEmoteAt >= DuelEmotes.EVERY_MS
+    /** The emote each player shows right now: as long as its animation. */
+    fun myShownEmote(nowMs: Long) = myEmote?.takeIf { nowMs - myEmoteAt < it.ms }
+    fun theirShownEmote(nowMs: Long) = theirEmote?.takeIf { nowMs - theirEmoteAt < it.ms }
     fun send(emote: DuelEmote, state: AppViewModel) {
         val uid = state.uid ?: return
         val d = duel ?: return

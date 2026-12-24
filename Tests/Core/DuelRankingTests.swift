@@ -41,11 +41,14 @@ final class DuelRankingTests: XCTestCase {
     }
 
     func testEmotesOpenWithBolts() {
-        XCTAssertEqual(DuelEmotes.owned(best: 0), DuelEmotes.all)
+        XCTAssertEqual(DuelEmotes.owned(best: 0).map(\.id), ["mdr", "pleure", "facile", "respect"])
+        XCTAssertEqual(DuelEmotes.owned(best: 100), DuelEmotes.all)
         XCTAssertEqual(Set(DuelEmotes.all.map(\.id)).count, DuelEmotes.all.count)
-        let more = DuelEmotes.all + [DuelEmote(id: "feu", emoji: "🔥", label: "En feu", bolts: 25)]
-        XCTAssertEqual(DuelEmotes.owned(best: 24, among: more).count, 4); XCTAssertEqual(DuelEmotes.owned(best: 25, among: more).count, 5)
-        XCTAssertEqual(DuelEmotes.next(best: 24, among: more)?.id, "feu"); XCTAssertNil(DuelEmotes.next(best: 25, among: more))
+        // The server takes these ids only, and an emote ends before the next one can go.
+        XCTAssertTrue(DuelEmotes.all.allSatisfy { $0.id.range(of: "^[a-z0-9]{1,16}$", options: .regularExpression) != nil && $0.ms < DuelEmotes.everyMs - 1_000 })
+        XCTAssertEqual(DuelEmotes.owned(best: 9).count, 4); XCTAssertEqual(DuelEmotes.owned(best: 10).count, 5)
+        XCTAssertEqual(DuelEmotes.next(best: 9)?.id, "reflexion"); XCTAssertNil(DuelEmotes.next(best: 100))
+        XCTAssertEqual(DuelEmotes.opened(before: 8, after: 11)?.id, "reflexion"); XCTAssertNil(DuelEmotes.opened(before: 11, after: 11)); XCTAssertNil(DuelEmotes.opened(before: 11, after: 14))
         XCTAssertNil(DuelEmotes.of("inconnue"))
     }
 

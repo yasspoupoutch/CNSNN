@@ -2,34 +2,46 @@ package com.poupoutch.cnsnn.ui
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -57,21 +69,22 @@ fun bolts(count: Int) = "$count ⚡"
 /** "1er", "12e". */
 fun place(rank: Int) = if (rank == 1) "1er" else "${rank}e"
 
-/** A player of a duel: the avatar, a crown above for the winner, an emote that pops beside it. */
+/** A player of a duel: the avatar, a crown above for the winner, an emote that plays in its place. */
 @Composable
-fun DuelFace(state: AppViewModel, side: LiveDuel.Side, name: String, size: Dp, emote: DuelEmote?, emoteOnLeft: Boolean, modifier: Modifier = Modifier,
+fun DuelFace(state: AppViewModel, side: LiveDuel.Side, name: String, size: Dp, emote: DuelEmote?, modifier: Modifier = Modifier,
              crowned: Boolean = false, faded: Boolean = false, below: @Composable () -> Unit = {}) {
     val reduce = rememberReduceMotion()
     Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
         if (crowned) Icon(CrownIcon, "Gagnant", Modifier.size(size * 0.32f), tint = Palette.accent)
         Box(contentAlignment = Alignment.Center) {
-            Avatar(side.name, state.avatarOf(side.uid), size, Modifier.alpha(if (faded) 0.75f else 1f)
+            // Yoyo takes the avatar's place while it plays, bigger, never over the word.
+            val seen by animateFloatAsState(if (emote != null) 0f else if (faded) 0.75f else 1f, label = "avatar")
+            Avatar(side.name, state.avatarOf(side.uid), size, Modifier.alpha(seen)
                 .then(if (crowned) Modifier.border(3.dp, Palette.accent, CircleShape) else Modifier), sign = state.signOf(side.uid))
-            // Beside the player, towards the middle of the screen, never over the word.
-            Box(Modifier.align(if (emoteOnLeft) Alignment.TopStart else Alignment.TopEnd).offset(x = if (emoteOnLeft) -size * 0.55f else size * 0.55f, y = -size * 0.12f)) {
-                androidx.compose.animation.AnimatedVisibility(emote != null,
-                    enter = if (reduce) fadeIn() else scaleIn(spring(Spring.DampingRatioMediumBouncy, Spring.StiffnessMediumLow)) + fadeIn(), exit = fadeOut()) {
-                    EmoteBubble(emote, side.name, size * 0.72f)
+            Box(Modifier.size(size), contentAlignment = Alignment.Center) {
+                androidx.compose.animation.AnimatedVisibility(emote != null, Modifier.requiredSize(size * 1.65f).offset(y = -size * (if (size > 70.dp) 0.24f else 0.14f)),
+                    enter = if (reduce) fadeIn() else scaleIn(spring(Spring.DampingRatioMediumBouncy, Spring.StiffnessMediumLow), 0.4f) + fadeIn(), exit = fadeOut()) {
+                    EmoteSticker(emote, side.name)
                 }
             }
         }
@@ -83,27 +96,28 @@ fun DuelFace(state: AppViewModel, side: LiveDuel.Side, name: String, size: Dp, e
 }
 
 @Composable
-private fun EmoteBubble(emote: DuelEmote?, from: String, size: Dp) {
+private fun EmoteSticker(emote: DuelEmote?, from: String) {
     // Kept while it fades out: the emote is already null then.
     val last = androidx.compose.runtime.remember { arrayOfNulls<DuelEmote>(1) }
     if (emote != null) last[0] = emote
     val shown = last[0] ?: return
-    Box(Modifier.size(size).background(Color.White, RoundedCornerShape(size * 0.4f)).semantics { contentDescription = "$from : ${shown.label}" }.testTag("emoteBubble"),
-        contentAlignment = Alignment.Center) {
-        Text(shown.emoji, fontSize = (size.value * 0.56f).sp, lineHeight = (size.value * 0.7f).sp, modifier = Modifier.semantics { contentDescription = "" })
-    }
+    androidx.compose.runtime.key(shown.id) { EmoteMovie(shown, Modifier.fillMaxSize().semantics { contentDescription = "$from : ${shown.label}" }.testTag("emoteBubble")) }
 }
 
-/** The emotes the player owns, small and side by side; faint until the next one can go. */
+/** The emotes the player owns, small and side by side (they slide when there are many); faint until the next one can go. */
 @Composable
 fun EmoteRow(emotes: List<DuelEmote>, ready: Boolean, size: Dp, modifier: Modifier = Modifier, send: (DuelEmote) -> Unit) {
-    Row(modifier, horizontalArrangement = Arrangement.spacedBy(size * 0.14f), verticalAlignment = Alignment.CenterVertically) {
+    val slide = rememberScrollState()
+    // The last one fades out when others are hidden after it.
+    val edge = if (slide.canScrollForward) Modifier.graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+        .drawWithContent { drawContent(); drawRect(Brush.horizontalGradient(listOf(Color.Black, Color.Transparent), this.size.width - 34.dp.toPx(), this.size.width), blendMode = BlendMode.DstIn) } else Modifier
+    Row(modifier.then(edge).horizontalScroll(slide), horizontalArrangement = Arrangement.spacedBy(size * 0.14f), verticalAlignment = Alignment.CenterVertically) {
         for (emote in emotes) {
             val shape = RoundedCornerShape(size * 0.34f)
             Box(Modifier.size(size).alpha(if (ready) 1f else 0.4f).clip(shape).background(Palette.fill1).border(1.dp, Palette.line, shape)
                 .clickable(enabled = ready, onClickLabel = "Envoyer") { send(emote) }.semantics(mergeDescendants = true) { contentDescription = emote.label }.testTag("emote-${emote.id}"),
                 contentAlignment = Alignment.Center) {
-                Text(emote.emoji, fontSize = (size.value * 0.5f).sp, lineHeight = (size.value * 0.62f).sp)
+                Image(painterResource(emotePicture(emote)), null, Modifier.size(size * 0.9f))
             }
         }
     }

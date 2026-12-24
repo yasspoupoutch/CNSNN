@@ -80,10 +80,10 @@ test('emotes: one side, one at a time, never too fast', async () => {
   const a = user('alice');
   const emote = (id, side = 'from', at = serverTimestamp()) => ({ [`${side}Emote`]: id, [`${side}EmoteAt`]: at });
   await assertFails(updateDoc(doc(a, 'duels/d1'), emote('Un texte libre')));
-  await assertFails(updateDoc(doc(a, 'duels/d1'), emote('langue', 'to')));
-  await assertFails(updateDoc(doc(a, 'duels/d1'), emote('langue', 'from', ago(0))));
-  await assertFails(updateDoc(doc(user('carol'), 'duels/d1'), emote('langue')));
-  await assertSucceeds(updateDoc(doc(a, 'duels/d1'), emote('langue')));
+  await assertFails(updateDoc(doc(a, 'duels/d1'), emote('mdr', 'to')));
+  await assertFails(updateDoc(doc(a, 'duels/d1'), emote('mdr', 'from', ago(0))));
+  await assertFails(updateDoc(doc(user('carol'), 'duels/d1'), emote('mdr')));
+  await assertSucceeds(updateDoc(doc(a, 'duels/d1'), emote('mdr')));
   await assertFails(updateDoc(doc(a, 'duels/d1'), emote('dur')));
   await patch('duels/d1', { fromEmoteAt: ago(5000) });
   await assertSucceeds(updateDoc(doc(a, 'duels/d1'), emote('dur')));

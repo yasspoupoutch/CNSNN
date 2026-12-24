@@ -43,11 +43,14 @@ class DuelRankingTest {
     }
 
     @Test fun emotesOpenWithBolts() {
-        assertEquals(DuelEmotes.all, DuelEmotes.owned(0))
+        assertEquals(listOf("mdr", "pleure", "facile", "respect"), DuelEmotes.owned(0).map { it.id })
+        assertEquals(DuelEmotes.all, DuelEmotes.owned(100))
         assertEquals(DuelEmotes.all.size, DuelEmotes.all.map { it.id }.toSet().size)
-        val more = DuelEmotes.all + DuelEmote("feu", "🔥", "En feu", bolts = 25)
-        assertEquals(4, DuelEmotes.owned(24, more).size); assertEquals(5, DuelEmotes.owned(25, more).size)
-        assertEquals("feu", DuelEmotes.next(24, more)?.id); assertNull(DuelEmotes.next(25, more))
+        // The server takes these ids only, and an emote ends before the next one can go.
+        assertTrue(DuelEmotes.all.all { Regex("[a-z0-9]{1,16}").matches(it.id) && it.ms < DuelEmotes.EVERY_MS - 1_000 })
+        assertEquals(4, DuelEmotes.owned(9).size); assertEquals(5, DuelEmotes.owned(10).size)
+        assertEquals("reflexion", DuelEmotes.next(9)?.id); assertNull(DuelEmotes.next(100))
+        assertEquals("reflexion", DuelEmotes.opened(8, 11)?.id); assertNull(DuelEmotes.opened(11, 11)); assertNull(DuelEmotes.opened(11, 14))
         assertNull(DuelEmotes.of("inconnue"))
     }
 
