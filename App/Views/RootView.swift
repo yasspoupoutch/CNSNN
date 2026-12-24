@@ -153,11 +153,11 @@ struct MainShell: View {
         }
         .onChange(of: state.tutorialRequest) { _, _ in tab = .play; game = GameRoute(mode: .daily, tutorial: true) }
         .onChange(of: state.leaderboardRequest) { _, _ in tab = .stats }
-        .alert("On vous prévient chaque jour ?", isPresented: $askReminder) {
-            Button("Oui, me le rappeler") { Task { await turnOnReminder() } }
+        .alert(ReminderOffer.title, isPresented: $askReminder) {
+            Button("Oui, me le rappeler") { Task { await ReminderOffer.turnOn(state: state) } }
             Button("Non merci", role: .cancel) {}
         } message: {
-            Text("Un petit rappel vers \(ReminderTime.label(ReminderTime.minutes(playedAt: Date()))) pour le mot du jour (sauf si vous l’avez déjà joué), pour garder votre série et gagner vos badges. Vous pourrez changer l’heure dans Profil.")
+            Text(ReminderOffer.message())
         }
         // "Proposer un mot" on the daily result: the form lives in Profil.
         .onChange(of: state.proposeRequest) { _, _ in tab = .profile }
@@ -346,13 +346,6 @@ struct MainShell: View {
             }
         }
     }
-    private func turnOnReminder() async {
-        // The hour the player just played, not noon (1.7.1): that is when the habit already is.
-        Reminders.minutes = ReminderTime.minutes(playedAt: Date())
-        guard await Reminders.enable() else { return }
-        state.remindersVersion += 1
-        state.refreshGlance(force: true)
-    }
     /// Apple's rating prompt, back on the home page after a found daily word, never during a game.
     private func askReviewIfPending() {
         guard state.reviewPending else { return }
@@ -522,6 +515,36 @@ struct PseudoOfferOnResult: ViewModifier {
 }
 extension View {
     func pseudoOfferOnResult(ready: Bool) -> some View { modifier(PseudoOfferOnResult(ready: ready)) }
+    func reminderOfferOnResult(ready: Bool) -> some View { modifier(ReminderOfferOnResult(ready: ready)) }
+}
+
+/// Yasin 24 Dec (thread "Améliorer le premier jour des nouveaux"): the daily reminder is offered right on the
+/// Mot du jour result, 2 s after it shows, and no longer at the first return home: since 1.7.2 a new player goes
+/// from the Mot du jour straight into Classique, and the one who closes the app from there never saw it.
+/// Once only (ReminderOffer marks it); same words as on the home page.
+struct ReminderOfferOnResult: ViewModifier {
+    var ready: Bool
+    @Environment(AppState.self) private var state
+    @State private var asking = false
+    func body(content: Content) -> some View {
+        content
+            .task(id: ready) {
+                guard ready, ReminderOffer.shouldOffer() else { return }
+                try? await Task.sleep(for: .seconds(2))
+                guard !Task.isCancelled, ready else { return }
+                state.reminderPending = false
+                switch await ReminderOffer.start() {
+                case .systemPrompt, .askInApp: asking = true
+                case .unavailable: break
+                }
+            }
+            .alert(ReminderOffer.title, isPresented: $asking) {
+                Button("Oui, me le rappeler") { Task { await ReminderOffer.turnOn(state: state) } }
+                Button("Non merci", role: .cancel) {}
+            } message: {
+                Text(ReminderOffer.message())
+            }
+    }
 }
 
 /// The automatic pseudo, ready to change. Changing it asks to accept the

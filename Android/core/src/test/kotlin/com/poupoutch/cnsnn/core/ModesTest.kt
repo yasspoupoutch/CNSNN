@@ -414,4 +414,16 @@ class ModeRecordsTest {
         p = p.copy(attempts = p.attempts + (0 until 10).map { Attempt(cardID = "c$it", mode = GameMode.CLASSIC, correct = true, timeMs = 1000, date = Instant.EPOCH) })
         assertEquals(setOf("e", "h"), CardPicker.deal(listOf(easy, hard), null, null, p).map { it.id }.toSet())
     }
+
+    /** The first words are one everyday word: no expression, place, film or footballer, unless that category was chosen. */
+    @Test fun beginnerWordsAreEverydayWords() {
+        val shirt = Card("s", "Chemise", "Un vêtement à boutons et à col.", Category.OBJECTS, Difficulty.EASY)
+        val hello = Card("b", "Dire bonjour", "Saluer.", Category.VERBS, Difficulty.EASY)
+        val place = Card("g", "Vercors", "Un massif.", Category.GEOGRAPHY, Difficulty.EASY)
+        val p = Progress()
+        assertEquals(listOf("s"), CardPicker.deal(listOf(shirt, hello, place), null, null, p).map { it.id })
+        assertEquals(listOf("g"), CardPicker.deal(listOf(place, hello), Category.GEOGRAPHY, null, p).map { it.id })
+        // Nothing everyday left: any easy card rather than none.
+        assertEquals(listOf("b"), CardPicker.deal(listOf(hello), null, null, p).map { it.id })
+    }
 }
