@@ -66,6 +66,9 @@ data class PlayerReport(val id: String, val playerId: String, val username: Stri
 /** A player a moderator suspended. */
 data class SuspendedPlayer(val id: String, val username: String, val reason: String)
 /** A player's best Sprint (`sprintRecords/{uid}`): words found in 90 s, checked by the server since 1.3.1. */
+/** A friend request waiting (1.7.3): id "from_to". */
+data class FriendRequest(val id: String, val from: String, val fromName: String, val to: String, val toName: String)
+
 data class SprintRecord(val uid: String, val username: String, val best: Int, val avatar: Int? = null, val sign: String? = null)
 /** One line of a Défi ranking (Grille or Phrase du jour): the time with the hints' penalty. */
 data class DefiRank(val uid: String, val username: String, val timeMs: Int, val hints: Int, val avatar: Int? = null, val sign: String? = null)
@@ -254,6 +257,8 @@ class CloudRepository(
         // Friend challenges, sent or received: they carry the player's name.
         for (field in listOf("from", "to")) {
             refs += db.collection("challenges").whereEqualTo(field, uid).get(Source.SERVER).await().documents.map { it.reference }
+            // 1.7.3 friend requests, sent or received.
+            refs += db.collection("friendRequests").whereEqualTo(field, uid).get(Source.SERVER).await().documents.map { it.reference }
         }
         // Approved cards stay in the game without the author's name or id; the other proposals go.
         val authored = db.collection("cards").whereEqualTo("createdBy", uid).get(Source.SERVER).await().documents
@@ -713,6 +718,31 @@ class CloudRepository(
                 .set(mapOf("username" to username, "addedAt" to FieldValue.serverTimestamp(), "code" to clean)))
         }
         return name
+    }
+    // Friend requests (1.7.3, from a player card; firestore.rules friendRequests). iPhone: FirebaseRepository.
+    /** One per pair (id from_to): sent again over itself, the rules refuse it (already sent). */
+    suspend fun sendFriendRequest(uid: String, username: String, to: String, toName: String) {
+        val data = mapOf("from" to uid, "fromName" to username, "to" to to, "toName" to toName, "createdAt" to FieldValue.serverTimestamp())
+        if (!awaitWrite(db.collection("friendRequests").document(uid + "_" + to).set(data))) throw CloudError(CloudError.Kind.OFFLINE)
+    }
+    /** The requests sent to me and those I sent, waiting. */
+    suspend fun friendRequests(uid: String): Pair<List<FriendRequest>, List<FriendRequest>> {
+        suspend fun read(field: String) = db.collection("friendRequests").whereEqualTo(field, uid).limit(30).get(Source.SERVER).await().documents.map {
+            FriendRequest(it.id, it.getString("from") ?: "", it.getString("fromName") ?: "Joueur", it.getString("to") ?: "", it.getString("toName") ?: "Joueur")
+        }
+        return read("to") to read("from")
+    }
+    /** Accepted: each in the other's friends, and the request gone, together. */
+    suspend fun acceptFriendRequest(request: FriendRequest, uid: String, username: String) {
+        val batch = db.batch()
+        batch.set(db.collection("users").document(request.from).collection("friends").document(uid), mapOf("username" to username, "addedAt" to FieldValue.serverTimestamp()))
+        batch.set(db.collection("users").document(uid).collection("friends").document(request.from), mapOf("username" to request.fromName, "addedAt" to FieldValue.serverTimestamp()))
+        batch.delete(db.collection("friendRequests").document(request.id))
+        if (!awaitWrite(batch.commit())) throw CloudError(CloudError.Kind.OFFLINE)
+    }
+    /** Refused (or taken back): only the request goes. */
+    suspend fun dropFriendRequest(request: FriendRequest) {
+        if (!awaitWrite(db.collection("friendRequests").document(request.id).delete())) throw CloudError(CloudError.Kind.OFFLINE)
     }
     /** One read: how many friends the player has, to notice one added from their phone. */
     suspend fun friendCount(uid: String): Int = count(db.collection("users").document(uid).collection("friends"))

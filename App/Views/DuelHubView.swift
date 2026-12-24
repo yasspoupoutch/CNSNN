@@ -370,6 +370,7 @@ private struct DuelBlueButtonStyle: ButtonStyle {
 struct DuelRankingView: View {
     @Environment(AppState.self) private var state
     @State private var friends = false
+    @State private var card: PlayerCardInfo?
     @State private var failed: String?
     @State private var attempt = 0
     /// Players this iPhone chose to hide, as in the other rankings.
@@ -402,6 +403,8 @@ struct DuelRankingView: View {
             failed = nil
             do { try await state.duels.loadTop(state: state, onlyFriends: friends) } catch { if !Task.isCancelled { failed = CloudError.message(error) } }
         }
+        }
+        .playerCard($card)
     }
 
     private var tabs: some View {
@@ -465,7 +468,9 @@ struct DuelRankingView: View {
             }
             Spacer(minLength: 0)
             BoltText(DuelText.bolts(line.bolts), 17, .heavy).foregroundStyle(Palette.accent).lineLimit(1)
-        }.padding(.horizontal, 14).padding(.vertical, 9).accessibilityElement(children: .combine)
+        }.padding(.horizontal, 14).padding(.vertical, 9).contentShape(Rectangle())
+        .onTapGesture { Haptics.selection(); var info = state.card(line.uid, name: line.name, avatar: line.avatar, sign: line.sign); info.rating = line; card = info }
+        .accessibilityElement(children: .combine).accessibilityAddTraits(.isButton)
     }
 }
 

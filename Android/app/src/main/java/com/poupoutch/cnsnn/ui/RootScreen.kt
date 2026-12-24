@@ -175,7 +175,12 @@ private fun AppNavigation(state: AppViewModel) {
     LaunchedEffect(state.liveDuelRequest) {
         val start = state.liveDuelRequest ?: return@LaunchedEffect
         state.liveDuelRequest = null
-        nav.navigate(when (start) { "tournament" -> "tournament"; "hub" -> "duel"; else -> "live/$start" }) { launchSingleTop = true }
+        // "challenge:<id>": a 48-hour challenge just sent from a player card (1.7.3).
+        nav.navigate(when {
+            start == "tournament" -> "tournament"; start == "hub" -> "duel"
+            start.startsWith("challenge:") -> "challenge/" + start.removePrefix("challenge:")
+            else -> "live/$start"
+        }) { launchSingleTop = true }
     }
     // 1.7.1 progression: what is open when a game opens, compared once back on the home page (a Défi chain keeps the first).
     DisposableEffect(nav) {

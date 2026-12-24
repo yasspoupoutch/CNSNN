@@ -40,7 +40,8 @@ for (const name of names) {
   // Friends lists of other players pointing at this account.
   refs.push(...friends.map((d) => db.doc(`users/${d.id}/friends/${uid}`)));
   for (const [collection, field] of [['friendCodes', 'uid'], ['usernames', 'uid'], ['challengeInvites', 'from'], ['dailySessions', 'userId'],
-    ['reports', 'userId'], ['playerReports', 'userId'], ['playerReports', 'playerId'], ['challenges', 'from'], ['challenges', 'to']]) {
+    ['reports', 'userId'], ['playerReports', 'userId'], ['playerReports', 'playerId'], ['challenges', 'from'], ['challenges', 'to'],
+    ['friendRequests', 'from'], ['friendRequests', 'to']]) {
     refs.push(...(await query(collection, field, uid)).map((d) => d.ref));
   }
   const authored = await query('cards', 'createdBy', uid);

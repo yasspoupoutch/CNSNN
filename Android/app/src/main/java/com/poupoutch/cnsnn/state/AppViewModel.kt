@@ -372,6 +372,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     private fun resetToGuest() {
         uid = null; isAnonymous = true; email = null; isAdmin = false; isSuspended = false; official = null; challenges = emptyList()
         challengesReadAt = 0L; rankings = Rankings()
+        friendRequestsIn = emptyList(); friendRequestsSent = emptyList()
         ChallengeWatch.setActive(getApplication(), false)
         progress = Progress(); cards = SeedCards.all + ExtraCards.all
         local.clearRuns()
@@ -872,6 +873,38 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         return open.filter { it.second == Challenge.State.YourTurn }.minByOrNull { it.first.createdMs }
             ?: open.firstOrNull { it.second == Challenge.State.Playing }
             ?: open.firstOrNull { it.second == Challenge.State.Waiting }
+    }
+    // Friend requests (1.7.3, from a player card). iPhone: AppState.
+    /** Sent to me and sent by me, waiting; read with Profil and Mes amis, at most every 2 minutes. */
+    var friendRequestsIn by mutableStateOf<List<com.poupoutch.cnsnn.data.FriendRequest>>(emptyList()); private set
+    var friendRequestsSent by mutableStateOf<List<com.poupoutch.cnsnn.data.FriendRequest>>(emptyList()); private set
+    private var friendRequestsRead: Pair<String, Long>? = null
+    suspend fun refreshFriendRequests(force: Boolean = false) {
+        val user = uid ?: return
+        if (isServerFull) return
+        val read = friendRequestsRead
+        if (!force && read != null && read.first == user && System.currentTimeMillis() - read.second < 120_000) return
+        val found = runCatching { cloud.friendRequests(user) }.getOrNull() ?: return
+        if (uid != user) return
+        friendRequestsIn = found.first; friendRequestsSent = found.second
+        friendRequestsRead = user to System.currentTimeMillis()
+    }
+    suspend fun sendFriendRequest(player: String, name: String) {
+        val user = uid ?: throw CloudError(CloudError.Kind.OFFLINE)
+        if (isSuspended) throw CloudError(CloudError.Kind.SUSPENDED)
+        try { cloud.sendFriendRequest(user, progress.username, player, name) }
+        catch (e: Exception) { if (CloudError.code(e) != CloudError.Code.PERMISSION_DENIED) throw e /* else: already sent, from another phone */ }
+        val mine = com.poupoutch.cnsnn.data.FriendRequest(user + "_" + player, user, progress.username, player, name)
+        if (friendRequestsSent.none { it.id == mine.id }) friendRequestsSent = friendRequestsSent + mine
+    }
+    suspend fun acceptFriendRequest(request: com.poupoutch.cnsnn.data.FriendRequest) {
+        val user = uid ?: throw CloudError(CloudError.Kind.OFFLINE)
+        cloud.acceptFriendRequest(request, user, progress.username.ifEmpty { "Joueur" })
+        friendRequestsIn = friendRequestsIn.filter { it.id != request.id }
+    }
+    suspend fun refuseFriendRequest(request: com.poupoutch.cnsnn.data.FriendRequest) {
+        cloud.dropFriendRequest(request)
+        friendRequestsIn = friendRequestsIn.filter { it.id != request.id }
     }
     fun challengeTally(friend: String? = null): ChallengeTally {
         val user = uid ?: return ChallengeTally()

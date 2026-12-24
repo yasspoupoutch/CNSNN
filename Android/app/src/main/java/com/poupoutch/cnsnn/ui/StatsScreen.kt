@@ -258,6 +258,14 @@ private fun Leaderboard(state: AppViewModel, refreshToken: Int) {
     var message by remember { mutableStateOf<String?>(null) }
     var suspending by remember { mutableStateOf<Line?>(null) }
     val scope = rememberCoroutineScope()
+    // The player card of a touched line (1.7.3).
+    var card by remember { mutableStateOf<PlayerCardInfo?>(null) }
+    card?.let { PlayerCardSheet(state, it) { card = null } }
+    fun place(rank: Int) = Format.ordinal(rank) + " " + when (board) {
+        Board.TODAY -> "du jour"; Board.WEEK -> "de la semaine"; Board.SPRINT -> "au Sprint"; Board.GRID -> "à la Grille"; Board.PHRASE -> "à la Phrase"
+    }
+    /** The streak, where the week's lines (already read) know it. */
+    fun streakOf(uid: String) = players.firstOrNull { it.uid == uid }?.currentStreak() ?: 0
     val haptics = rememberHaptics()
     /** Reads only the ranking on screen, and only when the kept copy is old (see AppViewModel.rankings). */
     suspend fun refresh() {
@@ -355,7 +363,9 @@ private fun Leaderboard(state: AppViewModel, refreshToken: Int) {
             val mine = row.id == state.uid
             var menu by remember(row.id) { mutableStateOf(false) }
             Box {
-                RankRow(index, row.name, state.avatarOf(row.id, row.avatar), state.signOf(row.id, row.avatar, row.sign), mine, row.detail, row.value, crown = row.crown, badge = state.champions?.badge(row.id), onLongPress = { if (!mine) { haptics.selection(); menu = true } })
+                RankRow(index, row.name, state.avatarOf(row.id, row.avatar), state.signOf(row.id, row.avatar, row.sign), mine, row.detail, row.value, crown = row.crown, badge = state.champions?.badge(row.id),
+                    onClick = { haptics.selection(); card = state.card(row.id, row.name, row.avatar, row.sign, place(index + 1), streakOf(row.id)) },
+                    onLongPress = { if (!mine) { haptics.selection(); menu = true } })
                 DropdownMenu(menu, { menu = false }) {
                     DropdownMenuItem({ Text("Signaler ce pseudo") }, {
                         menu = false
@@ -383,7 +393,7 @@ private fun Leaderboard(state: AppViewModel, refreshToken: Int) {
             lines.forEachIndexed { index, row ->
                 if (index > 0) Divider()
                 RankRow(first + index - 1, row.name, state.avatarOf(row.id, row.avatar), state.signOf(row.id, row.avatar, row.sign), row.id == state.uid, row.detail, row.value,
-                    badge = state.champions?.badge(row.id), onLongPress = {})
+                    badge = state.champions?.badge(row.id), onClick = { haptics.selection(); card = state.card(row.id, row.name, row.avatar, row.sign, place(first + index), streakOf(row.id)) }, onLongPress = {})
             }
         }
     }
@@ -425,9 +435,9 @@ private fun EmptyLine(loading: Boolean, text: String) {
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun RankRow(index: Int, name: String, color: Int, sign: String?, mine: Boolean, detail: String?, value: String, valueColor: androidx.compose.ui.graphics.Color = Palette.foreground,
-                    extra: String? = null, crown: Boolean = false, badge: Pair<Int, Boolean>? = null, onLongPress: () -> Unit) {
+                    extra: String? = null, crown: Boolean = false, badge: Pair<Int, Boolean>? = null, onClick: () -> Unit = {}, onLongPress: () -> Unit) {
     Row(Modifier.fillMaxWidth().background(if (mine) Palette.fill1 else androidx.compose.ui.graphics.Color.Transparent)
-        .combinedClickable(onClick = {}, onLongClick = onLongPress, onLongClickLabel = "Options").heightIn(min = 56.dp).padding(horizontal = 16.dp, vertical = 8.dp),
+        .combinedClickable(onClick = onClick, onClickLabel = "Voir sa carte", onLongClick = onLongPress, onLongClickLabel = "Options").heightIn(min = 56.dp).padding(horizontal = 16.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         Text(Format.ordinal(index + 1), fontWeight = FontWeight.Bold, fontSize = 14.sp, color = if (index < 3) Palette.foreground else Palette.tertiary, modifier = Modifier.width(36.dp))
         Avatar(name, color, 32.dp, sign = sign)
@@ -468,6 +478,9 @@ fun FriendsScreen(state: AppViewModel) {
 /** The player and the friends added with a 6-character code, ranked on today's Mot du jour. */
 @Composable
 private fun FriendsBoard(state: AppViewModel, refreshToken: Int) {
+    // The player card of a touched friend (1.7.3).
+    var card by remember { mutableStateOf<PlayerCardInfo?>(null) }
+    card?.let { PlayerCardSheet(state, it) { card = null } }
     var seenToken by remember { mutableIntStateOf(refreshToken) }
     var reload by remember { mutableIntStateOf(0) }
     val rows = state.rankings.friends
@@ -501,8 +514,38 @@ private fun FriendsBoard(state: AppViewModel, refreshToken: Int) {
     }
     // A friend added here: the ranking was marked to read again, so this reads it at once.
     val resumes = rememberResumeCount()
-    LaunchedEffect(uid, refreshToken, reload, resumes) { refresh() }
+    LaunchedEffect(uid, refreshToken, reload, resumes) { state.refreshFriendRequests(force = refreshToken != 0); refresh() }
 
+    // 1.7.3: the friend requests sent to me from a player card.
+    if (state.friendRequestsIn.isNotEmpty()) {
+        var answering by remember { mutableStateOf<String?>(null) }
+        fun answer(request: com.poupoutch.cnsnn.data.FriendRequest, accept: Boolean) {
+            if (answering != null) return
+            answering = request.id; message = null
+            scope.launch {
+                try { if (accept) { state.acceptFriendRequest(request); reload++ } else state.refuseFriendRequest(request) }
+                catch (e: Exception) { message = CloudError.message(e) }
+                answering = null
+            }
+        }
+        Kicker("Demandes d’ami", Palette.tertiary, Modifier.padding(start = 4.dp))
+        SectionCard(padding = 0.dp, radius = 22.dp) {
+            state.friendRequestsIn.forEachIndexed { index, request ->
+                if (index > 0) Divider()
+                Row(Modifier.fillMaxWidth().heightIn(min = 54.dp).padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Avatar(request.fromName, state.avatarOf(request.from), 32.dp, sign = state.signOf(request.from))
+                    Text(request.fromName, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                    androidx.compose.material3.TextButton({ answer(request, false) }, enabled = answering == null, modifier = Modifier.testTag("friendRequest.refuse")) {
+                        Text("Refuser", color = Palette.secondary, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                    }
+                    androidx.compose.material3.Button({ answer(request, true) }, enabled = answering == null, shape = RoundedCornerShape(50), modifier = Modifier.testTag("friendRequest.accept")) {
+                        Text("Accepter", fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                    }
+                }
+            }
+        }
+    }
     FriendCodeCards(state) { reload++ }
     message?.let { Text(it, fontSize = 13.sp, color = Palette.secondary, modifier = Modifier.padding(horizontal = 4.dp)) }
     SectionCard(padding = 0.dp, radius = 24.dp) {
@@ -519,7 +562,8 @@ private fun FriendsBoard(state: AppViewModel, refreshToken: Int) {
                     when { today == null -> "pas joué"; today.correct -> Format.clock(row.todayScoreMs ?: today.timeMs); else -> "raté" },
                     if (today?.correct == true) Palette.foreground else Palette.tertiary,
                     // Friend challenges: "2 victoires · 1 défaite" against this friend.
-                    extra = if (mine) null else state.challengeTally(row.uid).label, badge = state.champions?.badge(row.uid)) { if (!mine) menu = true }
+                    extra = if (mine) null else state.challengeTally(row.uid).label, badge = state.champions?.badge(row.uid),
+                    onClick = { card = state.card(row.uid, row.username, row.avatar, row.sign, streak = row.streak) }) { if (!mine) menu = true }
                 DropdownMenu(menu, { menu = false }) {
                     DropdownMenuItem({ Text("Retirer de mes amis", color = Palette.red) }, {
                         menu = false

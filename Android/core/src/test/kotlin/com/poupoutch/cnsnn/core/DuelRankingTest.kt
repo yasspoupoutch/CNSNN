@@ -90,4 +90,16 @@ class DuelRankingTest {
         assertNull(DuelWarmup.key('L'))
         for (refused in listOf("Œuf", "Brest", "Pomme de terre", "Ouistiti", "Porte-clé")) assertFalse(refused, DuelWarmup.fits(refused))
     }
+
+    @Test fun rivalIsTheOpponentMetMost() {
+        val now = 2_000_000_000_000L
+        fun id(ms: Long) = ChallengeRules.newId(ms, "x")
+        val won = duel(id(now - 3_600_000), created = now - 3_600_000, counted = true)
+        val lost = won.copy(id = id(now - 3_000_000), createdMs = now - 3_000_000, startMs = now - 2_995_000,
+            from = won.from.copy(finishedMs = now - 2_900_000), to = won.to.copy(finishedMs = now - 2_960_000))
+        val tom = won.copy(id = id(now - 2_000_000), to = won.to.copy(uid = "tom", name = "Tom"))
+        assertNull(DuelLog.rival(listOf(won, tom), "me", now))
+        assertEquals(DuelLog.Rival("lea", "Léa", 1, 1), DuelLog.rival(listOf(tom, lost, won), "me", now))
+        assertEquals(setOf("lea", "tom"), DuelLog.opponents(listOf(tom, lost, won), "me"))
+    }
 }

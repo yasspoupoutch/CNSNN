@@ -30,6 +30,8 @@ struct LeaderboardView: View {
     /// Players this iPhone chose to hide, as comma-separated ids.
     @AppStorage("hiddenPlayers") private var hiddenPlayers = ""
     private var hidden: Set<String> { Set(hiddenPlayers.split(separator: ",").map(String.init)) }
+    /// The player card of a touched line (1.7.3).
+    @State private var card: PlayerCardInfo?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
@@ -61,6 +63,7 @@ struct LeaderboardView: View {
         }
         .onAppear { arrival += 1 }
         .task(id: refreshKey + board.rawValue + "-" + String(arrival)) { await refresh() }
+        .playerCard($card)
         .confirmationDialog("Suspendre " + (suspending?.name ?? "") + " ?", isPresented: Binding(get: { suspending != nil }, set: { if !$0 { suspending = nil } }), titleVisibility: .visible) {
             Button("Suspendre", role: .destructive) { if let row = suspending { suspend(row) } }
         } message: {
@@ -143,6 +146,8 @@ struct LeaderboardView: View {
         .padding(.horizontal, 16).frame(minHeight: 52)
         .background(mine ? Palette.fill1 : .clear)
         .contentShape(Rectangle())
+        .onTapGesture { Haptics.selection(); card = state.card(row.id, name: row.name, avatar: row.avatar, sign: row.sign, place: place(rank), streak: streak(row.id)) }
+        .accessibilityAddTraits(.isButton)
         .contextMenu {
             if !mine {
                 Button { report(row) } label: { Label("Signaler ce pseudo", systemImage: "flag") }
@@ -222,6 +227,12 @@ struct LeaderboardView: View {
         var avatar: Int? = nil
         var sign: String? = nil
     }
+    /// "3e du jour" on the player card, from the ranking it was opened in.
+    private func place(_ rank: Int) -> String {
+        Format.ordinal(rank) + " " + (board == .today ? "du jour" : board == .week ? "de la semaine" : board == .sprint ? "au Sprint" : board == .grid ? "à la Grille" : "à la Phrase")
+    }
+    /// The streak, where the week's lines (already read) know it.
+    private func streak(_ uid: String) -> Int { players.first { $0.uid == uid }?.currentStreak() ?? 0 }
     private func weekRow(_ p: LeaderboardEntry) -> Row {
         let week = p.thisWeek() ?? .none
         return Row(id: p.uid, name: p.username, value: Format.clock(week.timeMs), detail: Format.weekDays(week) + " trouvés", avatar: p.avatar, sign: p.sign)
@@ -350,14 +361,54 @@ struct FriendsBoard: View {
     @State private var loading = false
     @State private var message: String?
     @State private var failed = false
+    @State private var card: PlayerCardInfo?
+    @State private var answering: String?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
+            if !state.friendRequestsIn.isEmpty { requests }
             FriendCodeCards { Task { await refresh(force: true) } }
             if let message { Text(message).scaledFont(13).foregroundStyle(Palette.secondary).padding(.horizontal, 4) }
             board
         }
-        .task(id: (state.uid ?? "") + "-" + String(refreshToken) + "-" + String(state.rankingsVersion)) { await refresh() }
+        .task(id: (state.uid ?? "") + "-" + String(refreshToken) + "-" + String(state.rankingsVersion)) {
+            await state.refreshFriendRequests(force: refreshToken > 0)
+            await refresh()
+        }
+        .playerCard($card)
+    }
+
+    /// 1.7.3: the friend requests sent to me from a player card.
+    private var requests: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            SectionKicker(text: "Demandes d’ami").padding(.horizontal, 4)
+            VStack(spacing: 0) {
+                ForEach(Array(state.friendRequestsIn.enumerated()), id: \.element.id) { index, request in
+                    if index > 0 { Rectangle().fill(Palette.line).frame(height: 1) }
+                    HStack(spacing: 10) {
+                        AvatarView(name: request.fromName, colorIndex: state.avatar(of: request.from), size: 32, sign: state.sign(of: request.from))
+                        Text(request.fromName).scaledFont(15, .semibold).lineLimit(1)
+                        Spacer(minLength: 6)
+                        Button("Refuser") { answer(request, accept: false) }
+                            .scaledFont(13, .semibold).foregroundStyle(Palette.secondary).padding(.horizontal, 10).frame(height: 34)
+                            .accessibilityIdentifier("friendRequest.refuse")
+                        Button("Accepter") { answer(request, accept: true) }
+                            .scaledFont(13, .bold).foregroundStyle(Palette.onAccent).padding(.horizontal, 14).frame(height: 34)
+                            .background(Capsule().fill(Palette.accent)).accessibilityIdentifier("friendRequest.accept")
+                    }
+                    .padding(.horizontal, 14).frame(minHeight: 54).disabled(answering != nil)
+                }
+            }.glassPanel(radius: 22, padding: 0)
+        }
+    }
+    private func answer(_ request: FriendRequest, accept: Bool) {
+        guard answering == nil else { return }
+        Haptics.selection(); answering = request.id; message = nil
+        Task {
+            defer { answering = nil }
+            do { if accept { try await state.acceptFriendRequest(request) } else { try await state.refuseFriendRequest(request) } }
+            catch { message = CloudError.message(error); Haptics.retry() }
+        }
     }
 
     @ViewBuilder private var board: some View {
@@ -399,6 +450,7 @@ struct FriendsBoard: View {
                     .padding(.horizontal, 16).frame(minHeight: 58)
                     .background(mine ? Palette.fill1 : .clear)
                     .contentShape(Rectangle())
+                    .onTapGesture { Haptics.selection(); card = state.card(row.uid, name: row.username, avatar: row.avatar, sign: row.sign, streak: row.streak) }
                     .contextMenu {
                         if !mine {
                             Button(role: .destructive) { remove(row) } label: { Label("Retirer de mes amis", systemImage: "person.badge.minus") }

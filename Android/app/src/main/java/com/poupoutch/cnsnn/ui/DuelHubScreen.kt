@@ -424,7 +424,10 @@ private fun ColumnScope.Ranking(state: AppViewModel, uid: String) {
 
 @Composable
 private fun Line(state: AppViewModel, line: DuelRating, rank: String, uid: String) {
-    Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 9.dp).semantics(mergeDescendants = true) {}, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(11.dp)) {
+    // The player card of a touched line (1.7.3).
+    var card by remember { mutableStateOf<PlayerCardInfo?>(null) }
+    card?.let { PlayerCardSheet(state, it) { card = null } }
+    Row(Modifier.fillMaxWidth().clickable { card = state.card(line.uid, line.name, line.avatar, line.sign, rating = line) }.padding(horizontal = 14.dp, vertical = 9.dp).semantics(mergeDescendants = true) {}, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(11.dp)) {
         Text(rank, fontSize = 15.sp, fontWeight = FontWeight.Bold, color = DuelBlue.faint, modifier = Modifier.width(28.dp), maxLines = 1)
         Avatar(line.name, state.avatarOf(line.uid, line.avatar), 34.dp, sign = state.signOf(line.uid, line.avatar, line.sign))
         Column(Modifier.weight(1f)) {

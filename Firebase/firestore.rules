@@ -138,7 +138,27 @@ service cloud.firestore {
      && exists(at('friendCodes/' + request.resource.data.code))
      && get(at('friendCodes/' + request.resource.data.code)).data.uid == uid
      && exists(at('users/' + friendId + '/friends/' + uid));
+    // 1.7.3: a friend request accepted. The player it was sent to puts themself in the sender's list
+    // (and the sender in theirs, as owner), while the request is still there.
+    allow create, update: if active() && friendId == request.auth.uid && friendId != uid
+     && request.resource.data.keys().hasOnly(['username','addedAt'])
+     && validName(request.resource.data.username) && request.resource.data.addedAt == request.time
+     && exists(at('friendRequests/' + uid + '_' + friendId))
+     && get(at('friendRequests/' + uid + '_' + friendId)).data.to == friendId;
    }
+  }
+  // 1.7.3 friend requests, sent from a player card: one per pair (id from_to), seen by both, accepted
+  // (see friends above) or refused by deleting it; either player may take it back.
+  match /friendRequests/{id} {
+   allow get, list: if signedIn() && (resource.data.from == request.auth.uid || resource.data.to == request.auth.uid);
+   allow create: if active() && request.resource.data.keys().hasOnly(['from','fromName','to','toName','createdAt'])
+    && request.resource.data.from == request.auth.uid
+    && request.resource.data.to is string && request.resource.data.to.size() > 0 && request.resource.data.to.size() <= 128
+    && request.resource.data.to != request.auth.uid
+    && id == request.auth.uid + '_' + request.resource.data.to
+    && validName(request.resource.data.fromName) && validName(request.resource.data.toName)
+    && request.resource.data.createdAt == request.time;
+   allow delete: if signedIn() && (resource.data.from == request.auth.uid || resource.data.to == request.auth.uid);
   }
   // Pseudo reservations (see holdsName). Anyone signed in may check a pseudo; a player reserves the one
   // their profile takes in the same batch, and frees their own (renaming, deleting the account).
