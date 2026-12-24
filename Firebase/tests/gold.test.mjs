@@ -75,9 +75,11 @@ test('hints: vowels then placed vowels, never the whole word; readable from the 
  assert.deepEqual(goldHints('Iode'),{vowels:'EIO',letters:2,steps:['ID','IOD']});
  assert.deepEqual(goldHints('Ksar'),{vowels:'A',letters:0,steps:[]});
  const next=shiftDay(sunday,7);
- for (const day of [sunday,next]) { await seed(`goldVowels/${day}`,{vowels:'EIO',letters:2}); await seed(`goldLetters/${day}_1`,{shown:'ID'}); }
- await assertSucceeds(getDoc(doc(user(),`goldVowels/${sunday}`)));
- await assertSucceeds(getDoc(doc(user(),`goldLetters/${sunday}_1`)));
+ // A Sunday already reached: the last one (from Thursday to Saturday, "sunday" is the one to come).
+ const past=shiftDay(sunday,-7);
+ for (const day of [past,sunday,next]) { await seed(`goldVowels/${day}`,{vowels:'EIO',letters:2}); await seed(`goldLetters/${day}_1`,{shown:'ID'}); }
+ await assertSucceeds(getDoc(doc(user(),`goldVowels/${past}`)));
+ await assertSucceeds(getDoc(doc(user(),`goldLetters/${past}_1`)));
  const early=Date.now()<Date.parse(next+'T00:00:00Z')-14*3600000;
  if (early) { await assertFails(getDoc(doc(user(),`goldVowels/${next}`))); await assertFails(getDoc(doc(user(),`goldLetters/${next}_1`))); }
  await assertFails(setDoc(doc(user(),`goldVowels/${sunday}`),{vowels:'A'}));
