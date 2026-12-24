@@ -269,9 +269,7 @@ struct MainShell: View {
             progressionBefore = nil
             found = state.progressionMoments(since: before)
             for case .unlocked(let item) in found where !state.unlockedInGame.contains(item.rawValue) {
-                state.freshlyOpened.insert(item.rawValue)
-                if item == .duel { state.freshlyOpened.insert(Unlockable.tournament.rawValue) }
-                if item == .sprint { state.freshlyOpened.insert(Unlockable.duo.rawValue) }
+                state.freshlyOpened.formUnion(Progression.opened(item))
             }
             // Already celebrated inside the Classique game.
             found.removeAll { if case .unlocked(let item) = $0 { return state.unlockedInGame.contains(item.rawValue) }; return false }

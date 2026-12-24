@@ -162,11 +162,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         unlockedInGame = emptySet()
         val found = progressionMoments(before).filterNot { it is com.poupoutch.cnsnn.core.Progression.Moment.Unlocked && it.item.key in inGame }
         if (found.isEmpty()) return
-        for (m in found) if (m is com.poupoutch.cnsnn.core.Progression.Moment.Unlocked) {
-            freshlyOpened = freshlyOpened + m.item.key
-            if (m.item == com.poupoutch.cnsnn.core.Unlockable.DUEL) freshlyOpened = freshlyOpened + com.poupoutch.cnsnn.core.Unlockable.TOURNAMENT.key
-            if (m.item == com.poupoutch.cnsnn.core.Unlockable.SPRINT) freshlyOpened = freshlyOpened + com.poupoutch.cnsnn.core.Unlockable.DUO.key
-        }
+        for (m in found) if (m is com.poupoutch.cnsnn.core.Progression.Moment.Unlocked) freshlyOpened = freshlyOpened + com.poupoutch.cnsnn.core.Progression.opened(m.item)
         moments = moments + found
     }
     /** What is open and reached now, taken when a game opens: what differs when it closes is celebrated. */

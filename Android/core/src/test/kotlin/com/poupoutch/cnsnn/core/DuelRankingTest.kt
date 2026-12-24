@@ -1,0 +1,72 @@
+package com.poupoutch.cnsnn.core
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class DuelRankingTest {
+    private fun duel(id: String = "d", mine: Int? = 10, theirs: Int? = 10, created: Long = 0, counted: Boolean = false) = LiveDuel(id, emptyList(), created, created + 5_000,
+        LiveDuel.Side("me", "Moi", done = 5, finishedMs = created + 25_000, bolts = mine, counted = counted),
+        LiveDuel.Side("lea", "Léa", done = 5, finishedMs = created + 40_000, bolts = theirs))
+    private val me = DuelRating("me", "Moi", bolts = 10, best = 12, wins = 4, losses = 2)
+
+    @Test fun boltsWonAndLost() {
+        assertEquals(3, DuelBolts.change(LiveDuel.Result.WON, 10, 10))
+        assertEquals(4, DuelBolts.change(LiveDuel.Result.WON, 10, 11))
+        assertEquals(3, DuelBolts.change(LiveDuel.Result.WON, 10, null))
+        assertEquals(-1, DuelBolts.change(LiveDuel.Result.LOST, 10, 50))
+        val won = DuelBolts.after(me, duel(theirs = 30), LiveDuel.Result.WON, "2026-12-24")!!
+        assertEquals(14, won.bolts); assertEquals(14, won.best); assertEquals("5 V · 2 D", won.tally)
+        assertEquals(mapOf("lea" to 1), won.today)
+        val lost = DuelBolts.after(me, duel(), LiveDuel.Result.LOST, "2026-12-24")!!
+        assertEquals(9, lost.bolts); assertEquals(12, lost.best); assertEquals(3, lost.losses)
+        assertEquals(0, DuelBolts.after(DuelRating("me", "Moi"), duel(), LiveDuel.Result.LOST, "2026-12-24")!!.bolts)
+        assertNull(DuelBolts.after(me, duel(), LiveDuel.Result.DRAW, "2026-12-24"))
+    }
+
+    @Test fun threeDuelsADayAgainstTheSamePlayer() {
+        var rating = me
+        repeat(3) { rating = DuelBolts.after(rating, duel(), LiveDuel.Result.WON, "2026-12-24")!! }
+        assertNull(DuelBolts.after(rating, duel(), LiveDuel.Result.WON, "2026-12-24"))
+        assertEquals(1, DuelBolts.after(rating, duel(), LiveDuel.Result.WON, "2026-12-25")!!.today["lea"])
+    }
+
+    @Test fun closestOpponentFirst() {
+        val places = listOf(DuelMatch.Place("old", "Ancien", null, 1), DuelMatch.Place("far", "Loin", 200, 2),
+            DuelMatch.Place("near", "Proche", 45, 4), DuelMatch.Place("near2", "Proche2", 35, 3))
+        assertEquals(listOf("near2", "near", "far", "old"), DuelMatch.order(places, 40, 0).map { it.uid })
+        // Once the line is busy: only the same level at first, then anyone.
+        assertEquals(listOf("near2", "near"), DuelMatch.order(places, 40, 3_000, levelWaitMs = 8_000).map { it.uid })
+        assertEquals(4, DuelMatch.order(places, 40, 8_000, levelWaitMs = 8_000).size)
+        assertEquals(1, DuelMatch.order(places.take(1), 40, 0).size)
+    }
+
+    @Test fun emotesOpenWithBolts() {
+        assertEquals(DuelEmotes.all, DuelEmotes.owned(0))
+        assertEquals(DuelEmotes.all.size, DuelEmotes.all.map { it.id }.toSet().size)
+        val more = DuelEmotes.all + DuelEmote("feu", "🔥", "En feu", bolts = 25)
+        assertEquals(4, DuelEmotes.owned(24, more).size); assertEquals(5, DuelEmotes.owned(25, more).size)
+        assertEquals("feu", DuelEmotes.next(24, more)?.id); assertNull(DuelEmotes.next(25, more))
+        assertNull(DuelEmotes.of("inconnue"))
+    }
+
+    @Test fun logReadsOnlyWhatIsNew() {
+        val now = 2_000_000_000_000L
+        fun id(ms: Long) = ChallengeRules.newId(ms, "x")
+        val old = duel(id(now - 3_600_000), created = now - 3_600_000, counted = true)
+        val pending = duel(id(now - 1_800_000), created = now - 1_800_000)
+        val last = duel(id(now - 1_700_000), created = now - 1_700_000, counted = true)
+        assertEquals(last.id, DuelLog.cursor(listOf(last, old), "me", now))
+        // A duel not counted yet is read again, with those after it.
+        assertEquals(old.id, DuelLog.cursor(listOf(last, pending, old), "me", now))
+        assertTrue(DuelLog.cursor(emptyList(), "me", now) < old.id)
+        val kept = DuelLog.merge(listOf(pending, old), listOf(last, pending))
+        assertEquals(listOf(last.id, pending.id, old.id), kept.map { it.id })
+        assertEquals(listOf(pending.id), DuelLog.toCount(kept, "me", now).map { it.first.id })
+        assertEquals(LiveDuel.Result.WON, DuelLog.results(kept, "me", now).first().second)
+        assertEquals("0:20 contre 0:35", DuelLog.score(last, "me"))
+        val chrono = last.copy(mode = DuelMode.CHRONO, from = last.from.copy(done = 9), to = last.to.copy(done = 8, skips = 1))
+        assertEquals("9 mots contre 7", DuelLog.score(chrono, "me"))
+    }
+}

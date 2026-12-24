@@ -70,9 +70,10 @@ object ChallengeRules {
         return lastReadMs == null || nowMs - lastReadMs >= CHECK_EVERY_MS / 2
     }
 
-    fun cards(ids: List<String>): List<Card>? {
+    /** Null when this version misses one of them, or when there are not [count] words. */
+    fun cards(ids: List<String>, count: Int = WORDS): List<Card>? {
         val found = ids.mapNotNull { id -> ModeCatalogue.cards.firstOrNull { it.id == id } }
-        return if (found.size == ids.size && found.size == WORDS) found else null
+        return if (found.size == ids.size && found.size == count) found else null
     }
 }
 

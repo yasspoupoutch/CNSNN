@@ -10,10 +10,19 @@ public enum Unlockable: String, CaseIterable, Sendable, Identifiable {
     /// Words found to open it.
     public var words: Int {
         switch self {
-        // Yasin 15 Dec (build 60): 30 was too far. Survie 5, Sprint and Double sens 10, Duel and Tournoi 15.
-        case .survival: 5
+        // Yasin 15 Dec (build 60): 30 was too far. Survie 5, Sprint and Double sens 10, Tournoi 15.
+        // Yasin 23 Dec: Duel at 5 too, so that new players meet the others early.
+        case .survival, .duel: 5
         case .sprint, .duo: 10
-        case .duel, .tournament: 15
+        case .tournament: 15
+        }
+    }
+    /// Opens at the same number of words as another one: a single moment for both, the other's.
+    public var openedWith: Unlockable? {
+        switch self {
+        case .duel: .survival
+        case .duo: .sprint
+        default: nil
         }
     }
     public var title: String {
@@ -89,15 +98,18 @@ public enum Progression {
     public static func pending(_ progress: Progress, veteranHere: Bool, seenUnlocks: Set<String>, seenMilestone: Int) -> [Moment] {
         var moments: [Moment] = []
         for item in Unlockable.allCases where !seenUnlocks.contains(item.rawValue) && isOpen(item, progress: progress, veteranHere: veteranHere) {
-            // Duel and Tournoi open together: one moment, the duel's.
-            if item == .tournament && moments.contains(.unlocked(.duel)) { continue }
-            // Sprint and Double sens too: one moment, the Sprint's.
-            if item == .duo && moments.contains(.unlocked(.sprint)) { continue }
+            // Survie and Duel open together: one moment, the Survie's. Sprint and Double sens too: the Sprint's.
+            if let other = item.openedWith, moments.contains(.unlocked(other)) { continue }
             moments.append(.unlocked(item))
         }
         let reached = milestone(words: wordsFound(progress))
         if reached > seenMilestone { moments.append(.milestone(reached)) }
         return moments
+    }
+
+    /// What a moment marks as new on the home page: the mode itself and the one opened with it.
+    public static func opened(_ item: Unlockable) -> Set<String> {
+        Set(([item] + Unlockable.allCases.filter { $0.openedWith == item }).map(\.rawValue))
     }
 
     /// The state to record without any celebration (first launch of 1.7.1, veterans, or sign-in to an account).

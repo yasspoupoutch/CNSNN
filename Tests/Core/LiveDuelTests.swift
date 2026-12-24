@@ -62,4 +62,54 @@ final class LiveDuelTests: XCTestCase {
     func testInviteTextCarriesTheLink() {
         XCTAssertTrue(LiveDuelInvite.shareText(code: "ABC234").contains("https://cnsnn-9ctosy.web.app/d/ABC234"))
     }
+
+    func testChronoMostWordsAfterTheMinute() {
+        let start = 10_000, end = start + LiveDuelRules.chronoMs
+        var d = duel(start: start, from: .init(uid: "alice", name: "Alice", done: 9, skips: 2, errors: 3), to: .init(uid: "bob", name: "Bob", done: 6))
+        d.mode = .chrono
+        XCTAssertEqual(d.from.found, 7)
+        XCTAssertEqual(d.state(for: "alice", now: end - 1), .playing)
+        XCTAssertEqual(d.leftMs(now: end - 1), 1)
+        // The minute is over: the last words are on their way, then the result.
+        XCTAssertEqual(d.state(for: "alice", now: end), .finished)
+        XCTAssertNil(d.result(for: "alice", now: end + LiveDuelRules.chronoGraceMs - 1))
+        XCTAssertEqual(d.result(for: "alice", now: end + LiveDuelRules.chronoGraceMs), .won)
+        XCTAssertEqual(d.result(for: "bob", now: end + LiveDuelRules.chronoGraceMs), .lost)
+        // Both said they were done: no need to wait. A tie goes to fewer errors, then it is a draw.
+        var both = d
+        both.from.finishedMs = end; both.to.finishedMs = end; both.to.done = 7
+        XCTAssertEqual(both.result(for: "alice", now: end), .lost)
+        both.to.errors = 3
+        XCTAssertEqual(both.result(for: "alice", now: end), .draw)
+        var left = d
+        left.to.quit = true
+        XCTAssertEqual(left.result(for: "alice", now: start + 1), .won)
+        XCTAssertNil(d.scoreMs(d.from)); XCTAssertNil(both.leftToBeatMs(for: "alice", now: end))
+    }
+
+    func testChronoWordsAreKnownToEveryVersion() throws {
+        let ids = LiveDuelRules.draw(seed: 21, mode: .chrono)
+        XCTAssertEqual(Set(ids).count, LiveDuelRules.chronoWords)
+        XCTAssertTrue(ids.allSatisfy(DuelCards.ids.contains))
+        let cards = try XCTUnwrap(ChallengeRules.cards(ids, count: LiveDuelRules.chronoWords))
+        XCTAssertTrue(cards.allSatisfy { $0.wordFull.count <= 9 && !$0.wordFull.contains(" ") })
+        XCTAssertEqual([Difficulty.easy, .medium, .hard].map { level in cards.filter { $0.difficulty == level }.count }, [20, 16, 4])
+        XCTAssertEqual(LiveDuelRules.draw(seed: 21, mode: .chrono), ids)
+        XCTAssertNil(ChallengeRules.cards(ids))
+        XCTAssertEqual(LiveDuelRules.draw(seed: 21), ChallengeRules.draw(seed: 21))
+    }
+
+    func testModesOfADocument() {
+        XCTAssertEqual(DuelMode.of(nil), .words)
+        XCTAssertEqual(DuelMode.of("chrono"), .chrono)
+        XCTAssertNil(DuelMode.of("teams"))
+        XCTAssertTrue(LiveDuelInvite.shareText(code: "ABC234", mode: .chrono).contains("1 minute"))
+    }
+
+    func testRematchWaitsForAnAnswer() {
+        let asked = duel(start: nil)
+        XCTAssertTrue(asked.isAsked); XCTAssertFalse(asked.isOpen)
+        XCTAssertEqual(asked.state(for: "alice", now: 1_000), .waiting)
+        XCTAssertFalse(asked.askClosed(now: 29_999)); XCTAssertTrue(asked.askClosed(now: 30_000))
+    }
 }

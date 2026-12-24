@@ -28,8 +28,10 @@ final class ProgressionTests: XCTestCase {
         let four = found(4)
         XCTAssertFalse(Progression.isOpen(.survival, progress: four, veteranHere: false))
         XCTAssertEqual(Progression.wordsLeft(.survival, progress: four, veteranHere: false), 1)
-        XCTAssertEqual(Progression.wordsLeft(.duel, progress: four, veteranHere: false), 11)
+        XCTAssertEqual(Progression.wordsLeft(.duel, progress: four, veteranHere: false), 1)
+        XCTAssertEqual(Progression.wordsLeft(.tournament, progress: four, veteranHere: false), 11)
         XCTAssertTrue(Progression.isOpen(.survival, progress: found(5), veteranHere: false))
+        XCTAssertTrue(Progression.isOpen(.duel, progress: found(5), veteranHere: false))
         XCTAssertFalse(Progression.isOpen(.sprint, progress: found(5), veteranHere: false))
         XCTAssertTrue(Progression.isOpen(.tournament, progress: found(30), veteranHere: false))
     }
@@ -59,7 +61,9 @@ final class ProgressionTests: XCTestCase {
         let seen = Progression.initialSeen(found(4), veteranHere: false)
         XCTAssertEqual(seen.unlocks, []); XCTAssertEqual(seen.milestone, 0)
         XCTAssertEqual(Progression.pending(found(5), veteranHere: false, seenUnlocks: seen.unlocks, seenMilestone: seen.milestone), [.unlocked(.survival)])
-        XCTAssertEqual(Progression.pending(found(30), veteranHere: false, seenUnlocks: ["survival"], seenMilestone: 0), [.unlocked(.sprint), .unlocked(.duel), .milestone(10)])
+        XCTAssertEqual(Progression.pending(found(30), veteranHere: false, seenUnlocks: ["survival", "duel"], seenMilestone: 0), [.unlocked(.sprint), .unlocked(.tournament), .milestone(10)])
+        XCTAssertEqual(Progression.opened(.survival), ["survival", "duel"])
+        XCTAssertEqual(Progression.opened(.tournament), ["tournament"])
     }
 }
 

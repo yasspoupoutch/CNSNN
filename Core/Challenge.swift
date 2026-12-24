@@ -61,9 +61,10 @@ public enum ChallengeRules {
         return String(repeating: "0", count: max(0, 13 - digits.count)) + digits
     }
 
-    public static func cards(_ ids: [String]) -> [Card]? {
+    /// Nil when this version misses one of them, or when there are not `count` words.
+    public static func cards(_ ids: [String], count: Int = words) -> [Card]? {
         let found = ids.compactMap { id in ModeCatalogue.cards.first { $0.id == id } }
-        return found.count == ids.count && found.count == words ? found : nil
+        return found.count == ids.count && found.count == count ? found : nil
     }
 }
 

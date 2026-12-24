@@ -2,9 +2,22 @@ package com.poupoutch.cnsnn.core
 
 import kotlinx.serialization.Serializable
 
-// Duel en direct: two players on the same 5 words at the same moment, each one seeing the other move
+// Duel en direct: two players on the same words at the same moment, each one seeing the other move
 // forward. The server stamps the start and every finish (duels/{id}, see Firebase/firestore.rules);
-// the same rules as Core/LiveDuel.swift. The words and the skip penalty are those of the friend challenges.
+// the same rules as Core/LiveDuel.swift. The 5 words and the skip penalty are those of the friend challenges.
+
+/** How a duel is won. The key is the `mode` of its document (none for the 5 words, as in older versions). */
+enum class DuelMode(val key: String) {
+    /** The same 5 words, the best time wins. */
+    WORDS("words"),
+    /** One minute, the most words found wins. */
+    CHRONO("chrono");
+
+    companion object {
+        /** The mode of a document; null for one this version does not know (made by a newer one). */
+        fun of(key: String?): DuelMode? = if (key == null) WORDS else entries.firstOrNull { it.key == key }
+    }
+}
 
 object LiveDuelRules {
     /** Between the moment both players are there and the first word: a 3-2-1 for everyone. */
@@ -18,9 +31,35 @@ object LiveDuelRules {
     const val SEARCH_EVERY_MS = 8_000L
     /** Players in the waiting line for longer than this are not taken any more (closed app). */
     const val QUEUE_FRESH_MS = 90_000L
+    /** Chrono: one minute for everyone, with more words than anyone finds in it (1.5 s each at best). */
+    const val CHRONO_MS = 60_000L
+    const val CHRONO_WORDS = 40
+    /** Chrono: the last word of the minute may reach the server a little late; the result waits for it. */
+    const val CHRONO_GRACE_MS = 4_000L
+    /** Chrono: easy, medium and hard words in turn, the same rhythm for every duel. */
+    private val CHRONO_LEVELS = listOf(0, 0, 1, 0, 1, 0, 1, 0, 1, 2)
+        .map { level -> List(3) { if (it == level) 100 else 0 } }
+    /** Chrono: words quick to type, one word each. */
+    private const val CHRONO_LETTERS = 9
+    /** "Revanche": the other player has 30 s to accept, while both are still on the result. */
+    const val REMATCH_MS = 30_000L
 
-    /** The words of a new duel: same draw as a friend challenge. */
-    fun draw(seed: ULong, recent: List<String> = emptyList()): List<String> = ChallengeRules.draw(seed, recent)
+    private val chronoPool: List<Card> by lazy {
+        ChallengeRules.pool.filter { card -> card.wordFull.length <= CHRONO_LETTERS && card.wordFull.all { it.isLetter() } }
+    }
+
+    /** The words of a new duel: the 5 words of a friend challenge, or those of a minute. */
+    fun draw(seed: ULong, recent: List<String> = emptyList(), mode: DuelMode = DuelMode.WORDS): List<String> {
+        if (mode == DuelMode.WORDS) return ChallengeRules.draw(seed, recent)
+        val random = ModeRandom(seed)
+        val used = mutableListOf<String>()
+        for (index in 0 until CHRONO_WORDS) {
+            val card = ModePicker.next(chronoPool, CHRONO_LEVELS[index % CHRONO_LEVELS.size], used.toSet(), recent.toSet(), random) ?: break
+            used += card.id
+        }
+        return used
+    }
+    fun words(mode: DuelMode) = if (mode == DuelMode.CHRONO) CHRONO_WORDS else ChallengeRules.WORDS
 }
 
 /** A duel as stored in Firestore, with the server's times in milliseconds. */
@@ -35,6 +74,9 @@ data class LiveDuel(
     val to: Side,
     /** The code of a duel by link; null for a random opponent. */
     val code: String? = null,
+    val mode: DuelMode = DuelMode.WORDS,
+    /** The rematch asked from this duel's result: the next duel's id. */
+    val again: String? = null,
 ) {
     @Serializable
     data class Side(
@@ -46,8 +88,18 @@ data class LiveDuel(
         val finishedMs: Long? = null,
         /** Left the duel before the end: it is lost. */
         val quit: Boolean = false,
+        /** Chrono: wrong answers, which settle a tie. */
+        val errors: Int = 0,
+        /** The player's Éclairs when the duel was made; null from an older version. */
+        val bolts: Int? = null,
+        /** The player already took this duel's result into their Éclairs. */
+        val counted: Boolean = false,
+        /** The last emote sent, and when. */
+        val emote: String? = null,
+        val emoteMs: Long? = null,
     ) {
         val finished: Boolean get() = finishedMs != null
+        val found: Int get() = (done - skips).coerceAtLeast(0)
     }
 
     fun involves(uid: String) = from.uid == uid || to.uid == uid
@@ -58,19 +110,27 @@ data class LiveDuel(
     /** Nobody can join any more. */
     fun joinClosed(now: Long) = now >= createdMs + LiveDuelRules.JOIN_WINDOW_MS
 
-    /** Finish minus start, plus 20 s per word passed. */
+    /** A rematch the other player has not accepted yet: both are named, nothing has started. */
+    val isAsked: Boolean get() = !isOpen && startMs == null
+    fun askClosed(now: Long) = now >= createdMs + LiveDuelRules.REMATCH_MS
+
+    /** 5 words: finish minus start, plus 20 s per word passed. */
     fun scoreMs(side: Side): Long? {
+        if (mode == DuelMode.CHRONO) return null
         val start = startMs ?: return null
         val finished = side.finishedMs ?: return null
         return finished - start + side.skips * ChallengeRules.SKIP_PENALTY_MS
     }
     /** The best time a player still on the words can make: the clock only goes up. */
     fun boundMs(side: Side, now: Long): Long? {
+        if (mode == DuelMode.CHRONO) return null
         scoreMs(side)?.let { return it }
         val start = startMs ?: return null
         return (now - start).coerceAtLeast(0) + side.skips * ChallengeRules.SKIP_PENALTY_MS
     }
-    fun endMs(): Long? = startMs?.let { it + LiveDuelRules.MAX_MS }
+    fun endMs(): Long? = startMs?.let { it + if (mode == DuelMode.CHRONO) LiveDuelRules.CHRONO_MS else LiveDuelRules.MAX_MS }
+    /** Chrono: what is left of the minute. */
+    fun leftMs(now: Long): Long = ((endMs() ?: now) - now).coerceIn(0, LiveDuelRules.CHRONO_MS)
 
     enum class Result { WON, LOST, DRAW }
 
@@ -90,7 +150,9 @@ data class LiveDuel(
         val start = startMs
         if (start == null || isOpen) return State.Waiting
         if (now < start) return State.Countdown
-        return if (mine(uid).finished) State.Finished else State.Playing
+        // Chrono: the minute is over for both, the last words are on their way.
+        val stopped = mode == DuelMode.CHRONO && now >= start + LiveDuelRules.CHRONO_MS
+        return if (mine(uid).finished || stopped) State.Finished else State.Playing
     }
 
     /** Null while the duel is still on. `now` is the server's time, as well as this phone can tell it. */
@@ -100,6 +162,15 @@ data class LiveDuel(
         val other = theirs(uid)
         // Leaving is only possible before finishing (see the rules): it loses.
         if (me.quit || other.quit) return if (me.quit && other.quit) Result.DRAW else if (me.quit) Result.LOST else Result.WON
+        if (mode == DuelMode.CHRONO) {
+            val settled = (me.finished && other.finished) || now >= (endMs() ?: Long.MAX_VALUE) + LiveDuelRules.CHRONO_GRACE_MS
+            return when {
+                !settled -> null
+                me.found != other.found -> if (me.found > other.found) Result.WON else Result.LOST
+                me.errors != other.errors -> if (me.errors < other.errors) Result.WON else Result.LOST
+                else -> Result.DRAW
+            }
+        }
         val over = now >= (endMs() ?: Long.MAX_VALUE)
         val mine = scoreMs(me)
         val theirs = scoreMs(other)
@@ -130,6 +201,8 @@ class ServerClock(var offsetMs: Long = 0) {
 }
 
 object LiveDuelInvite {
-    fun shareText(code: String) =
-        "Duel en direct sur CNSNN : mêmes 5 mots, au même moment, le plus rapide gagne ! Je t’attends, rejoins-moi avec le code $code : ${ChallengeInvite.link(code)}"
+    fun shareText(code: String, mode: DuelMode = DuelMode.WORDS): String {
+        val rule = if (mode == DuelMode.CHRONO) "1 minute, celui qui trouve le plus de mots gagne" else "mêmes 5 mots, au même moment, le plus rapide gagne"
+        return "Duel en direct sur CNSNN : $rule ! Je t’attends, rejoins-moi avec le code $code : ${ChallengeInvite.link(code)}"
+    }
 }
