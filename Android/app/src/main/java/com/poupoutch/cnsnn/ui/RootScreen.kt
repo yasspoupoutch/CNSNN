@@ -203,7 +203,11 @@ private fun AppNavigation(state: AppViewModel) {
             MainShell(state, { mode, category, difficulty ->
                 nav.navigate("game/${mode.name}?category=${category?.name ?: ""}&difficulty=${difficulty?.name ?: ""}")
             }, { mode -> nav.navigate("mode/${mode.key}") }, { id -> nav.navigate("challenge/$id") }, { day -> nav.navigate(if ('/' in day) "defi/$day" else "catchup/$day") },
-                { nav.navigate("tutorial") }, { kind -> nav.navigate("defi/${kind.key}") })
+                { nav.navigate("tutorial") }, { kind -> nav.navigate("defi/${kind.key}") }, { nav.navigate("illimite") })
+        }
+        // Grilles en illimité: "Grille suivante" opens a new one in its place.
+        composable("illimite") {
+            GridGameScreen(state, { following -> nav.popBackStack(); if (following != null) nav.navigate("illimite") }, endless = true) { nav.popBackStack() }
         }
         // The Grille and the Phrase of the Défi du jour (1.7); "Continuer le défi" opens the other one in its place.
         composable("defi/{kind}", arguments = listOf(navArgument("kind") { type = NavType.StringType })) { entry ->
@@ -271,7 +275,8 @@ private enum class Tab(val label: String, val picto: Picto) {
 
 @Composable
 private fun MainShell(state: AppViewModel, play: (GameMode, Category?, Difficulty?) -> Unit, playMode: (PlayMode) -> Unit, playChallenge: (String) -> Unit,
-                      playCatchUp: (String) -> Unit, playTutorial: () -> Unit, playDefi: (com.poupoutch.cnsnn.core.DefiKind) -> Unit) {
+                      playCatchUp: (String) -> Unit, playTutorial: () -> Unit, playDefi: (com.poupoutch.cnsnn.core.DefiKind) -> Unit,
+                      playEndless: () -> Unit = {}) {
     var tab by rememberSaveable { mutableStateOf(Tab.PLAY) }
     // The colours and signs unlocked by the Défi du jour follow the progress.
     LaunchedEffect(state.progress) { AvatarSign.defisDone = com.poupoutch.cnsnn.core.DefiProgress.completedDays(state.progress) }
@@ -347,7 +352,7 @@ private fun MainShell(state: AppViewModel, play: (GameMode, Category?, Difficult
                         when (page) {
                             Tab.PLAY -> HomeScreen(state, play, playMode, playChallenge, playCatchUp, playDefi)
                             Tab.STATS -> StatsScreen(state)
-                            Tab.DEFI -> DefiScreen(state, { play(GameMode.DAILY, null, null) }, playDefi)
+                            Tab.DEFI -> DefiScreen(state, { play(GameMode.DAILY, null, null) }, playDefi, playEndless)
                             Tab.PROFILE -> ProfileScreen(state)
                         }
                     }

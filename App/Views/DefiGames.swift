@@ -12,7 +12,11 @@ struct DefiRun: Codable {
     var words: Int?
     /// A missed day of the week played later: 5 minutes more on the clock from the start, like the Mot du jour.
     var catchUp: Bool?
-    static func key(_ kind: DefiKind, catchUp: Bool = false) -> String { "cnsnn.defiRun." + kind.rawValue + (catchUp ? ".rattrapage" : "") }
+    /// Grilles en illimité: `day` then holds the grid's seed.
+    var endless: Bool?
+    static func key(_ kind: DefiKind, catchUp: Bool = false, endless: Bool = false) -> String {
+        "cnsnn.defiRun." + kind.rawValue + (endless ? ".illimite" : catchUp ? ".rattrapage" : "")
+    }
     static func load(_ kind: DefiKind, day: String, catchUp: Bool = false) -> DefiRun {
         if let data = UserDefaults.standard.data(forKey: key(kind, catchUp: catchUp)), let run = try? JSONDecoder().decode(DefiRun.self, from: data), run.day == day { return run }
         let run = DefiRun(day: day, startedAt: Date(), catchUp: catchUp ? true : nil)
@@ -20,8 +24,18 @@ struct DefiRun: Codable {
         return run
     }
     func save(_ kind: DefiKind) {
-        if let data = try? JSONEncoder().encode(self) { UserDefaults.standard.set(data, forKey: Self.key(kind, catchUp: catchUp == true)) }
+        if let data = try? JSONEncoder().encode(self) { UserDefaults.standard.set(data, forKey: Self.key(kind, catchUp: catchUp == true, endless: endless == true)) }
     }
+    /// The unlimited grid in progress (left before the end: the same grid comes back), else a new one.
+    static func loadEndless() -> DefiRun {
+        if let data = UserDefaults.standard.data(forKey: key(.grid, endless: true)), let run = try? JSONDecoder().decode(DefiRun.self, from: data),
+           UInt64(run.day) != nil { return run }
+        let run = DefiRun(day: String(ModeRandom.seed()), startedAt: Date(), endless: true)
+        run.save(.grid)
+        return run
+    }
+    /// Finished: the next unlimited grid will be a new one.
+    static func clearEndless() { UserDefaults.standard.removeObject(forKey: key(.grid, endless: true)) }
     func elapsedMs(_ now: Date = Date()) -> Int { max(0, Int(now.timeIntervalSince(startedAt) * 1000)) }
     /// The time counted: the clock plus 20 s per hint.
     func totalMs(_ now: Date = Date()) -> Int {
@@ -196,10 +210,14 @@ struct GridGameView: View {
     var next: (GameRoute?) -> Void
     /// A missed day of this week, caught up (nil: today).
     var catchUpDay: String?
+    /// Grilles en illimité: a grid built from the Classique cards, no ranking.
+    var endless = false
     @AppStorage("cnsnn.gridTutorialSeen") private var tutorialSeen = false
+    @AppStorage(EndlessGridCount.key) private var endlessDone = 0
     @State private var day: String
-    init(catchUpDay: String? = nil, next: @escaping (GameRoute?) -> Void) {
+    init(catchUpDay: String? = nil, endless: Bool = false, next: @escaping (GameRoute?) -> Void) {
         self.catchUpDay = catchUpDay
+        self.endless = endless
         self.next = next
         _day = State(initialValue: catchUpDay ?? DailySchedule.key())
     }
@@ -219,14 +237,18 @@ struct GridGameView: View {
     @State private var belowHeight: CGFloat = 0
     @State private var finished: DefiResult?
     @State private var loaded = false
-    private var grid: DefiGrid { DefiSchedule.grid(forKey: day) }
+    /// Built once when the game opens (a few milliseconds), not at every redraw.
+    @State private var endlessGrid: DefiGrid?
+    private var grid: DefiGrid { endlessGrid ?? DefiSchedule.grid(forKey: day) }
     private var foundSet: Set<Int> { Set(run.found) }
     private var allFound: Bool { run.found.count >= grid.words.count }
 
     var body: some View {
         ZStack {
             AmbientBackground(dimmed: finished == nil)
-            if !tutorialSeen && !RuntimeFlags.isTesting && finished == nil && state.defiResult(.grid, day: day) == nil {
+            if endless {
+                if let finished { EndlessResultView(grid: grid, result: finished, done: endlessDone, next: finish) } else if loaded { game }
+            } else if !tutorialSeen && !RuntimeFlags.isTesting && finished == nil && state.defiResult(.grid, day: day) == nil {
                 GridTutorial { tutorialSeen = true; run = DefiRun.load(.grid, day: day, catchUp: catchUpDay != nil).keeping(grid.words.count).restarted(.grid) }
                     .transition(.opacity)
             } else if let result = finished ?? state.defiResult(.grid, day: day) {
@@ -242,6 +264,14 @@ struct GridGameView: View {
         .task {
             // Played from the home page: the Défi tab needs no discovery any more (Yasin 15 Dec, build 60).
             UserDefaults.standard.set(true, forKey: DefiIntroOverlay.seenKey)
+            if endless {
+                let saved = DefiRun.loadEndless()
+                let made = EndlessGrid.make(seed: UInt64(saved.day) ?? 0)
+                endlessGrid = made
+                run = saved.keeping(made.words.count)
+                loaded = true
+                return
+            }
             run = DefiRun.load(.grid, day: day, catchUp: catchUpDay != nil).keeping(grid.words.count)
             // Screen test only (CNSNNScreenshotTests.testDefiFit): every word found, to check the mystery-word screen.
             if RuntimeFlags.isTesting, ProcessInfo.processInfo.arguments.contains("--grid-solved") { run.found = Array(grid.words.indices) }
@@ -254,6 +284,11 @@ struct GridGameView: View {
     }
 
     private func finish(_ continueDefi: Bool) {
+        if endless {
+            next(continueDefi ? GameRoute(mode: .classic, defi: .grid, endless: true) : nil)
+            dismiss()
+            return
+        }
         let phraseLeft = catchUpDay == nil && state.defiResult(.phrase, day: day) == nil
         next(continueDefi && phraseLeft ? GameRoute(mode: .classic, defi: .phrase) : nil)
         dismiss()
@@ -261,7 +296,7 @@ struct GridGameView: View {
 
     private var game: some View {
         VStack(spacing: 0) {
-            DefiTopBar(title: "Grille du jour", subtitle: grid.theme, time: { run.totalMs() }, close: { dismiss() })
+            DefiTopBar(title: endless ? "Grilles en illimité" : "Grille du jour", subtitle: grid.theme, time: { run.totalMs() }, close: { dismiss() })
             // Everything on one screen, without scrolling (Yasin, iPhone and Galaxy S9, 5 Dec): the grid takes the
             // height the clues leave, between 200 and 310 points (still big enough to slide a finger on), and
             // shrinks once every word is found. The ScrollView only helps on the very longest clue lists.
@@ -452,7 +487,12 @@ struct GridGameView: View {
         if grid.mysteryMatches(answer) {
             Haptics.success()
             let result = DefiResult(timeMs: run.totalMs(), hints: run.hints)
-            state.recordDefi(.grid, day: day, timeMs: result.timeMs, hints: run.hints)
+            if endless {
+                DefiRun.clearEndless()
+                endlessDone += 1
+            } else {
+                state.recordDefi(.grid, day: day, timeMs: result.timeMs, hints: run.hints)
+            }
             finished = result
         } else {
             Haptics.failure()
@@ -475,6 +515,52 @@ private extension DefiRun {
         let run = DefiRun(day: day, startedAt: Date(), catchUp: catchUp)
         run.save(kind)
         return run
+    }
+}
+
+/// How many unlimited grids this phone has finished (practice only: kept on the phone, never sent).
+enum EndlessGridCount {
+    static let key = "cnsnn.endlessGrids"
+}
+
+/// The end of an unlimited grid: the mystery word, the time, and the next grid straight away.
+struct EndlessResultView: View {
+    var grid: DefiGrid
+    var result: DefiResult
+    var done: Int
+    var next: (Bool) -> Void
+    var body: some View {
+        VStack(spacing: 0) {
+            Spacer()
+            VStack(spacing: 14) {
+                SectionKicker(text: "Grilles en illimité", color: Palette.accent)
+                HighlightedWord(word: grid.mystery.uppercased(), font: Typo.serif(46))
+                Text(grid.clue).scaledFont(15).foregroundStyle(Palette.secondary).multilineTextAlignment(.center)
+                HStack(spacing: 12) {
+                    stat(Format.clock(result.timeMs), (result.hints ?? 0) > 0 ? "dont \((result.hints ?? 0) * 20) s d’indices" : "sans indice")
+                    stat(Format.number(done), done > 1 ? "grilles terminées" : "grille terminée")
+                }.padding(.top, 6)
+                HStack(spacing: 10) {
+                    Button("Terminer") { next(false) }.buttonStyle(GlassPillStyle(height: 54))
+                    Button("Grille suivante") { Haptics.selection(); next(true) }.buttonStyle(PrimaryPillStyle(height: 54)).layoutPriority(1)
+                        .accessibilityIdentifier("endless.next")
+                }.padding(.top, 10)
+            }
+            .frame(maxWidth: .infinity)
+            .glassCard(radius: 34, padding: 22)
+            .padding(.horizontal, 8).padding(.bottom, 8)
+        }
+        .readableWidth()
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+    private func stat(_ value: String, _ label: String) -> some View {
+        VStack(spacing: 2) {
+            Text(value).scaledFont(26, .bold).monospacedDigit().lineLimit(1).minimumScaleFactor(0.6)
+            Text(label).scaledFont(12).foregroundStyle(Palette.secondary).lineLimit(2).multilineTextAlignment(.center)
+        }
+        .frame(maxWidth: .infinity, minHeight: 64)
+        .glassPanel(radius: 22, padding: 12)
+        .accessibilityElement(children: .combine)
     }
 }
 

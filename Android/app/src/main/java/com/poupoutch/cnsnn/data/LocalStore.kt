@@ -23,6 +23,7 @@ import java.util.UUID
  * plus small settings. A file that cannot be read is never overwritten.
  */
 class LocalStore(context: Context) {
+    private companion object { const val ENDLESS_RUN = "defiRun.grille.illimite" }
     private val prefs = context.getSharedPreferences("cnsnn", Context.MODE_PRIVATE)
 
     private fun key(scope: String?) = if (scope == null) "progress" else "progress.$scope"
@@ -104,6 +105,24 @@ class LocalStore(context: Context) {
         }
         return DefiRun(day, System.currentTimeMillis(), catchUp = catchUp).also { saveDefiRun(kind, it) }
     }
+    /** Grilles en illimité: the grid in progress (its seed in `day`), so leaving brings the same grid back; else a new one. */
+    fun loadEndlessRun(): DefiRun {
+        val parts = prefs.getString(ENDLESS_RUN, null)?.split("|")
+        if (parts != null && parts.size >= 4 && parts[0].toULongOrNull() != null) {
+            return DefiRun(parts[0], parts[1].toLongOrNull() ?: System.currentTimeMillis(), parts[2].toIntOrNull() ?: 0,
+                parts[3].split(",").mapNotNull { it.toIntOrNull() })
+        }
+        return DefiRun(kotlin.random.Random.nextLong().toULong().toString(), System.currentTimeMillis()).also { saveEndlessRun(it) }
+    }
+    fun saveEndlessRun(run: DefiRun) {
+        prefs.edit().putString(ENDLESS_RUN, "${run.day}|${run.startedAt}|${run.hints}|${run.found.joinToString(",")}").apply()
+    }
+    /** Finished: the next unlimited grid will be a new one. */
+    fun clearEndlessRun() { prefs.edit().remove(ENDLESS_RUN).apply() }
+    /** How many unlimited grids this phone has finished (practice only: kept on the phone, never sent). */
+    var endlessGrids: Int
+        get() = prefs.getInt("endlessGrids", 0)
+        set(value) { prefs.edit().putInt("endlessGrids", value).apply() }
     /** A catch-up run has its own key: it never replaces today's run in progress. */
     private fun defiRunKey(kind: com.poupoutch.cnsnn.core.DefiKind, catchUp: Boolean) = "defiRun.${kind.key}" + if (catchUp) ".rattrapage" else ""
     fun saveDefiRun(kind: com.poupoutch.cnsnn.core.DefiKind, run: DefiRun) {
@@ -199,6 +218,7 @@ class LocalStore(context: Context) {
     /** A Grille or Phrase started by one player never goes on under another (Yasin, 5 and 7 Dec). */
     fun clearDefiRuns() {
         com.poupoutch.cnsnn.core.DefiKind.entries.forEach { prefs.edit().remove("defiRun.${it.key}").remove("defiRun.${it.key}.rattrapage").apply() }
+        clearEndlessRun()
     }
 
     /** An unfinished friend challenge: "index,found,skips,errors", the play time and when it was saved. */

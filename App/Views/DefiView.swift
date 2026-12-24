@@ -93,6 +93,7 @@ struct DefiView: View {
     @State private var today = DailySchedule.key()
     @State private var colors = false
     @AppStorage(Holiday.previewKey) private var preview = ""
+    @AppStorage(EndlessGridCount.key) private var endlessDone = 0
     private var steps: [Bool] { DefiProgress.steps(state.progress, day: today) }
     private var holiday: Holiday? { _ = preview; return Holiday.of(today) }
 
@@ -103,6 +104,8 @@ struct DefiView: View {
                 week
                 progressLine
                 ForEach(order, id: \.self) { step in card(step) }
+                // Once today's grid is done: as many more grids as the player wants (no ranking).
+                if steps[1] { endlessRow }
                 reward
             }.padding(.horizontal, 20).padding(.top, 8)
             .background(alignment: .top) { if let holiday { HolidayPicture(holiday: holiday, spot: .year, width: 250).offset(x: 50, y: -64) } }
@@ -299,6 +302,30 @@ struct DefiView: View {
         }
         .buttonStyle(PressStyle(scale: 0.98))
         .accessibilityIdentifier("defi.open.\(step)")
+    }
+
+    // MARK: Grilles en illimité
+
+    private var endlessRow: some View {
+        Button { Haptics.selection(); play(GameRoute(mode: .classic, defi: .grid, endless: true)) } label: {
+            HStack(spacing: 14) {
+                Image(systemName: "infinity").font(.system(size: 22, weight: .bold)).foregroundStyle(Palette.accent)
+                    .frame(width: 30)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Grilles en illimité").scaledFont(17, .bold).foregroundStyle(Palette.foreground)
+                    Text(endlessDone > 0 ? "\(Format.number(endlessDone)) " + (endlessDone > 1 ? "grilles terminées" : "grille terminée")
+                                         : "Une nouvelle grille à chaque partie")
+                        .scaledFont(13).foregroundStyle(Palette.secondary).lineLimit(1).minimumScaleFactor(0.8)
+                }
+                Spacer(minLength: 8)
+                Image(systemName: "chevron.right").font(.system(size: 14, weight: .semibold)).foregroundStyle(Palette.tertiary)
+            }
+            .padding(.horizontal, 18).padding(.vertical, 14).frame(maxWidth: .infinity, alignment: .leading)
+            .glassPanel(radius: 24, padding: 0)
+        }
+        .buttonStyle(PressStyle(scale: 0.99))
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("defi.endless")
     }
 
     // MARK: Reward

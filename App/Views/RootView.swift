@@ -70,6 +70,8 @@ struct GameRoute: Identifiable {
     var tutorial = false
     /// The Grille or the Phrase of the Défi du jour (1.7).
     var defi: DefiKind? = nil
+    /// Grilles en illimité: a new grid built on the phone, outside the Défi and its rankings.
+    var endless = false
 }
 
 struct MainShell: View {
@@ -227,7 +229,7 @@ struct MainShell: View {
         else if route.tournament { TournamentView() }
         else if let play = route.play { ModeGameView(mode: play) }
         else if let defi = route.defi {
-            if defi == .grid { GridGameView(catchUpDay: route.catchUpDay) { nextRoute = $0 } } else { PhraseGameView(catchUpDay: route.catchUpDay) { nextRoute = $0 } }
+            if defi == .grid { GridGameView(catchUpDay: route.catchUpDay, endless: route.endless) { nextRoute = $0 } } else { PhraseGameView(catchUpDay: route.catchUpDay) { nextRoute = $0 } }
         }
         else if route.tutorial {
             PlayableTutorialView { play in
