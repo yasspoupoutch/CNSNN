@@ -22,7 +22,7 @@ export async function deleteAccountData(db, uid, fs) {
   const { doc, collection, query, where, getDocs } = fs;
   const owned = async (name, field = 'userId') => (await getDocs(query(collection(db, name), where(field, '==', uid)))).docs;
   const refs = [doc(db, 'users', uid), doc(db, 'users', uid, 'private', 'progress'), doc(db, 'leaderboard', uid),
-    doc(db, 'sprintRecords', uid), doc(db, 'sprintRuns', uid)];
+    doc(db, 'sprintRecords', uid), doc(db, 'sprintRuns', uid), doc(db, 'duelRanking', uid)];
   refs.push(...(await getDocs(collection(db, 'users', uid, 'friends'))).docs.map((d) => d.ref));
   refs.push(...(await owned('friendCodes', 'uid')).map((d) => d.ref));
   refs.push(...(await owned('usernames', 'uid')).map((d) => d.ref));
@@ -31,6 +31,8 @@ export async function deleteAccountData(db, uid, fs) {
   for (const name of ['dailyResults', 'dailySessions', 'reports', 'playerReports']) refs.push(...(await owned(name)).map((d) => d.ref));
   // Friend challenges, sent or received: they carry the player's name.
   for (const field of ['from', 'to']) refs.push(...(await owned('challenges', field)).map((d) => d.ref));
+  // 1.7.3 friend requests, sent or received.
+  for (const field of ['from', 'to']) refs.push(...(await owned('friendRequests', field)).map((d) => d.ref));
   refs.push(...(await owned('challengeInvites', 'from')).map((d) => d.ref));
   // Live duels, and the place in the waiting line for a random opponent.
   for (const field of ['from', 'to']) refs.push(...(await owned('duels', field)).map((d) => d.ref));
