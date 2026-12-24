@@ -231,7 +231,7 @@ internal fun LaterChallenges(state: AppViewModel, uid: String, now: Long, friend
                 DuelButton("Défier", Modifier.semantics { contentDescription = "Défier $shown" }, enabled = sending == null, busy = sending == friend) {
                     haptics.selection(); setSending(friend); setMessage(null)
                     scope.launch {
-                        try { play(state.sendChallenge(friend, name)) }
+                        try { val sent = state.sendChallenge(friend, name); kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main.immediate) { play(sent) } }
                         catch (e: Exception) { setMessage(CloudError.message(e)); haptics.retry() }
                         finally { setSending(null) }
                     }
@@ -247,7 +247,7 @@ internal fun LaterChallenges(state: AppViewModel, uid: String, now: Long, friend
             DuelButton("Défier par lien", Modifier.fillMaxWidth().testTag("openChallenge"), enabled = sending == null, busy = sending == "link") {
                 haptics.selection(); setSending("link"); setMessage(null)
                 scope.launch {
-                    try { play(state.sendOpenChallenge()) }
+                    try { val sent = state.sendOpenChallenge(); kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main.immediate) { play(sent) } }
                     catch (e: Exception) { android.util.Log.w("CNSNN", "Défi par lien", e); setMessage(CloudError.message(e)); haptics.retry() }
                     finally { setSending(null) }
                 }

@@ -108,7 +108,8 @@ fun DuelHubScreen(state: AppViewModel, live: (String) -> Unit, play: (Challenge)
     fun run(key: String, action: suspend () -> Unit) {
         if (sending != null) return
         haptics.selection(); sending = key; message = null; focus.clearFocus()
-        scope.launch {
+        // On the main thread to the end: the game it opens is a navigation (Firebase may answer on another thread).
+        scope.launch(kotlinx.coroutines.Dispatchers.Main.immediate) {
             try { action() }
             catch (e: CancellationException) { throw e }
             catch (e: Exception) { message = CloudError.message(e); haptics.retry() }
