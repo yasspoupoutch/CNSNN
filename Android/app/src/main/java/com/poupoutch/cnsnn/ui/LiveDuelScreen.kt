@@ -210,7 +210,12 @@ private fun ColumnScope.Live(state: AppViewModel, duelVm: LiveDuelViewModel, due
     when (duelState) {
         LiveDuel.State.Countdown -> Centered {
             val left = (((duel.startMs ?: 0) - now + 999) / 1000).coerceIn(1, 5)
-            Faces(state, duelVm, duel, uid, wallNow, 84.dp) { side -> side.bolts?.let { Text(bolts(it), fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Palette.accent, modifier = Modifier.padding(top = 2.dp)) } }
+            Faces(state, duelVm, duel, uid, wallNow, 84.dp) { side ->
+                Row(Modifier.padding(top = 2.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    side.bolts?.let { Text(bolts(it), fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Palette.accent) }
+                    state.champions?.badge(side.uid)?.let { BadgeMark(it.first, it.second, 22.dp) }
+                }
+            }
             Text("$left", fontSize = 110.sp, fontWeight = FontWeight.Black, color = DuelBlue.text, modifier = Modifier.padding(top = 10.dp))
             Line(if (chrono) "1 minute, les mêmes mots pour les deux. Celui qui en trouve le plus gagne." else "Mêmes 5 mots, au même moment. Chaque mot passé ajoute 20 s.")
             EmoteRow(duelVm.emotes(state), emoteReady, 48.dp, Modifier.padding(top = 22.dp)) { duelVm.send(it, state) }

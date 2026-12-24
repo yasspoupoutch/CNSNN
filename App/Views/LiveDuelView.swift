@@ -192,7 +192,10 @@ struct LiveDuelView: View {
                 let left = min(max(1, Int(ceil(Double((duel.startMs ?? 0) - session.nowMs) / 1000))), 5)
                 centered {
                     faces(duel, uid: uid, size: 84) { side in
-                        if let bolts = side.bolts { Text(DuelText.bolts(bolts)).scaledFont(16, .bold).foregroundStyle(Palette.accent).padding(.top, 2) }
+                        HStack(spacing: 6) {
+                            if let bolts = side.bolts { Text(DuelText.bolts(bolts)).scaledFont(16, .bold).foregroundStyle(Palette.accent) }
+                            if let badge = state.champions?.badge(side.uid) { BadgeMark(badge: badge.badge, sparkle: badge.sparkle, size: 22) }
+                        }.padding(.top, 2)
                     }
                     Text("\(left)").font(.system(size: 110, weight: .heavy)).monospacedDigit()
                         .foregroundStyle(Palette.duelBlueText).padding(.top, 10)
