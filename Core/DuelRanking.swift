@@ -169,6 +169,11 @@ public enum DuelLog {
     public static func toCount(_ kept: [LiveDuel], uid: String, now: Int) -> [(duel: LiveDuel, result: LiveDuel.Result)] {
         results(kept, uid: uid, now: now).filter { !$0.duel.mine(uid).counted }.reversed()
     }
+    /// Nobody is searching: the last opponents, once each, whose last duel has not had its 48-hour rematch yet.
+    public static func toChallenge(_ kept: [LiveDuel], uid: String, now: Int, revenged: Set<String>, max: Int = 3) -> [(duel: LiveDuel, result: LiveDuel.Result)] {
+        var seen = Set<String>()
+        return Array(results(kept, uid: uid, now: now).filter { seen.insert($0.duel.theirs(uid).uid).inserted }.filter { !revenged.contains($0.duel.id) }.prefix(max))
+    }
     /// "0:20 contre 0:35", or "9 mots contre 7".
     public static func score(_ duel: LiveDuel, uid: String) -> String {
         let me = duel.mine(uid), other = duel.theirs(uid)
@@ -177,4 +182,22 @@ public enum DuelLog {
         func time(_ side: LiveDuel.Side) -> String { duel.scoreMs(side).map(ChallengeFormat.time) ?? "—" }
         return "\(time(me)) contre \(time(other))"
     }
+}
+
+/// While looking for an opponent: easy words to complete by touching their vowels, one gap after the other.
+/// For fun: nothing is counted nor kept.
+public enum DuelWarmup {
+    /// Short words of letters only, with two to four vowels to find.
+    public static func fits(_ word: String) -> Bool {
+        (4...8).contains(word.count) && word.allSatisfy { $0.isLetter && !"ŒÆœæ".contains($0) } && (2...4).contains(gaps(word).count)
+    }
+    public static let pool: [Card] = ChallengeRules.pool.filter { $0.difficulty == .easy && fits($0.wordFull) }
+    /// The key of a letter: É is found with E.
+    public static func key(_ letter: Character) -> Character? {
+        let plain = WordEngine.normalize(String(letter))
+        guard plain.count == 1, let first = plain.first, "AEIOUY".contains(first) else { return nil }
+        return first
+    }
+    /// Where the vowels are, in order.
+    public static func gaps(_ word: String) -> [Int] { word.enumerated().filter { key($0.element) != nil }.map(\.offset) }
 }

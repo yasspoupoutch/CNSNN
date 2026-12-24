@@ -70,5 +70,22 @@ final class DuelRankingTests: XCTestCase {
         var chrono = last
         chrono.mode = .chrono; chrono.from.done = 9; chrono.to.done = 8; chrono.to.skips = 1
         XCTAssertEqual(DuelLog.score(chrono, uid: "me"), "9 mots contre 7")
+        // Nobody is searching: each opponent once, with their last duel, unless its rematch was already sent.
+        var other = last
+        other.id = id(now - 1_600_000); other.to.uid = "third"; other.to.name = "Noah"
+        let all = DuelLog.merge(kept, with: [other])
+        XCTAssertEqual(DuelLog.toChallenge(all, uid: "me", now: now, revenged: []).map(\.duel.id), [other.id, last.id])
+        XCTAssertEqual(DuelLog.toChallenge(all, uid: "me", now: now, revenged: [last.id]).map(\.duel.id), [other.id])
+        XCTAssertEqual(DuelLog.toChallenge(all, uid: "me", now: now, revenged: [], max: 1).count, 1)
+    }
+
+    /// The words to complete while waiting: short, easy, accents found with the plain key.
+    func testWarmupWords() {
+        XCTAssertTrue(DuelWarmup.pool.count > 100)
+        XCTAssertTrue(DuelWarmup.pool.allSatisfy { $0.difficulty == .easy && DuelWarmup.fits($0.wordFull) })
+        XCTAssertEqual(DuelWarmup.gaps("LÉGENDE"), [1, 3, 6])
+        XCTAssertEqual(DuelWarmup.key("É"), "E")
+        XCTAssertNil(DuelWarmup.key("L"))
+        for refused in ["Œuf", "Brest", "Pomme de terre", "Ouistiti", "Porte-clé"] { XCTAssertFalse(DuelWarmup.fits(refused), refused) }
     }
 }

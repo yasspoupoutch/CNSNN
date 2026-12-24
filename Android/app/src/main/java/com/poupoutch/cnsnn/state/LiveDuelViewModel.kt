@@ -134,7 +134,7 @@ class LiveDuelViewModel : ViewModel() {
         learnt?.let { clock.offsetMs = it.offsetMs; state.duels.clock.offsetMs = it.offsetMs }
     }
 
-    // ---- Pictures (tests only: "demo", "demo-chrono" or "demo-link", never offered by the app)
+    // ---- Pictures (tests only: "demo", "demo-chrono", "demo-link" or "demo-nobody", never offered by the app)
 
     /**
      * An invented duel against Léa, played on its own: the search, the 3-2-1, both players moving
@@ -144,6 +144,7 @@ class LiveDuelViewModel : ViewModel() {
         val uid = state.uid ?: return
         val me = LiveDuel.Side(uid, state.progress.username, bolts = 42)
         if (start == "demo-chrono") { demoChrono(me, state); return }
+        if (start == "demo-nobody") { phase = Phase.Nobody; return }
         if (start == "demo-link") {
             duel = LiveDuel("demo", ChallengeRules.draw(21uL), System.currentTimeMillis(), null, me, LiveDuel.Side("", ""), "K7M2QX")
             phase = Phase.Waiting

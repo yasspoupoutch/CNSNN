@@ -15,8 +15,8 @@ struct LiveDuelView: View {
     @State private var confirmQuit = false
     @State private var shakes: CGFloat = 0
     @State private var showPassed = false
-    /// "Trouvé !": the duel whose lightning is playing, once per duel.
-    @State private var introducing: LiveDuel?
+    /// "Trouvé !": when both players began to come in, once per duel.
+    @State private var arrivedAt: Date?
     @State private var introduced: String?
     /// The 48-hour challenge is on its way to the server.
     @State private var sending = false
@@ -38,9 +38,6 @@ struct LiveDuelView: View {
                 }.padding(.horizontal, 16).padding(.top, 4).padding(.bottom, 6).readableWidth()
             }
             .background { GeometryReader { geo in Color.clear.onAppear { height = geo.size.height }.onChange(of: geo.size.height) { _, h in height = h } } }
-            if let introducing, let uid = myUID, introducing.id == session.duel?.id, duelState == .countdown {
-                DuelIntroView(mine: introducing.mine(uid), other: introducing.theirs(uid)) { self.introducing = nil }.id(introducing.id)
-            }
         }
         .environment(\.colorScheme, .dark)
         .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
@@ -66,7 +63,15 @@ struct LiveDuelView: View {
         .onChange(of: session.myEmoteAt) { _, at in if at != nil, let emote = session.myEmote { DuelSound.emote(emote, volume: 0.6) } }
         .onChange(of: toIntroduce, initial: true) { _, id in
             guard let id, introduced != id else { return }
-            introduced = id; introducing = session.duel
+            introduced = id
+            if reduceMotion { return }
+            arrivedAt = Date()
+            Task {
+                try? await Task.sleep(for: .seconds(DuelArrival.hit))
+                if introduced == id, duelState == .countdown { Haptics.burst() }
+                try? await Task.sleep(for: .seconds(DuelArrival.seconds - DuelArrival.hit))
+                if introduced == id { arrivedAt = nil }
+            }
         }
         .onDisappear { session.leave(state: state) }
         .onChange(of: session.mistakeTick) { _, _ in
@@ -93,11 +98,16 @@ struct LiveDuelView: View {
         return duel.theirs(uid)
     }
 
-    /// The duel just found, when enough of the five seconds is left for the lightning.
+    /// The duel just found, when enough of the five seconds is left to present both players.
     private var toIntroduce: String? {
         guard let duel = session.duel, let startMs = duel.startMs, duelState == .countdown,
-              Double(startMs - session.nowMs) > DuelIntroView.seconds * 1000 + 700 else { return nil }
+              Double(startMs - session.nowMs) > DuelArrival.seconds * 1000 + 700 else { return nil }
         return duel.id
+    }
+    private func arrival(_ date: Date) -> DuelArrival {
+        if let arrivedAt { return DuelArrival(t: max(0, date.timeIntervalSince(arrivedAt))) }
+        // The very first picture, before the arrival has begun.
+        return !reduceMotion && toIntroduce != nil && introduced != toIntroduce ? DuelArrival(t: 0) : .over
     }
 
     /// A short iPhone (SE), or bigger letters on a small one.
@@ -145,22 +155,11 @@ struct LiveDuelView: View {
         case .connecting:
             centered { ProgressView().tint(Palette.secondary); line("Connexion…") }
         case .searching(let since):
-            let left = max(0, LiveDuelRules.searchMs - Int(Date().timeIntervalSince(since) * 1000))
-            centered {
-                DuelGlyph(size: 72)
-                Text("Recherche d’un adversaire…").scaledFont(20, .bold).padding(.top, 18)
-                Text(ChallengeFormat.time(left)).scaledFont(15, .semibold).monospacedDigit().foregroundStyle(Palette.duelSoft).padding(.top, 6)
-                line("Le premier joueur qui cherche aussi un duel sera votre adversaire.")
-            }
+            DuelSearchView(since: since)
         case .nobody:
-            centered {
-                DuelGlyph(size: 72)
-                Text("Personne ne cherche en ce moment").scaledFont(20, .bold).multilineTextAlignment(.center).padding(.top, 18)
-                line("Réessayez dans un instant, ou invitez un ami : il vous rejoint avec le lien.")
-                Button("Chercher encore") { Haptics.selection(); session.searchAgain(state: state) }
-                    .buttonStyle(DuelButtonStyle(height: 50)).padding(.top, 22)
-                Button("Inviter un ami par lien") { Haptics.selection(); restart(.link(.words)) }
-                    .buttonStyle(GlassPillStyle(height: 50)).padding(.top, 10).padding(.horizontal, 30)
+            DuelNobodyView(short: short, again: { session.searchAgain(state: state) }, invite: { restart(.link(.words)) }) { made in
+                session.leave(state: state)
+                playChallenge(made)
             }
         case .waiting:
             waiting
@@ -223,18 +222,26 @@ struct LiveDuelView: View {
             switch duel.state(for: uid, now: session.nowMs) {
             case .countdown:
                 let left = min(max(1, Int(ceil(Double((duel.startMs ?? 0) - session.nowMs) / 1000))), 5)
-                centered {
-                    faces(duel, uid: uid, size: 84) { side in
-                        HStack(spacing: 6) {
-                            if let bolts = side.bolts { Text(DuelText.bolts(bolts)).scaledFont(16, .bold).foregroundStyle(Palette.accent) }
-                            if let badge = state.champions?.badge(side.uid) { BadgeMark(badge: badge.badge, sparkle: badge.sparkle, size: 22) }
-                        }.padding(.top, 2)
+                TimelineView(.animation(minimumInterval: nil, paused: arrivedAt == nil)) { timeline in
+                    let arrival = arrival(timeline.date)
+                    centered {
+                        faces(duel, uid: uid, size: 84, arrival: arrival) { side in
+                            HStack(spacing: 6) {
+                                if let bolts = side.bolts { Text(DuelText.bolts(bolts)).scaledFont(16, .bold).foregroundStyle(Palette.accent) }
+                                if let badge = state.champions?.badge(side.uid) { BadgeMark(badge: badge.badge, sparkle: badge.sparkle, size: 22) }
+                            }.padding(.top, 2)
+                        }
+                        ZStack {
+                            Text("\(left)").font(.system(size: 110, weight: .heavy)).monospacedDigit().foregroundStyle(Palette.duelBlueText)
+                                .contentTransition(.numericText()).animation(reduceMotion ? nil : .snappy, value: left)
+                                .scaleEffect(0.7 + 0.3 * arrival.number).opacity(arrival.number)
+                            if arrival.title > 0 { Text("Adversaire trouvé !").font(Typo.serifItalic(34)).multilineTextAlignment(.center).opacity(arrival.title) }
+                        }.padding(.top, 10)
+                        VStack(spacing: 0) {
+                            line(chrono ? "1 minute, les mêmes mots pour les deux. Celui qui en trouve le plus gagne." : "Mêmes 5 mots, au même moment. Chaque mot passé ajoute 20 s.")
+                            emotes(48).padding(.top, 22)
+                        }.opacity(arrival.number)
                     }
-                    Text("\(left)").font(.system(size: 110, weight: .heavy)).monospacedDigit()
-                        .foregroundStyle(Palette.duelBlueText).padding(.top, 10)
-                        .contentTransition(.numericText()).animation(reduceMotion ? nil : .snappy, value: left)
-                    line(chrono ? "1 minute, les mêmes mots pour les deux. Celui qui en trouve le plus gagne." : "Mêmes 5 mots, au même moment. Chaque mot passé ajoute 20 s.")
-                    emotes(48).padding(.top, 22)
                 }
             case .playing:
                 versus(duel, uid: uid, game: game)
@@ -276,16 +283,25 @@ struct LiveDuelView: View {
     }
 
     /// Both players side by side, big, with what goes under each name.
-    private func faces<Below: View>(_ duel: LiveDuel, uid: String, size: CGFloat, winner: String? = nil, @ViewBuilder below: @escaping (LiveDuel.Side) -> Below) -> some View {
+    private func faces<Below: View>(_ duel: LiveDuel, uid: String, size: CGFloat, winner: String? = nil, arrival: DuelArrival = .over, @ViewBuilder below: @escaping (LiveDuel.Side) -> Below) -> some View {
         let mine = duel.mine(uid), other = duel.theirs(uid)
         return HStack(alignment: .bottom, spacing: 0) {
             DuelFace(side: mine, name: "Vous", size: size, emote: session.myShownEmote,
                      crowned: winner == mine.uid, faded: winner == other.uid) { below(mine) }
+                .offset(x: -260 * arrival.away(second: false) - 12 * arrival.push)
             Spacer(minLength: 0)
             DuelFace(side: other, name: other.name, size: size, emote: session.theirShownEmote,
                      crowned: winner == other.uid, faded: winner == mine.uid) { below(other) }
+                .offset(x: 260 * arrival.away(second: true) + 12 * arrival.push)
         }
-        .overlay { Text("VS").font(Typo.wordmark(24)).foregroundStyle(Palette.duelFaint).accessibilityHidden(true) }
+        .overlay { Text("VS").font(Typo.wordmark(24)).foregroundStyle(Palette.duelFaint).opacity(arrival.versus).accessibilityHidden(true) }
+        // Between both faces, whatever the width of the iPhone; its light goes over them.
+        .overlay {
+            GeometryReader { geo in
+                let side = min(210, (geo.size.width - size * 2.4) * 1.45)
+                ArrivalBolt(arrival: arrival).frame(width: side, height: side).position(x: geo.size.width / 2, y: geo.size.height / 2 - 16)
+            }.allowsHitTesting(false)
+        }
         .padding(.horizontal, 6)
     }
 

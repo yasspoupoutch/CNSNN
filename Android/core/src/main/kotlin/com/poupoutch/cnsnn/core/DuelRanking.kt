@@ -140,6 +140,9 @@ object DuelLog {
     /** Those whose result is not in the player's Éclairs yet, oldest first. */
     fun toCount(kept: List<LiveDuel>, uid: String, now: Long): List<Pair<LiveDuel, LiveDuel.Result>> =
         results(kept, uid, now).filter { !it.first.mine(uid).counted }.reversed()
+    /** Nobody is searching: the last opponents, once each, whose last duel has not had its 48-hour rematch yet. */
+    fun toChallenge(kept: List<LiveDuel>, uid: String, now: Long, revenged: Set<String>, max: Int = 3): List<Pair<LiveDuel, LiveDuel.Result>> =
+        results(kept, uid, now).distinctBy { it.first.theirs(uid).uid }.filter { it.first.id !in revenged }.take(max)
     /** "0:20 contre 0:35", or "9 mots contre 7". */
     fun score(duel: LiveDuel, uid: String): String {
         val me = duel.mine(uid); val other = duel.theirs(uid)
@@ -148,4 +151,19 @@ object DuelLog {
         fun time(side: LiveDuel.Side) = duel.scoreMs(side)?.let(ChallengeFormat::time) ?: "—"
         return "${time(me)} contre ${time(other)}"
     }
+}
+
+/**
+ * While looking for an opponent: easy words to complete by touching their vowels, one gap after the other.
+ * For fun: nothing is counted nor kept.
+ */
+object DuelWarmup {
+    private val vowels = "AEIOUY"
+    /** Short words of letters only, with two to four vowels to find. */
+    fun fits(word: String): Boolean = word.length in 4..8 && word.all { it.isLetter() && it !in "ŒÆœæ" } && word.count { WordEngine.isVowel(it) } in 2..4
+    val pool: List<Card> by lazy { ChallengeRules.pool.filter { it.difficulty == Difficulty.EASY && fits(it.wordFull) } }
+    /** The key of a letter: É is found with E. */
+    fun key(letter: Char): Char? = WordEngine.normalize(letter.toString()).singleOrNull()?.takeIf { it in vowels }
+    /** Where the vowels are, in order. */
+    fun gaps(word: String): List<Int> = word.indices.filter { WordEngine.isVowel(word[it]) }
 }

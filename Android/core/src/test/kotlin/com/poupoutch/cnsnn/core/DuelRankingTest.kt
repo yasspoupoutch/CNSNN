@@ -1,6 +1,7 @@
 package com.poupoutch.cnsnn.core
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -71,5 +72,21 @@ class DuelRankingTest {
         assertEquals("0:20 contre 0:35", DuelLog.score(last, "me"))
         val chrono = last.copy(mode = DuelMode.CHRONO, from = last.from.copy(done = 9), to = last.to.copy(done = 8, skips = 1))
         assertEquals("9 mots contre 7", DuelLog.score(chrono, "me"))
+        // Nobody is searching: each opponent once, with their last duel, unless its rematch was already sent.
+        val other = last.copy(id = id(now - 1_600_000), to = last.to.copy(uid = "third", name = "Noah"))
+        val all = DuelLog.merge(kept, listOf(other))
+        assertEquals(listOf(other.id, last.id), DuelLog.toChallenge(all, "me", now, emptySet()).map { it.first.id })
+        assertEquals(listOf(other.id), DuelLog.toChallenge(all, "me", now, setOf(last.id)).map { it.first.id })
+        assertEquals(1, DuelLog.toChallenge(all, "me", now, emptySet(), max = 1).size)
+    }
+
+    /** The words to complete while waiting: short, easy, accents found with the plain key. */
+    @Test fun warmupWords() {
+        assertTrue(DuelWarmup.pool.size > 100)
+        assertTrue(DuelWarmup.pool.all { it.difficulty == Difficulty.EASY && DuelWarmup.fits(it.wordFull) })
+        assertEquals(listOf(1, 3, 6), DuelWarmup.gaps("LÉGENDE"))
+        assertEquals('E', DuelWarmup.key('É'))
+        assertNull(DuelWarmup.key('L'))
+        for (refused in listOf("Œuf", "Brest", "Pomme de terre", "Ouistiti", "Porte-clé")) assertFalse(refused, DuelWarmup.fits(refused))
     }
 }
