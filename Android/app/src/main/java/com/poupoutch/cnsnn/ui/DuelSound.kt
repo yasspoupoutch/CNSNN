@@ -6,6 +6,7 @@ import android.media.AudioManager
 import android.media.MediaPlayer
 import android.media.SoundPool
 import com.poupoutch.cnsnn.R
+import com.poupoutch.cnsnn.core.DuelEmote
 
 /**
  * The "match found" sound of a live duel (res/raw/duel_found.m4a, the same file as the iPhone's
@@ -86,6 +87,24 @@ object DuelSound {
         val audio = context.getSystemService(Context.AUDIO_SERVICE) as? AudioManager ?: return
         if (audio.ringerMode != AudioManager.RINGER_MODE_NORMAL || synchronized(loaded) { poolIds[0] !in loaded }) return
         sounds.play(poolIds[0], 0.35f, 0.35f, 1, 0, 1f)
+    }
+
+    private var emotePlayer: MediaPlayer? = null
+    /** An emote's own sound (assets/emotes/<id>.mp3). One at a time: the newest takes over. */
+    fun emote(context: Context, emote: DuelEmote, volume: Float) {
+        val audio = context.getSystemService(Context.AUDIO_SERVICE) as? AudioManager ?: return
+        if (audio.ringerMode != AudioManager.RINGER_MODE_NORMAL) return
+        emotePlayer?.release(); emotePlayer = null
+        runCatching {
+            val player = MediaPlayer()
+            player.setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_GAME).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build())
+            context.assets.openFd("emotes/${emote.id}.mp3").use { player.setDataSource(it.fileDescriptor, it.startOffset, it.length) }
+            player.setVolume(volume, volume)
+            player.setOnPreparedListener { it.start() }
+            player.setOnCompletionListener { it.release(); if (emotePlayer === it) emotePlayer = null }
+            emotePlayer = player
+            player.prepareAsync()
+        }
     }
 
     private fun play(context: Context, sound: Int) {

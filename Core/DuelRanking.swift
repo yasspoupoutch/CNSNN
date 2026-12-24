@@ -102,31 +102,38 @@ public enum DuelMatch {
     }
 }
 
-/// What players send each other during a duel. The id travels, never the picture: today an emoji, later an
-/// animated Yoyo under the same id. `bolts`: the Éclairs that open it (0: everyone has it).
+/// What players send each other during a duel: Yoyo, animated, with a sound. The id travels and names the files
+/// (App/Resources/Emotes, Android assets/emotes and drawable emote_<id>). `ms`: how long the animation plays.
+/// `bolts`: the best Éclairs that open it for good (0: everyone has it).
 public struct DuelEmote: Sendable, Equatable, Identifiable {
     public let id: String
-    public let emoji: String
     public let label: String
+    public let ms: Int
     public let bolts: Int
-    public init(id: String, emoji: String, label: String, bolts: Int = 0) { self.id = id; self.emoji = emoji; self.label = label; self.bolts = bolts }
+    public init(id: String, label: String, ms: Int, bolts: Int = 0) { self.id = id; self.label = label; self.ms = ms; self.bolts = bolts }
 }
 
 public enum DuelEmotes {
     public static let all = [
-        DuelEmote(id: "langue", emoji: "😜", label: "Tire la langue"),
-        DuelEmote(id: "chapeau", emoji: "🎩", label: "Chapeau !"),
-        DuelEmote(id: "dur", emoji: "😭", label: "Trop dur"),
-        DuelEmote(id: "facile", emoji: "😎", label: "Trop facile"),
+        DuelEmote(id: "mdr", label: "Mort de rire", ms: 1767),
+        DuelEmote(id: "pleure", label: "Snif…", ms: 3167),
+        DuelEmote(id: "facile", label: "Trop facile", ms: 3167),
+        DuelEmote(id: "respect", label: "Respect", ms: 3433),
+        DuelEmote(id: "reflexion", label: "Je réfléchis…", ms: 3367, bolts: 10),
+        DuelEmote(id: "quoi", label: "Quoi ?!", ms: 2367, bolts: 20),
+        DuelEmote(id: "eureka", label: "Eurêka !", ms: 2600, bolts: 35),
+        DuelEmote(id: "tictac", label: "Tic tac !", ms: 2933, bolts: 60),
+        DuelEmote(id: "rage", label: "Grrr !", ms: 2933, bolts: 100),
     ]
-    /// One emote every 5 s; a received one stays 2.5 s next to its player.
+    /// One emote every 5 s: longer than any of them.
     public static let everyMs = 5_000
-    public static let shownMs = 2_500
 
     /// Nil for an emote of a newer version: nothing is shown.
     public static func of(_ id: String?) -> DuelEmote? { all.first { $0.id == id } }
     public static func owned(best: Int, among: [DuelEmote] = all) -> [DuelEmote] { among.filter { best >= $0.bolts } }
     public static func next(best: Int, among: [DuelEmote] = all) -> DuelEmote? { among.filter { best < $0.bolts }.min { $0.bolts < $1.bolts } }
+    /// The one a duel has just opened, when the best Éclairs went from `before` to `after`.
+    public static func opened(before: Int, after: Int, among: [DuelEmote] = all) -> DuelEmote? { among.filter { $0.bolts > before && $0.bolts <= after }.max { $0.bolts < $1.bolts } }
 }
 
 /// The last duels of the player, kept on the phone and brought up to date with the new ones only.
@@ -180,6 +187,11 @@ public enum DuelLog {
     public static func opponents(_ kept: [LiveDuel], uid: String) -> Set<String> {
         Set(kept.map { $0.theirs(uid).uid }.filter { !$0.isEmpty })
     }
+    /// Nobody is searching: the last opponents, once each, whose last duel has not had its 48-hour rematch yet.
+    public static func toChallenge(_ kept: [LiveDuel], uid: String, now: Int, revenged: Set<String>, max: Int = 3) -> [(duel: LiveDuel, result: LiveDuel.Result)] {
+        var seen = Set<String>()
+        return Array(results(kept, uid: uid, now: now).filter { seen.insert($0.duel.theirs(uid).uid).inserted }.filter { !revenged.contains($0.duel.id) }.prefix(max))
+    }
     /// "0:20 contre 0:35", or "9 mots contre 7".
     public static func score(_ duel: LiveDuel, uid: String) -> String {
         let me = duel.mine(uid), other = duel.theirs(uid)
@@ -188,4 +200,22 @@ public enum DuelLog {
         func time(_ side: LiveDuel.Side) -> String { duel.scoreMs(side).map(ChallengeFormat.time) ?? "—" }
         return "\(time(me)) contre \(time(other))"
     }
+}
+
+/// While looking for an opponent: easy words to complete by touching their vowels, one gap after the other.
+/// For fun: nothing is counted nor kept.
+public enum DuelWarmup {
+    /// Short words of letters only, with two to four vowels to find.
+    public static func fits(_ word: String) -> Bool {
+        (4...8).contains(word.count) && word.allSatisfy { $0.isLetter && !"ŒÆœæ".contains($0) } && (2...4).contains(gaps(word).count)
+    }
+    public static let pool: [Card] = ChallengeRules.pool.filter { $0.difficulty == .easy && fits($0.wordFull) }
+    /// The key of a letter: É is found with E.
+    public static func key(_ letter: Character) -> Character? {
+        let plain = WordEngine.normalize(String(letter))
+        guard plain.count == 1, let first = plain.first, "AEIOUY".contains(first) else { return nil }
+        return first
+    }
+    /// Where the vowels are, in order.
+    public static func gaps(_ word: String) -> [Int] { word.enumerated().filter { key($0.element) != nil }.map(\.offset) }
 }

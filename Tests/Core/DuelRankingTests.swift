@@ -41,11 +41,14 @@ final class DuelRankingTests: XCTestCase {
     }
 
     func testEmotesOpenWithBolts() {
-        XCTAssertEqual(DuelEmotes.owned(best: 0), DuelEmotes.all)
+        XCTAssertEqual(DuelEmotes.owned(best: 0).map(\.id), ["mdr", "pleure", "facile", "respect"])
+        XCTAssertEqual(DuelEmotes.owned(best: 100), DuelEmotes.all)
         XCTAssertEqual(Set(DuelEmotes.all.map(\.id)).count, DuelEmotes.all.count)
-        let more = DuelEmotes.all + [DuelEmote(id: "feu", emoji: "🔥", label: "En feu", bolts: 25)]
-        XCTAssertEqual(DuelEmotes.owned(best: 24, among: more).count, 4); XCTAssertEqual(DuelEmotes.owned(best: 25, among: more).count, 5)
-        XCTAssertEqual(DuelEmotes.next(best: 24, among: more)?.id, "feu"); XCTAssertNil(DuelEmotes.next(best: 25, among: more))
+        // The server takes these ids only, and an emote ends before the next one can go.
+        XCTAssertTrue(DuelEmotes.all.allSatisfy { $0.id.range(of: "^[a-z0-9]{1,16}$", options: .regularExpression) != nil && $0.ms < DuelEmotes.everyMs - 1_000 })
+        XCTAssertEqual(DuelEmotes.owned(best: 9).count, 4); XCTAssertEqual(DuelEmotes.owned(best: 10).count, 5)
+        XCTAssertEqual(DuelEmotes.next(best: 9)?.id, "reflexion"); XCTAssertNil(DuelEmotes.next(best: 100))
+        XCTAssertEqual(DuelEmotes.opened(before: 8, after: 11)?.id, "reflexion"); XCTAssertNil(DuelEmotes.opened(before: 11, after: 11)); XCTAssertNil(DuelEmotes.opened(before: 11, after: 14))
         XCTAssertNil(DuelEmotes.of("inconnue"))
     }
 
@@ -67,6 +70,23 @@ final class DuelRankingTests: XCTestCase {
         var chrono = last
         chrono.mode = .chrono; chrono.from.done = 9; chrono.to.done = 8; chrono.to.skips = 1
         XCTAssertEqual(DuelLog.score(chrono, uid: "me"), "9 mots contre 7")
+        // Nobody is searching: each opponent once, with their last duel, unless its rematch was already sent.
+        var other = last
+        other.id = id(now - 1_600_000); other.to.uid = "third"; other.to.name = "Noah"
+        let all = DuelLog.merge(kept, with: [other])
+        XCTAssertEqual(DuelLog.toChallenge(all, uid: "me", now: now, revenged: []).map(\.duel.id), [other.id, last.id])
+        XCTAssertEqual(DuelLog.toChallenge(all, uid: "me", now: now, revenged: [last.id]).map(\.duel.id), [other.id])
+        XCTAssertEqual(DuelLog.toChallenge(all, uid: "me", now: now, revenged: [], max: 1).count, 1)
+    }
+
+    /// The words to complete while waiting: short, easy, accents found with the plain key.
+    func testWarmupWords() {
+        XCTAssertTrue(DuelWarmup.pool.count > 100)
+        XCTAssertTrue(DuelWarmup.pool.allSatisfy { $0.difficulty == .easy && DuelWarmup.fits($0.wordFull) })
+        XCTAssertEqual(DuelWarmup.gaps("LÉGENDE"), [1, 3, 6])
+        XCTAssertEqual(DuelWarmup.key("É"), "E")
+        XCTAssertNil(DuelWarmup.key("L"))
+        for refused in ["Œuf", "Brest", "Pomme de terre", "Ouistiti", "Porte-clé"] { XCTAssertFalse(DuelWarmup.fits(refused), refused) }
     }
 
     func testRivalIsTheOpponentMetMost() {

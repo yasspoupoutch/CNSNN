@@ -239,12 +239,12 @@ private fun DuelRow(state: AppViewModel, open: () -> Unit) {
     val rival = state.uid?.let { com.poupoutch.cnsnn.core.DuelLog.rival(state.duels.log, it, System.currentTimeMillis()) }
     val line = state.duels.rating
     Row(Modifier.fillMaxWidth().clickable(onClick = open).heightIn(min = 58.dp).padding(horizontal = 18.dp).testTag("profile.duels"), verticalAlignment = Alignment.CenterVertically) {
-        Text("⚡", fontSize = 17.sp, modifier = Modifier.width(24.dp), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+        Box(Modifier.width(24.dp), contentAlignment = Alignment.Center) { BoltSign(18.dp) }
         Column(Modifier.weight(1f).padding(start = 14.dp)) {
             Text("Mes duels", fontWeight = FontWeight.SemiBold)
             if (rival != null) Text("Ton rival : ${rival.name} · ${rival.wins} · ${rival.losses}", fontSize = 12.sp, color = Palette.tertiary, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
-        if (line != null) Text("⚡ ${line.bolts} · ${line.wins} V · ${line.losses} D", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = Palette.secondary, maxLines = 1)
+        if (line != null) BoltText("⚡ ${line.bolts} · ${line.wins} V · ${line.losses} D", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = Palette.secondary, maxLines = 1)
         Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = Palette.tertiary)
     }
 }

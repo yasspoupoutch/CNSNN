@@ -1,6 +1,7 @@
 package com.poupoutch.cnsnn.core
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -43,11 +44,14 @@ class DuelRankingTest {
     }
 
     @Test fun emotesOpenWithBolts() {
-        assertEquals(DuelEmotes.all, DuelEmotes.owned(0))
+        assertEquals(listOf("mdr", "pleure", "facile", "respect"), DuelEmotes.owned(0).map { it.id })
+        assertEquals(DuelEmotes.all, DuelEmotes.owned(100))
         assertEquals(DuelEmotes.all.size, DuelEmotes.all.map { it.id }.toSet().size)
-        val more = DuelEmotes.all + DuelEmote("feu", "🔥", "En feu", bolts = 25)
-        assertEquals(4, DuelEmotes.owned(24, more).size); assertEquals(5, DuelEmotes.owned(25, more).size)
-        assertEquals("feu", DuelEmotes.next(24, more)?.id); assertNull(DuelEmotes.next(25, more))
+        // The server takes these ids only, and an emote ends before the next one can go.
+        assertTrue(DuelEmotes.all.all { Regex("[a-z0-9]{1,16}").matches(it.id) && it.ms < DuelEmotes.EVERY_MS - 1_000 })
+        assertEquals(4, DuelEmotes.owned(9).size); assertEquals(5, DuelEmotes.owned(10).size)
+        assertEquals("reflexion", DuelEmotes.next(9)?.id); assertNull(DuelEmotes.next(100))
+        assertEquals("reflexion", DuelEmotes.opened(8, 11)?.id); assertNull(DuelEmotes.opened(11, 11)); assertNull(DuelEmotes.opened(11, 14))
         assertNull(DuelEmotes.of("inconnue"))
     }
 
@@ -68,6 +72,22 @@ class DuelRankingTest {
         assertEquals("0:20 contre 0:35", DuelLog.score(last, "me"))
         val chrono = last.copy(mode = DuelMode.CHRONO, from = last.from.copy(done = 9), to = last.to.copy(done = 8, skips = 1))
         assertEquals("9 mots contre 7", DuelLog.score(chrono, "me"))
+        // Nobody is searching: each opponent once, with their last duel, unless its rematch was already sent.
+        val other = last.copy(id = id(now - 1_600_000), to = last.to.copy(uid = "third", name = "Noah"))
+        val all = DuelLog.merge(kept, listOf(other))
+        assertEquals(listOf(other.id, last.id), DuelLog.toChallenge(all, "me", now, emptySet()).map { it.first.id })
+        assertEquals(listOf(other.id), DuelLog.toChallenge(all, "me", now, setOf(last.id)).map { it.first.id })
+        assertEquals(1, DuelLog.toChallenge(all, "me", now, emptySet(), max = 1).size)
+    }
+
+    /** The words to complete while waiting: short, easy, accents found with the plain key. */
+    @Test fun warmupWords() {
+        assertTrue(DuelWarmup.pool.size > 100)
+        assertTrue(DuelWarmup.pool.all { it.difficulty == Difficulty.EASY && DuelWarmup.fits(it.wordFull) })
+        assertEquals(listOf(1, 3, 6), DuelWarmup.gaps("LÉGENDE"))
+        assertEquals('E', DuelWarmup.key('É'))
+        assertNull(DuelWarmup.key('L'))
+        for (refused in listOf("Œuf", "Brest", "Pomme de terre", "Ouistiti", "Porte-clé")) assertFalse(refused, DuelWarmup.fits(refused))
     }
 
     @Test fun rivalIsTheOpponentMetMost() {

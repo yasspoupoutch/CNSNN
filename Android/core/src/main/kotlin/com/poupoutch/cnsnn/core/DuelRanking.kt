@@ -82,26 +82,33 @@ object DuelMatch {
 }
 
 /**
- * What players send each other during a duel. The id travels, never the picture: today an emoji, later an
- * animated Yoyo under the same id. [bolts]: the Éclairs that open it (0: everyone has it).
+ * What players send each other during a duel: Yoyo, animated, with a sound. The id travels and names the files
+ * (Android assets/emotes and drawable emote_<id>, iPhone App/Resources/Emotes). [ms]: how long the animation
+ * plays. [bolts]: the best Éclairs that open it for good (0: everyone has it).
  */
-data class DuelEmote(val id: String, val emoji: String, val label: String, val bolts: Int = 0)
+data class DuelEmote(val id: String, val label: String, val ms: Long, val bolts: Int = 0)
 
 object DuelEmotes {
     val all = listOf(
-        DuelEmote("langue", "😜", "Tire la langue"),
-        DuelEmote("chapeau", "🎩", "Chapeau !"),
-        DuelEmote("dur", "😭", "Trop dur"),
-        DuelEmote("facile", "😎", "Trop facile"),
+        DuelEmote("mdr", "Mort de rire", 1767),
+        DuelEmote("pleure", "Snif…", 3167),
+        DuelEmote("facile", "Trop facile", 3167),
+        DuelEmote("respect", "Respect", 3433),
+        DuelEmote("reflexion", "Je réfléchis…", 3367, bolts = 10),
+        DuelEmote("quoi", "Quoi ?!", 2367, bolts = 20),
+        DuelEmote("eureka", "Eurêka !", 2600, bolts = 35),
+        DuelEmote("tictac", "Tic tac !", 2933, bolts = 60),
+        DuelEmote("rage", "Grrr !", 2933, bolts = 100),
     )
-    /** One emote every 5 s; a received one stays 2.5 s next to its player. */
+    /** One emote every 5 s: longer than any of them. */
     const val EVERY_MS = 5_000L
-    const val SHOWN_MS = 2_500L
 
     /** Null for an emote of a newer version: nothing is shown. */
     fun of(id: String?): DuelEmote? = all.firstOrNull { it.id == id }
     fun owned(best: Int, among: List<DuelEmote> = all): List<DuelEmote> = among.filter { best >= it.bolts }
     fun next(best: Int, among: List<DuelEmote> = all): DuelEmote? = among.filter { best < it.bolts }.minByOrNull { it.bolts }
+    /** The one a duel has just opened, when the best Éclairs went from [before] to [after]. */
+    fun opened(before: Int, after: Int, among: List<DuelEmote> = all): DuelEmote? = among.filter { it.bolts in before + 1..after }.maxByOrNull { it.bolts }
 }
 
 /** The last duels of the player, kept on the phone and brought up to date with the new ones only. */
@@ -150,6 +157,9 @@ object DuelLog {
     }
     /** Everyone met in the duels kept: the player card's "Défier" works for them as for friends. */
     fun opponents(kept: List<LiveDuel>, uid: String): Set<String> = kept.map { it.theirs(uid).uid }.filter { it.isNotEmpty() }.toSet()
+    /** Nobody is searching: the last opponents, once each, whose last duel has not had its 48-hour rematch yet. */
+    fun toChallenge(kept: List<LiveDuel>, uid: String, now: Long, revenged: Set<String>, max: Int = 3): List<Pair<LiveDuel, LiveDuel.Result>> =
+        results(kept, uid, now).distinctBy { it.first.theirs(uid).uid }.filter { it.first.id !in revenged }.take(max)
     /** "0:20 contre 0:35", or "9 mots contre 7". */
     fun score(duel: LiveDuel, uid: String): String {
         val me = duel.mine(uid); val other = duel.theirs(uid)
@@ -158,4 +168,19 @@ object DuelLog {
         fun time(side: LiveDuel.Side) = duel.scoreMs(side)?.let(ChallengeFormat::time) ?: "—"
         return "${time(me)} contre ${time(other)}"
     }
+}
+
+/**
+ * While looking for an opponent: easy words to complete by touching their vowels, one gap after the other.
+ * For fun: nothing is counted nor kept.
+ */
+object DuelWarmup {
+    private val vowels = "AEIOUY"
+    /** Short words of letters only, with two to four vowels to find. */
+    fun fits(word: String): Boolean = word.length in 4..8 && word.all { it.isLetter() && it !in "ŒÆœæ" } && word.count { WordEngine.isVowel(it) } in 2..4
+    val pool: List<Card> by lazy { ChallengeRules.pool.filter { it.difficulty == Difficulty.EASY && fits(it.wordFull) } }
+    /** The key of a letter: É is found with E. */
+    fun key(letter: Char): Char? = WordEngine.normalize(letter.toString()).singleOrNull()?.takeIf { it in vowels }
+    /** Where the vowels are, in order. */
+    fun gaps(word: String): List<Int> = word.indices.filter { WordEngine.isVowel(word[it]) }
 }

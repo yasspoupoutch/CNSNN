@@ -171,7 +171,7 @@ struct ProfileView: View {
     private var duelRow: some View {
         let rival = state.uid.flatMap { DuelLog.rival(state.duels.log, uid: $0, now: ChallengeClock.nowMs) }
         return HStack(spacing: 14) {
-            Text("⚡").font(.system(size: 17)).frame(width: 24).accessibilityHidden(true)
+            BoltSign(size: 18).frame(width: 24)
             VStack(alignment: .leading, spacing: 1) {
                 Text("Mes duels").scaledFont(16, .semibold).foregroundStyle(Palette.foreground)
                 if let rival {
@@ -180,7 +180,7 @@ struct ProfileView: View {
             }
             Spacer()
             if let line = state.duels.rating {
-                Text("⚡ \(line.bolts) · \(line.wins) V · \(line.losses) D").scaledFont(13, .semibold).monospacedDigit().foregroundStyle(Palette.secondary).lineLimit(1)
+                BoltText("⚡ \(line.bolts) · \(line.wins) V · \(line.losses) D", 13, .semibold).monospacedDigit().foregroundStyle(Palette.secondary).lineLimit(1)
             }
             Image(systemName: "chevron.right").font(.system(size: 13, weight: .semibold)).foregroundStyle(Palette.tertiary)
         }.padding(.horizontal, 18).frame(minHeight: 58).contentShape(Rectangle())

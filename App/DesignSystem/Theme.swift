@@ -131,7 +131,7 @@ struct ScaledSystemFont: ViewModifier {
     }
     func body(content: Content) -> some View { content.font(.system(size: size, weight: weight)) }
     /// The text style whose default size is closest, so each size grows at the system's pace.
-    private static func style(for size: CGFloat) -> Font.TextStyle {
+    static func style(for size: CGFloat) -> Font.TextStyle {
         switch size {
         case ..<11.5: .caption2
         case ..<12.5: .caption
@@ -200,6 +200,15 @@ extension View {
         try? AVAudioSession.sharedInstance().setCategory(.ambient, options: .mixWithOthers)
         word.currentTime = 0
         word.play()
+    }
+    private static var emotePlayer: AVAudioPlayer?
+    /// An emote's own sound (App/Resources/Emotes/<id>.mp3). One at a time: the newest takes over.
+    static func emote(_ emote: DuelEmote, volume: Float) {
+        guard !RuntimeFlags.isTesting, let url = EmoteArt.url(emote, "mp3"), let player = try? AVAudioPlayer(contentsOf: url) else { return }
+        try? AVAudioSession.sharedInstance().setCategory(.ambient, options: .mixWithOthers)
+        player.volume = volume
+        player.play()
+        emotePlayer = player
     }
 }
 

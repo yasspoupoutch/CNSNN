@@ -92,8 +92,9 @@ fun PlayerCardSheet(state: AppViewModel, info: PlayerCardInfo, close: () -> Unit
         Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 28.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             PlayerCardFace(info, state.champions?.badge(info.uid), rating, read)
             if (canChallenge) {
-                PrimaryButton(if (sending) "…" else "⚡ Défier " + info.name, Modifier.padding(top = 16.dp).testTag("playerCard.challenge"), enabled = !sending) {
-                    haptics.selection(); asking = true
+                androidx.compose.material3.Button({ haptics.selection(); asking = true }, Modifier.padding(top = 16.dp).fillMaxWidth().height(56.dp).testTag("playerCard.challenge"),
+                    enabled = !sending, shape = RoundedCornerShape(28.dp)) {
+                    BoltText(if (sending) "…" else "⚡ Défier " + info.name, fontSize = 17.sp, fontWeight = FontWeight.Bold, bolt = Palette.onAccent, maxLines = 1)
                 }
             }
             // 1.7.3 (Yasin 24 Dec): a stranger gets a friend request; once accepted, Défier works for both.
@@ -151,7 +152,7 @@ fun PlayerCardFace(info: PlayerCardInfo, badge: Pair<Int, Boolean>?, rating: Due
         cardSubtitle(info)?.let { Text(it, fontSize = 13.sp, color = Palette.secondary, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 2.dp)) }
         Row(Modifier.fillMaxWidth().padding(top = 14.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             if (badge != null) CardTile(com.poupoutch.cnsnn.core.DailyBadge.name(badge.first)) { DailyBadgeImage(badge.first, 30.dp) }
-            CardTile("Éclairs") { Text(if (ready) "⚡ ${rating?.bolts ?: 0}" else "⚡ …", fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, color = Palette.accent) }
+            CardTile("Éclairs") { BoltText(if (ready) "⚡ ${rating?.bolts ?: 0}" else "⚡ …", fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, color = Palette.accent) }
             CardTile("V · D en duel") { Text("${rating?.wins ?: 0} · ${rating?.losses ?: 0}", fontSize = 18.sp, fontWeight = FontWeight.ExtraBold) }
         }
     }

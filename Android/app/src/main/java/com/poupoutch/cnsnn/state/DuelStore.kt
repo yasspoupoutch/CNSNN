@@ -4,6 +4,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.poupoutch.cnsnn.core.DuelBolts
+import com.poupoutch.cnsnn.core.DuelEmote
+import com.poupoutch.cnsnn.core.DuelEmotes
 import com.poupoutch.cnsnn.core.DuelLog
 import com.poupoutch.cnsnn.core.DuelRating
 import com.poupoutch.cnsnn.core.DuelStanding
@@ -21,8 +23,8 @@ import kotlinx.coroutines.sync.withLock
  * screen is open, at most every 3 minutes, and brought up to date by each duel played.
  */
 class DuelStore {
-    /** What a duel brought: "+3 ⚡", the new total, and where it puts the player. */
-    data class Gain(val duel: String, val change: Int, val total: Int, val counted: Boolean)
+    /** What a duel brought: "+3 ⚡", the new total, and the emote it opened, if any. */
+    data class Gain(val duel: String, val change: Int, val total: Int, val counted: Boolean, val opened: DuelEmote? = null)
 
     var uid: String? = null; private set
     var rating by mutableStateOf<DuelRating?>(null); private set
@@ -112,7 +114,7 @@ class DuelStore {
         val line = after ?: before
         // The place is no longer the one read before: asked again just after.
         rating = line; standing = null; ready = true; readAt = 0; topReadAt = 0; friendsReadAt = 0
-        gain = Gain(duel.id, line.bolts - before.bolts, line.bolts, after != null)
+        gain = Gain(duel.id, line.bolts - before.bolts, line.bolts, after != null, DuelEmotes.opened(before.best, line.best))
         val marked = if (duel.from.uid == user) duel.copy(from = duel.from.copy(counted = true)) else duel.copy(to = duel.to.copy(counted = true))
         keep(listOf(marked), state, user)
     }

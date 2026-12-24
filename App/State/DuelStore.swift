@@ -6,8 +6,8 @@ import CNSNNCore
 /// their last duels (kept on the phone, only the new ones are read), the ranking. Read when the Duel screen
 /// is open, at most every 3 minutes, and brought up to date by each duel played.
 @MainActor @Observable final class DuelStore {
-    /// What a duel brought: "+3 ⚡", the new total, and whether it counted.
-    struct Gain: Equatable { var duel: String; var change: Int; var total: Int; var counted: Bool }
+    /// What a duel brought: "+3 ⚡", the new total, whether it counted, and the emote it opened, if any.
+    struct Gain: Equatable { var duel: String; var change: Int; var total: Int; var counted: Bool; var opened: DuelEmote? = nil }
 
     private(set) var uid: String?
     private(set) var rating: DuelRating?
@@ -110,7 +110,8 @@ import CNSNNCore
         let line = after ?? before
         // The place is no longer the one read before: asked again just after.
         rating = line; standing = nil; ready = true; readAt = nil; topReadAt = nil; friendsReadAt = nil
-        gain = Gain(duel: duel.id, change: line.bolts - before.bolts, total: line.bolts, counted: after != nil)
+        gain = Gain(duel: duel.id, change: line.bolts - before.bolts, total: line.bolts, counted: after != nil,
+                    opened: DuelEmotes.opened(before: before.best, after: line.best))
         var marked = duel
         if duel.from.uid == user { marked.from.counted = true } else { marked.to.counted = true }
         keep([marked], user: user)

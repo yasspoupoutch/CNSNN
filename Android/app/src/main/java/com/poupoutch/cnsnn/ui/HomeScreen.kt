@@ -7,7 +7,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.filled.Bolt
+import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.ViewAgenda
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -265,7 +265,7 @@ val PlayMode.picto: Picto get() = when (this) {
     PlayMode.DUO -> Picto.DUO
 }
 val PlayMode.icon: ImageVector get() = when (this) {
-    PlayMode.SPRINT -> Icons.Filled.Bolt
+    PlayMode.SPRINT -> Icons.Filled.Timer
     PlayMode.SURVIVAL -> Icons.Filled.Favorite
     PlayMode.DUO -> Icons.Filled.ViewAgenda
 }

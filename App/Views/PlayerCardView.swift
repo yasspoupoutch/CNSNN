@@ -44,7 +44,7 @@ struct PlayerCardSheet: View {
             PlayerCardFace(info: info, badge: badge, rating: rating, ready: read)
             if canChallenge {
                 Button { Haptics.selection(); asking = true } label: {
-                    if sending { ProgressView().tint(Palette.onAccent) } else { Text("⚡ Défier " + info.name).lineLimit(1) }
+                    if sending { ProgressView().tint(Palette.onAccent) } else { BoltText("⚡ Défier " + info.name, 17, .semibold, bolt: Palette.onAccent).lineLimit(1) }
                 }
                 .buttonStyle(PrimaryPillStyle(height: 52)).disabled(sending).padding(.top, 16)
                 .accessibilityIdentifier("playerCard.challenge")
@@ -141,7 +141,7 @@ struct PlayerCardFace: View {
                 if let badge {
                     tile { DailyBadgeImage(level: badge.badge, size: 30) } label: { DailyBadge.name(badge.badge) }
                 }
-                tile { Text(ready ? "⚡ \(rating?.bolts ?? 0)" : "⚡ …").scaledFont(18, .heavy).foregroundStyle(Palette.accent).monospacedDigit() } label: { "Éclairs" }
+                tile { BoltText(ready ? "⚡ \(rating?.bolts ?? 0)" : "⚡ …", 18, .heavy).foregroundStyle(Palette.accent).monospacedDigit() } label: { "Éclairs" }
                 tile { Text("\(rating?.wins ?? 0) · \(rating?.losses ?? 0)").scaledFont(18, .heavy).monospacedDigit() } label: { "V · D en duel" }
             }.padding(.top, 14)
         }

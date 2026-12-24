@@ -178,7 +178,7 @@ private fun Main(state: AppViewModel, uid: String, now: Long, sending: String?, 
     Surface({ haptics.selection(); live("random") }, Modifier.fillMaxWidth().padding(top = 4.dp).testTag("liveRandom"), shape = RoundedCornerShape(28.dp), color = Color.Transparent, contentColor = Palette.onAccent) {
         Row(Modifier.background(Brush.verticalGradient(listOf(Palette.accentTop, Palette.accentBottom))).heightIn(min = 90.dp).padding(horizontal = 20.dp, vertical = 14.dp)
             .semantics(mergeDescendants = true) {}, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-            Box(Modifier.size(52.dp).background(Palette.onAccent.copy(alpha = 0.08f), CircleShape), contentAlignment = Alignment.Center) { Text("⚡", fontSize = 25.sp) }
+            Box(Modifier.size(52.dp).background(Palette.onAccent.copy(alpha = 0.08f), CircleShape), contentAlignment = Alignment.Center) { BoltSign(30.dp, color = Palette.onAccent) }
             Column(Modifier.weight(1f)) {
                 Text("Trouver un adversaire", fontSize = 19.sp, fontWeight = FontWeight.ExtraBold)
                 Text("Mêmes 5 mots · le plus rapide gagne", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = Palette.onAccent.copy(alpha = 0.75f), modifier = Modifier.padding(top = 2.dp))
@@ -209,7 +209,7 @@ private fun Main(state: AppViewModel, uid: String, now: Long, sending: String?, 
     var asked by remember { mutableStateOf<LiveDuel?>(null) }
     val last = DuelLog.results(duels.log, uid, now).take(DuelLog.SHOWN)
     Kicker("Vos derniers duels", DuelBlue.faint, Modifier.padding(top = 8.dp, start = 2.dp))
-    if (last.isEmpty()) Text(if (duels.ready) "Votre premier duel vous attend : ${DuelBolts.WIN} ⚡ pour une victoire." else "Chargement…", fontSize = 14.sp, color = DuelBlue.faint)
+    if (last.isEmpty()) BoltText(if (duels.ready) "Votre premier duel vous attend : ${DuelBolts.WIN} ⚡ pour une victoire." else "Chargement…", fontSize = 14.sp, color = DuelBlue.faint)
     else Group {
         val names = state.currentNames
         last.forEachIndexed { index, (duel, result) ->
@@ -254,13 +254,13 @@ private fun Mine(state: AppViewModel, uid: String, open: () -> Unit) {
             Avatar(state.progress.username, state.avatarOf(uid), 56.dp, sign = state.signOf(uid))
             Column(Modifier.weight(1f)) {
                 // One text: with big letters, "éclairs" goes under the number instead of breaking.
-                Text(buildAnnotatedString {
+                BoltText(buildAnnotatedString {
                     withStyle(SpanStyle(fontFamily = Fonts.wordmark, fontWeight = FontWeight.Black, fontSize = 34.sp, color = Palette.accent)) { append(if (duels.ready) "${duels.bolts}" else "…") }
                     withStyle(SpanStyle(fontSize = 25.sp)) { append("\u00A0⚡") }
                     withStyle(SpanStyle(fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = Palette.secondary)) { append(if (duels.bolts > 1) " éclairs" else " éclair") }
                 }, lineHeight = 36.sp)
                 val wins = line?.wins ?: 0; val losses = line?.losses ?: 0
-                Text(if (!duels.ready) " " else if (line == null) "+${DuelBolts.WIN} ⚡ par victoire" else "$wins victoire${if (wins > 1) "s" else ""} · $losses défaite${if (losses > 1) "s" else ""}",
+                BoltText(if (!duels.ready) " " else if (line == null) "+${DuelBolts.WIN} ⚡ par victoire" else "$wins victoire${if (wins > 1) "s" else ""} · $losses défaite${if (losses > 1) "s" else ""}",
                     fontSize = 13.sp, color = DuelBlue.faint, modifier = Modifier.padding(top = 3.dp))
             }
             duels.standing?.let { standing ->
@@ -391,7 +391,7 @@ private fun ColumnScope.Ranking(state: AppViewModel, uid: String) {
         }
         lines == null -> Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = Palette.secondary) }
         lines.isEmpty() -> Column(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 30.dp), Arrangement.Center, Alignment.CenterHorizontally) {
-            Text("⚡", fontSize = 40.sp)
+            BoltSign(48.dp)
             Text(if (friends) "Jouez un duel contre un ami : vous ouvrez ce classement." else "Gagnez un duel : la première place est à prendre !", color = Palette.secondary,
                 textAlign = TextAlign.Center, modifier = Modifier.padding(top = 10.dp))
         }
@@ -434,7 +434,7 @@ private fun Line(state: AppViewModel, line: DuelRating, rank: String, uid: Strin
             Text(if (line.uid == uid) "Vous" else line.name, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(line.tally, fontSize = 12.sp, color = DuelBlue.faint)
         }
-        Text(bolts(line.bolts), fontSize = 17.sp, fontWeight = FontWeight.Black, color = Palette.accent, maxLines = 1)
+        BoltText(bolts(line.bolts), fontSize = 17.sp, fontWeight = FontWeight.Black, color = Palette.accent, maxLines = 1)
     }
 }
 
@@ -450,7 +450,7 @@ private fun Podium(state: AppViewModel, uid: String, first: List<DuelRating>, ra
                 Avatar(line.name, state.avatarOf(line.uid, line.avatar), if (top) 70.dp else 56.dp, if (top) Modifier.border(3.dp, Palette.accent, CircleShape) else Modifier,
                     sign = state.signOf(line.uid, line.avatar, line.sign))
                 Text(if (line.uid == uid) "Vous" else line.name, fontSize = 14.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 5.dp))
-                Text(bolts(line.bolts), fontSize = 16.sp, fontWeight = FontWeight.Black, color = Palette.accent)
+                BoltText(bolts(line.bolts), fontSize = 16.sp, fontWeight = FontWeight.Black, color = Palette.accent)
                 val tint = if (top) Palette.accent else DuelBlue.color
                 Box(Modifier.padding(top = 7.dp).fillMaxWidth().heightIn(min = if (top) 84.dp else if (index == 1) 62.dp else 48.dp)
                     .background(Brush.verticalGradient(listOf(tint.copy(alpha = 0.32f), tint.copy(alpha = 0.07f))), RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp)), contentAlignment = Alignment.Center) {
