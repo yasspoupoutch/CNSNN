@@ -187,7 +187,7 @@ private fun Main(state: AppViewModel, uid: String, now: Long, sending: String?, 
         }
     }
     Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        Tile("Défier un ami", "En direct ou en 48 h", Modifier.weight(1f).fillMaxHeight().testTag("liveFriend"), icon = Icons.Filled.Group, chip = "NOUVEAU · CHRONO 1 MIN") { open("friend") }
+        Tile("Défier un ami", "En direct ou en 48\u00A0h", Modifier.weight(1f).fillMaxHeight().testTag("liveFriend"), icon = Icons.Filled.Group, chip = "NOUVEAU · CHRONO 1 MIN") { open("friend") }
         Tile("Classement", "Top ${DuelBolts.TOP} et vos amis", Modifier.weight(1f).fillMaxHeight().testTag("duelRanking"), picto = Picto.RANKING) { open("ranking") }
     }
     // The 48-hour challenges under way: one to play is never hidden behind another page.

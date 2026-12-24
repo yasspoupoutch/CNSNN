@@ -144,7 +144,7 @@ struct DuelHubView: View {
         .buttonStyle(PressStyle()).padding(.top, 4)
         .accessibilityElement(children: .combine).accessibilityAddTraits(.isButton).accessibilityIdentifier("liveRandom")
         HStack(spacing: 12) {
-            tile("Défier un ami", "En direct ou en 48 h", id: "liveFriend", chip: "NOUVEAU · CHRONO 1 MIN") {
+            tile("Défier un ami", "En direct ou en 48\u{00A0}h", id: "liveFriend", chip: "NOUVEAU · CHRONO 1 MIN") {
                 Image(systemName: "person.2.fill").font(.system(size: 19, weight: .semibold)).foregroundStyle(Palette.duelBlueText)
             } action: { open(.friend) }
             tile("Classement", "Top \(DuelBolts.top) et vos amis", id: "duelRanking") { PictoView(picto: .ranking, tint: Palette.duelBlueText, size: 24) } action: { open(.ranking) }
