@@ -113,6 +113,12 @@ service cloud.firestore {
    allow update: if owner(uid)
     && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['rulesVersion','rulesAcceptedAt'])
     && acceptsRules(request.resource.data);
+   // App version and platform (1.7.2+), written when they change, so the admin can count who has not updated.
+   allow update: if owner(uid)
+    && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['appVersion','platform','appSeenAt'])
+    && request.resource.data.appVersion is string && request.resource.data.appVersion.size() <= 20
+    && request.resource.data.platform in ['ios','android']
+    && request.resource.data.appSeenAt == request.time;
    allow delete: if owner(uid);
 
    // Synced practice progress (Classic history, local stats, mode records): owner only, not official.
@@ -580,6 +586,11 @@ service cloud.firestore {
   function playedOnDay(uid, day, date, frozen) {
    return validDayKey(day) && dayDate(day) == date
     && (day in frozen || get(at('dailyResults/' + uid + '_' + day)).data.get('catchUp', false) != true);
+  }
+  // ---- Update prompt and "message de CNSNN" (1.7.2+): written by Yasin from the console only.
+  match /meta/app {
+   allow get: if signedIn();
+   allow write: if false;
   }
   match /meta/cards {
    allow get: if signedIn();

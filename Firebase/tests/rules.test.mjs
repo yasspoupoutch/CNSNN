@@ -942,6 +942,23 @@ test('community rules are accepted at sign-up or later, with the server time',as
  await seed('banned/bob',{username:'Bob',reason:'x',bannedAt:Timestamp.now(),bannedBy:'mod'});
  await assertSucceeds(updateDoc(doc(user('bob'),'users/bob'),{rulesVersion:2,rulesAcceptedAt:serverTimestamp()}));
 });
+test('app version and platform: owner only, bounded, server time',async()=>{
+ await signUp('bob','Bob');
+ await assertSucceeds(updateDoc(doc(user('bob'),'users/bob'),{appVersion:'1.7.2',platform:'ios',appSeenAt:serverTimestamp()}));
+ await assertSucceeds(updateDoc(doc(user('bob'),'users/bob'),{appVersion:'1.7.3',platform:'android',appSeenAt:serverTimestamp()}));
+ await assertFails(updateDoc(doc(user('bob'),'users/bob'),{appVersion:'1.7.2',platform:'web',appSeenAt:serverTimestamp()}));
+ await assertFails(updateDoc(doc(user('bob'),'users/bob'),{appVersion:'x'.repeat(21),platform:'ios',appSeenAt:serverTimestamp()}));
+ await assertFails(updateDoc(doc(user('bob'),'users/bob'),{appVersion:'1.7.2',platform:'ios',appSeenAt:Timestamp.fromMillis(0)}));
+ await assertFails(updateDoc(doc(user('bob'),'users/bob'),{appVersion:'1.7.2',platform:'ios',appSeenAt:serverTimestamp(),score:9}));
+ await assertFails(updateDoc(doc(user('alice'),'users/bob'),{appVersion:'1.7.2',platform:'ios',appSeenAt:serverTimestamp()}));
+});
+test('update prompt and message: read by signed-in players, written by nobody',async()=>{
+ await seed('meta/app',{ios:{latest:'1.7.2'}});
+ await assertSucceeds(getDoc(doc(user(),'meta/app')));
+ await assertFails(getDoc(doc(env.unauthenticatedContext().firestore(),'meta/app')));
+ await assertFails(setDoc(doc(user(),'meta/app'),{ios:{latest:'9'}}));
+ await assertFails(setDoc(doc(user('mod',{admin:true}),'meta/app'),{ios:{latest:'9'}}));
+});
 test('card catalogue version: read by players, moved by moderators',async()=>{
  await assertFails(setDoc(doc(user(),'meta/cards'),{updatedAt:serverTimestamp()}));
  await assertFails(setDoc(doc(user('mod',{admin:true}),'meta/cards'),{updatedAt:Timestamp.fromMillis(0)}));
