@@ -134,7 +134,7 @@ fun HomeScreen(state: AppViewModel, play: (GameMode, Category?, Difficulty?) -> 
     LaunchedEffect(state.challengeRequest) { if (state.challengeRequest != seenRequest) { seenRequest = state.challengeRequest; state.liveDuelRequest = "hub" } }
     LaunchedEffect(state.inviteCode) { if (state.inviteCode != null) state.liveDuelRequest = "hub" }
     LaunchedEffect(state.uid) {
-        state.refreshChallenges(); state.refreshSprintLeader(); state.refreshChampions()
+        state.refreshChallenges(); state.refreshSprintLeader(); state.refreshChampions(); state.refreshAppConfig()
         state.tournament.refresh(state)
     }
     val homeScope = rememberCoroutineScope()
@@ -152,7 +152,7 @@ fun HomeScreen(state: AppViewModel, play: (GameMode, Category?, Difficulty?) -> 
     androidx.compose.runtime.DisposableEffect(lifecycle) {
         val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
             if (event == androidx.lifecycle.Lifecycle.Event.ON_RESUME) { today = DailySchedule.key(); state.refreshChallengesSoon(); state.refreshSprintLeaderSoon()
-                homeScope.launch { state.refreshChampions(); state.tournament.refresh(state); state.refreshHomeDayRank() } }
+                homeScope.launch { state.refreshChampions(); state.refreshAppConfig(); state.tournament.refresh(state); state.refreshHomeDayRank() } }
         }
         lifecycle.addObserver(observer); onDispose { lifecycle.removeObserver(observer) }
     }

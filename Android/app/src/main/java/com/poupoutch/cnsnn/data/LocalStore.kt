@@ -184,6 +184,20 @@ class LocalStore(context: Context) {
         get() = prefs.getString("review.askedVersion", null)
         set(value) { prefs.edit().putString("review.askedVersion", value).apply() }
 
+    // 1.7.2: `meta/app` as last read, the last soft update offered, the messages shown, the version written on the profile.
+    var appConfig: com.poupoutch.cnsnn.core.AppConfig?
+        get() = prefs.getString("appConfig", null)?.let { runCatching { ProgressJson.decodeFromString(com.poupoutch.cnsnn.core.AppConfig.serializer(), it) }.getOrNull() }
+        set(value) { prefs.edit().putString("appConfig", value?.let { ProgressJson.encodeToString(com.poupoutch.cnsnn.core.AppConfig.serializer(), it) }).apply() }
+    var updateSeen: String?
+        get() = prefs.getString("update.seen", null)
+        set(value) { prefs.edit().putString("update.seen", value).apply() }
+    var messagesSeen: Set<String>
+        get() = prefs.getStringSet("messages.seen", null)?.toSet() ?: emptySet()
+        set(value) { prefs.edit().putStringSet("messages.seen", value).apply() }
+    var appVersionSent: String?
+        get() = prefs.getString("appVersion.sent", null)
+        set(value) { prefs.edit().putString("appVersion.sent", value).apply() }
+
     var glance: Glance?
         get() = Glance.fromJson(prefs.getString("glance", null))
         set(value) { prefs.edit().putString("glance", value?.toJson()).apply() }

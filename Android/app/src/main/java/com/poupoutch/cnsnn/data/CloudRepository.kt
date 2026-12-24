@@ -1105,6 +1105,26 @@ class CloudRepository(
             (d.get("dailyBadges") as? Map<*, *>)?.mapNotNull { (k, v) -> (k as? String)?.let { key -> (v as? Number)?.let { key to it.toInt() } } }?.toMap() ?: emptyMap())
     }
 
+    // ---- Update prompt and message of CNSNN (1.7.2, core/AppNotice.kt)
+
+    /** `meta/app`, written by Yasin from the console: Android's latest and minimum versions, and the message. One read. */
+    suspend fun appConfig(): com.poupoutch.cnsnn.core.AppConfig {
+        val d = db.collection("meta").document("app").get().await()
+        val mine = d.get("android") as? Map<*, *> ?: emptyMap<String, Any>()
+        val m = d.get("message") as? Map<*, *>
+        val message = m?.let {
+            com.poupoutch.cnsnn.core.AppMessage(it["id"] as? String ?: "", it["title"] as? String ?: "", it["text"] as? String ?: "",
+                it["signature"] as? String, it["button"] as? String, it["platform"] as? String, it["below"] as? String,
+                (it["uids"] as? List<*>)?.filterIsInstance<String>(), it["until"] as? String)
+        }
+        return com.poupoutch.cnsnn.core.AppConfig(mine["latest"] as? String, mine["minimum"] as? String, message)
+    }
+    /** The app version on this phone, on the profile, so the admin can count who has not updated. Once per version. */
+    suspend fun reportAppVersion(uid: String, version: String) {
+        db.collection("users").document(uid).update(mapOf("appVersion" to version.take(20), "platform" to "android",
+            "appSeenAt" to FieldValue.serverTimestamp())).await()
+    }
+
     // ---- Le Mot d'or (core/GoldWord.kt, firestore.rules goldWords / goldResults)
 
     /** The Mot d'or of a Sunday: consonants, category, hint. Null when it is not written. */
