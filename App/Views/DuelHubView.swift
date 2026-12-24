@@ -30,7 +30,6 @@ struct DuelHubView: View {
     var body: some View {
         ZStack(alignment: .topTrailing) {
             AmbientBackground(dimmed: true)
-            Text("D").font(Typo.wordmark(300)).foregroundStyle(Palette.duelBlue.opacity(0.05)).padding(.top, 40).accessibilityHidden(true)
             VStack(spacing: 0) {
                 topBar
                 if state.uid == nil {
@@ -81,7 +80,8 @@ struct DuelHubView: View {
     private var topBar: some View {
         HStack(spacing: 10) {
             if page == .main {
-                Text(GameView.goldVowels("DUEL")).font(Typo.wordmark(30)).accessibilityLabel("Duel").accessibilityAddTraits(.isHeader)
+                // Written like every other page title (Statistiques…): the logo's letters stay for CONSONNE alone (Yasin, 25 Dec).
+                Text("Duel").scaledFont(34, .bold).tracking(-0.6).accessibilityAddTraits(.isHeader)
             } else {
                 Button { open(page == .later ? .friend : .main) } label: {
                     Image(systemName: "chevron.left").font(.system(size: 15, weight: .semibold)).foregroundStyle(Palette.duelBlueText)
@@ -127,57 +127,48 @@ struct DuelHubView: View {
 
     @ViewBuilder private var mainPage: some View {
         mine
-        // As tall as the mockup's: the one thing to do here.
-        Button { Haptics.selection(); game = Game(live: .random) } label: {
-            HStack(spacing: 14) {
-                BoltSign(size: 30, color: Palette.onAccent).frame(width: 52, height: 52).background(Circle().fill(Palette.onAccent.opacity(0.08)))
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("Trouver un adversaire").scaledFont(19, .heavy)
-                    Text("Mêmes 5 mots · le plus rapide gagne").scaledFont(13, .semibold).opacity(0.75)
-                }
-                Spacer(minLength: 0)
-            }
-            .foregroundStyle(Palette.onAccent).padding(.horizontal, 20).padding(.vertical, 14).frame(minHeight: 90)
-            .background(RoundedRectangle(cornerRadius: 28, style: .continuous).fill(LinearGradient(colors: [Palette.accentTop, Palette.accentBottom], startPoint: .top, endPoint: .bottom)))
-            .shadow(color: Palette.accent.opacity(0.22), radius: 15, y: 8)
-        }
-        .buttonStyle(PressStyle()).padding(.top, 4)
-        .accessibilityElement(children: .combine).accessibilityAddTraits(.isButton).accessibilityIdentifier("liveRandom")
         HStack(spacing: 12) {
             tile("Défier un ami", "En direct ou en 48\u{00A0}h", id: "liveFriend", chip: "NOUVEAU · CHRONO 1 MIN") {
-                Image(systemName: "person.2.fill").font(.system(size: 19, weight: .semibold)).foregroundStyle(Palette.duelBlueText)
+                Image(systemName: "person.2.fill").font(.system(size: 17, weight: .semibold)).foregroundStyle(Palette.foreground)
             } action: { open(.friend) }
-            tile("Classement", "Top \(DuelBolts.top) et vos amis", id: "duelRanking") { PictoView(picto: .ranking, tint: Palette.duelBlueText, size: 24) } action: { open(.ranking) }
+            tile("Classement", "Top \(DuelBolts.top) et vos amis", id: "duelRanking") { PictoView(picto: .ranking, tint: Palette.foreground, size: 22) } action: { open(.ranking) }
         }.fixedSize(horizontal: false, vertical: true)
         goingList
         lastDuels
     }
 
-    /// My Éclairs, victories and place; the whole card opens the ranking.
+    /// My Éclairs, victories and place (that part opens the ranking), then the one thing to do here: find an opponent.
+    /// Drawn like the Mot du jour card of the home page: a kicker, the number in the words' serif, a gold button (Yasin, 25 Dec).
     private var mine: some View {
         let duels = state.duels
-        return Button { open(.ranking) } label: {
-            HStack(spacing: 14) {
-                if let uid = state.uid { AvatarView(name: state.progress.username, colorIndex: state.avatar(of: uid), size: 56, sign: state.sign(of: uid)) }
-                VStack(alignment: .leading, spacing: 1) {
-                    HStack(alignment: .firstTextBaseline, spacing: 4) {
-                        Text(duels.ready ? "\(duels.bolts)" : "…").font(Typo.wordmark(34)).foregroundStyle(Palette.accent)
-                        BoltSign(size: 26)
-                        Text(duels.bolts > 1 ? "éclairs" : "éclair").scaledFont(13, .semibold).foregroundStyle(Palette.secondary)
-                    }.lineLimit(1)
-                    BoltText(tally, 13).foregroundStyle(Palette.duelFaint).lineLimit(1).minimumScaleFactor(0.7)
+        return VStack(spacing: 0) {
+            Button { open(.ranking) } label: {
+                VStack(alignment: .leading, spacing: 2) {
+                    HStack {
+                        SectionKicker(text: "Vos éclairs")
+                        Spacer(minLength: 8)
+                        if let standing = duels.standing {
+                            (Text(DuelText.place(standing.rank)).fontWeight(.semibold) + Text(" sur \(standing.players)").foregroundStyle(Palette.secondary)).scaledFont(14)
+                        }
+                    }
+                    HStack(alignment: .lastTextBaseline, spacing: 10) {
+                        Text(duels.ready ? "\(duels.bolts)" : "…").font(Typo.serif(58)).foregroundStyle(Palette.accent)
+                        BoltSign(size: 30).padding(.bottom, 10)
+                    }
+                    BoltText(tally, 14).foregroundStyle(Palette.secondary).lineLimit(1).minimumScaleFactor(0.7)
                 }
-                Spacer(minLength: 0)
-                if let standing = duels.standing {
-                    VStack(spacing: 0) {
-                        Text(DuelText.place(standing.rank)).font(Typo.wordmark(20)).foregroundStyle(Palette.foreground)
-                        Text("sur \(standing.players)").scaledFont(11, .semibold).foregroundStyle(Palette.duelFaint)
-                    }.padding(.horizontal, 12).padding(.vertical, 8).background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(Palette.fill1))
-                }
+                .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 18).padding(.top, 16).padding(.bottom, 6).contentShape(Rectangle())
             }
-            .padding(16).modifier(DuelBlueSurface()).contentShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
+            .buttonStyle(PressStyle()).accessibilityElement(children: .combine).accessibilityAddTraits(.isButton).accessibilityIdentifier("duelMine")
+            .accessibilityLabel(DuelText.spoken("\(duels.bolts) ⚡, \(tally)"))
+            Button { Haptics.selection(); game = Game(live: .random) } label: {
+                HStack(spacing: 8) { BoltSign(size: 18, color: Palette.onAccent); Text("Trouver un adversaire").lineLimit(1).minimumScaleFactor(0.8) }
+            }
+            .buttonStyle(PrimaryPillStyle()).accessibilityIdentifier("liveRandom").padding(.horizontal, 16).padding(.top, 8)
+            Text("Mêmes 5 mots, le plus rapide gagne").scaledFont(13).foregroundStyle(Palette.secondary).multilineTextAlignment(.center)
+                .padding(.top, 6).padding(.bottom, 14).padding(.horizontal, 16)
         }
-        .buttonStyle(PressStyle()).accessibilityElement(children: .combine).accessibilityAddTraits(.isButton).accessibilityIdentifier("duelMine")
+        .glassPanel(radius: 26, padding: 0)
     }
     private var tally: String {
         guard state.duels.ready else { return " " }
@@ -189,9 +180,12 @@ struct DuelHubView: View {
         let shape = RoundedRectangle(cornerRadius: 22, style: .continuous)
         return Button(action: action) {
             VStack(alignment: .leading, spacing: 1) {
-                icon().frame(height: 26)
-                Text(title).scaledFont(15, .bold).foregroundStyle(Palette.foreground).padding(.top, 6)
-                Text(line).scaledFont(12).foregroundStyle(Palette.duelFaint)
+                // Like the Duel and Tournoi tiles of the home page: the picto beside the title in capitals.
+                HStack(spacing: 8) {
+                    icon().frame(height: 24)
+                    Text(title.uppercased()).scaledFont(14, .heavy).tracking(0.3).foregroundStyle(Palette.foreground).lineLimit(1).minimumScaleFactor(0.75)
+                }
+                Text(line).scaledFont(13).foregroundStyle(Palette.secondary).padding(.top, 6)
                 if let chip {
                     Text(chip).scaledFont(9, .bold).foregroundStyle(Palette.mint).lineLimit(1).minimumScaleFactor(0.7)
                         .padding(.horizontal, 7).padding(.vertical, 3).background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Palette.mint.opacity(0.13))).padding(.top, 6)
@@ -232,7 +226,7 @@ struct DuelHubView: View {
         if let uid = state.uid {
             let last = DuelLog.results(state.duels.log, uid: uid, now: ChallengeClock.nowMs).prefix(DuelLog.shown).map { LastDuel(duel: $0.duel, result: $0.result) }
             if last.isEmpty {
-                BoltText(state.duels.ready ? "Votre premier duel vous attend : \(DuelBolts.win) ⚡ pour une victoire." : "Chargement…", 14).foregroundStyle(Palette.duelFaint)
+                BoltText(state.duels.ready ? "Votre premier duel vous attend : \(DuelBolts.win) ⚡ pour une victoire." : "Chargement…", 14).foregroundStyle(Palette.secondary)
             } else {
                 DuelGroup(items: last) { item in
                     let other = item.duel.theirs(uid), name = opponentName(item.duel)
@@ -241,7 +235,7 @@ struct DuelHubView: View {
                         Text(item.title).fontWeight(.semibold).foregroundStyle(item.tint) + Text(" · " + DuelLog.score(item.duel, uid: uid))
                     } button: {
                         Button { Haptics.selection(); asked = item.duel } label: {
-                            if sending == item.id { ProgressView().tint(Palette.duelBlueText) } else { Text(sent ? "Envoyée" : "Revanche") }
+                            if sending == item.id { ProgressView().tint(Palette.foreground) } else { Text(sent ? "Envoyée" : "Revanche") }
                         }
                         .buttonStyle(DuelBlueButtonStyle()).disabled(sent || sending != nil)
                         .accessibilityLabel(sent ? "Revanche envoyée à \(name)" : "Revanche contre \(name)").accessibilityIdentifier("revenge")
@@ -255,7 +249,7 @@ struct DuelHubView: View {
         var result: LiveDuel.Result
         var id: String { duel.id }
         var title: String { switch result { case .won: "Victoire"; case .lost: "Défaite"; case .draw: "Égalité" } }
-        var tint: Color { switch result { case .won: Palette.mint; case .lost: Palette.red; case .draw: Palette.duelBlueText } }
+        var tint: Color { switch result { case .won: Palette.mint; case .lost: Palette.red; case .draw: Palette.foreground } }
     }
     /// The opponent's current pseudo when known (the duel keeps the one of that day).
     private func opponentName(_ duel: LiveDuel) -> String {
@@ -263,13 +257,13 @@ struct DuelHubView: View {
         return state.currentNames[other.uid] ?? other.name
     }
 
-    private func kicker(_ text: String) -> some View { SectionKicker(text: text, color: Palette.duelFaint).padding(.leading, 2).padding(.top, 8) }
+    private func kicker(_ text: String) -> some View { SectionKicker(text: text, color: Palette.secondary).padding(.leading, 2).padding(.top, 8) }
     private func row<Face: View, Action: View>(@ViewBuilder face: () -> Face, title: () -> String, line: () -> Text, @ViewBuilder button: () -> Action) -> some View {
         HStack(spacing: 12) {
             face()
             VStack(alignment: .leading, spacing: 1) {
                 Text(title()).scaledFont(15, .semibold).lineLimit(1)
-                line().scaledFont(12).foregroundStyle(Palette.duelFaint).lineLimit(2)
+                line().scaledFont(12).foregroundStyle(Palette.secondary).lineLimit(2)
             }
             Spacer(minLength: 0)
             button()
@@ -358,9 +352,10 @@ private struct DuelGroup<Item: Identifiable, Row: View>: View {
 private struct DuelBlueButtonStyle: ButtonStyle {
     @Environment(\.isEnabled) private var isEnabled
     func makeBody(configuration: Configuration) -> some View {
-        configuration.label.scaledFont(13, .bold).foregroundStyle(isEnabled ? Palette.duelBlueText : Palette.duelFaint).lineLimit(1)
-            .padding(.horizontal, 12).frame(minHeight: 40)
-            .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Palette.duelBlue.opacity(isEnabled ? 0.2 : 0.08)))
+        // A small glass pill, like the app's other secondary buttons.
+        configuration.label.scaledFont(13, .semibold).foregroundStyle(isEnabled ? Palette.foreground : Palette.tertiary).lineLimit(1)
+            .padding(.horizontal, 14).frame(minHeight: 40)
+            .background(Capsule().fill(Palette.fill1)).overlay(Capsule().strokeBorder(isEnabled ? Palette.glassBorder : Palette.line, lineWidth: 1))
             .scaleEffect(configuration.isPressed ? 0.97 : 1).animation(CNSNNTheme.spring, value: configuration.isPressed)
     }
 }

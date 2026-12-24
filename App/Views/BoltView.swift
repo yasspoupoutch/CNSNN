@@ -8,8 +8,9 @@ import UIKit
 struct BoltShape: Shape {
     /// The small sign's width for a height of 1.
     static let width: CGFloat = 0.62
-    /// In parts of its frame: the left edge down to the tip, then the right edge back up.
-    private static let points: [(CGFloat, CGFloat)] = [(0.725, 0), (0.175, 0.557), (0.45, 0.528), (0, 1), (0.75, 0.434), (0.4625, 0.467), (1, 0)]
+    /// In parts of its frame: the left edge down to the tip, then the right edge back up. Shape "B · Massif" chosen by
+    /// Yasin on 25 Dec 2026: the first one was too thin next to the points and on "Trouver un adversaire".
+    private static let points: [(CGFloat, CGFloat)] = [(0.532, 0), (0.016, 0.628), (0.403, 0.628), (0.21, 1), (0.984, 0.319), (0.613, 0.319), (0.919, 0)]
     /// The outline filling `rect`.
     static func corners(in rect: CGRect) -> [CGPoint] {
         points.map { CGPoint(x: rect.minX + $0.0 * rect.width, y: rect.minY + $0.1 * rect.height) }

@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -35,6 +36,7 @@ import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Group
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -135,8 +137,6 @@ fun DuelHubScreen(state: AppViewModel, live: (String) -> Unit, play: (Challenge)
 
     Box(Modifier.fillMaxSize()) {
         AmbientBackground(dimmed = true)
-        Text("D", fontFamily = Fonts.wordmark, fontWeight = FontWeight.Black, fontSize = 300.sp, color = DuelBlue.color.copy(alpha = 0.05f),
-            modifier = Modifier.align(Alignment.TopEnd).padding(top = 40.dp).semantics { contentDescription = "" })
         Column(Modifier.readableWidth().fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
             Row(Modifier.fillMaxWidth().height(60.dp).padding(start = 20.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.weight(1f)) {
@@ -144,7 +144,8 @@ fun DuelHubScreen(state: AppViewModel, live: (String) -> Unit, play: (Challenge)
                         "friend" -> BackTitle("Défier un ami", back)
                         "later" -> BackTitle("Défi en différé", back)
                         "ranking" -> BackTitle("Classement ⚡", back)
-                        else -> Text(highlighted("DUEL"), style = Type.wordmark(30), modifier = Modifier.semantics { heading(); contentDescription = "Duel" })
+                        // Written like every other page title (Statistiques…): the logo's letters stay for CONSONNE alone (Yasin, 25 Dec).
+                        else -> Text("Duel", style = androidx.compose.material3.MaterialTheme.typography.headlineLarge, modifier = Modifier.semantics { heading() })
                     }
                 }
                 IconButton(close) { Icon(Icons.Filled.Close, "Fermer") }
@@ -174,18 +175,7 @@ private fun Main(state: AppViewModel, uid: String, now: Long, sending: String?, 
     val duels = state.duels
     val haptics = rememberHaptics()
     val context = LocalContext.current
-    Mine(state, uid) { open("ranking") }
-    // A gold button as tall as the mockup's: the one thing to do here.
-    Surface({ haptics.selection(); live("random") }, Modifier.fillMaxWidth().padding(top = 4.dp).testTag("liveRandom"), shape = RoundedCornerShape(28.dp), color = Color.Transparent, contentColor = Palette.onAccent) {
-        Row(Modifier.background(Brush.verticalGradient(listOf(Palette.accentTop, Palette.accentBottom))).heightIn(min = 90.dp).padding(horizontal = 20.dp, vertical = 14.dp)
-            .semantics(mergeDescendants = true) {}, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-            Box(Modifier.size(52.dp).background(Palette.onAccent.copy(alpha = 0.08f), CircleShape), contentAlignment = Alignment.Center) { BoltSign(30.dp, color = Palette.onAccent) }
-            Column(Modifier.weight(1f)) {
-                Text("Trouver un adversaire", fontSize = 19.sp, fontWeight = FontWeight.ExtraBold)
-                Text("Mêmes 5 mots · le plus rapide gagne", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = Palette.onAccent.copy(alpha = 0.75f), modifier = Modifier.padding(top = 2.dp))
-            }
-        }
-    }
+    Mine(state, uid, { open("ranking") }) { haptics.selection(); live("random") }
     Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         Tile("Défier un ami", "En direct ou en 48\u00A0h", Modifier.weight(1f).fillMaxHeight().testTag("liveFriend"), icon = Icons.Filled.Group, chip = "NOUVEAU · CHRONO 1 MIN") { open("friend") }
         Tile("Classement", "Top ${DuelBolts.TOP} et vos amis", Modifier.weight(1f).fillMaxHeight().testTag("duelRanking"), picto = Picto.RANKING) { open("ranking") }
@@ -193,7 +183,7 @@ private fun Main(state: AppViewModel, uid: String, now: Long, sending: String?, 
     // The 48-hour challenges under way: one to play is never hidden behind another page.
     val going = state.challenges.filter { it.state(uid, now) !is Challenge.State.Over }
     if (going.isNotEmpty()) {
-        Kicker("Défis en cours", DuelBlue.faint, Modifier.padding(top = 8.dp, start = 2.dp))
+        Kicker("Défis en cours", Palette.secondary, Modifier.padding(top = 8.dp, start = 2.dp))
         Group {
             going.forEachIndexed { index, c ->
                 if (index > 0) Divider()
@@ -209,8 +199,8 @@ private fun Main(state: AppViewModel, uid: String, now: Long, sending: String?, 
     }
     var asked by remember { mutableStateOf<LiveDuel?>(null) }
     val last = DuelLog.results(duels.log, uid, now).take(DuelLog.SHOWN)
-    Kicker("Vos derniers duels", DuelBlue.faint, Modifier.padding(top = 8.dp, start = 2.dp))
-    if (last.isEmpty()) BoltText(if (duels.ready) "Votre premier duel vous attend : ${DuelBolts.WIN} ⚡ pour une victoire." else "Chargement…", fontSize = 14.sp, color = DuelBlue.faint)
+    Kicker("Vos derniers duels", Palette.secondary, Modifier.padding(top = 8.dp, start = 2.dp))
+    if (last.isEmpty()) BoltText(if (duels.ready) "Votre premier duel vous attend : ${DuelBolts.WIN} ⚡ pour une victoire." else "Chargement…", fontSize = 14.sp, color = Palette.secondary)
     else Group {
         val names = state.currentNames
         last.forEachIndexed { index, (duel, result) ->
@@ -222,11 +212,11 @@ private fun Main(state: AppViewModel, uid: String, now: Long, sending: String?, 
                 Column(Modifier.weight(1f)) {
                     Text(name, fontWeight = FontWeight.SemiBold, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Text(buildAnnotatedString {
-                        withStyle(SpanStyle(fontWeight = FontWeight.SemiBold, color = when (result) { LiveDuel.Result.WON -> Palette.mint; LiveDuel.Result.LOST -> Palette.red; else -> DuelBlue.text })) {
+                        withStyle(SpanStyle(fontWeight = FontWeight.SemiBold, color = when (result) { LiveDuel.Result.WON -> Palette.mint; LiveDuel.Result.LOST -> Palette.red; else -> Palette.foreground })) {
                             append(when (result) { LiveDuel.Result.WON -> "Victoire"; LiveDuel.Result.LOST -> "Défaite"; else -> "Égalité" })
                         }
                         append(" · " + DuelLog.score(duel, uid))
-                    }, fontSize = 12.sp, color = DuelBlue.faint, maxLines = 2)
+                    }, fontSize = 12.sp, color = Palette.secondary, maxLines = 2)
                 }
                 val sent = duel.id in duels.revenged
                 BlueButton(if (sent) "Envoyée" else "Revanche", Modifier.testTag("revenge").semantics { contentDescription = if (sent) "Revanche envoyée à $name" else "Revanche contre $name" },
@@ -245,31 +235,40 @@ private fun Main(state: AppViewModel, uid: String, now: Long, sending: String?, 
     }
 }
 
-/** My Éclairs, victories and place; the whole card opens the ranking. */
+/**
+ * My Éclairs, victories and place (that part opens the ranking), then the one thing to do here: find an opponent. Drawn
+ * like the Mot du jour card of the home page: a kicker, the number in the words' serif, a gold button (Yasin, 25 Dec).
+ */
 @Composable
-private fun Mine(state: AppViewModel, uid: String, open: () -> Unit) {
+private fun Mine(state: AppViewModel, uid: String, open: () -> Unit, find: () -> Unit) {
     val duels = state.duels
     val line = duels.rating
-    Surface(open, Modifier.fillMaxWidth().testTag("duelMine"), shape = RoundedCornerShape(24.dp), color = Color.Transparent, border = DuelBlue.border, contentColor = Palette.foreground) {
-        Row(Modifier.background(DuelBlue.card).padding(16.dp).semantics(mergeDescendants = true) {}, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-            Avatar(state.progress.username, state.avatarOf(uid), 56.dp, sign = state.signOf(uid))
-            Column(Modifier.weight(1f)) {
-                // One text: with big letters, "éclairs" goes under the number instead of breaking.
-                BoltText(buildAnnotatedString {
-                    withStyle(SpanStyle(fontFamily = Fonts.wordmark, fontWeight = FontWeight.Black, fontSize = 34.sp, color = Palette.accent)) { append(if (duels.ready) "${duels.bolts}" else "…") }
-                    withStyle(SpanStyle(fontSize = 25.sp)) { append("\u00A0⚡") }
-                    withStyle(SpanStyle(fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = Palette.secondary)) { append(if (duels.bolts > 1) " éclairs" else " éclair") }
-                }, lineHeight = 36.sp)
-                val wins = line?.wins ?: 0; val losses = line?.losses ?: 0
-                BoltText(if (!duels.ready) " " else if (line == null) "+${DuelBolts.WIN} ⚡ par victoire" else "$wins victoire${if (wins > 1) "s" else ""} · $losses défaite${if (losses > 1) "s" else ""}",
-                    fontSize = 13.sp, color = DuelBlue.faint, modifier = Modifier.padding(top = 3.dp))
-            }
-            duels.standing?.let { standing ->
-                Column(Modifier.background(Palette.fill1, RoundedCornerShape(16.dp)).padding(horizontal = 12.dp, vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(place(standing.rank), fontFamily = Fonts.wordmark, fontWeight = FontWeight.Black, fontSize = 20.sp)
-                    Text("sur ${standing.players}", fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = DuelBlue.faint)
+    SectionCard(padding = 0.dp, radius = 26.dp) {
+        Column(Modifier.fillMaxWidth().clickable(onClickLabel = "Voir le classement", onClick = open).padding(start = 18.dp, end = 18.dp, top = 16.dp, bottom = 6.dp)
+            .semantics(mergeDescendants = true) {}.testTag("duelMine")) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Kicker("Vos éclairs", modifier = Modifier.weight(1f))
+                duels.standing?.let { standing ->
+                    Text(buildAnnotatedString {
+                        withStyle(SpanStyle(fontWeight = FontWeight.SemiBold)) { append(place(standing.rank)) }
+                        withStyle(SpanStyle(color = Palette.secondary)) { append(" sur ${standing.players}") }
+                    }, fontSize = 14.sp)
                 }
             }
+            Row(Modifier.padding(top = 2.dp), verticalAlignment = Alignment.Bottom) {
+                Text(if (duels.ready) "${duels.bolts}" else "…", style = Type.serif(58), color = Palette.accent)
+                BoltSign(30.dp, Modifier.padding(start = 10.dp, bottom = 12.dp).semantics { contentDescription = if (duels.bolts > 1) "éclairs" else "éclair" })
+            }
+            val wins = line?.wins ?: 0; val losses = line?.losses ?: 0
+            BoltText(if (!duels.ready) " " else if (line == null) "+${DuelBolts.WIN} ⚡ par victoire" else "$wins victoire${if (wins > 1) "s" else ""} · $losses défaite${if (losses > 1) "s" else ""}",
+                fontSize = 14.sp, color = Palette.secondary)
+        }
+        Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 14.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            Button(find, Modifier.fillMaxWidth().heightIn(min = 56.dp).testTag("liveRandom"), shape = RoundedCornerShape(28.dp), contentPadding = PaddingValues(horizontal = 14.dp)) {
+                BoltSign(18.dp, color = Palette.onAccent)
+                Text("Trouver un adversaire", fontSize = 17.sp, fontWeight = FontWeight.Bold, maxLines = 1, modifier = Modifier.padding(start = 8.dp))
+            }
+            Text("Mêmes 5 mots, le plus rapide gagne", fontSize = 13.sp, color = Palette.secondary, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 6.dp))
         }
     }
 }
@@ -278,10 +277,13 @@ private fun Mine(state: AppViewModel, uid: String, open: () -> Unit) {
 private fun Tile(title: String, line: String, modifier: Modifier, icon: ImageVector? = null, picto: Picto? = null, chip: String? = null, open: () -> Unit) {
     Surface(open, modifier, shape = RoundedCornerShape(22.dp), color = Palette.fill1, border = BorderStroke(1.dp, Palette.border), contentColor = Palette.foreground) {
         Column(Modifier.padding(14.dp).semantics(mergeDescendants = true) {}) {
-            if (icon != null) Icon(icon, null, Modifier.size(24.dp), tint = DuelBlue.text)
-            if (picto != null) PictoIcon(picto, DuelBlue.text, 24.dp)
-            Text(title, fontSize = 15.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 8.dp))
-            Text(line, fontSize = 12.sp, color = DuelBlue.faint, modifier = Modifier.padding(top = 1.dp))
+            // Like the Duel and Tournoi tiles of the home page: the picto beside the title in capitals.
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (icon != null) Icon(icon, null, Modifier.size(22.dp), tint = Palette.foreground)
+                if (picto != null) PictoIcon(picto, Palette.foreground, 22.dp)
+                Text(title.uppercase(), fontSize = 14.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 0.3.sp)
+            }
+            Text(line, fontSize = 13.sp, color = Palette.secondary, modifier = Modifier.padding(top = 8.dp))
             if (chip != null) Text(chip, fontSize = 9.sp, fontWeight = FontWeight.Bold, color = Palette.mint, maxLines = 2, lineHeight = 13.sp,
                 modifier = Modifier.padding(top = 7.dp).background(Palette.mint.copy(alpha = 0.13f), RoundedCornerShape(8.dp)).padding(horizontal = 7.dp, vertical = 4.dp))
         }
@@ -295,10 +297,11 @@ private fun Group(content: @Composable ColumnScope.() -> Unit) {
 
 @Composable
 private fun BlueButton(text: String, modifier: Modifier = Modifier, enabled: Boolean = true, busy: Boolean = false, onClick: () -> Unit) {
-    Box(modifier.heightIn(min = 40.dp).clip(RoundedCornerShape(14.dp)).background(DuelBlue.color.copy(alpha = if (enabled || busy) 0.2f else 0.08f)).clickable(enabled = enabled, onClick = onClick)
-        .padding(horizontal = 12.dp), contentAlignment = Alignment.Center) {
-        if (busy) CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp, color = DuelBlue.text)
-        else Text(text, fontSize = 13.sp, fontWeight = FontWeight.Bold, color = if (enabled) DuelBlue.text else DuelBlue.faint)
+    // A small glass pill, like the app's other secondary buttons.
+    Box(modifier.heightIn(min = 40.dp).clip(CircleShape).background(Palette.fill1).border(1.dp, if (enabled || busy) Palette.border else Palette.line, CircleShape)
+        .clickable(enabled = enabled, onClick = onClick).padding(horizontal = 14.dp), contentAlignment = Alignment.Center) {
+        if (busy) CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp, color = Palette.foreground)
+        else Text(text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = if (enabled) Palette.foreground else Palette.tertiary)
     }
 }
 

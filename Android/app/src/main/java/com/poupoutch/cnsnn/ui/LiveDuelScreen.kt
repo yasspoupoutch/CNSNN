@@ -13,6 +13,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -61,6 +62,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.scale
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
@@ -290,7 +293,8 @@ private fun Faces(state: AppViewModel, duelVm: LiveDuelViewModel, duel: LiveDuel
             crowned = winner == other.uid, faded = winner == mine.uid) { below(other) }
     }
     // Over the line, not in it: right in the middle even on a narrow phone.
-    Text("VS", fontFamily = Fonts.wordmark, fontWeight = FontWeight.Black, fontSize = 24.sp, color = DuelBlue.faint, modifier = Modifier.align(Alignment.Center))
+    // The words' serif, as everywhere else in the app (no more logo letters: Yasin, 25 Dec).
+    Text("vs", style = Type.serifItalic(30), color = Palette.tertiary, modifier = Modifier.align(Alignment.Center))
     }
 }
 
@@ -308,7 +312,9 @@ private fun Versus(state: AppViewModel, duelVm: LiveDuelViewModel, duel: LiveDue
     Row(Modifier.padding(top = if (low) 4.dp else 0.dp), verticalAlignment = Alignment.CenterVertically) {
     if (leave != null) IconButton(leave) { Icon(Icons.Filled.Close, "Quitter") }
     // Not a Surface: it would cut the emotes, which are bigger than the line.
-    Box(Modifier.weight(1f).background(DuelBlue.card, RoundedCornerShape(24.dp)).border(DuelBlue.border, RoundedCornerShape(24.dp))) {
+    // A glass card like the app's others.
+    Box(Modifier.weight(1f).background(Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.10f), Color.White.copy(alpha = 0.04f))), RoundedCornerShape(24.dp))
+        .border(1.dp, Palette.border, RoundedCornerShape(24.dp))) {
         Row(Modifier.padding(horizontal = if (low) 12.dp else 6.dp, vertical = if (low) 4.dp else 8.dp).semantics(mergeDescendants = true) {
             contentDescription = "Vous $found, ${other.name} ${other.found}" + if (other.quit) ", a quitté" else if (other.finished) ", a fini" else ""
         }, verticalAlignment = Alignment.CenterVertically) {
@@ -316,14 +322,14 @@ private fun Versus(state: AppViewModel, duelVm: LiveDuelViewModel, duel: LiveDue
             Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     Score(found, found >= other.found)
-                    Text("–", fontSize = 24.sp, color = DuelBlue.faint)
+                    Text("–", fontSize = 24.sp, color = Palette.tertiary)
                     Score(other.found, other.found > found)
                 }
                 val line = if (chrono) ChallengeFormat.time(left) else "MOT ${minOf(game.index + 1, ChallengeRules.WORDS)} / ${ChallengeRules.WORDS}  ·  ${ChallengeFormat.time(game.scoreMs(duelVm.elapsedMs))}"
                 val news = if (!low) null else if (scored) "${other.name} vient de marquer !" else if (other.quit) "${other.name} est parti" else if (other.finished && !chrono) "${other.name} a fini" else null
                 Text(news ?: line, fontSize = if (chrono && news == null) (if (low) 15.sp else 18.sp) else if (low) 11.sp else 12.sp, fontWeight = FontWeight.Bold,
                     letterSpacing = if (news != null) 0.sp else 0.6.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                    color = if (scored && news != null || chrono && left <= 10_000) Palette.accent else DuelBlue.text, modifier = if (scored && news != null) Modifier.testTag("duelScored") else Modifier)
+                    color = if (scored && news != null || chrono && left <= 10_000) Palette.accent else Palette.secondary, modifier = if (scored && news != null) Modifier.testTag("duelScored") else Modifier)
             }
             DuelFace(state, other, if (low) "" else if (other.quit) "parti" else if (other.finished && !chrono) "a fini" else other.name, if (low) 36.dp else 46.dp,
                 duelVm.theirShownEmote(wallNow))
@@ -342,7 +348,7 @@ private fun Score(value: Int, ahead: Boolean) {
         if (value > last && !reduce) { scale.snapTo(1.45f); scale.animateTo(1f, spring(Spring.DampingRatioMediumBouncy, Spring.StiffnessMedium)) }
         last = value
     }
-    Text("$value", fontFamily = Fonts.wordmark, fontWeight = FontWeight.Black, fontSize = 30.sp, color = if (ahead) Palette.accent else Palette.foreground, modifier = Modifier.scale(scale.value))
+    Text("$value", fontWeight = FontWeight.Bold, fontSize = 30.sp, color = if (ahead) Palette.accent else Palette.foreground, modifier = Modifier.scale(scale.value))
 }
 
 @Composable
@@ -370,23 +376,23 @@ private fun ColumnScope.Result(state: AppViewModel, duelVm: LiveDuelViewModel, d
         // Room above the faces for the emotes, which are taller.
         Spacer(Modifier.height(if (short) 12.dp else 26.dp))
         Faces(state, duelVm, duel, uid, wallNow, if (short) 72.dp else 92.dp, winner) { side ->
-            Text(score(side), fontFamily = Fonts.wordmark, fontWeight = FontWeight.Black, fontSize = 25.sp, maxLines = 1,
-                color = if (side.uid == winner) Palette.mint else DuelBlue.faint, modifier = Modifier.padding(top = 2.dp))
+            Text(score(side), fontWeight = FontWeight.Bold, fontSize = 24.sp, maxLines = 1,
+                color = if (side.uid == winner) Palette.mint else Palette.secondary, modifier = Modifier.padding(top = 2.dp))
         }
         Text(when (result) {
             LiveDuel.Result.WON -> "Victoire !"
             LiveDuel.Result.LOST -> if (me.quit) "Vous avez quitté le duel" else if (chrono) "${other.name} a trouvé plus de mots" else "${other.name} a été plus rapide"
             LiveDuel.Result.DRAW -> "Égalité !"
         }, style = Type.serifItalic(if (result == LiveDuel.Result.LOST) 30 else 42), textAlign = TextAlign.Center, modifier = Modifier.padding(top = if (short) 6.dp else 18.dp).testTag("duelResult"),
-            color = when (result) { LiveDuel.Result.WON -> Palette.mint; LiveDuel.Result.LOST -> Palette.foreground; else -> DuelBlue.text })
-        if (other.quit) Text("${other.name} a quitté le duel.", fontSize = 13.sp, color = DuelBlue.faint, modifier = Modifier.padding(top = 4.dp))
+            color = when (result) { LiveDuel.Result.WON -> Palette.mint; LiveDuel.Result.LOST -> Palette.foreground; else -> Palette.foreground })
+        if (other.quit) Text("${other.name} a quitté le duel.", fontSize = 13.sp, color = Palette.secondary, modifier = Modifier.padding(top = 4.dp))
         Gained(state, duelVm, duel, result, other, if (short) 4.dp else 14.dp)
         missedSentence(game.missed.take(5))?.let {
             Text(it, fontSize = 13.sp, color = Palette.tertiary, textAlign = TextAlign.Center, modifier = Modifier.padding(horizontal = 16.dp).padding(top = 12.dp))
         }
         if (!other.quit && !me.quit) {
             EmoteRow(duelVm.emotes(state), duelVm.emoteReady(wallNow), if (short) 46.dp else 58.dp, Modifier.padding(top = if (short) 6.dp else 24.dp)) { haptics.selection(); duelVm.send(it, state) }
-            Text("Envoyez une réaction à ${other.name}", fontSize = 12.sp, color = DuelBlue.faint, modifier = Modifier.padding(top = if (short) 4.dp else 8.dp))
+            Text("Envoyez une réaction à ${other.name}", fontSize = 12.sp, color = Palette.secondary, modifier = Modifier.padding(top = if (short) 4.dp else 8.dp))
         }
         Spacer(Modifier.height(if (short) 8.dp else 16.dp))
     }
@@ -397,17 +403,17 @@ private fun ColumnScope.Result(state: AppViewModel, duelVm: LiveDuelViewModel, d
         val rematch = duelVm.rematch
         when {
             rematch is LiveDuelViewModel.Rematch.Offered -> {
-                Text("${other.name} veut sa revanche ! Encore ${wait(rematch.duel)} s.", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = DuelBlue.text)
+                Text("${other.name} veut sa revanche ! Encore ${wait(rematch.duel)} s.", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = Palette.foreground)
                 PrimaryButton("Accepter la revanche", Modifier.testTag("rematch"), enabled = !duelVm.rematchBusy) { haptics.selection(); duelVm.askRematch(state) }
             }
             rematch is LiveDuelViewModel.Rematch.Asked -> {
-                Text("${other.name} a ${wait(rematch.duel)} s pour accepter.", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = DuelBlue.text)
+                Text("${other.name} a ${wait(rematch.duel)} s pour accepter.", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = Palette.foreground)
                 PrimaryButton("Revanche demandée…", Modifier.testTag("rematch"), enabled = false) {}
             }
             // They have left: the same words for both, whenever they come back within 48 h.
             rematch == LiveDuelViewModel.Rematch.Missed || other.quit -> {
                 val sent = duel.id in state.duels.revenged
-                Text(if (sent) "${other.name} a 48 h pour répondre." else "Jouez 5 mots maintenant : ${other.name} a 48 h pour répondre.", fontSize = 13.sp, color = DuelBlue.faint, textAlign = TextAlign.Center)
+                Text(if (sent) "${other.name} a 48 h pour répondre." else "Jouez 5 mots maintenant : ${other.name} a 48 h pour répondre.", fontSize = 13.sp, color = Palette.secondary, textAlign = TextAlign.Center)
                 PrimaryButton(if (sent) "Défi envoyé" else "Défier ${other.name}", Modifier.testTag("revenge48"), enabled = !sent && !sending) {
                     haptics.selection(); sending = true; duelVm.notice = null
                     scope.launch {
@@ -420,8 +426,8 @@ private fun ColumnScope.Result(state: AppViewModel, duelVm: LiveDuelViewModel, d
             else -> PrimaryButton("Revanche contre ${other.name}", Modifier.testTag("rematch"), enabled = !duelVm.rematchBusy) { haptics.selection(); duelVm.askRematch(state) }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            HalfButton("Nouvel adversaire", Modifier.weight(1f).testTag("liveDuelAgain")) { haptics.selection(); duelVm.restart("random", state) }
-            HalfButton("Partager", Modifier.weight(1f)) { Share.plain(context, shareText(duel, uid, result)) }
+            GlassButton("Nouvel adversaire", Modifier.weight(1f).testTag("liveDuelAgain")) { haptics.selection(); duelVm.restart("random", state) }
+            GlassButton("Partager", Modifier.weight(1f)) { Share.plain(context, shareText(duel, uid, result)) }
         }
     }
 }
@@ -433,6 +439,14 @@ internal fun HalfButton(text: String, modifier: Modifier, onClick: () -> Unit) {
     FilledTonalButton(onClick, modifier.height(52.dp), shape = RoundedCornerShape(26.dp), contentPadding = PaddingValues(horizontal = 12.dp)) { OneLineTitle(text, 15, FontWeight.SemiBold, 0f) }
 }
 
+/** Half a line in glass, the app's quiet button next to the gold one. */
+@Composable
+private fun GlassButton(text: String, modifier: Modifier, onClick: () -> Unit) {
+    androidx.compose.material3.OutlinedButton(onClick, modifier.height(52.dp), shape = RoundedCornerShape(26.dp), contentPadding = PaddingValues(horizontal = 12.dp),
+        colors = androidx.compose.material3.ButtonDefaults.outlinedButtonColors(containerColor = Palette.fill1, contentColor = Palette.foreground),
+        border = BorderStroke(1.dp, Palette.border)) { OneLineTitle(text, 15, FontWeight.SemiBold, 0f) }
+}
+
 @Composable
 private fun Gained(state: AppViewModel, duelVm: LiveDuelViewModel, duel: LiveDuel, result: LiveDuel.Result, other: LiveDuel.Side, gap: Dp) {
     val demo = duelVm.start.startsWith("demo")
@@ -441,7 +455,7 @@ private fun Gained(state: AppViewModel, duelVm: LiveDuelViewModel, duel: LiveDue
     Column(Modifier.padding(top = gap).heightIn(min = 74.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         if (gain == null) return@Column
         if (!gain.counted) {
-            if (result != LiveDuel.Result.DRAW) Text("Contre ${other.name}, les ${DuelBolts.PER_OPPONENT} premiers duels du jour comptent pour les éclairs.", fontSize = 13.sp, color = DuelBlue.faint,
+            if (result != LiveDuel.Result.DRAW) Text("Contre ${other.name}, les ${DuelBolts.PER_OPPONENT} premiers duels du jour comptent pour les éclairs.", fontSize = 13.sp, color = Palette.secondary,
                 textAlign = TextAlign.Center, modifier = Modifier.padding(horizontal = 24.dp))
             else BoltText("${bolts(gain.total)} éclairs", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Palette.accent)
             return@Column
@@ -464,7 +478,7 @@ private fun Gained(state: AppViewModel, duelVm: LiveDuelViewModel, duel: LiveDue
                 next == null -> "Vous êtes ${place(standing.rank)} du classement !"
                 won || demo -> "Plus que ${bolts((next.bolts - gain.total).coerceAtLeast(1))} pour passer ${place(next.rank)}"
                 else -> "${place(standing.rank)} sur ${standing.players} au classement"
-            }, fontSize = 13.sp, color = DuelBlue.faint, modifier = Modifier.padding(top = 8.dp))
+            }, fontSize = 13.sp, color = Palette.secondary, modifier = Modifier.padding(top = 8.dp))
         }
     }
 }
