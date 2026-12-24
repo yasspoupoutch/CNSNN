@@ -116,6 +116,8 @@ enum Typo {
     static func serifItalic(_ size: CGFloat, relativeTo style: Font.TextStyle = .title3) -> Font {
         .custom("InstrumentSerif-Italic", size: size, relativeTo: style)
     }
+    /// For letters that already fill the page: they follow its size, not the text size setting.
+    static func serifFixed(_ size: CGFloat) -> Font { .custom("InstrumentSerif-Regular", fixedSize: size) }
     static let kicker = Font.system(size: 12, weight: .bold)
     /// Fraunces Black (SIL OFL, soft and "wonky" cut), reserved for the game's name.
     static func wordmark(_ size: CGFloat) -> Font { .custom("Fraunces-Black", fixedSize: size) }
@@ -131,7 +133,7 @@ struct ScaledSystemFont: ViewModifier {
     }
     func body(content: Content) -> some View { content.font(.system(size: size, weight: weight)) }
     /// The text style whose default size is closest, so each size grows at the system's pace.
-    private static func style(for size: CGFloat) -> Font.TextStyle {
+    static func style(for size: CGFloat) -> Font.TextStyle {
         switch size {
         case ..<11.5: .caption2
         case ..<12.5: .caption
@@ -185,6 +187,44 @@ extension View {
         guard let player = try? AVAudioPlayer(contentsOf: url) else { return }
         player.play()
         Self.player = player
+    }
+    private static var bolt: AVAudioPlayer?
+    /// The lightning strikes between both players (App/Resources/duel-strike.m4a, Android's res/raw/duel_strike): the
+    /// found word's own boom, deeper.
+    static func strike() {
+        warmWord()
+        guard let bolt else { return }
+        try? AVAudioSession.sharedInstance().setCategory(.ambient, options: .mixWithOthers)
+        bolt.currentTime = 0
+        bolt.play()
+    }
+    private static var word: AVAudioPlayer?
+    /// The opponent found a word: the shortest of the found word's sounds, low. Loaded when the duel opens, with the lightning's.
+    static func warmWord() {
+        if !RuntimeFlags.isTesting, bolt == nil, let url = Bundle.main.url(forResource: "duel-strike", withExtension: "m4a") {
+            bolt = try? AVAudioPlayer(contentsOf: url)
+            bolt?.prepareToPlay()
+        }
+        guard !RuntimeFlags.isTesting, word == nil, let url = Bundle.main.url(forResource: "word-found1", withExtension: "m4a") else { return }
+        word = try? AVAudioPlayer(contentsOf: url)
+        word?.volume = 0.35
+        word?.prepareToPlay()
+    }
+    static func scored() {
+        warmWord()
+        guard let word else { return }
+        try? AVAudioSession.sharedInstance().setCategory(.ambient, options: .mixWithOthers)
+        word.currentTime = 0
+        word.play()
+    }
+    private static var emotePlayer: AVAudioPlayer?
+    /// An emote's own sound (App/Resources/Emotes/<id>.mp3). One at a time: the newest takes over.
+    static func emote(_ emote: DuelEmote, volume: Float) {
+        guard !RuntimeFlags.isTesting, let url = EmoteArt.url(emote, "mp3"), let player = try? AVAudioPlayer(contentsOf: url) else { return }
+        try? AVAudioSession.sharedInstance().setCategory(.ambient, options: .mixWithOthers)
+        player.volume = volume
+        player.play()
+        emotePlayer = player
     }
 }
 

@@ -174,9 +174,7 @@ struct InGameUnlocks: ViewModifier {
                     return nil
                 }
                 guard let item = opened.first else { return }
-                for i in opened { state.unlockedInGame.insert(i.rawValue); state.freshlyOpened.insert(i.rawValue) }
-                if opened.contains(.duel) { state.freshlyOpened.insert(Unlockable.tournament.rawValue) }
-                if opened.contains(.sprint) { state.freshlyOpened.insert(Unlockable.duo.rawValue) }
+                for i in opened { state.unlockedInGame.insert(i.rawValue); state.freshlyOpened.formUnion(Progression.opened(i)) }
                 Task {
                     try? await Task.sleep(for: .seconds(reduceMotion ? 0.4 : 1.8))
                     withAnimation(CNSNNTheme.ease) { shown = item }
@@ -279,9 +277,9 @@ struct ProgressionMomentView: View {
     }
     private var title: String {
         switch moment {
-        case .unlocked(.duel), .unlocked(.tournament): "Duel et Tournoi débloqués"
+        case .unlocked(.survival): "Survie et Duel débloqués"
         case .unlocked(.sprint), .unlocked(.duo): "Sprint et Double sens débloqués"
-        case .unlocked(let item): "\(item.title) débloquée"
+        case .unlocked(let item): "\(item.title) débloqué"
         case .milestone(let words): "\(Format.number(words)) mots trouvés"
         case .badge(let badge): "Badge " + GoldWord.badgeNames[min(max(badge, 1), 6) - 1]
         case .dailyBadge(let level): "Badge " + DailyBadge.name(level)
@@ -297,7 +295,8 @@ struct ProgressionMomentView: View {
     }
     private var playLabel: String {
         switch moment {
-        case .unlocked(.duel), .unlocked(.tournament): "Lancer un duel"
+        case .unlocked(.duel): "Lancer un duel"
+        case .unlocked(.tournament): "Voir le tournoi"
         case .unlocked(let item): "Jouer en \(item.title)"
         case .milestone, .badge, .dailyBadge: "Continuer"
         }

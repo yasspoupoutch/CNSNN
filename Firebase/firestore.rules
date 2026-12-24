@@ -165,7 +165,8 @@ service cloud.firestore {
   match /challengeInvites/{code} {
    allow get: if signedIn();
    allow list: if signedIn() && resource.data.from == request.auth.uid;
-   // It names a challenge, or a live duel (duel instead of challenge: older apps say the code is unknown).
+   // It names a challenge, or a live duel (duel instead of challenge: older apps say the code is unknown),
+   // or a live duel of one minute (chrono: the versions that only know the 5 words cannot open it).
    allow create: if active() && code.matches('^[A-HJ-NP-Z2-9]{6}$')
     && request.resource.data.from == request.auth.uid && request.resource.data.createdAt == request.time
     && ((request.resource.data.keys().hasOnly(['challenge','from','createdAt'])
@@ -175,7 +176,13 @@ service cloud.firestore {
      || (request.resource.data.keys().hasOnly(['duel','from','createdAt'])
       && request.resource.data.duel is string
       && getAfter(at('duels/' + request.resource.data.duel)).data.from == request.auth.uid
-      && getAfter(at('duels/' + request.resource.data.duel)).data.code == code));
+      && getAfter(at('duels/' + request.resource.data.duel)).data.code == code
+      && !('mode' in getAfter(at('duels/' + request.resource.data.duel)).data))
+     || (request.resource.data.keys().hasOnly(['chrono','from','createdAt'])
+      && request.resource.data.chrono is string
+      && getAfter(at('duels/' + request.resource.data.chrono)).data.from == request.auth.uid
+      && getAfter(at('duels/' + request.resource.data.chrono)).data.code == code
+      && getAfter(at('duels/' + request.resource.data.chrono)).data.mode == 'chrono'));
    allow delete: if signedIn() && resource.data.from == request.auth.uid;
   }
   // Suspensions, decided by moderators from the leaderboard or a report.
@@ -651,7 +658,8 @@ service cloud.firestore {
    allow get: if signedIn() && (resource.data.from == request.auth.uid || resource.data.to == request.auth.uid
     || resource.data.to == '' || admin());
    allow list: if signedIn() && (resource.data.from == request.auth.uid || resource.data.to == request.auth.uid || admin());
-   allow create: if active() && (createsChallenge(request.resource.data) || createsOpenChallenge(id, request.resource.data));
+   allow create: if active() && (createsChallenge(request.resource.data) || createsOpenChallenge(id, request.resource.data)
+    || createsRevenge(id, request.resource.data));
    allow update: if active() && (finishesChallenge('from', resource.data, request.resource.data)
     || joinsChallenge(resource.data, request.resource.data)
     || startsChallenge(resource.data, request.resource.data)
@@ -684,6 +692,19 @@ service cloud.firestore {
     && getAfter(at('challengeInvites/' + c.code)).data.challenge == id
     && challengeCards(c.cardIds) && c.createdAt == request.time && c.fromStartedAt == request.time;
   }
+  // "Revanche" once the other player has left: a challenge to the opponent of a live duel, friend or not,
+  // once per duel and per player (the duel names it, in the same batch).
+  function createsRevenge(id, c) {
+   let duel = get(at('duels/' + c.duel)).data;
+   let side = duel.from == request.auth.uid ? 'from' : 'to';
+   let other = side == 'from' ? 'to' : 'from';
+   return c.keys().hasOnly(['from','fromName','to','toName','duel','cardIds','createdAt','fromStartedAt'])
+    && c.from == request.auth.uid && duel[side] == request.auth.uid && 'readyAt' in duel
+    && c.to == duel[other] && c.toName == duel[other + 'Name']
+    && c.fromName == get(at('users/' + request.auth.uid)).data.username
+    && !((side + 'Defi') in duel) && getAfter(at('duels/' + c.duel)).data[side + 'Defi'] == id
+    && challengeCards(c.cardIds) && c.createdAt == request.time && c.fromStartedAt == request.time;
+  }
   // The first player to join takes the empty place, under their own name, while it can still be started.
   function joinsChallenge(old, c) {
    return old.to == '' && old.from != request.auth.uid
@@ -707,49 +728,93 @@ service cloud.firestore {
     && request.time >= old[side + 'StartedAt'] + duration.value((5 - c[side + 'Skips']) * 2, 's');
   }
 
-  // ---- Live duels: two players on the same 5 public words at the same moment, each one watching
-  // the other's progress. The server stamps when both are there (readyAt: the words come 5 s later,
-  // after a 3-2-1) and every finish; a duel lasts 10 minutes at most. Score = finish - start + 20 s per word passed.
+  // ---- Live duels: two players on the same public words at the same moment, each one watching the
+  // other's progress. The server stamps when both are there (readyAt: the words come 5 s later, after a
+  // 3-2-1). Without `mode`: 5 words, every finish stamped, 10 minutes at most, score = finish - start +
+  // 20 s per word passed. mode 'chrono': one minute on the same 40 words, the most words found wins.
   // By link: created with its invite code, nobody named; the first one who opens it within 15 min joins.
   // At random: taken from the waiting line (duelQueue), in one batch with the line's place.
+  // Rematch: asked from a duel's result (`again` names the new duel), it starts once the other accepts.
   match /duels/{id} {
    allow get: if signedIn() && (resource.data.from == request.auth.uid || resource.data.to == request.auth.uid
     || resource.data.to == '' || admin());
    allow list: if signedIn() && (resource.data.from == request.auth.uid || resource.data.to == request.auth.uid || admin());
-   allow create: if active() && (createsLinkDuel(id, request.resource.data) || createsRandomDuel(id, request.resource.data));
+   allow create: if active() && (createsLinkDuel(id, request.resource.data) || createsRandomDuel(id, request.resource.data)
+    || createsRematch(id, request.resource.data));
    allow update: if active() && (joinsDuel(resource.data, request.resource.data)
-    || movesInDuel('from', resource.data, request.resource.data) || movesInDuel('to', resource.data, request.resource.data)
-    || quitsDuel('from', resource.data, request.resource.data) || quitsDuel('to', resource.data, request.resource.data));
-   // A link nobody joined can be withdrawn; otherwise only with the account.
-   allow delete: if admin() || (signedIn() && resource.data.from == request.auth.uid && resource.data.to == '')
+    || changesDuel(id, resource.data.from == request.auth.uid ? 'from' : 'to', resource.data, request.resource.data));
+   // A link nobody joined, or a rematch nobody accepted, can be withdrawn; otherwise only with the account.
+   allow delete: if admin() || (signedIn() && resource.data.from == request.auth.uid && !('readyAt' in resource.data))
     || (signedIn() && (resource.data.from == request.auth.uid || resource.data.to == request.auth.uid) && leaving());
   }
+  // One's own side of the duel, one kind of change at a time.
+  function changesDuel(id, side, old, d) {
+   let keys = d.diff(old).affectedKeys();
+   return old[side] == request.auth.uid
+    && (keys.hasOnly([side + 'Done', side + 'Skips', side + 'FinishedAt']) && !('mode' in old) ? movesInDuel(side, old, d)
+      : keys.hasOnly([side + 'Done', side + 'Skips', side + 'Errors', side + 'FinishedAt']) ? movesInChrono(side, old, d)
+      : keys.hasOnly([side + 'Quit']) ? quitsDuel(side, old, d)
+      : keys.hasOnly([side + 'Emote', side + 'EmoteAt']) ? sendsEmote(side, old, d)
+      : keys.hasOnly([side + 'Counted']) ? ('readyAt' in old && d[side + 'Counted'] == true)
+      : keys.hasOnly(['again']) ? asksAgain(id, old, d)
+      : keys.hasOnly([side + 'Defi']) ? (!((side + 'Defi') in old) && getAfter(at('challenges/' + d[side + 'Defi'])).data.duel == id)
+      : keys.hasOnly(['readyAt', 'toBolts']) && acceptsRematch(old, d));
+  }
   function duelStart(d) { return d.readyAt + duration.value(5, 's'); }
+  function duelCards(d) {
+   return 'mode' in d ? (d.mode == 'chrono' && d.cardIds is list && d.cardIds.size() == 40 && d.cardIds.toSet().size() == 40
+     && d.cardIds.join(',').size() <= 3300) : challengeCards(d.cardIds);
+  }
+  // The player's Éclairs as the duel is made (older versions leave them out).
+  function boltsOf(uid) { return exists(at('duelRanking/' + uid)) ? get(at('duelRanking/' + uid)).data.bolts : 0; }
+  function trueBolts(d, key) { return !(key in d) || d[key] == boltsOf(request.auth.uid); }
   function createsLinkDuel(id, d) {
-   return d.keys().hasOnly(['from','fromName','to','toName','code','cardIds','createdAt'])
+   return d.keys().hasOnly(['from','fromName','to','toName','code','mode','fromBolts','cardIds','createdAt'])
     && d.from == request.auth.uid && d.to == '' && d.toName == ''
-    && d.fromName == get(at('users/' + request.auth.uid)).data.username
+    && d.fromName == get(at('users/' + request.auth.uid)).data.username && trueBolts(d, 'fromBolts')
     && d.code is string && d.code.matches('^[A-HJ-NP-Z2-9]{6}$')
-    && getAfter(at('challengeInvites/' + d.code)).data.duel == id
-    && challengeCards(d.cardIds) && d.createdAt == request.time;
+    && getAfter(at('challengeInvites/' + d.code)).data.get('mode' in d ? 'chrono' : 'duel', '') == id
+    && duelCards(d) && d.createdAt == request.time;
   }
   // The opponent was waiting in the line (fresh, not taken), and their place now names this duel.
   // The one who takes cannot be waiting at the same time: two players never take each other.
+  // Always the 5 words: every version plays them, so the line stays whole.
   function createsRandomDuel(id, d) {
    let place = get(at('duelQueue/' + d.to)).data;
-   return d.keys().hasOnly(['from','fromName','to','toName','random','cardIds','createdAt','readyAt'])
+   return d.keys().hasOnly(['from','fromName','to','toName','random','fromBolts','toBolts','cardIds','createdAt','readyAt'])
     && d.from == request.auth.uid && d.to is string && d.to != d.from && d.random == true
-    && d.fromName == get(at('users/' + request.auth.uid)).data.username
+    && d.fromName == get(at('users/' + request.auth.uid)).data.username && trueBolts(d, 'fromBolts')
+    && (!('toBolts' in d) || d.toBolts == place.bolts)
     && d.toName == place.name && place.duel == '' && request.time < place.at + duration.value(90, 's')
     && getAfter(at('duelQueue/' + d.to)).data.duel == id
     && !existsAfter(at('duelQueue/' + request.auth.uid))
     && (!exists(at('duelQueue/' + request.auth.uid)) || get(at('duelQueue/' + request.auth.uid)).data.duel == '')
     && challengeCards(d.cardIds) && d.createdAt == request.time && d.readyAt == request.time;
   }
+  // The same two players, in either order; the duel they come from names the new one in the same batch.
+  function createsRematch(id, d) {
+   let last = get(at('duels/' + d.rematch)).data;
+   let other = last.from == request.auth.uid ? 'to' : 'from';
+   return d.keys().hasOnly(['from','fromName','to','toName','rematch','mode','fromBolts','cardIds','createdAt'])
+    && d.from == request.auth.uid && (last.from == request.auth.uid || last.to == request.auth.uid)
+    && d.to == last[other] && d.to != '' && d.toName == last[other + 'Name']
+    && d.fromName == get(at('users/' + request.auth.uid)).data.username && trueBolts(d, 'fromBolts')
+    && getAfter(at('duels/' + d.rematch)).data.again == id
+    && duelCards(d) && d.createdAt == request.time;
+  }
+  // One rematch at a time: another one only once the first was withdrawn.
+  function asksAgain(id, old, d) {
+   return 'readyAt' in old && d.again is string && (!('again' in old) || !exists(at('duels/' + old.again)))
+    && getAfter(at('duels/' + d.again)).data.rematch == id && getAfter(at('duels/' + d.again)).data.from == request.auth.uid;
+  }
+  function acceptsRematch(old, d) {
+   return 'rematch' in old && !('readyAt' in old) && old.to == request.auth.uid
+    && d.readyAt == request.time && request.time < old.createdAt + duration.value(45, 's') && trueBolts(d, 'toBolts');
+  }
   function joinsDuel(old, d) {
    return old.to == '' && old.from != request.auth.uid
-    && d.diff(old).affectedKeys().hasOnly(['to','toName','readyAt'])
-    && d.to == request.auth.uid && d.toName == get(at('users/' + request.auth.uid)).data.username
+    && d.diff(old).affectedKeys().hasOnly(['to','toName','toBolts','readyAt'])
+    && d.to == request.auth.uid && d.toName == get(at('users/' + request.auth.uid)).data.username && trueBolts(d, 'toBolts')
     && d.readyAt == request.time && request.time < old.createdAt + duration.value(15, 'm');
   }
   // Words found or passed only add up (several at once when a write was lost on the way), from the
@@ -759,25 +824,97 @@ service cloud.firestore {
    let done = old.get(side + 'Done', 0);
    let skips = old.get(side + 'Skips', 0);
    let last = d[side + 'Done'] == 5;
-   return old[side] == request.auth.uid && ('readyAt' in old) && !((side + 'FinishedAt') in old) && !((side + 'Quit') in old)
+   return ('readyAt' in old) && !((side + 'FinishedAt') in old) && !((side + 'Quit') in old)
     && request.time >= old.readyAt + duration.value(4, 's') && request.time < duelStart(old) + duration.value(11, 'm')
-    && d.diff(old).affectedKeys().hasOnly([side + 'Done', side + 'Skips', side + 'FinishedAt'])
     && d[side + 'Done'] is int && d[side + 'Done'] > done && d[side + 'Done'] <= 5
     && d[side + 'Skips'] is int && d[side + 'Skips'] >= skips && d[side + 'Skips'] - skips <= d[side + 'Done'] - done
     && (last ? (d[side + 'FinishedAt'] == request.time
                 && request.time >= duelStart(old) + duration.value((5 - d[side + 'Skips']) * 2, 's'))
              : !((side + 'FinishedAt') in d));
   }
-  function quitsDuel(side, old, d) {
-   return old[side] == request.auth.uid && !((side + 'FinishedAt') in old) && !((side + 'Quit') in old)
-    && d.diff(old).affectedKeys().hasOnly([side + 'Quit']) && d[side + 'Quit'] == true;
+  // Chrono: totals that only go up, at most one word found every 1.5 s, until 4 s after the minute (the
+  // last word's way to the server). The finish: the minute is over, or no word is left.
+  function movesInChrono(side, old, d) {
+   let done = d[side + 'Done'];
+   let skips = d[side + 'Skips'];
+   let errors = d[side + 'Errors'];
+   return old.mode == 'chrono' && ('readyAt' in old) && !((side + 'FinishedAt') in old) && !((side + 'Quit') in old)
+    && request.time >= old.readyAt + duration.value(4, 's') && request.time < duelStart(old) + duration.value(64, 's')
+    && done is int && done >= old.get(side + 'Done', 0) && done <= 40
+    && skips is int && skips >= old.get(side + 'Skips', 0) && skips <= done
+    && errors is int && errors >= old.get(side + 'Errors', 0) && errors <= 500
+    && request.time + duration.value(1, 's') >= duelStart(old) + duration.value((done - skips) * 1500, 'ms')
+    && (!((side + 'FinishedAt') in d) || (d[side + 'FinishedAt'] == request.time
+     && (done == 40 || request.time >= duelStart(old) + duration.value(59, 's'))));
   }
+  function quitsDuel(side, old, d) {
+   return !((side + 'FinishedAt') in old) && !((side + 'Quit') in old) && d[side + 'Quit'] == true;
+  }
+  // An emote (its id only; the apps ignore those they do not know), from the 3-2-1 to the result, one every 4 s at most.
+  function sendsEmote(side, old, d) {
+   return 'readyAt' in old && request.time < old.readyAt + duration.value(20, 'm')
+    && d[side + 'Emote'] is string && d[side + 'Emote'].matches('^[a-z0-9]{1,16}$') && d[side + 'EmoteAt'] == request.time
+    && (!((side + 'EmoteAt') in old) || request.time >= old[side + 'EmoteAt'] + duration.value(4, 's'));
+  }
+
+  // ---- Duel ranking: the Éclairs of the live duels (Core/DuelRanking.swift). Each player counts their own
+  // duels, once each (the duel is marked in the same batch): +3 for a win that the duel's document proves,
+  // +1 more against a player who had more Éclairs, -1 for a defeat (never below 0), and at most 3 duels a
+  // day against the same opponent.
+  match /duelRanking/{uid} {
+   allow read: if signedIn();
+   allow create: if active() && owner(uid) && countsDuel(uid, {}, request.resource.data);
+   allow update: if (active() && owner(uid) && (countsDuel(uid, resource.data, request.resource.data)
+     || (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['username','avatar','sign'])
+      && validLook(request.resource.data) && request.resource.data.username == get(at('users/' + uid)).data.username)))
+    || adminSuspends();
+   allow delete: if admin() || (owner(uid) && leaving());
+  }
+  function higher(a, b) { return a > b ? a : b; }
+  function countsDuel(uid, old, r) {
+   let duel = get(at('duels/' + r.last)).data;
+   let side = duel.from == uid ? 'from' : 'to';
+   let other = side == 'from' ? 'to' : 'from';
+   let today = old.get('day', '') == r.day ? old.get('today', {}) : {};
+   let count = today.get(duel[other], 0);
+   return r.keys().hasOnly(['username','bolts','best','wins','losses','day','today','last','avatar','sign','at','suspended'])
+    && r.get('suspended', false) == old.get('suspended', false)
+    && duel[side] == uid && !((side + 'Counted') in duel) && getAfter(at('duels/' + r.last)).data[side + 'Counted'] == true
+    && r.username == get(at('users/' + uid)).data.username && validLook(r) && r.at == request.time
+    && validDayKey(r.day) && sameDate(request.time, r.day)
+    && count < 3 && r.today.diff(today).affectedKeys().hasOnly([duel[other]]) && r.today[duel[other]] == count + 1
+    && r.best == higher(old.get('best', 0), r.bolts)
+    && (r.wins == old.get('wins', 0) + 1
+     ? r.losses == old.get('losses', 0) && wonDuel(side, other, duel) && r.bolts == old.get('bolts', 0) + 3 + upset(side, other, duel)
+     : r.wins == old.get('wins', 0) && r.losses == old.get('losses', 0) + 1 && r.bolts == higher(0, old.get('bolts', 0) - 1));
+  }
+  function upset(side, other, d) {
+   return (side + 'Bolts') in d && (other + 'Bolts') in d && d[other + 'Bolts'] > d[side + 'Bolts'] ? 1 : 0;
+  }
+  // The same result as LiveDuel.result, at the server's time.
+  function wonDuel(me, other, d) {
+   return !((me + 'Quit') in d) && 'readyAt' in d && ((other + 'Quit') in d
+    || ('mode' in d ? wonChrono(me, other, d) : ((me + 'FinishedAt') in d && wonWords(me, other, d))));
+  }
+  function wonWords(me, other, d) {
+   let mine = d[me + 'FinishedAt'] + duration.value(20 * d.get(me + 'Skips', 0), 's');
+   let passed = duration.value(20 * d.get(other + 'Skips', 0), 's');
+   return (other + 'FinishedAt') in d ? mine < d[other + 'FinishedAt'] + passed
+    : (request.time + passed > mine || request.time >= duelStart(d) + duration.value(10, 'm'));
+  }
+  function wonChrono(me, other, d) {
+   let mine = d.get(me + 'Done', 0) - d.get(me + 'Skips', 0);
+   let theirs = d.get(other + 'Done', 0) - d.get(other + 'Skips', 0);
+   return (request.time >= duelStart(d) + duration.value(64, 's') || ((me + 'FinishedAt') in d && (other + 'FinishedAt') in d))
+    && (mine > theirs || (mine == theirs && d.get(me + 'Errors', 0) < d.get(other + 'Errors', 0)));
+  }
+
   // The waiting line for a random opponent: one place per player, under their real name, at the
   // server's time. Anyone signed in reads it (a name and when); taking a place only writes its duel.
   match /duelQueue/{uid} {
    allow get, list: if signedIn();
    allow create, update: if (active() && owner(uid)
-     && request.resource.data.keys().hasOnly(['name','at','duel'])
+     && request.resource.data.keys().hasOnly(['name','at','duel','bolts']) && trueBolts(request.resource.data, 'bolts')
      && request.resource.data.name == get(at('users/' + uid)).data.username
      && request.resource.data.at == request.time && request.resource.data.duel == '')
     || (active() && !owner(uid) && resource != null && resource.data.duel == ''

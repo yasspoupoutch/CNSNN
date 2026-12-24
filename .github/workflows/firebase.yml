@@ -61,6 +61,14 @@ on:
         description: "Sprint : mettre au classement le record du téléphone s'il est plus haut (un pseudo, ou « tous »)"
         type: string
         default: ''
+      account_transfer:
+        description: "Transférer l'historique d'un compte perdu vers le nouveau : « ancien pseudo > nouveau pseudo » (écrit seulement depuis main, sinon simulation)"
+        type: string
+        default: ''
+      account_pseudo:
+        description: "Rendre à un joueur le pseudo de son compte perdu et vidé : « pseudo actuel > pseudo voulu » (écrit seulement depuis main)"
+        type: string
+        default: ''
       account_check:
         description: "Vérifier un compte par son e-mail (existe ?, connexion, pseudo ; l'e-mail n'est pas affiché)"
         type: string
@@ -166,7 +174,7 @@ jobs:
     name: Publier sur Firebase
     needs: rules-tests
     # Writes only from main. Printing the public key, the usage counts or encrypted lists is harmless, so they also run on a branch.
-    if: ${{ github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && ((github.ref == 'refs/heads/main' && (inputs.deploy || inputs.admin_uid != '' || inputs.delete_users != '' || inputs.daily_seed || inputs.daily_change == 'appliquer' || inputs.auth_email == 'appliquer' || inputs.card_fixes == 'appliquer' || inputs.android_app || inputs.site)) || inputs.daily_public_key || inputs.daily_change == 'voir' || inputs.daily_change == 'liste' || inputs.usage || inputs.frequentation || inputs.players || inputs.proposals || inputs.card_fixes == 'voir' || inputs.week_check || inputs.day_ranking != '' || inputs.sprint_check || inputs.sprint_copy != '' || inputs.account_check != '' || inputs.auth_email == 'voir')) }}
+    if: ${{ github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && ((github.ref == 'refs/heads/main' && (inputs.deploy || inputs.admin_uid != '' || inputs.delete_users != '' || inputs.daily_seed || inputs.daily_change == 'appliquer' || inputs.auth_email == 'appliquer' || inputs.card_fixes == 'appliquer' || inputs.android_app || inputs.site)) || inputs.daily_public_key || inputs.daily_change == 'voir' || inputs.daily_change == 'liste' || inputs.usage || inputs.frequentation || inputs.players || inputs.proposals || inputs.card_fixes == 'voir' || inputs.week_check || inputs.day_ranking != '' || inputs.sprint_check || inputs.sprint_copy != '' || inputs.account_transfer != '' || inputs.account_pseudo != '' || inputs.account_check != '' || inputs.auth_email == 'voir')) }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     defaults:
@@ -268,6 +276,18 @@ jobs:
         env:
           PSEUDO: ${{ inputs.sprint_copy }}
         run: node tools/sprint-copy.mjs "$PSEUDO"
+      - name: Transférer l'historique d'un compte perdu
+        if: ${{ inputs.account_transfer != '' }}
+        env:
+          PAIR: ${{ inputs.account_transfer }}
+          APPLY: ${{ github.ref == 'refs/heads/main' && 'appliquer' || 'voir' }}
+        run: node tools/account-transfer.mjs "$(printf '%s' "$PAIR" | sed 's/ *>.*//')" "$(printf '%s' "$PAIR" | sed 's/.*> *//')" "$APPLY"
+      - name: Rendre le pseudo du compte perdu
+        if: ${{ inputs.account_pseudo != '' }}
+        env:
+          PAIR: ${{ inputs.account_pseudo }}
+          APPLY: ${{ github.ref == 'refs/heads/main' && 'appliquer' || 'voir' }}
+        run: node tools/take-pseudo.mjs "$(printf '%s' "$PAIR" | sed 's/ *>.*//')" "$(printf '%s' "$PAIR" | sed 's/.*> *//')" "$APPLY"
       - name: Enregistrer l'application Android
         if: ${{ inputs.android_app && github.ref == 'refs/heads/main' }}
         run: node tools/android-app.mjs

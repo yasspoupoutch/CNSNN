@@ -5,6 +5,7 @@ import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
@@ -72,9 +73,10 @@ fun AmbientBackground(dimmed: Boolean = false) {
     val drift = rememberInfiniteTransition(label = "drift")
     val t by drift.animateFloat(0f, 1f, infiniteRepeatable(tween(17_000, easing = LinearEasing), RepeatMode.Reverse), label = "t")
     val phase = if (reduce) 0.5f else t
+    val light by animateFloatAsState(if (dimmed) 0.55f else 1f, tween(400), label = "light")
     Canvas(Modifier.fillMaxSize()) {
         drawRect(Brush.radialGradient(listOf(Palette.backgroundTop, Palette.background), center = Offset(size.width / 2, 0f), radius = size.height * 0.7f))
-        val k = if (dimmed) 0.55f else 1f
+        val k = light
         val violet = Color(0xFF593EC7).copy(alpha = 0.5f * k)
         val teal = Color(0xFF007E86).copy(alpha = 0.45f * k)
         val r = size.width * 0.75f

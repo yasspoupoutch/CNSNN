@@ -10,6 +10,8 @@ enum ScreenshotDemo {
     static let uid = "demo-camille"
     /// The live duel's pictures (`--duel-demo`): an invented duel against Léa, played on its own.
     static var duelActive: Bool { isActive && ProcessInfo.processInfo.arguments.contains("--duel-demo") }
+    /// With `--duel-chrono`, that duel is a minute's.
+    static var chronoActive: Bool { duelActive && ProcessInfo.processInfo.arguments.contains("--duel-chrono") }
     /// The crowns on the home page: Camille won last week and the last tournament.
     static var champions: Champions {
         let now = Date()

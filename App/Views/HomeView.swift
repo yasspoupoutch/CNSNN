@@ -9,7 +9,6 @@ struct HomeView: View {
     @State private var difficulty: Difficulty?
     @State private var showClassic = false
     @State private var pending: GameRoute?
-    @State private var showChallenges = false
     /// The missed day the player tapped in the week strip, asked before its clock starts.
     @State private var catchUpChoice: String?
     /// A missed Grille or Phrase of this week, tapped in its card's week row.
@@ -70,13 +69,6 @@ struct HomeView: View {
             classicSheet.presentationDetents([.large]).presentationDragIndicator(.visible)
                 .presentationBackground { NightSheetBackground() }
         }
-        .sheet(isPresented: $showChallenges, onDismiss: {
-            if let route = pending { pending = nil; play(route) }
-        }) {
-            ChallengeSheet(play: { pending = GameRoute(mode: .classic, challenge: $0) }, live: { pending = GameRoute(mode: .classic, live: $0) })
-                .presentationDetents([.large]).presentationDragIndicator(.visible)
-                .presentationBackground { NightSheetBackground() }
-        }
         .confirmationDialog(catchUpChoice.map { "Rattraper le mot du " + Format.weekday($0) + " ?" } ?? "",
                             isPresented: Binding(get: { catchUpChoice != nil }, set: { if !$0 { catchUpChoice = nil } }),
                             titleVisibility: .visible, presenting: catchUpChoice) { day in
@@ -100,14 +92,11 @@ struct HomeView: View {
                 if let result = try? await cloud.dailyResult(uid: uid, day: day.key) { playedElsewhere[day.key] = result.correct }
             }
         }
-        // "Défier un ami" on the daily result: opens the sheet once the game has closed.
+        // "Défier un ami" on the daily result: opens the Duel screen once the game has closed.
         .onChange(of: state.challengeRequest) { _, _ in
-            Task { try? await Task.sleep(for: .seconds(0.7)); showChallenges = true }
+            Task { try? await Task.sleep(for: .seconds(0.7)); openDuel() }
         }
-        // A challenge link opened the app: the sheet joins it as soon as the player is connected.
-        .onChange(of: state.inviteCode) { _, code in if code != nil { showChallenges = true } }
         .task(id: state.uid) {
-            if state.inviteCode != nil { showChallenges = true }
             await state.refreshChallenges()
             await state.refreshSprintLeader()
             await state.refreshChampions()
@@ -613,7 +602,7 @@ struct HomeView: View {
             SectionKicker(text: "Jouer aussi").padding(.leading, 4).padding(.top, 6)
             // A friend's challenge to play (or mine to finish) stays one tap away; otherwise only the two cards.
             if let featured = state.featuredChallenge(), featured.state != .waiting {
-                ChallengeTile(open: { showChallenges = true }, play: { play(GameRoute(mode: .classic, challenge: $0)) })
+                ChallengeTile(open: openDuel, play: { play(GameRoute(mode: .classic, challenge: $0)) })
             }
             // 1.7.1 (notes/modes-a-debloquer): while something is still locked, Classique and the modes come first,
             // Duel and Tournoi last; once all is open, the usual order.
@@ -642,8 +631,12 @@ struct HomeView: View {
         }
     }
 
+    private func openDuel() {
+        state.freshlyOpened.remove(Unlockable.duel.rawValue)
+        play(GameRoute(mode: .classic, duel: true))
+    }
     private var duelTournament: some View {
-        DuelTournamentCards(duel: { state.freshlyOpened.remove(Unlockable.duel.rawValue); showChallenges = true },
+        DuelTournamentCards(duel: openDuel,
                             tournament: { state.freshlyOpened.remove(Unlockable.tournament.rawValue); play(GameRoute(mode: .classic, tournament: true)) },
                             duelLeft: state.wordsLeft(.duel), tournamentLeft: state.wordsLeft(.tournament))
     }
@@ -781,7 +774,7 @@ extension PlayMode {
     }
     var symbol: String {
         switch self {
-        case .sprint: "bolt.fill"
+        case .sprint: "stopwatch.fill"
         case .survival: "heart.fill"
         case .duo: "square.split.2x1.fill"
         }

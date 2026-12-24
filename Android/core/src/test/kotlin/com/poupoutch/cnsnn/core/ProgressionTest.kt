@@ -27,9 +27,11 @@ class ProgressionTest {
         val four = found(4)
         assertFalse(Progression.isOpen(Unlockable.SURVIVAL, four, false))
         assertEquals(1, Progression.wordsLeft(Unlockable.SURVIVAL, four, false))
-        assertEquals(11, Progression.wordsLeft(Unlockable.DUEL, four, false))
+        assertEquals(1, Progression.wordsLeft(Unlockable.DUEL, four, false))
+        assertEquals(11, Progression.wordsLeft(Unlockable.TOURNAMENT, four, false))
         val five = found(5)
         assertTrue(Progression.isOpen(Unlockable.SURVIVAL, five, false))
+        assertTrue(Progression.isOpen(Unlockable.DUEL, five, false))
         assertFalse(Progression.isOpen(Unlockable.SPRINT, five, false))
         assertTrue(Progression.isOpen(Unlockable.TOURNAMENT, found(30), false))
     }
@@ -55,8 +57,10 @@ class ProgressionTest {
         val seen = Progression.initialSeen(found(4), false)
         assertEquals(setOf<String>(), seen.first); assertEquals(0, seen.second)
         assertEquals(listOf(Progression.Moment.Unlocked(Unlockable.SURVIVAL)), Progression.pending(found(5), false, seen.first, seen.second))
-        val all = Progression.pending(found(30), false, setOf("survival"), 0)
-        assertEquals(listOf(Progression.Moment.Unlocked(Unlockable.SPRINT), Progression.Moment.Unlocked(Unlockable.DUEL), Progression.Moment.Milestone(10)), all)
+        val all = Progression.pending(found(30), false, setOf("survival", "duel"), 0)
+        assertEquals(listOf(Progression.Moment.Unlocked(Unlockable.SPRINT), Progression.Moment.Unlocked(Unlockable.TOURNAMENT), Progression.Moment.Milestone(10)), all)
+        assertEquals(setOf("survival", "duel"), Progression.opened(Unlockable.SURVIVAL))
+        assertEquals(setOf("tournament"), Progression.opened(Unlockable.TOURNAMENT))
     }
 }
 

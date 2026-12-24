@@ -263,6 +263,8 @@ enum DailyGuesses {
         resultRef(uid, DailySchedule.key()).updateData(["username": username], completion: nil)
         // The Sprint ranking too, if the player has a line there (refused otherwise).
         db.collection("sprintRecords").document(uid).updateData(["username": username], completion: nil)
+        // And the duel ranking, the same way.
+        db.collection("duelRanking").document(uid).updateData(["username": username], completion: nil)
         // Today's Grille and Phrase too, so every player sees the new pseudo there (refused if not played).
         for kind in [DefiKind.grid, .phrase] { defiCollection(kind).document(uid + "_" + DailySchedule.key()).updateData(["username": username], completion: nil) }
     }
@@ -273,6 +275,7 @@ enum DailyGuesses {
         db.collection("leaderboard").document(uid).updateData(look, completion: nil)
         resultRef(uid, DailySchedule.key()).updateData(look, completion: nil)
         db.collection("sprintRecords").document(uid).updateData(look, completion: nil)
+        db.collection("duelRanking").document(uid).updateData(look, completion: nil)
     }
 
     // MARK: Unique pseudos
@@ -338,6 +341,7 @@ enum DailyGuesses {
             db.collection("leaderboard").document(uid),
             db.collection("sprintRecords").document(uid),
             db.collection("sprintRuns").document(uid),
+            db.collection("duelRanking").document(uid),
         ]
         refs += try await db.collection("users").document(uid).collection("friends").getDocuments(source: .server).documents.map(\.reference)
         refs += try await db.collection("friendCodes").whereField("uid", isEqualTo: uid).getDocuments(source: .server).documents.map(\.reference)
@@ -1063,7 +1067,7 @@ enum DailyGuesses {
     enum InviteTarget { case challenge(String), duel(String) }
     func inviteTarget(code: String) async throws -> InviteTarget {
         let data = try await db.collection("challengeInvites").document(code).getDocument(source: .server).data()
-        if let id = data?["duel"] as? String { return .duel(id) }
+        if let id = (data?["duel"] ?? data?["chrono"]) as? String { return .duel(id) }
         if let id = data?["challenge"] as? String { return .challenge(id) }
         throw CloudError.inviteNotFound
     }
@@ -1086,14 +1090,17 @@ enum DailyGuesses {
         return (data, clock)
     }
     /// A duel by link: a code to share, the words come once a friend opens it (within 15 min).
-    func createLinkDuel(uid: String, username: String, cardIDs: [String]) async throws -> (duel: LiveDuel, clock: ServerClock?) {
+    func createLinkDuel(uid: String, username: String, cardIDs: [String], mode: DuelMode, bolts: Int) async throws -> (duel: LiveDuel, clock: ServerClock?) {
         let ref = newDuelRef()
         for attempt in 1...3 {
             let code = ChallengeInvite.newCode()
             let batch = db.batch()
-            batch.setData(["from": uid, "fromName": username, "to": "", "toName": "", "code": code, "cardIds": cardIDs,
-                           "createdAt": FieldValue.serverTimestamp()], forDocument: ref)
-            batch.setData(["duel": ref.documentID, "from": uid, "createdAt": FieldValue.serverTimestamp()],
+            var line: [String: Any] = ["from": uid, "fromName": username, "to": "", "toName": "", "code": code, "cardIds": cardIDs,
+                                       "fromBolts": bolts, "createdAt": FieldValue.serverTimestamp()]
+            if mode != .words { line["mode"] = mode.rawValue }
+            batch.setData(line, forDocument: ref)
+            // A Chrono code goes under another key: an older version then says it does not know this code, instead of a wrong duel.
+            batch.setData([mode == .chrono ? "chrono" : "duel": ref.documentID, "from": uid, "createdAt": FieldValue.serverTimestamp()],
                           forDocument: db.collection("challengeInvites").document(code))
             do {
                 let (data, clock) = try await stamped(ref, field: "createdAt") { done in batch.commit(completion: done) }
@@ -1103,7 +1110,7 @@ enum DailyGuesses {
         }
         throw CloudError.offline
     }
-    /// Withdraws a link nobody joined (and its code).
+    /// Withdraws a link nobody joined (and its code), or a rematch nobody accepted.
     func cancelLinkDuel(_ duel: LiveDuel) async {
         let batch = db.batch()
         batch.deleteDocument(db.collection("duels").document(duel.id))
@@ -1111,7 +1118,7 @@ enum DailyGuesses {
         _ = try? await Self.awaitWrite { done in batch.commit(completion: done) }
     }
     /// Takes the empty place of a duel by link: the words come 5 s later for both.
-    func joinDuel(id: String, uid: String, username: String) async throws -> (duel: LiveDuel, clock: ServerClock?) {
+    func joinDuel(id: String, uid: String, username: String, bolts: Int) async throws -> (duel: LiveDuel, clock: ServerClock?) {
         let ref = db.collection("duels").document(id)
         let found: LiveDuel?
         do { found = try await duel(id: id) } catch where CloudError.code(error) == .permissionDenied { throw CloudError.inviteTaken }
@@ -1119,8 +1126,10 @@ enum DailyGuesses {
         if open.to.uid == uid { return (open, nil) }
         guard open.from.uid != uid else { throw CloudError.inviteIsYours }
         guard open.isOpen else { throw CloudError.inviteTaken }
+        // Words or a mode this version does not know: say so before taking the place, the friend's duel stays open.
+        guard ChallengeRules.cards(open.cardIds, count: LiveDuelRules.words(open.mode)) != nil else { throw CloudError.duelUpdate }
         let (data, clock) = try await stamped(ref, field: "readyAt") { done in
-            ref.updateData(["to": uid, "toName": username, "readyAt": FieldValue.serverTimestamp()], completion: done)
+            ref.updateData(["to": uid, "toName": username, "toBolts": bolts, "readyAt": FieldValue.serverTimestamp()], completion: done)
         }
         guard let joined = Self.duel(id: id, data) else { throw CloudError.offline }
         return (joined, clock)
@@ -1139,29 +1148,145 @@ enum DailyGuesses {
     /// My words behind me so far (the total: a write lost on the way is caught up by the next one).
     /// The 5th is the finish, stamped by the server. Not awaited: Firestore sends them in order.
     func moveInDuel(_ duel: LiveDuel, uid: String, done: Int, skips: Int, completion: @escaping (Error?) -> Void) {
-        let side = duel.from.uid == uid ? "from" : "to"
+        let side = Self.side(duel, uid)
         var data: [String: Any] = [side + "Done": done, side + "Skips": skips]
         if done >= ChallengeRules.words { data[side + "FinishedAt"] = FieldValue.serverTimestamp() }
         db.collection("duels").document(duel.id).updateData(data, completion: completion)
     }
+    /// Chrono: my totals so far; `finish` once the minute is over (or no word is left).
+    func moveInChrono(_ duel: LiveDuel, uid: String, done: Int, skips: Int, errors: Int, finish: Bool) {
+        let side = Self.side(duel, uid)
+        var data: [String: Any] = [side + "Done": done, side + "Skips": skips, side + "Errors": min(errors, 500)]
+        if finish { data[side + "FinishedAt"] = FieldValue.serverTimestamp() }
+        db.collection("duels").document(duel.id).updateData(data, completion: nil)
+    }
+    private static func side(_ duel: LiveDuel, _ uid: String) -> String { duel.from.uid == uid ? "from" : "to" }
     func quitDuel(_ duel: LiveDuel, uid: String) {
-        let side = duel.from.uid == uid ? "from" : "to"
-        db.collection("duels").document(duel.id).updateData([side + "Quit": true], completion: nil)
+        db.collection("duels").document(duel.id).updateData([Self.side(duel, uid) + "Quit": true], completion: nil)
+    }
+    /// An emote (its id only) for the other player, stamped by the server. Best effort.
+    func sendEmote(_ duel: LiveDuel, uid: String, emote: DuelEmote) {
+        let side = Self.side(duel, uid)
+        db.collection("duels").document(duel.id).updateData([side + "Emote": emote.id, side + "EmoteAt": FieldValue.serverTimestamp()], completion: nil)
     }
 
-    /// Random opponent, first: someone already waiting in the line (oldest first), taken in one batch
+    /// "Revanche", while both are still on the result: a new duel between the same two, which the last one
+    /// names in the same batch, so the other player's screen hears of it. It starts once they accept.
+    func askRematch(_ last: LiveDuel, uid: String, username: String, cardIDs: [String], bolts: Int) async throws -> LiveDuel {
+        let ref = newDuelRef()
+        let other = last.theirs(uid)
+        let batch = db.batch()
+        var line: [String: Any] = ["from": uid, "fromName": username, "to": other.uid, "toName": other.name, "rematch": last.id, "cardIds": cardIDs,
+                                   "fromBolts": bolts, "createdAt": FieldValue.serverTimestamp()]
+        if last.mode != .words { line["mode"] = last.mode.rawValue }
+        batch.setData(line, forDocument: ref)
+        batch.updateData(["again": ref.documentID], forDocument: db.collection("duels").document(last.id))
+        guard try await Self.awaitWrite({ done in batch.commit(completion: done) }) else { throw CloudError.offline }
+        guard let made = try await duel(id: ref.documentID) else { throw CloudError.offline }
+        return made
+    }
+    func acceptRematch(id: String, bolts: Int) async throws -> (duel: LiveDuel, clock: ServerClock?) {
+        let ref = db.collection("duels").document(id)
+        let (data, clock) = try await stamped(ref, field: "readyAt") { done in
+            ref.updateData(["toBolts": bolts, "readyAt": FieldValue.serverTimestamp()], completion: done)
+        }
+        guard let started = Self.duel(id: id, data) else { throw CloudError.offline }
+        return (started, clock)
+    }
+    /// "Revanche" once the other player has left: a 48-hour challenge, friend or not, once per duel.
+    func sendRevenge(_ last: LiveDuel, uid: String, username: String, cardIDs: [String]) async throws -> Challenge {
+        let random = UUID().uuidString.replacingOccurrences(of: "-", with: "").prefix(12).lowercased()
+        let ref = db.collection("challenges").document(ChallengeRules.newId(nowMs: Int(Date().timeIntervalSince1970 * 1000), random: random))
+        let other = last.theirs(uid)
+        let batch = db.batch()
+        batch.setData(["from": uid, "fromName": username, "to": other.uid, "toName": other.name, "duel": last.id, "cardIds": cardIDs,
+                       "createdAt": FieldValue.serverTimestamp(), "fromStartedAt": FieldValue.serverTimestamp()], forDocument: ref)
+        batch.updateData([Self.side(last, uid) + "Defi": ref.documentID], forDocument: db.collection("duels").document(last.id))
+        guard try await Self.awaitWrite({ done in batch.commit(completion: done) }) else { throw CloudError.offline }
+        guard let made = try await challenge(id: ref.documentID) else { throw CloudError.offline }
+        return made
+    }
+
+    // MARK: The Éclairs (Core/DuelRanking.swift, firestore.rules duelRanking)
+
+    /// A player's line, nil before their first duel counted.
+    func duelRating(uid: String) async throws -> DuelRating? {
+        try await db.collection("duelRanking").document(uid).getDocument(source: .server).data().map { Self.rating(uid: uid, $0) }
+    }
+    /// Takes a duel into my Éclairs, once: my line and the mark on the duel go together, and the rules check
+    /// the result on the duel itself. A line left as it was (a draw, too many duels today): only the mark.
+    func countDuel(_ duel: LiveDuel, uid: String, username: String, rating: DuelRating?) async throws {
+        let batch = db.batch()
+        if let rating {
+            var line: [String: Any] = ["username": username, "bolts": rating.bolts, "best": rating.best, "wins": rating.wins, "losses": rating.losses,
+                                       "day": rating.day, "today": rating.today, "last": duel.id, "at": FieldValue.serverTimestamp(), "avatar": CNSNNTheme.savedAvatar]
+            if let sign = CNSNNTheme.savedSign { line["sign"] = sign }
+            batch.setData(line, forDocument: db.collection("duelRanking").document(uid))
+        }
+        batch.updateData([Self.side(duel, uid) + "Counted": true], forDocument: db.collection("duels").document(duel.id))
+        guard try await Self.awaitWrite({ done in batch.commit(completion: done) }) else { throw CloudError.offline }
+    }
+    /// The best in Éclairs, a few more than shown so suspended players can be left out.
+    func duelTop(limit: Int = DuelBolts.top) async throws -> [DuelRating] {
+        let docs = try await db.collection("duelRanking").order(by: "bolts", descending: true).limit(to: limit + 10).getDocuments().documents
+        return Array(docs.filter(Self.visible).map { Self.rating(uid: $0.documentID, $0.data()) }.prefix(limit))
+    }
+    /// My place, how many are ranked, and the next place up: two counts and at most two more reads.
+    func duelStanding(bolts: Int) async throws -> DuelStanding {
+        let lines = db.collection("duelRanking")
+        let above = try await Self.count(lines.whereField("bolts", isGreaterThan: bolts))
+        var next: DuelStanding.Next?
+        if above > 0, let step = try await lines.whereField("bolts", isGreaterThan: bolts).order(by: "bolts").limit(to: 1).getDocuments().documents.first?.data()["bolts"] as? Int {
+            next = .init(rank: try await Self.count(lines.whereField("bolts", isGreaterThan: step)) + 1, bolts: step)
+        }
+        return DuelStanding(rank: above + 1, players: try await Self.count(lines), next: next)
+    }
+    /// The lines of these players (those who have one), best first.
+    func duelRatings(uids: [String]) async throws -> [DuelRating] {
+        var all: [DuelRating] = []
+        let ids = Array(Set(uids))
+        for start in stride(from: 0, to: ids.count, by: 30) {
+            let docs = try await db.collection("duelRanking").whereField(FieldPath.documentID(), in: Array(ids[start..<min(start + 30, ids.count)])).getDocuments().documents
+            all += docs.filter(Self.visible).map { Self.rating(uid: $0.documentID, $0.data()) }
+        }
+        return all.sorted { $0.bolts > $1.bolts }
+    }
+    /// My duels made after `cursor` (a duel id starts with its creation time).
+    func duelsAfter(uid: String, cursor: String) async throws -> [LiveDuel] {
+        var all: [LiveDuel] = []
+        for field in ["from", "to"] {
+            let docs = try await db.collection("duels").whereField(field, isEqualTo: uid).order(by: FieldPath.documentID())
+                .start(after: [cursor]).limit(to: 50).getDocuments(source: .server).documents
+            all += docs.compactMap { Self.duel(id: $0.documentID, $0.data()) }
+        }
+        return all
+    }
+    nonisolated static func rating(uid: String, _ d: [String: Any]) -> DuelRating {
+        func int(_ key: String) -> Int { (d[key] as? NSNumber)?.intValue ?? 0 }
+        return DuelRating(uid: uid, name: d["username"] as? String ?? "Joueur", bolts: int("bolts"), best: int("best"), wins: int("wins"), losses: int("losses"),
+                          day: d["day"] as? String ?? "", today: (d["today"] as? [String: Any])?.compactMapValues { ($0 as? NSNumber)?.intValue } ?? [:],
+                          avatar: (d["avatar"] as? NSNumber)?.intValue, sign: d["sign"] as? String)
+    }
+
+    /// Random opponent, first: someone already waiting in the line (the closest in Éclairs, see DuelMatch), taken in one batch
     /// with my own place gone. Nil when nobody is there (or everyone was taken just before).
-    func takeOpponent(uid: String, username: String, cardIDs: [String], clock: ServerClock) async throws -> (duel: LiveDuel, clock: ServerClock?)? {
+    func takeOpponent(uid: String, username: String, cardIDs: [String], clock: ServerClock, bolts: Int, waitedMs: Int) async throws -> (duel: LiveDuel, clock: ServerClock?)? {
         let since = Timestamp(date: Date(timeIntervalSince1970: TimeInterval(clock.now(localMs: Int(Date().timeIntervalSince1970 * 1000)) - LiveDuelRules.searchMs) / 1000))
         let docs = try await db.collection("duelQueue").whereField("at", isGreaterThan: since).order(by: "at").limit(to: 10)
             .getDocuments(source: .server).documents
-        for place in docs where place.documentID != uid && (place.data()["duel"] as? String) == "" {
-            guard let name = place.data()["name"] as? String else { continue }
+        let waiting = docs.compactMap { doc -> DuelMatch.Place? in
+            let d = doc.data()
+            guard doc.documentID != uid, d["duel"] as? String == "", let name = d["name"] as? String else { return nil }
+            return .init(uid: doc.documentID, name: name, bolts: (d["bolts"] as? NSNumber)?.intValue, atMs: (d["at"] as? Timestamp).map(Self.millis) ?? 0)
+        }
+        for place in DuelMatch.order(waiting, mine: bolts, waitedMs: waitedMs) {
             let ref = newDuelRef()
             let batch = db.batch()
-            batch.setData(["from": uid, "fromName": username, "to": place.documentID, "toName": name, "random": true, "cardIds": cardIDs,
-                           "createdAt": FieldValue.serverTimestamp(), "readyAt": FieldValue.serverTimestamp()], forDocument: ref)
-            batch.updateData(["duel": ref.documentID], forDocument: place.reference)
+            var line: [String: Any] = ["from": uid, "fromName": username, "to": place.uid, "toName": place.name, "random": true, "cardIds": cardIDs,
+                                       "fromBolts": bolts, "createdAt": FieldValue.serverTimestamp(), "readyAt": FieldValue.serverTimestamp()]
+            if let theirs = place.bolts { line["toBolts"] = theirs }
+            batch.setData(line, forDocument: ref)
+            batch.updateData(["duel": ref.documentID], forDocument: db.collection("duelQueue").document(place.uid))
             batch.deleteDocument(db.collection("duelQueue").document(uid))
             do {
                 let (data, learnt) = try await stamped(ref, field: "readyAt") { done in batch.commit(completion: done) }
@@ -1172,10 +1297,10 @@ enum DailyGuesses {
         return nil
     }
     /// Then, a place in the line, at the server's time: whoever comes next takes me.
-    func enterDuelQueue(uid: String, username: String) async throws -> ServerClock? {
+    func enterDuelQueue(uid: String, username: String, bolts: Int) async throws -> ServerClock? {
         let ref = db.collection("duelQueue").document(uid)
         return try await stamped(ref, field: "at") { done in
-            ref.setData(["name": username, "at": FieldValue.serverTimestamp(), "duel": ""], completion: done)
+            ref.setData(["name": username, "at": FieldValue.serverTimestamp(), "duel": "", "bolts": bolts], completion: done)
         }.clock
     }
     /// The duel my place was taken for, as soon as someone takes it.
@@ -1201,10 +1326,14 @@ enum DailyGuesses {
         func ms(_ key: String) -> Int? { (d[key] as? Timestamp).map(millis) }
         func side(_ key: String, uid: String) -> LiveDuel.Side {
             .init(uid: uid, name: d[key + "Name"] as? String ?? "Joueur", done: d[key + "Done"] as? Int ?? 0, skips: d[key + "Skips"] as? Int ?? 0,
-                  finishedMs: ms(key + "FinishedAt"), quit: d[key + "Quit"] as? Bool ?? false)
+                  finishedMs: ms(key + "FinishedAt"), quit: d[key + "Quit"] as? Bool ?? false, errors: d[key + "Errors"] as? Int ?? 0,
+                  bolts: d[key + "Bolts"] as? Int, counted: d[key + "Counted"] as? Bool ?? false,
+                  emote: d[key + "Emote"] as? String, emoteMs: ms(key + "EmoteAt"))
         }
-        return LiveDuel(id: id, cardIds: ids, createdMs: created, startMs: ms("readyAt").map { $0 + LiveDuelRules.countdownMs },
-                        from: side("from", uid: from), to: side("to", uid: to), code: d["code"] as? String)
+        // A mode made by a newer version: no words to show here, the screen asks for an update.
+        let mode = DuelMode.of(d["mode"] as? String)
+        return LiveDuel(id: id, cardIds: mode == nil ? [] : ids, createdMs: created, startMs: ms("readyAt").map { $0 + LiveDuelRules.countdownMs },
+                        from: side("from", uid: from), to: side("to", uid: to), code: d["code"] as? String, mode: mode ?? .words, again: d["again"] as? String)
     }
 
     // MARK: Crowns
@@ -1387,6 +1516,8 @@ enum DailyGuesses {
         if try await board.getDocument(source: .server).exists { refs.append(board) }
         let sprint = db.collection("sprintRecords").document(player)
         if try await sprint.getDocument(source: .server).exists { refs.append(sprint) }
+        let duels = db.collection("duelRanking").document(player)
+        if try await duels.getDocument(source: .server).exists { refs.append(duels) }
         return refs.map { BatchWrite.update(flag, $0) }
     }
     func suspendedPlayers() async throws -> [SuspendedPlayer] {
@@ -1577,6 +1708,8 @@ enum CloudError: LocalizedError {
     case inviteTaken
     case inviteExpired
     case duelGone
+    case duelUpdate
+    case revengeSent
     case usernameTaken
     case usernameInvalid
     case serverFull
@@ -1640,6 +1773,8 @@ enum CloudError: LocalizedError {
         case .inviteIsYours: "C’est votre propre défi. Envoyez le lien à un ami !"
         case .inviteTaken: "Quelqu’un a déjà rejoint ce défi. Demandez un nouveau lien."
         case .inviteExpired: "Ce défi a expiré : on a 48 h pour le rejoindre. Demandez un nouveau lien."
+        case .duelUpdate: "Votre adversaire a une autre version de l’appli : ce duel ne peut pas se jouer. Mettez CNSNN à jour, puis relancez un duel."
+        case .revengeSent: "Votre revanche est déjà partie pour ce duel."
         case .duelGone: "Ce duel n’existe plus : votre ami l’a annulé ou il a expiré. Demandez-lui un nouveau code."
         case .usernameTaken: "Ce pseudo est déjà pris. Choisissez-en un autre."
         case .usernameInvalid: "Ce pseudo ne peut pas contenir de « / ». Choisissez-en un autre."

@@ -12,6 +12,13 @@ class ChallengeTest {
         for (item in ModeVectors.challenge) assertEquals("graine ${item.seed}", item.cards, ChallengeRules.draw(item.seed, item.recent))
     }
 
+    @Test fun drawsOnlyCardsEveryVersionKnows() {
+        // A card added in 1.7.1 left the other player's screen empty when the duel was drawn by a newer phone.
+        assertTrue(ChallengeRules.pool.size > 4000)
+        assertTrue(ChallengeRules.pool.none { it.id == "seed-abdominaux" })
+        for (seed in 0uL until 300uL) assertTrue(ChallengeRules.draw(seed).all { it in DuelCards.ids })
+    }
+
     @Test fun twoEasyTwoMediumOneHardDistinctPublicWords() {
         for (seed in listOf(1uL, 2uL, 3uL, 99uL, 12345uL)) {
             val ids = ChallengeRules.draw(seed)

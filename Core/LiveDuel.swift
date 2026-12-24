@@ -1,8 +1,19 @@
 import Foundation
 
-// Duel en direct: two players on the same 5 words at the same moment, each one seeing the other move
+// Duel en direct: two players on the same words at the same moment, each one seeing the other move
 // forward. The server stamps the start and every finish (duels/{id}, see Firebase/firestore.rules);
-// the same rules as LiveDuel.kt. The words and the skip penalty are those of the friend challenges.
+// the same rules as LiveDuel.kt. The 5 words and the skip penalty are those of the friend challenges.
+
+/// How a duel is won. The raw value is the `mode` of its document (none for the 5 words, as in older versions).
+public enum DuelMode: String, Codable, Sendable, CaseIterable {
+    /// The same 5 words, the best time wins.
+    case words
+    /// One minute, the most words found wins.
+    case chrono
+
+    /// The mode of a document; nil for one this version does not know (made by a newer one).
+    public static func of(_ key: String?) -> DuelMode? { key == nil ? .words : key.flatMap(DuelMode.init(rawValue:)) }
+}
 
 public enum LiveDuelRules {
     /// Between the moment both players are there and the first word: a 3-2-1 for everyone.
@@ -16,9 +27,32 @@ public enum LiveDuelRules {
     public static let searchEveryMs = 8_000
     /// Players in the waiting line for longer than this are not taken any more (closed app).
     public static let queueFreshMs = 90_000
+    /// Chrono: one minute for everyone, with more words than anyone finds in it (1.5 s each at best).
+    public static let chronoMs = 60_000
+    public static let chronoWords = 40
+    /// Chrono: the last word of the minute may reach the server a little late; the result waits for it.
+    public static let chronoGraceMs = 4_000
+    /// Chrono: easy, medium and hard words in turn, the same rhythm for every duel.
+    private static let chronoLevels = [0, 0, 1, 0, 1, 0, 1, 0, 1, 2].map { level in (0..<3).map { $0 == level ? 100 : 0 } }
+    /// Chrono: words quick to type, one word each.
+    private static let chronoLetters = 9
+    /// "Revanche": the other player has 30 s to accept, while both are still on the result.
+    public static let rematchMs = 30_000
 
-    /// The words of a new duel: same draw as a friend challenge.
-    public static func draw(seed: UInt64, recent: [String] = []) -> [String] { ChallengeRules.draw(seed: seed, recent: recent) }
+    private static let chronoPool: [Card] = ChallengeRules.pool.filter { $0.wordFull.count <= chronoLetters && $0.wordFull.allSatisfy(\.isLetter) }
+
+    /// The words of a new duel: the 5 words of a friend challenge, or those of a minute.
+    public static func draw(seed: UInt64, recent: [String] = [], mode: DuelMode = .words) -> [String] {
+        if mode == .words { return ChallengeRules.draw(seed: seed, recent: recent) }
+        var random = ModeRandom(seed: seed)
+        var used: [String] = []
+        for index in 0..<chronoWords {
+            guard let card = ModePicker.next(pool: chronoPool, weights: chronoLevels[index % chronoLevels.count], used: Set(used), recent: Set(recent), random: &random) else { break }
+            used.append(card.id)
+        }
+        return used
+    }
+    public static func words(_ mode: DuelMode) -> Int { mode == .chrono ? chronoWords : ChallengeRules.words }
 }
 
 /// A duel as stored in Firestore, with the server's times in milliseconds.
@@ -32,10 +66,22 @@ public struct LiveDuel: Codable, Sendable, Equatable, Identifiable {
         public var finishedMs: Int?
         /// Left the duel before the end: it is lost.
         public var quit = false
-        public init(uid: String, name: String, done: Int = 0, skips: Int = 0, finishedMs: Int? = nil, quit: Bool = false) {
+        /// Chrono: wrong answers, which settle a tie.
+        public var errors = 0
+        /// The player's Éclairs when the duel was made; nil from an older version.
+        public var bolts: Int?
+        /// The player already took this duel's result into their Éclairs.
+        public var counted = false
+        /// The last emote sent, and when.
+        public var emote: String?
+        public var emoteMs: Int?
+        public init(uid: String, name: String, done: Int = 0, skips: Int = 0, finishedMs: Int? = nil, quit: Bool = false, errors: Int = 0,
+                    bolts: Int? = nil, counted: Bool = false, emote: String? = nil, emoteMs: Int? = nil) {
             self.uid = uid; self.name = name; self.done = done; self.skips = skips; self.finishedMs = finishedMs; self.quit = quit
+            self.errors = errors; self.bolts = bolts; self.counted = counted; self.emote = emote; self.emoteMs = emoteMs
         }
         public var finished: Bool { finishedMs != nil }
+        public var found: Int { max(0, done - skips) }
     }
 
     public var id: String
@@ -47,9 +93,14 @@ public struct LiveDuel: Codable, Sendable, Equatable, Identifiable {
     public var to: Side
     /// The code of a duel by link; nil for a random opponent.
     public var code: String?
+    public var mode = DuelMode.words
+    /// The rematch asked from this duel's result: the next duel's id.
+    public var again: String?
 
-    public init(id: String, cardIds: [String], createdMs: Int, startMs: Int? = nil, from: Side, to: Side, code: String? = nil) {
+    public init(id: String, cardIds: [String], createdMs: Int, startMs: Int? = nil, from: Side, to: Side, code: String? = nil,
+                mode: DuelMode = .words, again: String? = nil) {
         self.id = id; self.cardIds = cardIds; self.createdMs = createdMs; self.startMs = startMs; self.from = from; self.to = to; self.code = code
+        self.mode = mode; self.again = again
     }
 
     public func involves(_ uid: String) -> Bool { from.uid == uid || to.uid == uid }
@@ -60,18 +111,24 @@ public struct LiveDuel: Codable, Sendable, Equatable, Identifiable {
     /// Nobody can join any more.
     public func joinClosed(now: Int) -> Bool { now >= createdMs + LiveDuelRules.joinWindowMs }
 
-    /// Finish minus start, plus 20 s per word passed.
+    /// A rematch the other player has not accepted yet: both are named, nothing has started.
+    public var isAsked: Bool { !isOpen && startMs == nil }
+    public func askClosed(now: Int) -> Bool { now >= createdMs + LiveDuelRules.rematchMs }
+
+    /// 5 words: finish minus start, plus 20 s per word passed.
     public func scoreMs(_ side: Side) -> Int? {
-        guard let startMs, let finishedMs = side.finishedMs else { return nil }
+        guard mode == .words, let startMs, let finishedMs = side.finishedMs else { return nil }
         return finishedMs - startMs + side.skips * ChallengeRules.skipPenaltyMs
     }
     /// The best time a player still on the words can make: the clock only goes up.
     public func boundMs(_ side: Side, now: Int) -> Int? {
         if let score = scoreMs(side) { return score }
-        guard let startMs else { return nil }
+        guard mode == .words, let startMs else { return nil }
         return max(0, now - startMs) + side.skips * ChallengeRules.skipPenaltyMs
     }
-    public func endMs() -> Int? { startMs.map { $0 + LiveDuelRules.maxMs } }
+    public func endMs() -> Int? { startMs.map { $0 + (mode == .chrono ? LiveDuelRules.chronoMs : LiveDuelRules.maxMs) } }
+    /// Chrono: what is left of the minute.
+    public func leftMs(now: Int) -> Int { min(max(0, (endMs() ?? now) - now), LiveDuelRules.chronoMs) }
 
     public enum Result: Equatable, Sendable { case won, lost, draw }
 
@@ -90,7 +147,9 @@ public struct LiveDuel: Codable, Sendable, Equatable, Identifiable {
         if let result = result(for: uid, now: now) { return .over(result) }
         guard let startMs, !isOpen else { return .waiting }
         if now < startMs { return .countdown }
-        return mine(uid).finished ? .finished : .playing
+        // Chrono: the minute is over for both, the last words are on their way.
+        let stopped = mode == .chrono && now >= startMs + LiveDuelRules.chronoMs
+        return mine(uid).finished || stopped ? .finished : .playing
     }
 
     /// Nil while the duel is still on. `now` is the server's time, as well as this phone can tell it.
@@ -99,6 +158,13 @@ public struct LiveDuel: Codable, Sendable, Equatable, Identifiable {
         let me = mine(uid), other = theirs(uid)
         // Leaving is only possible before finishing (see the rules): it loses.
         if me.quit || other.quit { return me.quit && other.quit ? .draw : me.quit ? .lost : .won }
+        if mode == .chrono {
+            let settled = (me.finished && other.finished) || now >= (endMs() ?? 0) + LiveDuelRules.chronoGraceMs
+            if !settled { return nil }
+            if me.found != other.found { return me.found > other.found ? .won : .lost }
+            if me.errors != other.errors { return me.errors < other.errors ? .won : .lost }
+            return .draw
+        }
         let over = now >= (endMs() ?? .max)
         switch (scoreMs(me), scoreMs(other)) {
         case let (mine?, theirs?): return mine == theirs ? .draw : mine < theirs ? .won : .lost
@@ -131,7 +197,8 @@ public struct ServerClock: Sendable, Equatable {
 }
 
 public enum LiveDuelInvite {
-    public static func shareText(code: String) -> String {
-        "Duel en direct sur CNSNN : mêmes 5 mots, au même moment, le plus rapide gagne ! Je t’attends, rejoins-moi avec le code \(code) : \(ChallengeInvite.link(code))"
+    public static func shareText(code: String, mode: DuelMode = .words) -> String {
+        let rule = mode == .chrono ? "1 minute, celui qui trouve le plus de mots gagne" : "mêmes 5 mots, au même moment, le plus rapide gagne"
+        return "Duel en direct sur CNSNN : \(rule) ! Je t’attends, rejoins-moi avec le code \(code) : \(ChallengeInvite.link(code))"
     }
 }

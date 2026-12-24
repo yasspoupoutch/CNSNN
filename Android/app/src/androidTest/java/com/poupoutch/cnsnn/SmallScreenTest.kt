@@ -3,6 +3,7 @@ package com.poupoutch.cnsnn
 import android.graphics.Bitmap
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.test.SemanticsNodeInteraction
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onLast
@@ -219,6 +220,9 @@ class SmallScreenTest {
 
         // A challenge by link: the five words, the progress bar and the hint, all above the answer.
         rule.onNodeWithTag("duelCard").performScrollTo().performClick()
+        rule.waitUntil(15_000) { rule.onAllNodes(hasTestTag("liveFriend")).fetchSemanticsNodes().isNotEmpty() }
+        shot("12-duel-ecran")
+        rule.onNodeWithTag("liveFriend").performScrollTo().performClick()
         rule.waitUntil(15_000) { rule.onAllNodes(hasTestTag("laterChallenges")).fetchSemanticsNodes().isNotEmpty() }
         runCatching { rule.onNodeWithTag("laterChallenges").performScrollTo() }
         rule.onNodeWithTag("laterChallenges").performClick()
@@ -235,20 +239,25 @@ class SmallScreenTest {
         waitFor("Terminer", 20_000)
         if (has("Non merci")) rule.onNodeWithText("Non merci").performClick()
         rule.onNodeWithText("Terminer").performClick()
+        // Back on the Duel screen it was opened from.
+        rule.waitUntil(10_000) { rule.onAllNodes(hasContentDescription("Fermer")).fetchSemanticsNodes().isNotEmpty() }
+        rule.onNodeWithContentDescription("Fermer").performClick()
         waitFor("Bonjour,")
 
-        // The live duel (an invented one against Léa, as in DuelScreenshotsTest): both tracks on top.
+        // The live duel (an invented one against Léa, as in DuelScreenshotsTest): both players on top.
         rule.activityRule.scenario.onActivity { ViewModelProvider(it)[AppViewModel::class.java].liveDuelRequest = "demo" }
         // The 3-2-1 counts down (it used to stay on 5 until the words came).
-        waitFor("Duel contre", 20_000)
+        rule.waitUntil(20_000) { rule.onAllNodes(hasTestTag("duelIntro")).fetchSemanticsNodes().isNotEmpty() }
         rule.waitUntil(6_000) { has("3") || has("2") }
         waitFor("Passer · +20 s", 20_000)
         checkHint("Duel, mot 1")
         shot("11-duel")
         Thread.sleep(4_500)
         checkHint("Duel, mot 2")
-        waitFor("Terminer", 30_000)
-        rule.onNodeWithText("Terminer").performClick()
+        rule.waitUntil(30_000) { rule.onAllNodes(hasTestTag("duelResult")).fetchSemanticsNodes().isNotEmpty() }
+        shot("13-duel-resultat")
+        rule.onNodeWithTag("rematch").assertIsDisplayed()
+        rule.onNodeWithContentDescription("Quitter").performClick()
         waitFor("Bonjour,")
 
         // Classique with both hints shown.
