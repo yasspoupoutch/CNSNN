@@ -16,6 +16,15 @@ extension Palette {
 enum DuelText {
     /// "42 ⚡", the way every screen writes the Éclairs.
     static func bolts(_ count: Int) -> String { "\(count) ⚡" }
+    /// The same text for VoiceOver: "42 éclairs" (the word may already follow the sign).
+    static func spoken(_ text: String) -> String {
+        guard text.contains("⚡") else { return text }
+        let parts = text.replacingOccurrences(of: "⚡ éclair", with: "éclair").components(separatedBy: "⚡")
+        return parts.dropFirst().reduce(parts[0]) { said, rest in
+            let count = said.split(whereSeparator: { !$0.isNumber }).last.flatMap { Int($0) }
+            return said + (said.last == " " && (count ?? 2) < 2 ? "éclair" : "éclairs") + rest
+        }
+    }
     /// "1er", "12e".
     static func place(_ rank: Int) -> String { rank == 1 ? "1er" : "\(rank)e" }
 }

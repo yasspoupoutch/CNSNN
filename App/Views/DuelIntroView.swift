@@ -40,13 +40,7 @@ struct ArrivalBolt: View {
     private static func draw(_ base: GraphicsContext, size: CGSize, t: Double) {
         let part = DuelArrival.part, out = DuelArrival.out, hit = DuelArrival.hit
         let c = CGPoint(x: size.width / 2, y: size.height / 2), high = Double(size.height) * 0.5, unit = high / 20
-        // The sign's own points, on a 24-unit grid, a little slimmer: it keeps clear of both faces.
-        var bolt = Path()
-        for (i, point) in [(13.0, 2.0), (3, 14), (12, 14), (11, 22), (21, 10), (12, 10)].enumerated() {
-            let at = CGPoint(x: c.x + (point.0 - 12) * unit * 0.86, y: c.y + (point.1 - 12) * unit)
-            if i == 0 { bolt.move(to: at) } else { bolt.addLine(to: at) }
-        }
-        bolt.closeSubpath()
+        let bolt = BoltShape().path(in: CGRect(x: c.x - high / 2, y: c.y - high / 2, width: high, height: high))
         let reach = part(t, hit - 0.12, hit), struck = t > hit, leave = part(t, 1.72, 2.02), shown = 1 - leave
         // Its light, a ring and sparks where it struck.
         let glow = (0.34 + 0.05 * sin(t * 19)) * (struck ? 1 : reach) * shown + 0.4 * (1 - part(t, hit, hit + 0.4)) * part(t, hit - 0.02, hit)

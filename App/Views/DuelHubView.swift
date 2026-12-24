@@ -88,7 +88,7 @@ struct DuelHubView: View {
                         .frame(width: 40, height: 40).background(Circle().fill(Palette.duelBlue.opacity(0.2))).hitTarget()
                 }
                 .buttonStyle(PressStyle()).accessibilityLabel("Retour")
-                Text(page == .friend ? "Défier un ami" : page == .later ? "Défi en différé" : "Classement ⚡").scaledFont(19, .bold).accessibilityAddTraits(.isHeader)
+                BoltText(page == .friend ? "Défier un ami" : page == .later ? "Défi en différé" : "Classement ⚡", 19, .bold).accessibilityAddTraits(.isHeader)
             }
             Spacer()
             CircleIconButton(symbol: "xmark", label: "Fermer") { dismiss() }
@@ -130,7 +130,7 @@ struct DuelHubView: View {
         // As tall as the mockup's: the one thing to do here.
         Button { Haptics.selection(); game = Game(live: .random) } label: {
             HStack(spacing: 14) {
-                Text("⚡").font(.system(size: 25)).frame(width: 52, height: 52).background(Circle().fill(Palette.onAccent.opacity(0.08))).accessibilityHidden(true)
+                BoltSign(size: 30, color: Palette.onAccent).frame(width: 52, height: 52).background(Circle().fill(Palette.onAccent.opacity(0.08)))
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Trouver un adversaire").scaledFont(19, .heavy)
                     Text("Mêmes 5 mots · le plus rapide gagne").scaledFont(13, .semibold).opacity(0.75)
@@ -162,10 +162,10 @@ struct DuelHubView: View {
                 VStack(alignment: .leading, spacing: 1) {
                     HStack(alignment: .firstTextBaseline, spacing: 4) {
                         Text(duels.ready ? "\(duels.bolts)" : "…").font(Typo.wordmark(34)).foregroundStyle(Palette.accent)
-                        Text("⚡").font(.system(size: 24))
+                        BoltSign(size: 26)
                         Text(duels.bolts > 1 ? "éclairs" : "éclair").scaledFont(13, .semibold).foregroundStyle(Palette.secondary)
                     }.lineLimit(1)
-                    Text(tally).scaledFont(13).foregroundStyle(Palette.duelFaint).lineLimit(1).minimumScaleFactor(0.7)
+                    BoltText(tally, 13).foregroundStyle(Palette.duelFaint).lineLimit(1).minimumScaleFactor(0.7)
                 }
                 Spacer(minLength: 0)
                 if let standing = duels.standing {
@@ -232,7 +232,7 @@ struct DuelHubView: View {
         if let uid = state.uid {
             let last = DuelLog.results(state.duels.log, uid: uid, now: ChallengeClock.nowMs).prefix(DuelLog.shown).map { LastDuel(duel: $0.duel, result: $0.result) }
             if last.isEmpty {
-                Text(state.duels.ready ? "Votre premier duel vous attend : \(DuelBolts.win) ⚡ pour une victoire." : "Chargement…").scaledFont(14).foregroundStyle(Palette.duelFaint)
+                BoltText(state.duels.ready ? "Votre premier duel vous attend : \(DuelBolts.win) ⚡ pour une victoire." : "Chargement…", 14).foregroundStyle(Palette.duelFaint)
             } else {
                 DuelGroup(items: last) { item in
                     let other = item.duel.theirs(uid), name = opponentName(item.duel)
@@ -419,7 +419,7 @@ struct DuelRankingView: View {
     private var empty: some View {
         VStack(spacing: 10) {
             Spacer()
-            Text("⚡").font(.system(size: 40)).accessibilityHidden(true)
+            BoltSign(size: 48)
             Text(friends ? "Jouez un duel contre un ami : vous ouvrez ce classement." : "Gagnez un duel : la première place est à prendre !")
                 .scaledFont(15).foregroundStyle(Palette.secondary).multilineTextAlignment(.center)
             Spacer()
@@ -464,7 +464,7 @@ struct DuelRankingView: View {
                 Text(line.tally).scaledFont(12).foregroundStyle(Palette.duelFaint)
             }
             Spacer(minLength: 0)
-            Text(DuelText.bolts(line.bolts)).scaledFont(17, .heavy).foregroundStyle(Palette.accent).lineLimit(1)
+            BoltText(DuelText.bolts(line.bolts), 17, .heavy).foregroundStyle(Palette.accent).lineLimit(1)
         }.padding(.horizontal, 14).padding(.vertical, 9).accessibilityElement(children: .combine)
     }
 }
@@ -487,7 +487,7 @@ private struct DuelPodium: View {
             AvatarView(name: line.name, colorIndex: state.avatar(of: line.uid, published: line.avatar), size: top ? 70 : 56, sign: state.sign(of: line.uid, color: line.avatar, published: line.sign))
                 .overlay { if top { Circle().strokeBorder(Palette.accent, lineWidth: 3) } }
             Text(line.uid == state.uid ? "Vous" : line.name).scaledFont(14, .bold).lineLimit(1).minimumScaleFactor(0.7).padding(.top, 5)
-            Text(DuelText.bolts(line.bolts)).scaledFont(16, .heavy).foregroundStyle(Palette.accent).lineLimit(1)
+            BoltText(DuelText.bolts(line.bolts), 16, .heavy).foregroundStyle(Palette.accent).lineLimit(1)
             VStack(spacing: 0) {
                 Text("\(ranks[index])").font(Typo.wordmark(23)).foregroundStyle(top ? Palette.accent : Palette.duelBlueText)
                 Text(line.tally).scaledFont(10).foregroundStyle(Palette.duelFaint).lineLimit(1).minimumScaleFactor(0.7)

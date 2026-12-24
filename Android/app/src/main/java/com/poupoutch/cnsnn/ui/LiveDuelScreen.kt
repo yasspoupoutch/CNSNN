@@ -227,7 +227,7 @@ private fun ColumnScope.Live(state: AppViewModel, duelVm: LiveDuelViewModel, due
             val left = (((duel.startMs ?: 0) - now + 999) / 1000).coerceIn(1, 5)
             Faces(state, duelVm, duel, uid, wallNow, 84.dp, arrival = arrival) { side ->
                 Row(Modifier.padding(top = 2.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    side.bolts?.let { Text(bolts(it), fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Palette.accent) }
+                    side.bolts?.let { BoltText(bolts(it), fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Palette.accent) }
                     state.champions?.badge(side.uid)?.let { BadgeMark(it.first, it.second, 22.dp) }
                 }
             }
@@ -448,14 +448,14 @@ private fun Gained(state: AppViewModel, duelVm: LiveDuelViewModel, duel: LiveDue
         if (!gain.counted) {
             if (result != LiveDuel.Result.DRAW) Text("Contre ${other.name}, les ${DuelBolts.PER_OPPONENT} premiers duels du jour comptent pour les éclairs.", fontSize = 13.sp, color = DuelBlue.faint,
                 textAlign = TextAlign.Center, modifier = Modifier.padding(horizontal = 24.dp))
-            else Text("${bolts(gain.total)} éclairs", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Palette.accent)
+            else BoltText("${bolts(gain.total)} éclairs", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Palette.accent)
             return@Column
         }
         val won = gain.change > 0
         Row(Modifier.background(Palette.accent.copy(alpha = if (won) 0.13f else 0.06f), RoundedCornerShape(20.dp)).border(1.dp, Palette.accent.copy(alpha = if (won) 0.4f else 0.18f), RoundedCornerShape(20.dp))
             .padding(horizontal = 18.dp, vertical = 9.dp).semantics(mergeDescendants = true) {}.testTag("duelGain"), verticalAlignment = Alignment.CenterVertically) {
             val change = if (gain.change > 0) "+${gain.change}" else if (gain.change < 0) "−${-gain.change}" else "0"
-            Text("$change ⚡", fontSize = 20.sp, fontWeight = FontWeight.Black, color = if (won) Palette.accent else Palette.foreground)
+            BoltText("$change ⚡", fontSize = 20.sp, fontWeight = FontWeight.Black, color = if (won) Palette.accent else Palette.foreground)
             Text("éclairs · total ${gain.total}", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = Palette.secondary, modifier = Modifier.padding(start = 8.dp))
         }
         val opened = gain.opened
@@ -465,7 +465,7 @@ private fun Gained(state: AppViewModel, duelVm: LiveDuelViewModel, duel: LiveDue
         }
         else state.duels.standing?.let { standing ->
             val next = standing.next
-            Text(when {
+            BoltText(when {
                 next == null -> "Vous êtes ${place(standing.rank)} du classement !"
                 won || demo -> "Plus que ${bolts((next.bolts - gain.total).coerceAtLeast(1))} pour passer ${place(next.rank)}"
                 else -> "${place(standing.rank)} sur ${standing.players} au classement"

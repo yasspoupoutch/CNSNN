@@ -278,7 +278,7 @@ internal fun BackTitle(title: String, back: () -> Unit) {
         Box(Modifier.size(40.dp).clip(CircleShape).background(Duel.color.copy(alpha = 0.18f)).clickable(onClick = back), contentAlignment = Alignment.Center) {
             Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, "Retour", tint = Duel.text)
         }
-        Text(title, fontSize = 19.sp, fontWeight = FontWeight.Bold, modifier = Modifier.semantics { heading() })
+        BoltText(title, fontSize = 19.sp, fontWeight = FontWeight.Bold, modifier = Modifier.semantics { heading() })
     }
 }
 

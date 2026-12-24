@@ -227,7 +227,7 @@ struct LiveDuelView: View {
                     centered {
                         faces(duel, uid: uid, size: 84, arrival: arrival) { side in
                             HStack(spacing: 6) {
-                                if let bolts = side.bolts { Text(DuelText.bolts(bolts)).scaledFont(16, .bold).foregroundStyle(Palette.accent) }
+                                if let bolts = side.bolts { BoltText(DuelText.bolts(bolts), 16, .bold).foregroundStyle(Palette.accent) }
                                 if let badge = state.champions?.badge(side.uid) { BadgeMark(badge: badge.badge, sparkle: badge.sparkle, size: 22) }
                             }.padding(.top, 2)
                         }
@@ -404,25 +404,25 @@ struct LiveDuelView: View {
         // The room is kept from the start, so nothing jumps when the server has counted the duel.
         return VStack(spacing: 8) {
             if let gain, gain.counted {
-                let won = gain.change > 0
+                let won = gain.change > 0, change = won ? "+\(gain.change)" : gain.change < 0 ? "−\(-gain.change)" : "0"
                 HStack(spacing: 8) {
-                    Text((won ? "+\(gain.change)" : gain.change < 0 ? "−\(-gain.change)" : "0") + " ⚡").scaledFont(20, .heavy).foregroundStyle(won ? Palette.accent : Palette.foreground)
+                    BoltText(change + " ⚡", 20, .heavy).foregroundStyle(won ? Palette.accent : Palette.foreground)
                     Text("éclairs · total \(gain.total)").scaledFont(14, .semibold).foregroundStyle(Palette.secondary)
                 }
                 .padding(.horizontal, 18).padding(.vertical, 9)
                 .background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(Palette.accent.opacity(won ? 0.13 : 0.06)))
                 .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).strokeBorder(Palette.accent.opacity(won ? 0.4 : 0.18), lineWidth: 1))
-                .accessibilityElement(children: .combine).accessibilityIdentifier("duelGain")
+                .accessibilityElement(children: .ignore).accessibilityLabel(DuelText.spoken("\(change) ⚡ · total \(gain.total)")).accessibilityIdentifier("duelGain")
                 if let opened = gain.opened {
                     HStack(spacing: 6) {
                         EmotePicture(emote: opened).frame(width: 30, height: 30)
                         Text("Nouvelle réaction : \(opened.label)").scaledFont(14, .semibold).foregroundStyle(Palette.accent)
                     }.accessibilityElement(children: .combine).accessibilityIdentifier("emoteOpened")
                 } else if let standing = state.duels.standing {
-                    Text(standingLine(standing, total: gain.total, won: won)).scaledFont(13).foregroundStyle(Palette.duelFaint)
+                    BoltText(standingLine(standing, total: gain.total, won: won), 13).foregroundStyle(Palette.duelFaint)
                 }
             } else if let gain {
-                if result == .draw { Text(DuelText.bolts(gain.total) + " éclairs").scaledFont(16, .bold).foregroundStyle(Palette.accent) }
+                if result == .draw { BoltText(DuelText.bolts(gain.total) + " éclairs", 16, .bold).foregroundStyle(Palette.accent) }
                 else {
                     Text("Contre \(other.name), les \(DuelBolts.perOpponent) premiers duels du jour comptent pour les éclairs.")
                         .scaledFont(13).foregroundStyle(Palette.duelFaint).multilineTextAlignment(.center).padding(.horizontal, 24)

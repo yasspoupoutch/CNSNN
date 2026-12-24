@@ -774,7 +774,7 @@ extension PlayMode {
     }
     var symbol: String {
         switch self {
-        case .sprint: "bolt.fill"
+        case .sprint: "stopwatch.fill"
         case .survival: "heart.fill"
         case .duo: "square.split.2x1.fill"
         }

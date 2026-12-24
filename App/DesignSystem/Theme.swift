@@ -131,7 +131,7 @@ struct ScaledSystemFont: ViewModifier {
     }
     func body(content: Content) -> some View { content.font(.system(size: size, weight: weight)) }
     /// The text style whose default size is closest, so each size grows at the system's pace.
-    private static func style(for size: CGFloat) -> Font.TextStyle {
+    static func style(for size: CGFloat) -> Font.TextStyle {
         switch size {
         case ..<11.5: .caption2
         case ..<12.5: .caption

@@ -73,12 +73,7 @@ fun ArrivalBolt(arrival: Arrival, modifier: Modifier) {
     Canvas(modifier) {
         val c = Offset(size.width / 2, size.height / 2)
         val high = size.height * 0.5f; val unit = high / 20
-        // The sign's own points, on a 24-unit grid, a little slimmer: it keeps clear of both faces.
-        fun at(x: Float, y: Float) = Offset(c.x + (x - 12) * unit * 0.86f, c.y + (y - 12) * unit)
-        val bolt = Path().apply {
-            listOf(at(13f, 2f), at(3f, 14f), at(12f, 14f), at(11f, 22f), at(21f, 10f), at(12f, 10f)).forEachIndexed { i, p -> if (i == 0) moveTo(p.x, p.y) else lineTo(p.x, p.y) }
-            close()
-        }
+        val bolt = Bolt.path(high, c.x - high * Bolt.WIDTH / 2, c.y - high / 2)
         val reach = part(t, HIT - 0.12f, HIT); val since = t - HIT
         val leave = part(t, 1.72f, 2.02f); val shown = 1 - leave
         // Its light, a ring and sparks where it struck.
