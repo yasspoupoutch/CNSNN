@@ -24,7 +24,7 @@ import kotlinx.coroutines.sync.withLock
  */
 class DuelStore {
     /** What a duel brought: "+3 ⚡", the new total, and the emote it opened, if any. */
-    data class Gain(val duel: String, val change: Int, val total: Int, val counted: Boolean, val opened: DuelEmote? = null)
+    data class Gain(val duel: String, val change: Int, val total: Int, val counted: Boolean, val opened: List<DuelEmote> = emptyList())
 
     var uid: String? = null; private set
     var rating by mutableStateOf<DuelRating?>(null); private set

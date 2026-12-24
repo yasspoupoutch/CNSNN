@@ -49,9 +49,10 @@ class DuelRankingTest {
         assertEquals(DuelEmotes.all.size, DuelEmotes.all.map { it.id }.toSet().size)
         // The server takes these ids only, and an emote ends before the next one can go.
         assertTrue(DuelEmotes.all.all { Regex("[a-z0-9]{1,16}").matches(it.id) && it.ms < DuelEmotes.EVERY_MS - 1_000 })
-        assertEquals(4, DuelEmotes.owned(9).size); assertEquals(5, DuelEmotes.owned(10).size)
-        assertEquals("reflexion", DuelEmotes.next(9)?.id); assertNull(DuelEmotes.next(100))
-        assertEquals("reflexion", DuelEmotes.opened(8, 11)?.id); assertNull(DuelEmotes.opened(11, 11)); assertNull(DuelEmotes.opened(11, 14))
+        assertEquals(listOf(4, 6, 6, 7, 7, 8, 8, 9), listOf(14, 15, 29, 30, 59, 60, 99, 100).map { DuelEmotes.owned(it).size })
+        assertEquals("reflexion", DuelEmotes.next(14)?.id); assertNull(DuelEmotes.next(100))
+        assertEquals(listOf("reflexion", "quoi"), DuelEmotes.opened(13, 16).map { it.id }); assertEquals(listOf("rage"), DuelEmotes.opened(97, 100).map { it.id })
+        assertTrue(DuelEmotes.opened(16, 16).isEmpty() && DuelEmotes.opened(16, 19).isEmpty())
         assertNull(DuelEmotes.of("inconnue"))
     }
 

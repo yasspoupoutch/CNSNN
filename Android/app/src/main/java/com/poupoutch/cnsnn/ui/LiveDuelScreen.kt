@@ -7,7 +7,6 @@ import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -53,6 +52,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -60,7 +60,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -137,17 +136,19 @@ fun LiveDuelScreen(state: AppViewModel, start: String, playChallenge: (String) -
         if (duelState == LiveDuel.State.Finished) duelVm.finishChrono(state)
     }
     val opponent = if (duel != null && uid != null && !duel.isOpen) duel.theirs(uid) else null
-    // "Trouvé !": the lightning, once per duel, when enough of the five seconds is left.
+    // "Trouvé !": the line and its lightning, once per duel, when enough of the five seconds is left.
     var introducing by remember { mutableStateOf("") }
     var introduced by rememberSaveable { mutableStateOf("") }
     val intro = duel != null && duelState == LiveDuel.State.Countdown && introduced != duel.id && (introducing == duel.id || (duel.startMs ?: 0) - now > DUEL_INTRO_S * 1000 + 700)
     if (intro) introducing = duel!!.id
-    // The title leaves the screen to the lightning.
-    val titleSeen by animateFloatAsState(if (intro) 0f else 1f, tween(if (intro) 60 else 300), label = "title")
+    // When the minute began, kept while its page fades out.
+    val searching = duelVm.phase as? LiveDuelViewModel.Phase.Searching
+    var sinceMs by remember { mutableLongStateOf(0L) }
+    if (searching != null) sinceMs = searching.sinceMs
 
     Box(Modifier.fillMaxSize()) {
-        AmbientBackground(dimmed = duelVm.phase == LiveDuelViewModel.Phase.Live)
-        // From "found" to the first word: both players, the lightning, the 3-2-1.
+        AmbientBackground(dimmed = duelVm.phase == LiveDuelViewModel.Phase.Live && duelState != LiveDuel.State.Countdown)
+        // From "found" to the first word: the lightning, both players, the 3-2-1.
         AnimatedVisibility(duelState == LiveDuel.State.Countdown, enter = EnterTransition.None, exit = fadeOut(tween(250))) {
             if (duel != null && uid != null) key(duel.id) {
                 DuelArrival(state, duel.mine(uid), duel.theirs(uid), (((duel.startMs ?: 0) - now + 999) / 1000).coerceIn(1, 5).toInt(),
@@ -163,7 +164,7 @@ fun LiveDuelScreen(state: AppViewModel, start: String, playChallenge: (String) -
         val folded = short && (duelState == LiveDuel.State.Playing || duelState == LiveDuel.State.Finished)
         val scored = duelState == LiveDuel.State.Playing && duel?.mode == DuelMode.WORDS && wallNow - duelVm.scoredAt < 1_800
         Column(Modifier.fillMaxSize()) {
-            if (!folded) Box(Modifier.fillMaxWidth().height(56.dp).alpha(titleSeen)) {
+            if (!folded) Box(Modifier.fillMaxWidth().height(56.dp)) {
                 IconButton(leave, Modifier.align(Alignment.CenterStart)) { Icon(Icons.Filled.Close, "Quitter") }
                 AnimatedContent(scored, Modifier.align(Alignment.Center), transitionSpec = { fadeIn() togetherWith fadeOut() using SizeTransform(clip = false) },
                     contentAlignment = Alignment.Center, label = "title") { news ->
@@ -174,9 +175,11 @@ fun LiveDuelScreen(state: AppViewModel, start: String, playChallenge: (String) -
                         modifier = Modifier.semantics { heading() })
                 }
             }
-            when (val phase = duelVm.phase) {
+            if (searching != null || duelState == LiveDuel.State.Countdown) Box(Modifier.fillMaxSize()) {
+                androidx.compose.animation.AnimatedVisibility(searching != null, enter = EnterTransition.None, exit = fadeOut(tween(240))) { DuelSearch((LiveDuelRules.SEARCH_MS - (wallNow - sinceMs)).coerceAtLeast(0)) }
+            } else when (val phase = duelVm.phase) {
                 LiveDuelViewModel.Phase.Connecting -> Centered { CircularProgressIndicator(color = Palette.secondary); Line("Connexion…") }
-                is LiveDuelViewModel.Phase.Searching -> DuelSearch((LiveDuelRules.SEARCH_MS - (wallNow - phase.sinceMs)).coerceAtLeast(0))
+                is LiveDuelViewModel.Phase.Searching -> Unit
                 LiveDuelViewModel.Phase.Nobody -> DuelNobody(state, again = { duelVm.searchAgain(state) }, invite = { duelVm.restart("link", state) }) { duelVm.leave(state); playChallenge(it) }
                 LiveDuelViewModel.Phase.Waiting -> Waiting(duelVm)
                 LiveDuelViewModel.Phase.Live -> if (duel != null && uid != null && duelState != null) Live(state, duelVm, duel, uid, duelState, now, wallNow, short, if (folded) leave else null, scored, playChallenge)
@@ -451,9 +454,9 @@ private fun Gained(state: AppViewModel, duelVm: LiveDuelViewModel, duel: LiveDue
             Text("éclairs · total ${gain.total}", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = Palette.secondary, modifier = Modifier.padding(start = 8.dp))
         }
         val opened = gain.opened
-        if (opened != null) Row(Modifier.padding(top = 4.dp).testTag("emoteOpened"), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            Image(painterResource(emotePicture(opened)), null, Modifier.size(30.dp))
-            Text("Nouvelle réaction : ${opened.label}", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = Palette.accent)
+        if (opened.isNotEmpty()) Row(Modifier.padding(top = 4.dp).testTag("emoteOpened"), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            for (emote in opened) Image(painterResource(emotePicture(emote)), null, Modifier.size(30.dp))
+            Text(opened.singleOrNull()?.let { "Nouvelle réaction : ${it.label}" } ?: "Nouvelles réactions !", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = Palette.accent)
         }
         else state.duels.standing?.let { standing ->
             val next = standing.next

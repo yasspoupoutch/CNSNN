@@ -34,8 +34,6 @@ object Bolt {
     const val WIDTH = 0.62f
     /** In parts of its frame: the left edge down to the tip, then the right edge back up. */
     private val points = floatArrayOf(0.725f, 0f, 0.175f, 0.557f, 0.45f, 0.528f, 0f, 1f, 0.75f, 0.434f, 0.4625f, 0.467f, 1f, 0f)
-    /** The same, corner by corner. */
-    val corners = points.toList().chunked(2) { it[0] to it[1] }
     /** The outline filling a frame of [wide] by [high] whose top left corner is at ([x], [y]). */
     fun path(wide: Float, high: Float, x: Float = 0f, y: Float = 0f) = Path().apply {
         for (i in points.indices step 2) if (i == 0) moveTo(x + points[i] * wide, y + points[i + 1] * high) else lineTo(x + points[i] * wide, y + points[i + 1] * high)

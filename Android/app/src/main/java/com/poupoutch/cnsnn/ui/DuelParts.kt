@@ -96,7 +96,7 @@ fun DuelFace(state: AppViewModel, side: LiveDuel.Side, name: String, size: Dp, e
 }
 
 @Composable
-private fun EmoteSticker(emote: DuelEmote?, from: String) {
+internal fun EmoteSticker(emote: DuelEmote?, from: String) {
     // Kept while it fades out: the emote is already null then.
     val last = androidx.compose.runtime.remember { arrayOfNulls<DuelEmote>(1) }
     if (emote != null) last[0] = emote

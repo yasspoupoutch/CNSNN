@@ -1,8 +1,9 @@
 import SwiftUI
 import CNSNNCore
 
-/// An opponent was found: both halves of the screen slam together, the lightning strikes between them, the opponent
-/// lands at the top, the player at the bottom; they stay there while the 3-2-1 plays in the middle.
+/// An opponent was found (Yasin's choice of 24 Dec, "La ligne se brise"): a line of gold light opens across the page,
+/// snaps into a lightning, and both names spring out of it, the opponent's upwards, the player's downwards. They stay
+/// there while the 3-2-1 plays in the middle. The app's own background, letters and gold: nothing else.
 /// The twin of Android's DuelIntro.kt (same numbers).
 struct DuelArrivalView<Emotes: View>: View {
     @Environment(AppState.self) private var state
@@ -13,276 +14,245 @@ struct DuelArrivalView<Emotes: View>: View {
     /// The seconds left.
     var number: Int
     var rule: String
-    /// With the lightning's arrival (false: everything is in place at once, for a player who comes back late).
+    /// With the line and its lightning (false: everything is in place at once, for a player who comes back late).
     var plays: Bool
     var myEmote: DuelEmote?
     var theirEmote: DuelEmote?
-    var done: () -> Void
     @ViewBuilder var emotes: Emotes
 
     /// Kept from the first picture: when it began, and whether the lightning plays.
     @State private var start = Date()
     @State private var arrives: Bool?
     /// When the number last changed: the lightning answers each second.
-    @State private var beatAt = -9.0
-    /// The room between both players.
-    @State private var zone = CGRect.zero
+    @State private var countedAt = -9.0
 
     var body: some View {
-        GeometryReader { geo in
-            let full = Double(geo.size.height + geo.safeAreaInsets.top + geo.safeAreaInsets.bottom)
-            let tall = full >= (typeSize >= .xLarge ? 805 : 700)
-            TimelineView(.animation(minimumInterval: nil, paused: still)) { timeline in
-                let t = time(timeline.date)
-                page(t, tall: tall).background(alignment: .topLeading) {
-                    // The whole screen, under the status bar too.
-                    Canvas { context, size in
-                        let middle = zone.height > 0 ? Double(geo.safeAreaInsets.top + zone.midY) : full * 0.48
-                        DuelStrike(size: size, middle: middle, room: zone.height > 0 ? Double(zone.height) : full * 0.32, t: t, beatAt: beatAt, still: still)
-                            .draw(context, top: .of(state.avatar(of: other.uid)), bottom: .of(state.avatar(of: mine.uid)))
-                    }
-                    .frame(width: geo.size.width + geo.safeAreaInsets.leading + geo.safeAreaInsets.trailing, height: CGFloat(full))
-                    .offset(x: -geo.safeAreaInsets.leading, y: -geo.safeAreaInsets.top)
-                    .allowsHitTesting(false).accessibilityHidden(true)
+        let theirName = DuelName(text: other.name), myName = DuelName(text: "Vous")
+        return TimelineView(.animation(minimumInterval: nil, paused: still)) { timeline in
+            let at = DuelMoment(t: time(timeline.date), countedAt: countedAt, still: still)
+            VStack(spacing: 0) {
+                GeometryReader { room in
+                    // Drawn for a page 402 wide with 530 between the title and the rule; everything follows the room there is.
+                    page(at, unit: min(room.size.height / 530, room.size.width / 402, 1.35), size: room.size, theirName, myName)
+                        .frame(width: room.size.width, height: room.size.height)
                 }
+                bottom(at)
             }
         }
-        .coordinateSpace(name: "duelArrival")
+        // Under the title.
+        .padding(.top, 52)
         .accessibilityElement(children: .contain).accessibilityIdentifier("duelIntro")
-        .onChange(of: arrives == true ? min(number, 3) : number) { _, _ in
-            let now = time(Date())
-            if now > 1 { beatAt = now }
-        }
+        .onChange(of: arrives == true ? min(number, 3) : number) { _, _ in countedAt = time(Date()) }
         .task {
             arrives = plays; start = Date()
-            if !plays || still { done(); return }
-            try? await Task.sleep(for: .seconds(DuelStrike.at))
-            if Task.isCancelled { return }
-            Haptics.burst(); DuelSound.strike()
-            try? await Task.sleep(for: .seconds(DuelStrike.seconds - DuelStrike.at))
-            if !Task.isCancelled { done() }
+            if !plays || still { return }
+            try? await Task.sleep(for: .seconds(DuelMoment.snapAt))
+            if !Task.isCancelled { Haptics.burst(); DuelSound.strike() }
         }
     }
 
     private func time(_ date: Date) -> Double {
         let since = max(0, date.timeIntervalSince(start))
-        return still ? DuelStrike.seconds : (arrives ?? plays) ? since : DuelStrike.seconds + since
+        return still ? DuelMoment.seconds : (arrives ?? plays) ? since : DuelMoment.seconds + since
     }
 
-    private func page(_ t: Double, tall: Bool) -> some View {
-        let part = DuelStrike.part, back = DuelStrike.back
-        let theirs = back(part(t, 0.34, 0.72)), ours = back(part(t, 0.40, 0.78))
-        let seen = part(t, 1.9, 2.1), beat = still ? 0 : pow(1 - part(t, beatAt, beatAt + 0.3), 2)
+    private func page(_ at: DuelMoment, unit: CGFloat, size: CGSize, _ theirName: DuelName, _ myName: DuelName) -> some View {
+        let part = DuelMoment.part, mix = DuelMoment.mix
         // It opens on the 3, never on what is left of a 4.
-        let shown = (arrives ?? plays) && !still && t < DuelStrike.seconds ? min(number, 3) : number
-        return VStack(spacing: 0) {
-            player(other, name: other.name, tall: tall, emote: theirEmote).padding(.top, tall ? 58 : 50)
-                .offset(y: -(1 - theirs) * 260).opacity(part(t, 0.34, 0.44))
-            Text("\(shown)").font(.system(size: tall ? 128 : 96, weight: .black)).monospacedDigit().foregroundStyle(.white)
-                .shadow(color: .black.opacity(0.6), radius: 15, y: 3)
-                .scaleEffect((0.6 + 0.4 * back(seen)) * (1 + 0.16 * beat)).opacity(seen)
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .background {
-                    GeometryReader { box in
-                        let frame = box.frame(in: .named("duelArrival"))
-                        Color.clear.onAppear { zone = frame }.onChange(of: frame) { _, new in zone = new }
-                    }
-                }
-            player(mine, name: "Vous", tall: tall, emote: myEmote)
-                .offset(y: (1 - ours) * 260).opacity(part(t, 0.40, 0.50))
-            VStack(spacing: tall ? 14 : 8) {
-                Text(rule).scaledFont(tall ? 14 : 12).foregroundStyle(.white.opacity(0.78)).multilineTextAlignment(.center)
-                emotes.allowsHitTesting(t >= DuelStrike.seconds)
-            }
-            .padding(.top, tall ? 18 : 10).padding(.bottom, tall ? 14 : 8).opacity(part(t, 1.95, DuelStrike.seconds))
+        let shown = (arrives ?? plays) && !still ? min(number, 3) : number
+        let since = still ? 9 : at.t - max(countedAt, DuelMoment.count)
+        return ZStack {
+            Canvas { context, area in DuelLine(size: area, unit: Double(unit), at: at).draw(context) }
+                .frame(width: size.width, height: size.height + 160 * unit).allowsHitTesting(false).accessibilityHidden(true)
+            name(theirName, up: true, at, unit: unit, size: size, hidden: theirEmote != nil)
+            name(myName, up: false, at, unit: unit, size: size, hidden: myEmote != nil)
+            line(other, up: true, at, unit: unit, hidden: theirEmote != nil)
+            line(mine, up: false, at, unit: unit, hidden: myEmote != nil)
+            Text("\(shown)").font(Typo.serifFixed(unit * 185)).foregroundStyle(.white)
+                .scaleEffect(mix(1.28, 1, DuelMoment.out(part(since, 0, 0.24)))).opacity(at.t < DuelMoment.count ? 0 : part(since, 0, 0.12))
+            sticker(theirEmote, from: other, up: true, unit: unit)
+            sticker(myEmote, from: mine, up: false, unit: unit)
         }
-        .padding(.horizontal, 16)
     }
 
-    /// The face, the name and the Éclairs: one under the other, or side by side on a short iPhone.
-    private func player(_ side: LiveDuel.Side, name: String, tall: Bool, emote: DuelEmote?) -> some View {
-        let layout = tall ? AnyLayout(VStackLayout(spacing: 8)) : AnyLayout(HStackLayout(spacing: 0))
-        return layout {
-            DuelFace(side: side, name: "", size: tall ? 100 : 66, emote: emote)
-            VStack(alignment: tall ? .center : .leading, spacing: 0) {
-                // One line whatever the pseudo: smaller when it is long.
-                Text(name).font(.system(size: tall ? 27 : 23, weight: .black)).lineLimit(1).minimumScaleFactor(0.48).foregroundStyle(.white)
-                HStack(spacing: 6) {
-                    if let bolts = side.bolts { BoltText(DuelText.bolts(bolts), 18, .bold).foregroundStyle(.white) }
-                    if let badge = state.champions?.badge(side.uid) { BadgeMark(badge: badge.badge, sparkle: badge.sparkle, size: 22) }
-                }
-            }
+    /// A player's name, as big as the page lets it: a long pseudo is smaller, never cut. It comes out from behind the lightning.
+    private func name(_ name: DuelName, up: Bool, _ at: DuelMoment, unit: CGFloat, size: CGSize, hidden: Bool) -> some View {
+        let part = DuelMoment.part, mix = DuelMoment.mix
+        let fit = 100 * (size.width - 44) / name.width
+        let big = min(104 * unit, fit), small = min(73 * unit, fit)
+        let lag = up ? 0 : 0.05, k = DuelMoment.out(part(at.t, DuelMoment.snapAt + 0.01 + lag, 0.86 + lag))
+        // A smaller name stands a little further from the lightning, which rises towards the edges.
+        let rest = Double(137 * unit + (104 * unit - big) * 0.35), u = Double(unit)
+        let away = mix(rest - 92 * u * (1 - k), max(163 * u, rest), at.apart)
+        return Text(name.text).font(Typo.serifFixed(big)).foregroundStyle(Palette.foreground).lineLimit(1).fixedSize()
+            .scaleEffect(mix(1, Double(small / big), at.apart)).offset(y: up ? -away : away)
+            .opacity(part(at.t, DuelMoment.snapAt + 0.01 + lag, DuelMoment.snapAt + 0.11 + lag))
+            .opacity(hidden ? 0 : 1).animation(.easeOut(duration: 0.2), value: hidden)
+            .frame(width: size.width, height: size.height).clipShape(DuelHalf(up: up, unit: unit))
+    }
+
+    /// The avatar, the Éclairs and the badge, beyond the name.
+    private func line(_ side: LiveDuel.Side, up: Bool, _ at: DuelMoment, unit: CGFloat, hidden: Bool) -> some View {
+        let part = DuelMoment.part, lag = up ? 0 : 0.08
+        let away = (DuelMoment.mix(228, 240, at.apart) - 20 * (1 - DuelMoment.out(part(at.t, 0.72 + lag, 1.05 + lag)))) * Double(unit)
+        return HStack(spacing: 12) {
+            AvatarView(name: side.name, colorIndex: state.avatar(of: side.uid), size: max(40 * unit, 30), sign: state.sign(of: side.uid))
+            if let bolts = side.bolts { BoltText(DuelText.bolts(bolts), max(19 * unit, 16), .bold).foregroundStyle(Palette.foreground) }
+            if let badge = state.champions?.badge(side.uid) { BadgeMark(badge: badge.badge, sparkle: badge.sparkle, size: 22) }
         }
         .accessibilityElement(children: .combine)
-    }
-}
-
-/// A player's side: a frank colour at the edge, deep near the lightning. A gold avatar gets an orange side, or the
-/// gold lightning would be lost on it.
-struct DuelSideColors {
-    var edge: DuelTone
-    var deep: DuelTone
-    private static let all = [
-        DuelSideColors(edge: DuelTone(0.910, 0.384, 0.173), deep: DuelTone(0.310, 0.078, 0.141)), DuelSideColors(edge: DuelTone(0.090, 0.663, 0.549), deep: DuelTone(0.024, 0.180, 0.220)),
-        DuelSideColors(edge: DuelTone(0.478, 0.361, 1.0), deep: DuelTone(0.129, 0.075, 0.361)), DuelSideColors(edge: DuelTone(0.886, 0.278, 0.561), deep: DuelTone(0.271, 0.063, 0.259)),
-        DuelSideColors(edge: DuelTone(0.173, 0.549, 0.910), deep: DuelTone(0.043, 0.153, 0.361)),
-    ]
-    static func of(_ avatar: Int) -> DuelSideColors { all[((avatar % all.count) + all.count) % all.count] }
-}
-
-/// A colour that can be mixed with another.
-struct DuelTone {
-    var red: Double, green: Double, blue: Double
-    init(_ red: Double, _ green: Double, _ blue: Double) { self.red = red; self.green = green; self.blue = blue }
-    func mixed(_ other: DuelTone, _ k: Double) -> DuelTone { DuelTone(red + (other.red - red) * k, green + (other.green - green) * k, blue + (other.blue - blue) * k) }
-    var color: Color { Color(red: red, green: green, blue: blue) }
-    static let night = DuelTone(0.047, 0.043, 0.102), white = DuelTone(1, 1, 1), cream = DuelTone(1, 0.914, 0.659), dark = DuelTone(0.478, 0.290, 0.071)
-    /// `Palette.accent` and `Palette.accentBottom`.
-    static let gold = DuelTone(1.0, 0.777, 0.355), goldBottom = DuelTone(0.963, 0.721, 0.303)
-}
-
-/// One picture of the lightning across the screen, from the right edge down to the left one, between both players.
-struct DuelStrike {
-    /// Before the 3-2-1; shorter than the first two of the five seconds before the duel starts.
-    static let seconds = 2.25
-    /// When it strikes.
-    static let at = 0.22
-
-    private let size: CGSize
-    private let middle: Double
-    private let t: Double
-    private let beatAt: Double
-    private let still: Bool
-    private let shake: CGPoint
-    private let center: CGPoint
-    /// Half of what it covers: past both edges, and beside the players.
-    private let half: CGPoint
-    private let high: Double
-    private let turn: Double
-    /// The drawing's own frame is this wide for a height of 1, and its axis leans this much.
-    private static let wide = 0.348
-    private static let lean = atan2(0.8625 * wide, 1)
-
-    init(size: CGSize, middle: Double, room: Double, t: Double, beatAt: Double, still: Bool) {
-        self.size = size; self.middle = middle; self.t = t; self.beatAt = beatAt; self.still = still
-        let shaking = still || t < Self.at ? 0 : pow(1 - Self.part(t, Self.at, Self.at + 0.45), 2) * 9
-        shake = CGPoint(x: sin(t * 95) * shaking, y: cos(t * 81) * shaking)
-        let w = Double(size.width)
-        center = CGPoint(x: w / 2, y: middle)
-        half = CGPoint(x: w * 0.56, y: room * 0.5 + w * 0.20)
-        high = 2 * hypot(w * 0.56, room * 0.5 + w * 0.20) * cos(Self.lean)
-        turn = atan2(w * 0.56, room * 0.5 + w * 0.20) - Self.lean
+        .offset(y: up ? -away : away).opacity(part(at.t, 0.72 + lag, 0.95 + lag))
+        .opacity(hidden ? 0 : 1).animation(.easeOut(duration: 0.2), value: hidden)
     }
 
-    func draw(_ context: GraphicsContext, top: DuelSideColors, bottom: DuelSideColors) {
-        let h = Double(size.height), part = Self.part
-        let rest = part(t, 1.85, Self.seconds), beat = still ? 0 : 1 - part(t, beatAt, beatAt + 0.45)
-        let slide = (1 - Self.out(part(t, 0, Self.at))) * h * 0.62
-        side(context, top, up: true, slide: -slide, dim: rest)
-        side(context, bottom, up: false, slide: slide, dim: rest)
-        let power = 1 - 0.62 * rest + 0.42 * rest * beat
-        lightning(context, reach: part(t, Self.at - 0.02, Self.at + 0.11), white: 1 - part(t, 0.30, 0.62), power: power,
-                  glow: still ? 0.8 : 0.8 + 0.2 * sin(t * 23) + 0.5 * beat * rest)
-        if !still { crackle(context); sparks(context) }
-        if t > Self.at && t < 0.5 { context.fill(Path(CGRect(origin: .zero, size: size)), with: .color(.white.opacity(0.6 * (1 - part(t, Self.at, 0.5))))) }
-    }
-
-    /// A point of the drawing's own frame, on the screen.
-    private func place(_ x: Double, _ y: Double) -> CGPoint {
-        let dx = (x - 0.43125) * high * Self.wide, dy = (y - 0.5) * high
-        return CGPoint(x: center.x + dx * cos(turn) - dy * sin(turn) + shake.x, y: center.y + dx * sin(turn) + dy * cos(turn) + shake.y)
-    }
-    private func path(_ points: [(Double, Double)]) -> Path {
-        var path = Path()
-        for (index, point) in points.enumerated() { if index == 0 { path.move(to: place(point.0, point.1)) } else { path.addLine(to: place(point.0, point.1)) } }
-        path.closeSubpath()
-        return path
-    }
-    private var tip: CGPoint { CGPoint(x: center.x - half.x, y: center.y + half.y) }
-    private var from: CGPoint { CGPoint(x: center.x + half.x, y: center.y - half.y) }
-    private func along(_ k: Double) -> CGPoint { CGPoint(x: from.x + (tip.x - from.x) * k, y: from.y + (tip.y - from.y) * k) }
-
-    /// One player's half, down the middle of the lightning; its ends and the outside are far away.
-    private func side(_ base: GraphicsContext, _ colors: DuelSideColors, up: Bool, slide: Double, dim: Double) {
-        var context = base
-        context.translateBy(x: 0, y: slide)
-        let far = up ? -6.0 : 7.0
-        let edge = colors.edge.mixed(.night, 0.22 * dim), deep = colors.deep.mixed(.night, 0.40 * dim)
-        context.fill(path([(far, -2), (3, -2), (0.8625, -0.019), (0.31875, 0.5118), (0.6, 0.4811), (0, 1.019), (-2.1, 3), (far, 3)]),
-                     with: .linearGradient(Gradient(colors: [edge.color, deep.color]), startPoint: CGPoint(x: 0, y: up ? 0 : size.height), endPoint: CGPoint(x: 0, y: middle)))
-    }
-
-    private func lightning(_ base: GraphicsContext, reach: Double, white: Double, power: Double, glow: Double) {
-        if reach <= 0 { return }
-        let bolt = path(BoltShape.corners(in: CGRect(x: 0, y: 0, width: 1, height: 1)).map { (Double($0.x), Double($0.y)) })
-        var context = base
-        let tall = Double(tip.y - from.y) + 120
-        context.clip(to: Path(CGRect(x: -Double(size.width), y: Double(from.y) - 60, width: 3 * Double(size.width), height: tall * reach)))
-        for ring in 1...9 { context.stroke(bolt, with: .color(Palette.accent.opacity(0.055 * glow * power)), style: StrokeStyle(lineWidth: Double(ring) * 8, lineJoin: .round)) }
-        // Quieter behind the 3-2-1: a deeper gold, never grey.
-        let golds = [DuelTone.cream, .gold, .goldBottom].map { DuelTone.dark.mixed($0, power).mixed(.white, white).color }
-        context.fill(bolt, with: .linearGradient(Gradient(colors: golds), startPoint: from, endPoint: tip))
-        context.stroke(bolt, with: .color(.white.opacity(0.85 * (0.35 + 0.65 * power))), style: StrokeStyle(lineWidth: 3, lineJoin: .round))
-    }
-
-    /// Thin arcs that run out of the lightning, in short bursts, then at each second.
-    private func crackle(_ context: GraphicsContext) {
-        var power = 0.0
-        for burst in [Self.at + 0.10, 0.62, 1.02, 1.36, 1.70] where t >= burst { power = max(power, 1 - Self.part(t, burst, burst + 0.26)) }
-        if t >= beatAt { power = max(power, 0.75 * (1 - Self.part(t, beatAt, beatAt + 0.26))) }
-        if power <= 0 { return }
-        var random = Dice(Int(t / 0.06))
-        for n in 0..<6 {
-            var point = along(0.10 + 0.80 * random.next())
-            let out = n % 2 == 0 ? -1.0 : 1.0
-            var arc = Path()
-            arc.move(to: point)
-            for _ in 0..<5 {
-                point.x += (out * 0.6 + random.next() - 0.5) * 22
-                point.y += (out * 0.7 + random.next() - 0.5) * 24
-                arc.addLine(to: point)
+    /// An emote sent during the countdown: Yoyo takes the player's place while it plays.
+    private func sticker(_ emote: DuelEmote?, from side: LiveDuel.Side, up: Bool, unit: CGFloat) -> some View {
+        ZStack {
+            if let emote {
+                EmoteMovie(emote: emote).id(emote.id)
+                    .accessibilityElement(children: .ignore).accessibilityLabel("\(side.name) : \(emote.label)").accessibilityIdentifier("emoteBubble")
+                    .transition(still ? .opacity : .asymmetric(insertion: .scale(scale: 0.4).combined(with: .opacity), removal: .opacity))
             }
-            context.stroke(arc, with: .color(Palette.accent.opacity(0.35 * power)), style: StrokeStyle(lineWidth: 6, lineJoin: .round))
-            context.stroke(arc, with: .color(.white.opacity(0.9 * power)), style: StrokeStyle(lineWidth: 1.6, lineJoin: .round))
         }
+        .frame(width: 132 * unit, height: 132 * unit).allowsHitTesting(false)
+        .animation(still ? .easeOut(duration: 0.2) : .spring(response: 0.34, dampingFraction: 0.58), value: emote)
+        .offset(y: (up ? -196 : 196) * unit)
     }
 
-    /// A burst where it strikes, then a few that keep falling from it.
-    private func sparks(_ context: GraphicsContext) {
-        if t < Self.at { return }
-        for i in 0..<54 {
-            var random = Dice(i * 7919 + 11)
-            let first = i < 34
-            let life = first ? 0.75 + 0.35 * random.next() : 0.9 + 0.5 * random.next()
-            var since = first ? t - Self.at - 0.05 : t - 0.5 - random.next() * 1.4
-            if !first && since > 0 { since = since.truncatingRemainder(dividingBy: life * 1.35) }
-            if since < 0 || since > life { continue }
-            let k = since / life, start = along(0.06 + 0.88 * random.next()), angle = random.next() * 2 * .pi
-            let far = (first ? 60 + 130 * random.next() : 16 + 38 * random.next()) * Self.out(k)
-            let radius = (first ? 1.4 + 2.6 * random.next() : 1 + 1.6 * random.next()) * (1 - k * 0.7)
-            let at = CGPoint(x: start.x + cos(angle) * far, y: start.y + sin(angle) * far + 46 * k * k)
-            let color = i % 3 == 0 ? Color.white : Color(red: 1, green: 0.851, blue: 0.541)
-            context.fill(Path(ellipseIn: CGRect(x: at.x - radius, y: at.y - radius, width: 2 * radius, height: 2 * radius)), with: .color(color.opacity((1 - k * k) * (first ? 1 : 0.85))))
+    private func bottom(_ at: DuelMoment) -> some View {
+        let k = DuelMoment.out(DuelMoment.part(at.t, 1.5, DuelMoment.seconds)), tall = typeSize < .xLarge
+        return VStack(spacing: tall ? 14 : 8) {
+            Text(rule).scaledFont(14).foregroundStyle(Palette.foreground.opacity(0.78)).multilineTextAlignment(.center)
+            emotes.allowsHitTesting(at.t >= DuelMoment.seconds)
         }
+        .padding(.horizontal, 16).padding(.top, 4).padding(.bottom, tall ? 14 : 8)
+        .opacity(k).offset(y: 16 * (1 - k))
+    }
+}
+
+/// A name and how wide it is in the game's letters at size 100, measured once.
+private struct DuelName {
+    let text: String
+    let width: CGFloat
+    init(text: String) {
+        self.text = text
+        let font = UIFont(name: "InstrumentSerif-Regular", size: 100) ?? .systemFont(ofSize: 100)
+        width = max(1, (text as NSString).size(withAttributes: [.font: font]).width)
+    }
+}
+
+/// What moves, at the time `t`.
+struct DuelMoment {
+    /// Before the 3-2-1; shorter than the first two of the five seconds before the duel starts.
+    static let seconds = 2.0
+    /// When the line snaps.
+    static let snapAt = 0.46
+    /// When the first number shows.
+    static let count = 1.9
+
+    let t: Double
+    let still: Bool
+    /// Since the line snapped.
+    let since: Double
+    /// From the arrival to the countdown: the names shrink a little and make room for the number.
+    let apart: Double
+    /// 1 when a number has just come, then fades.
+    let beat: Double
+    /// 0: a straight line; 1: the lightning. It leans back first, goes too far, then settles.
+    let snap: Double
+
+    init(t: Double, countedAt: Double, still: Bool) {
+        self.t = t; self.still = still
+        since = t - Self.snapAt
+        apart = Self.inOut(Self.part(t, 1.6, Self.seconds))
+        beat = still || t < Self.count ? 0 : exp(-5 * (t - max(countedAt, Self.count)))
+        snap = since < 0 ? -0.05 * Self.part(t, 0.38, Self.snapAt) : 1 + 0.55 * exp(-9 * since) * cos(34 * since) - exp(-40 * since)
     }
 
     /// 0 before `from`, 1 after `to`.
     static func part(_ t: Double, _ from: Double, _ to: Double) -> Double { min(max((t - from) / (to - from), 0), 1) }
     static func out(_ x: Double) -> Double { 1 - pow(1 - x, 3) }
-    /// Goes a little too far, then comes back.
-    static func back(_ x: Double) -> Double { 1 + 2.7 * pow(x - 1, 3) + 1.7 * pow(x - 1, 2) }
+    static func inOut(_ x: Double) -> Double { x < 0.5 ? 4 * x * x * x : 1 - pow(2 - 2 * x, 3) / 2 }
+    static func mix(_ a: Double, _ b: Double, _ k: Double) -> Double { a + (b - a) * k }
+}
 
-    /// The same throws for the same seed, so a spark follows its own path from one picture to the next.
-    private struct Dice {
-        private var state: UInt64
-        init(_ seed: Int) { state = UInt64(truncatingIfNeeded: seed) &* 0x9E37_79B9_7F4A_7C15 }
-        /// 0..<1.
-        mutating func next() -> Double {
-            state &+= 0x9E37_79B9_7F4A_7C15
-            var z = state
-            z = (z ^ (z >> 30)) &* 0xBF58_476D_1CE4_E5B9
-            z = (z ^ (z >> 27)) &* 0x94D0_49BB_1331_11EB
-            return Double((z ^ (z >> 31)) >> 11) / Double(1 << 53)
+/// One picture of the line and its lightning.
+private struct DuelLine {
+    let size: CGSize
+    let unit: Double
+    let at: DuelMoment
+
+    /// The four corners, from the right edge to the left one. `open`: how much of it is lit; `snap`: straight (0) or broken (1).
+    static func corners(_ size: CGSize, unit: Double, open: Double = 1, snap: Double = 1, shiver: Double = 0) -> [CGPoint] {
+        let middle = CGPoint(x: Double(size.width) / 2, y: Double(size.height) / 2), side = max(Double(size.width) / 2, 201 * unit) + 28 * unit
+        func point(_ line: Double, _ x: Double, _ y: Double, _ moved: Double = 0) -> CGPoint {
+            CGPoint(x: Double(middle.x) + DuelMoment.mix(line, x, snap) * open, y: Double(middle.y) + (y * snap + moved) * unit)
         }
+        return [point(side, side, -134), point(34 * unit, -51 * unit, 8, shiver), point(-34 * unit, 61 * unit, -8, -shiver), point(-side, -side, 139)]
+    }
+
+    func draw(_ context: GraphicsContext) {
+        let part = DuelMoment.part, open = DuelMoment.out(part(at.t, 0.06, 0.36)), since = at.since
+        if open <= 0 { return }
+        let middle = CGPoint(x: Double(size.width) / 2, y: Double(size.height) / 2)
+        // The light it throws, wide and flat.
+        let glow = (since < 0 ? 1 : 1.1 + 0.5 * exp(-5 * since) + 0.2 * at.beat) * 261 * unit
+        let lit = since < 0 ? open * 0.7 : max(0.35 + 0.65 * exp(-2.6 * since), 0.35 + 0.5 * at.beat)
+        var flat = context
+        flat.opacity = min(lit, 1)
+        flat.translateBy(x: middle.x, y: middle.y)
+        flat.scaleBy(x: 1, y: 0.307)
+        flat.fill(Path(ellipseIn: CGRect(x: -glow, y: -glow, width: 2 * glow, height: 2 * glow)),
+                  with: .radialGradient(Gradient(colors: [Palette.accent.opacity(0.30), Palette.accent.opacity(0)]), center: .zero, startRadius: 0, endRadius: glow))
+
+        let shiver = since < 0 || at.still ? 0 : (5 * exp(-6 * since) + 2.5 * at.beat) * sin(at.t * 90)
+        var line = Path()
+        line.addLines(Self.corners(size, unit: unit, open: open, snap: at.snap, shiver: shiver))
+        let edge = Palette.accent.opacity(0.25)
+        let gold = Gradient(stops: [.init(color: edge, location: 0), .init(color: Palette.accent, location: 0.3), .init(color: Color(red: 1, green: 0.957, blue: 0.847), location: 0.5),
+                                    .init(color: Palette.accent, location: 0.7), .init(color: edge, location: 1)])
+        let power = since < 0 ? 0.9 : DuelMoment.mix(1, 0.7 + 0.3 * at.beat, at.apart)
+        for (width, alpha) in [(24.0, 0.10), (10.0, 0.24), (2.8, 1.0)] {
+            var stroke = context
+            stroke.opacity = alpha * power
+            stroke.stroke(line, with: .linearGradient(gold, startPoint: .zero, endPoint: CGPoint(x: size.width, y: 0)), style: StrokeStyle(lineWidth: width * unit, lineJoin: .miter, miterLimit: 12))
+        }
+
+        // Quieter behind the number.
+        if at.apart > 0 {
+            let night = Color(red: 0.027, green: 0.031, blue: 0.055), radius = 114 * unit
+            var shade = context
+            shade.opacity = 0.5 * at.apart
+            shade.fill(Path(ellipseIn: CGRect(x: Double(middle.x) - radius, y: Double(middle.y) - radius, width: 2 * radius, height: 2 * radius)),
+                       with: .radialGradient(Gradient(stops: [.init(color: night, location: 0), .init(color: night, location: 0.5), .init(color: night.opacity(0), location: 1)]),
+                                             center: middle, startRadius: 0, endRadius: radius))
+        }
+        if !at.still { dust(context, since) }
+    }
+
+    /// Specks of gold along the lightning, when it snaps.
+    private func dust(_ context: GraphicsContext, _ since: Double) {
+        for i in 0..<16 {
+            let k = since - Double(i % 3) * 0.02
+            if k < 0 || k > 0.9 { continue }
+            let along = (Double(i) + 0.5) / 16, angle = Double(i) * 2.4 + 0.6
+            let far = Double(70 + i * 37 % 80) * (1 - exp(-4 * k)) * unit, radius = 2.5 * unit * (1 - 0.6 * k / 0.9)
+            let x = Double(size.width) * (1 - along) + cos(angle) * far
+            let y = Double(size.height) / 2 + (-120 + 245 * along) * unit + sin(angle) * far * 0.75 + 60 * k * k * unit
+            context.fill(Path(ellipseIn: CGRect(x: x - radius, y: y - radius, width: 2 * radius, height: 2 * radius)), with: .color(Color(red: 1, green: 0.875, blue: 0.612).opacity(1 - k / 0.9)))
+        }
+    }
+}
+
+/// What is on one side of the lightning only: a name comes out from behind it.
+private struct DuelHalf: Shape {
+    var up: Bool
+    var unit: CGFloat
+    func path(in rect: CGRect) -> Path {
+        let edge = DuelLine.corners(rect.size, unit: Double(unit)), far = up ? -2 * rect.height : 3 * rect.height
+        var path = Path()
+        path.addLines(edge + [CGPoint(x: edge[3].x, y: far), CGPoint(x: edge[0].x, y: far)])
+        path.closeSubpath()
+        return path
     }
 }

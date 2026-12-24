@@ -7,7 +7,7 @@ import CNSNNCore
 /// is open, at most every 3 minutes, and brought up to date by each duel played.
 @MainActor @Observable final class DuelStore {
     /// What a duel brought: "+3 ⚡", the new total, whether it counted, and the emote it opened, if any.
-    struct Gain: Equatable { var duel: String; var change: Int; var total: Int; var counted: Bool; var opened: DuelEmote? = nil }
+    struct Gain: Equatable { var duel: String; var change: Int; var total: Int; var counted: Bool; var opened: [DuelEmote] = [] }
 
     private(set) var uid: String?
     private(set) var rating: DuelRating?

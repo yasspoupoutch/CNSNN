@@ -1,20 +1,27 @@
 package com.poupoutch.cnsnn.ui
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.withInfiniteAnimationFrameNanos
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -26,58 +33,70 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.lerp
-import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.coerceAtMost
+import androidx.compose.ui.unit.coerceAtLeast
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.min
 import androidx.compose.ui.unit.sp
 import com.poupoutch.cnsnn.core.DuelEmote
 import com.poupoutch.cnsnn.core.LiveDuel
 import com.poupoutch.cnsnn.state.AppViewModel
-import kotlin.math.PI
-import kotlin.math.atan2
 import kotlin.math.cos
-import kotlin.math.hypot
+import kotlin.math.exp
+import kotlin.math.max
 import kotlin.math.sin
-import kotlin.random.Random
 
-// An opponent was found: both halves of the screen slam together, the lightning strikes between them, the opponent
-// lands at the top, the player at the bottom; they stay there while the 3-2-1 plays in the middle.
+// An opponent was found (Yasin's choice of 24 Dec, "La ligne se brise"): a line of gold light opens across the page,
+// snaps into a lightning, and both names spring out of it, the opponent's upwards, the player's downwards. They stay
+// there while the 3-2-1 plays in the middle. The app's own background, letters and gold: nothing else.
 // The twin of the iPhone's DuelIntroView (same numbers).
 
 /** Seconds before the 3-2-1; shorter than the first two of the five before the duel starts. */
-const val DUEL_INTRO_S = 2.25f
-private const val STRIKE = 0.22f
+const val DUEL_INTRO_S = 2f
+/** When the line snaps. */
+private const val SNAP = 0.46f
+/** When the first number shows. */
+private const val COUNT = 1.9f
 
 /** 0 before [from], 1 after [to]. */
 private fun part(t: Float, from: Float, to: Float) = ((t - from) / (to - from)).coerceIn(0f, 1f)
 private fun out(x: Float) = 1 - (1 - x) * (1 - x) * (1 - x)
-/** Goes a little too far, then comes back. */
-private fun back(x: Float) = 1 + 2.7f * (x - 1) * (x - 1) * (x - 1) + 1.7f * (x - 1) * (x - 1)
+private fun inOut(x: Float) = if (x < 0.5f) 4 * x * x * x else 1 - (2 - 2 * x) * (2 - 2 * x) * (2 - 2 * x) / 2
+private fun mix(a: Float, b: Float, k: Float) = a + (b - a) * k
 
-/** A player's side: a frank colour at the edge, deep near the lightning. A gold avatar gets an orange side, or the gold lightning would be lost on it. */
-private val sides = listOf(Color(0xFFE8622C) to Color(0xFF4F1424), Color(0xFF17A98C) to Color(0xFF062E38), Color(0xFF7A5CFF) to Color(0xFF21135C),
-    Color(0xFFE2478F) to Color(0xFF451042), Color(0xFF2C8CE8) to Color(0xFF0B275C))
-private fun side(index: Int) = sides[((index % sides.size) + sides.size) % sides.size]
+/** What moves, at the time [t]. */
+private class Moment(val t: Float, countedAt: Float, val still: Boolean) {
+    /** From the arrival to the countdown: the names shrink a little and make room for the number. */
+    val apart = inOut(part(t, 1.6f, DUEL_INTRO_S))
+    /** 1 when a number has just come, then fades. */
+    val beat = if (still || t < COUNT) 0f else exp(-5 * (t - max(countedAt, COUNT)))
+    /** 0: a straight line; 1: the lightning. It leans back first, goes too far, then settles. */
+    val snap = (t - SNAP).let { if (it < 0) -0.05f * part(t, 0.38f, SNAP) else 1 + 0.55f * exp(-9 * it) * cos(34 * it) - exp(-40 * it) }
+    val since = t - SNAP
+}
 
 /**
- * The page between "found" and the first word. [number]: the seconds left. [plays]: with the lightning's arrival
- * (false: everything is in place at once, for a player who comes back late).
+ * The page between "found" and the first word. [number]: the seconds left. [plays]: with the line and its lightning
+ * (false: everything is in place at once, for a player who comes back late). [strike]: the line snaps.
  */
 @Composable
 fun DuelArrival(state: AppViewModel, mine: LiveDuel.Side, other: LiveDuel.Side, number: Int, rule: String, plays: Boolean, myEmote: DuelEmote?, theirEmote: DuelEmote?,
@@ -87,10 +106,10 @@ fun DuelArrival(state: AppViewModel, mine: LiveDuel.Side, other: LiveDuel.Side, 
     LaunchedEffect(mine.uid, other.uid) {
         if (still) { done(); return@LaunchedEffect }
         val from = t; val start = withFrameNanos { it }
-        var struck = from > STRIKE
+        var struck = from > SNAP
         while (t < DUEL_INTRO_S) {
             withFrameNanos { t = from + (it - start) / 1e9f }
-            if (!struck && t >= STRIKE) { struck = true; strike() }
+            if (!struck && t >= SNAP) { struck = true; strike() }
         }
         done()
         // Then it lives until the first word.
@@ -98,145 +117,134 @@ fun DuelArrival(state: AppViewModel, mine: LiveDuel.Side, other: LiveDuel.Side, 
     }
     // It opens on the 3, never on what is left of a 4. When the number last changed: the lightning answers each second.
     @Suppress("NAME_SHADOWING") val number = if (plays) minOf(number, 3) else number
-    var beatAt by remember { mutableFloatStateOf(-9f) }
+    var countedAt by remember { mutableFloatStateOf(-9f) }
     var shownNumber by remember { mutableIntStateOf(number) }
-    if (shownNumber != number) { shownNumber = number; beatAt = t }
-    var middle by remember { mutableFloatStateOf(0f) }
-    var room by remember { mutableFloatStateOf(0f) }
-    val top = side(state.avatarOf(other.uid)); val bottom = side(state.avatarOf(mine.uid))
-    BoxWithConstraints(Modifier.fillMaxSize().clipToBounds().testTag("duelIntro")) {
-        val tall = maxHeight >= 700.dp * LocalDensity.current.fontScale.coerceIn(1f, 1.15f)
-        Canvas(Modifier.fillMaxSize()) {
-            val rest = part(t, 1.85f, DUEL_INTRO_S); val beat = if (still) 0f else 1 - part(t, beatAt, beatAt + 0.45f)
-            val shake = if (still) 0f else (1 - part(t, STRIKE, STRIKE + 0.45f)).let { if (t < STRIKE) 0f else it * it } * 9.dp.toPx()
-            val shut = 1 - out(part(t, 0f, STRIKE))
-            val at = Strike(size.width, if (middle > 0) middle else size.height * 0.48f, if (room > 0) room else size.height * 0.32f, Offset(sin(t * 95) * shake, cos(t * 81) * shake))
-            half(at, top, up = true, slide = -shut * size.height * 0.62f, dim = rest)
-            half(at, bottom, up = false, slide = shut * size.height * 0.62f, dim = rest)
-            lightning(at, reach = part(t, STRIKE - 0.02f, STRIKE + 0.11f), white = 1 - part(t, 0.30f, 0.62f), power = 1 - 0.62f * rest + 0.42f * rest * beat,
-                glow = if (still) 0.8f else 0.8f + 0.2f * sin(t * 23) + 0.5f * beat * rest)
-            if (!still) { crackle(at, t, beatAt); sparks(at, t) }
-            if (t > STRIKE) drawRect(Color.White, alpha = 0.6f * (1 - part(t, STRIKE, 0.5f)))
+    if (shownNumber != number) { shownNumber = number; countedAt = t }
+    fun now() = Moment(t, countedAt, still)
+
+    Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(top = 56.dp).testTag("duelIntro"), horizontalAlignment = Alignment.CenterHorizontally) {
+        BoxWithConstraints(Modifier.weight(1f).fillMaxWidth(), Alignment.Center) {
+            // Drawn for a page 402 wide with 530 between the title and the rule; everything follows the room there is.
+            val unit = min(maxHeight / 530f, maxWidth / 402f).coerceAtMost(1.35.dp)
+            val wide = maxWidth
+            Canvas(Modifier.fillMaxSize()) { lightning(now(), unit.toPx()) }
+            Half(up = true, unit) { Name(other.name, unit, wide, up = true, theirEmote) { now() } }
+            Half(up = false, unit) { Name("Vous", unit, wide, up = false, myEmote) { now() } }
+            Line(state, other, unit, up = true, theirEmote) { now() }
+            Line(state, mine, unit, up = false, myEmote) { now() }
+            Text("$number", fontFamily = Fonts.serif, fontSize = fixed(unit * 185f), lineHeight = fixed(unit * 240f), color = Color.White, modifier = Modifier.graphicsLayer {
+                val at = now(); val since = if (still) 9f else at.t - max(countedAt, COUNT)
+                alpha = if (at.t < COUNT) 0f else part(since, 0f, 0.12f)
+                val size = mix(1.28f, 1f, out(part(since, 0f, 0.24f))); scaleX = size; scaleY = size
+            })
+            Sticker(theirEmote, other.name, unit, up = true)
+            Sticker(myEmote, mine.name, unit, up = false)
         }
-        Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(horizontal = 16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            Spacer(Modifier.height(if (tall) 62.dp else 54.dp))
-            Player(state, other, other.name, tall, theirEmote, Modifier.graphicsLayer { val k = back(part(t, 0.34f, 0.72f)); translationY = -(1 - k) * 260.dp.toPx(); alpha = part(t, 0.34f, 0.44f) })
-            Box(Modifier.weight(1f).fillMaxWidth().onGloballyPositioned { middle = it.positionInRoot().y + it.size.height / 2f; room = it.size.height.toFloat() }, Alignment.Center) {
-                Text("$number", fontSize = if (tall) 128.sp else 96.sp, fontWeight = FontWeight.Black, color = Color.White,
-                    style = LocalTextStyle.current.copy(shadow = Shadow(Color.Black.copy(alpha = 0.6f), Offset(0f, 6f), 30f)),
-                    modifier = Modifier.graphicsLayer {
-                        val a = part(t, 1.9f, 2.1f); val beat = if (still) 0f else 1 - part(t, beatAt, beatAt + 0.3f)
-                        alpha = a; val size = (0.6f + 0.4f * back(a)) * (1 + 0.16f * beat * beat); scaleX = size; scaleY = size
-                    })
-            }
-            Player(state, mine, "Vous", tall, myEmote, Modifier.graphicsLayer { val k = back(part(t, 0.40f, 0.78f)); translationY = (1 - k) * 260.dp.toPx(); alpha = part(t, 0.40f, 0.50f) })
-            Column(Modifier.padding(top = if (tall) 18.dp else 10.dp, bottom = if (tall) 14.dp else 8.dp).graphicsLayer { alpha = part(t, 1.95f, DUEL_INTRO_S) }, horizontalAlignment = Alignment.CenterHorizontally) {
-                Text(rule, fontSize = if (tall) 14.sp else 12.sp, color = Color.White.copy(alpha = 0.78f), textAlign = TextAlign.Center)
-                Box(Modifier.padding(top = if (tall) 14.dp else 8.dp)) { emotes() }
-            }
+        val tall = LocalDensity.current.fontScale < 1.2f
+        Column(Modifier.padding(horizontal = 16.dp).padding(top = 4.dp, bottom = if (tall) 14.dp else 8.dp).graphicsLayer { val k = out(part(t, 1.5f, DUEL_INTRO_S)); alpha = k; translationY = (1 - k) * 16.dp.toPx() },
+            horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(rule, fontSize = 14.sp, color = Palette.foreground.copy(alpha = 0.78f), textAlign = TextAlign.Center)
+            Box(Modifier.padding(top = if (tall) 14.dp else 8.dp)) { emotes() }
         }
     }
 }
 
-/** The face, the name and the Éclairs: one under the other, or side by side on a short phone. */
+/** A size that follows the page, not the phone's letters: these are already the biggest of the app. */
 @Composable
-private fun Player(state: AppViewModel, side: LiveDuel.Side, name: String, tall: Boolean, emote: DuelEmote?, modifier: Modifier) {
-    @Composable fun Words(align: Alignment.Horizontal) = Column(horizontalAlignment = align) {
-        // One line whatever the pseudo: smaller when it is long.
-        val most = if (tall) 27 else 23
-        var size by remember(name) { mutableIntStateOf(most) }
-        Text(name, fontSize = size.sp, lineHeight = (size * 1.2f).sp, fontWeight = FontWeight.Black, color = Color.White, maxLines = 1, softWrap = false, onTextLayout = { if (it.hasVisualOverflow && size > 13) size -= 1 })
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            side.bolts?.let { BoltText(bolts(it), fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Color.White) }
-            state.champions?.badge(side.uid)?.let { BadgeMark(it.first, it.second, 22.dp) }
-        }
+private fun fixed(size: Dp) = with(LocalDensity.current) { size.toSp() }
+
+/** What is on one side of the lightning only: a name comes out from behind it. */
+@Composable
+private fun BoxScope.Half(up: Boolean, unit: Dp, content: @Composable BoxScope.() -> Unit) =
+    Box(Modifier.matchParentSize().drawWithContent {
+        val far = size.height * 2
+        val edge = bolt(1f, 1f, 0f, unit.toPx())
+        clipPath(Path().apply {
+            edge.forEachIndexed { i, p -> if (i == 0) moveTo(p.x, p.y) else lineTo(p.x, p.y) }
+            lineTo(edge.last().x, if (up) -far else size.height + far); lineTo(edge.first().x, if (up) -far else size.height + far); close()
+        }) { this@drawWithContent.drawContent() }
+    }, Alignment.Center, content = content)
+
+/** A player's name, as big as the page lets it: a long pseudo is smaller, never cut. */
+@Composable
+private fun Name(name: String, unit: Dp, wide: Dp, up: Boolean, emote: DuelEmote?, now: () -> Moment) {
+    val seen by animateFloatAsState(if (emote == null) 1f else 0f, label = "name")
+    val measurer = rememberTextMeasurer(); val density = LocalDensity.current
+    val natural = remember(name, density) { with(density) { measurer.measure(name, TextStyle(fontFamily = Fonts.serif, fontSize = 100.dp.toSp()), softWrap = false, maxLines = 1).size.width.toDp() } }
+    val fit = 100.dp * ((wide - 44.dp) / natural.coerceAtLeast(1.dp))
+    val big = min(unit * 104f, fit); val small = min(unit * 73f, fit)
+    val side = if (up) -1f else 1f
+    Text(name, fontFamily = Fonts.serif, fontSize = fixed(big), lineHeight = fixed(big * 1.3f), color = Palette.foreground, maxLines = 1, softWrap = false, modifier = Modifier.graphicsLayer {
+        val at = now(); val lag = if (up) 0f else 0.05f; val k = out(part(at.t, SNAP + 0.01f + lag, 0.86f + lag))
+        // A smaller name stands a little further from the lightning, which rises towards the edges.
+        val rest = 137 * unit.toPx() + (unit * 104f - big).toPx() * 0.35f
+        translationY = side * mix(rest - 92 * unit.toPx() * (1 - k), max(163 * unit.toPx(), rest), at.apart)
+        val size = mix(1f, small / big, at.apart); scaleX = size; scaleY = size
+        alpha = part(at.t, SNAP + 0.01f + lag, SNAP + 0.11f + lag) * seen
+    })
+}
+
+/** The avatar, the Éclairs and the badge, beyond the name. */
+@Composable
+private fun Line(state: AppViewModel, side: LiveDuel.Side, unit: Dp, up: Boolean, emote: DuelEmote?, now: () -> Moment) {
+    val seen by animateFloatAsState(if (emote == null) 1f else 0f, label = "line")
+    val sign = if (up) -1f else 1f
+    Row(Modifier.graphicsLayer {
+        val at = now(); val lag = if (up) 0f else 0.08f
+        translationY = sign * (mix(228f, 240f, at.apart) - 20 * (1 - out(part(at.t, 0.72f + lag, 1.05f + lag)))) * unit.toPx()
+        alpha = part(at.t, 0.72f + lag, 0.95f + lag) * seen
+    }, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Avatar(side.name, state.avatarOf(side.uid), (unit * 40f).coerceAtLeast(30.dp), sign = state.signOf(side.uid))
+        side.bolts?.let { BoltText(bolts(it), fontSize = fixed((unit * 19f).coerceAtLeast(16.dp)), fontWeight = FontWeight.Bold, color = Palette.foreground) }
+        state.champions?.badge(side.uid)?.let { BadgeMark(it.first, it.second, 22.dp) }
     }
-    if (tall) Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
-        DuelFace(state, side, "", 100.dp, emote)
-        Spacer(Modifier.height(8.dp)); Words(Alignment.CenterHorizontally)
-    } else Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-        DuelFace(state, side, "", 66.dp, emote)
-        Words(Alignment.Start)
-    }
+}
+
+/** An emote sent during the countdown: Yoyo takes the player's place while it plays. */
+@Composable
+private fun Sticker(emote: DuelEmote?, from: String, unit: Dp, up: Boolean) {
+    val still = rememberReduceMotion()
+    AnimatedVisibility(emote != null, Modifier.offset(y = unit * (if (up) -196f else 196f)).size(unit * 132f),
+        enter = if (still) fadeIn() else scaleIn(spring(Spring.DampingRatioMediumBouncy, Spring.StiffnessMediumLow), 0.4f) + fadeIn(), exit = fadeOut()) { EmoteSticker(emote, from) }
 }
 
 // MARK: Drawing
 
-/** Where the lightning lies: across the screen, from the right edge down to the left one, between both players. */
-private class Strike(width: Float, val middle: Float, room: Float, val shake: Offset) {
-    private val center = Offset(width / 2, middle)
-    /** Half of what it covers: past both edges, and beside the players. */
-    private val half = Offset(width * 0.56f, room * 0.5f + width * 0.20f)
-    val from = Offset(center.x + half.x, center.y - half.y); val tip = Offset(center.x - half.x, center.y + half.y)
-    private val high = 2 * hypot(half.x, half.y) * COS; private val wide = high * WIDE
-    private val turn = atan2(half.x, half.y) - LEAN
-    private fun place(x: Float, y: Float): Offset {
-        val dx = (x - 0.43125f) * wide; val dy = (y - 0.5f) * high
-        return Offset(center.x + dx * cos(turn) - dy * sin(turn) + shake.x, center.y + dx * sin(turn) + dy * cos(turn) + shake.y)
-    }
-    val bolt = Path().apply { Bolt.corners.forEachIndexed { i, (x, y) -> place(x, y).let { if (i == 0) moveTo(it.x, it.y) else lineTo(it.x, it.y) } }; close() }
-    /** Down the middle of the lightning, where both halves meet; its ends and the outside are far away. */
-    fun half(up: Boolean) = Path().apply {
-        val far = if (up) -6f else 7f
-        listOf(far to -2f, 3.0f to -2f, 0.8625f to -0.019f, 0.31875f to 0.5118f, 0.6f to 0.4811f, 0f to 1.019f, -2.1f to 3f, far to 3f)
-            .forEachIndexed { i, (x, y) -> place(x, y).let { if (i == 0) moveTo(it.x, it.y) else lineTo(it.x, it.y) } }
-        close()
-    }
-    fun along(k: Float) = Offset(from.x + (tip.x - from.x) * k, from.y + (tip.y - from.y) * k)
-    companion object {
-        /** The drawing's own frame is this wide for a height of 1, and its axis leans this much. */
-        const val WIDE = 0.348f
-        val LEAN = atan2(0.8625f * WIDE, 1f); val COS = cos(LEAN)
-    }
+/** The four corners of the line, from the right edge to the left one. [open]: how much of it is lit; [snap]: straight (0) or broken (1). */
+private fun DrawScope.bolt(open: Float, snap: Float, shiver: Float, unit: Float): List<Offset> {
+    val side = max(size.width / 2, 201 * unit) + 28 * unit
+    fun at(line: Float, x: Float, y: Float, moved: Float = 0f) = Offset(size.width / 2 + mix(line, x, snap) * open, size.height / 2 + (y * snap + moved) * unit)
+    return listOf(at(side, side, -134f), at(34 * unit, -51 * unit, 8f, shiver), at(-34 * unit, 61 * unit, -8f, -shiver), at(-side, -side, 139f))
 }
 
-private fun DrawScope.half(at: Strike, colors: Pair<Color, Color>, up: Boolean, slide: Float, dim: Float) {
-    val night = Color(0xFF0C0B1A)
-    val edge = lerp(colors.first, night, 0.22f * dim); val deep = lerp(colors.second, night, 0.40f * dim)
-    drawContext.transform.translate(0f, slide)
-    drawPath(at.half(up), Brush.verticalGradient(listOf(edge, deep), if (up) 0f else size.height, at.middle))
-    drawContext.transform.translate(0f, -slide)
+private fun DrawScope.lightning(at: Moment, unit: Float) {
+    val t = at.t; val open = out(part(t, 0.06f, 0.36f)); val since = at.since
+    if (open <= 0f) return
+    val middle = center
+    // The light it throws, wide and flat.
+    val glow = (if (since < 0) 1f else 1.1f + 0.5f * exp(-5 * since) + 0.2f * at.beat) * 261 * unit
+    val lit = if (since < 0) open * 0.7f else max(0.35f + 0.65f * exp(-2.6f * since), 0.35f + 0.5f * at.beat)
+    scale(1f, 0.307f, middle) { drawCircle(Brush.radialGradient(listOf(Palette.accent.copy(alpha = 0.30f), Palette.accent.copy(alpha = 0f)), middle, glow), glow, middle, alpha = lit.coerceAtMost(1f)) }
+
+    val shiver = if (since < 0 || at.still) 0f else (5 * exp(-6 * since) + 2.5f * at.beat) * sin(t * 90)
+    val line = Path().apply { bolt(open, at.snap, shiver, unit).forEachIndexed { i, p -> if (i == 0) moveTo(p.x, p.y) else lineTo(p.x, p.y) } }
+    val edge = Palette.accent.copy(alpha = 0.25f)
+    val gold = Brush.horizontalGradient(0f to edge, 0.3f to Palette.accent, 0.5f to Color(0xFFFFF4D8), 0.7f to Palette.accent, 1f to edge, startX = 0f, endX = size.width)
+    val power = if (since < 0) 0.9f else mix(1f, 0.7f + 0.3f * at.beat, at.apart)
+    for ((width, alpha) in listOf(24f to 0.10f, 10f to 0.24f, 2.8f to 1f)) drawPath(line, gold, alpha = alpha * power, style = Stroke(width * unit, miter = 12f, join = StrokeJoin.Miter))
+
+    // Quieter behind the number.
+    if (at.apart > 0f) (114 * unit).let { r -> drawCircle(Brush.radialGradient(0f to Color(0xFF07080E), 0.5f to Color(0xFF07080E), 1f to Color(0x0007080E), center = middle, radius = r), r, middle, alpha = 0.5f * at.apart) }
+    if (!at.still) dust(since, unit)
 }
 
-private fun DrawScope.lightning(at: Strike, reach: Float, white: Float, power: Float, glow: Float) {
-    if (reach <= 0f) return
-    val high = at.tip.y - at.from.y; val margin = 60.dp.toPx()
-    clipRect(-size.width, at.from.y - margin, 2 * size.width, at.from.y - margin + (high + 2 * margin) * reach) {
-        for (ring in 1..9) drawPath(at.bolt, Palette.accent, alpha = 0.055f * glow * power, style = Stroke((ring * 8).dp.toPx(), join = StrokeJoin.Round))
-        // Quieter behind the 3-2-1: a deeper gold, never grey.
-        fun gold(color: Color) = lerp(lerp(Color(0xFF7A4A12), color, power), Color.White, white)
-        drawPath(at.bolt, Brush.linearGradient(listOf(gold(Color(0xFFFFE9A8)), gold(Palette.accent), gold(Palette.accentBottom)), at.from, at.tip))
-        drawPath(at.bolt, Color.White, alpha = 0.85f * (0.35f + 0.65f * power), style = Stroke(3.dp.toPx(), join = StrokeJoin.Round))
-    }
-}
-
-/** Thin arcs that run out of the lightning, in short bursts, then at each second. */
-private fun DrawScope.crackle(at: Strike, t: Float, beatAt: Float) {
-    var power = 0f
-    for (burst in listOf(STRIKE + 0.10f, 0.62f, 1.02f, 1.36f, 1.70f, beatAt)) if (t >= burst) power = maxOf(power, (1 - part(t, burst, burst + 0.26f)) * (if (burst == beatAt) 0.75f else 1f))
-    if (power <= 0f) return
-    val random = Random((t / 0.06f).toInt())
-    repeat(6) { n ->
-        val from = at.along(0.10f + 0.80f * random.nextFloat()); val out = if (n % 2 == 0) -1 else 1
-        var x = from.x; var y = from.y
-        val arc = Path().apply { moveTo(x, y); repeat(5) { x += (out * 0.6f + random.nextFloat() - 0.5f) * 22.dp.toPx(); y += (out * 0.7f + random.nextFloat() - 0.5f) * 24.dp.toPx(); lineTo(x, y) } }
-        drawPath(arc, Palette.accent, alpha = 0.35f * power, style = Stroke(6.dp.toPx(), join = StrokeJoin.Round))
-        drawPath(arc, Color.White, alpha = 0.9f * power, style = Stroke(1.6.dp.toPx(), join = StrokeJoin.Round))
-    }
-}
-
-/** A burst where it strikes, then a few that keep falling from it. */
-private fun DrawScope.sparks(at: Strike, t: Float) {
-    if (t < STRIKE) return
-    for (i in 0 until 54) {
-        val random = Random(i * 7919 + 11)
-        val first = i < 34
-        val life = if (first) 0.75f + 0.35f * random.nextFloat() else 0.9f + 0.5f * random.nextFloat()
-        val since = if (first) t - STRIKE - 0.05f else (t - 0.5f - random.nextFloat() * 1.4f).let { if (it < 0) it else it % (life * 1.35f) }
-        if (since < 0 || since > life) continue
-        val k = since / life; val from = at.along(0.06f + 0.88f * random.nextFloat()); val angle = random.nextFloat() * 2 * PI.toFloat()
-        val far = (if (first) 60 + 130 * random.nextFloat() else 16 + 38 * random.nextFloat()).dp.toPx() * out(k)
-        drawCircle(if (i % 3 == 0) Color.White else Color(0xFFFFD98A), (if (first) 1.4f + 2.6f * random.nextFloat() else 1f + 1.6f * random.nextFloat()).dp.toPx() * (1 - k * 0.7f),
-            Offset(from.x + cos(angle) * far, from.y + sin(angle) * far + 46.dp.toPx() * k * k), alpha = (1 - k * k) * (if (first) 1f else 0.85f))
+/** Specks of gold along the lightning, when it snaps. */
+private fun DrawScope.dust(since: Float, unit: Float) {
+    for (i in 0 until 16) {
+        val k = since - (i % 3) * 0.02f
+        if (k < 0 || k > 0.9f) continue
+        val along = (i + 0.5f) / 16; val angle = i * 2.4f + 0.6f; val far = (70 + i * 37 % 80) * (1 - exp(-4 * k)) * unit
+        drawCircle(Color(0xFFFFDF9C), 2.5f * unit * (1 - 0.6f * k / 0.9f),
+            Offset(size.width * (1 - along) + cos(angle) * far, center.y + (-120 + 245 * along) * unit + sin(angle) * far * 0.75f + 60 * k * k * unit), alpha = 1 - k / 0.9f)
     }
 }

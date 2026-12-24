@@ -119,9 +119,9 @@ public enum DuelEmotes {
         DuelEmote(id: "pleure", label: "Snif…", ms: 3167),
         DuelEmote(id: "facile", label: "Trop facile", ms: 3167),
         DuelEmote(id: "respect", label: "Respect", ms: 3433),
-        DuelEmote(id: "reflexion", label: "Je réfléchis…", ms: 3367, bolts: 10),
-        DuelEmote(id: "quoi", label: "Quoi ?!", ms: 2367, bolts: 20),
-        DuelEmote(id: "eureka", label: "Eurêka !", ms: 2600, bolts: 35),
+        DuelEmote(id: "reflexion", label: "Je réfléchis…", ms: 3367, bolts: 15),
+        DuelEmote(id: "quoi", label: "Quoi ?!", ms: 2367, bolts: 15),
+        DuelEmote(id: "eureka", label: "Eurêka !", ms: 2600, bolts: 30),
         DuelEmote(id: "tictac", label: "Tic tac !", ms: 2933, bolts: 60),
         DuelEmote(id: "rage", label: "Grrr !", ms: 2933, bolts: 100),
     ]
@@ -132,8 +132,8 @@ public enum DuelEmotes {
     public static func of(_ id: String?) -> DuelEmote? { all.first { $0.id == id } }
     public static func owned(best: Int, among: [DuelEmote] = all) -> [DuelEmote] { among.filter { best >= $0.bolts } }
     public static func next(best: Int, among: [DuelEmote] = all) -> DuelEmote? { among.filter { best < $0.bolts }.min { $0.bolts < $1.bolts } }
-    /// The one a duel has just opened, when the best Éclairs went from `before` to `after`.
-    public static func opened(before: Int, after: Int, among: [DuelEmote] = all) -> DuelEmote? { among.filter { $0.bolts > before && $0.bolts <= after }.max { $0.bolts < $1.bolts } }
+    /// Those a duel has just opened, when the best Éclairs went from `before` to `after`.
+    public static func opened(before: Int, after: Int, among: [DuelEmote] = all) -> [DuelEmote] { among.filter { $0.bolts > before && $0.bolts <= after } }
 }
 
 /// The last duels of the player, kept on the phone and brought up to date with the new ones only.

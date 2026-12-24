@@ -15,9 +15,6 @@ struct LiveDuelView: View {
     @State private var confirmQuit = false
     @State private var shakes: CGFloat = 0
     @State private var showPassed = false
-    /// "Trouvé !": the duel whose lightning is playing, once per duel.
-    @State private var introducing: LiveDuel?
-    @State private var introduced: String?
     /// The 48-hour challenge is on its way to the server.
     @State private var sending = false
     /// Opens a 48-hour challenge in place of this screen.
@@ -30,14 +27,18 @@ struct LiveDuelView: View {
 
     var body: some View {
         ZStack {
-            AmbientBackground(dimmed: session.phase == .live)
+            // The clock alone ends the countdown: read inside it.
+            TimelineView(.periodic(from: .now, by: 0.25)) { _ in AmbientBackground(dimmed: session.phase == .live && duelState != .countdown) }
             TimelineView(.periodic(from: .now, by: 0.25)) { _ in
                 ZStack {
                     arrival
                     VStack(spacing: 0) {
-                        // The title leaves the screen to the lightning.
-                        if !folded { topBar.opacity(introducing != nil && duelState == .countdown ? 0 : 1).animation(.easeOut(duration: 0.3), value: introducing != nil) }
-                        content
+                        if !folded { topBar }
+                        ZStack {
+                            VStack(spacing: 0) { content }
+                            // Its page fades out under the arrival.
+                            if let searchingSince { DuelSearchView(since: searchingSince).transition(.asymmetric(insertion: .identity, removal: .opacity)) }
+                        }.animation(.easeOut(duration: 0.24), value: searchingSince != nil)
                     }.padding(.horizontal, 16).padding(.top, 4).padding(.bottom, 6).readableWidth()
                 }
             }
@@ -65,10 +66,6 @@ struct LiveDuelView: View {
             Haptics.selection(); DuelSound.emote(emote, volume: duelState == .playing ? 0.35 : 0.8)
         }
         .onChange(of: session.myEmoteAt) { _, at in if at != nil, let emote = session.myEmote { DuelSound.emote(emote, volume: 0.6) } }
-        .onChange(of: toIntroduce, initial: true) { _, id in
-            guard let id, introduced != id else { return }
-            introduced = id; introducing = session.duel
-        }
         .onDisappear { session.leave(state: state) }
         .onChange(of: session.mistakeTick) { _, _ in
             withAnimation(reduceMotion ? nil : .linear(duration: 0.42)) { shakes += 1 }
@@ -95,11 +92,12 @@ struct LiveDuelView: View {
     }
 
     /// The duel just found, when enough of the five seconds is left for the lightning.
-    private var toIntroduce: String? {
+    private var toIntroduce: Bool {
         guard let duel = session.duel, let startMs = duel.startMs, duelState == .countdown,
-              Double(startMs - session.nowMs) > DuelStrike.seconds * 1000 + 700 else { return nil }
-        return duel.id
+              Double(startMs - session.nowMs) > DuelMoment.seconds * 1000 + 700 else { return false }
+        return true
     }
+    private var searchingSince: Date? { if case .searching(let since) = session.phase { return since }; return nil }
 
     /// A short iPhone (SE), or bigger letters on a small one.
     private var short: Bool { height < (typeSize >= .xLarge ? 740 : 660) }
@@ -145,8 +143,8 @@ struct LiveDuelView: View {
         switch session.phase {
         case .connecting:
             centered { ProgressView().tint(Palette.secondary); line("Connexion…") }
-        case .searching(let since):
-            DuelSearchView(since: since)
+        case .searching:
+            Color.clear
         case .nobody:
             DuelNobodyView(short: short, again: { session.searchAgain(state: state) }, invite: { restart(.link(.words)) }) { made in
                 session.leave(state: state)
@@ -207,13 +205,13 @@ struct LiveDuelView: View {
 
     // MARK: The duel
 
-    /// From "found" to the first word: both players, the lightning, the 3-2-1.
+    /// From "found" to the first word: the lightning, both players, the 3-2-1.
     private var arrival: some View {
         ZStack {
             if session.phase == .live, let duel = session.duel, let uid = myUID, duelState == .countdown {
                 DuelArrivalView(mine: duel.mine(uid), other: duel.theirs(uid), number: min(max(1, Int(ceil(Double((duel.startMs ?? 0) - session.nowMs) / 1000))), 5),
                                 rule: duel.mode == .chrono ? "1 minute, les mêmes mots pour les deux.\nCelui qui en trouve le plus gagne." : "Mêmes 5 mots, au même moment.\nChaque mot passé ajoute 20 s.",
-                                plays: toIntroduce != nil, myEmote: session.myShownEmote, theirEmote: session.theirShownEmote, done: { introducing = nil }) { emotes(48) }
+                                plays: toIntroduce, myEmote: session.myShownEmote, theirEmote: session.theirShownEmote) { emotes(48) }
                     .id(duel.id).transition(.asymmetric(insertion: .identity, removal: .opacity))
             }
         }
@@ -387,10 +385,10 @@ struct LiveDuelView: View {
                 .background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(Palette.accent.opacity(won ? 0.13 : 0.06)))
                 .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).strokeBorder(Palette.accent.opacity(won ? 0.4 : 0.18), lineWidth: 1))
                 .accessibilityElement(children: .ignore).accessibilityLabel(DuelText.spoken("\(change) ⚡ · total \(gain.total)")).accessibilityIdentifier("duelGain")
-                if let opened = gain.opened {
+                if let first = gain.opened.first {
                     HStack(spacing: 6) {
-                        EmotePicture(emote: opened).frame(width: 30, height: 30)
-                        Text("Nouvelle réaction : \(opened.label)").scaledFont(14, .semibold).foregroundStyle(Palette.accent)
+                        ForEach(gain.opened, id: \.id) { EmotePicture(emote: $0).frame(width: 30, height: 30) }
+                        Text(gain.opened.count == 1 ? "Nouvelle réaction : \(first.label)" : "Nouvelles réactions !").scaledFont(14, .semibold).foregroundStyle(Palette.accent)
                     }.accessibilityElement(children: .combine).accessibilityIdentifier("emoteOpened")
                 } else if let standing = state.duels.standing {
                     BoltText(standingLine(standing, total: gain.total, won: won), 13).foregroundStyle(Palette.duelFaint)

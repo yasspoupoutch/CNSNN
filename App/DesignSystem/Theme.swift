@@ -116,6 +116,8 @@ enum Typo {
     static func serifItalic(_ size: CGFloat, relativeTo style: Font.TextStyle = .title3) -> Font {
         .custom("InstrumentSerif-Italic", size: size, relativeTo: style)
     }
+    /// For letters that already fill the page: they follow its size, not the text size setting.
+    static func serifFixed(_ size: CGFloat) -> Font { .custom("InstrumentSerif-Regular", fixedSize: size) }
     static let kicker = Font.system(size: 12, weight: .bold)
     /// Fraunces Black (SIL OFL, soft and "wonky" cut), reserved for the game's name.
     static func wordmark(_ size: CGFloat) -> Font { .custom("Fraunces-Black", fixedSize: size) }

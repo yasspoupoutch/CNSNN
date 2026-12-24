@@ -94,9 +94,9 @@ object DuelEmotes {
         DuelEmote("pleure", "Snif…", 3167),
         DuelEmote("facile", "Trop facile", 3167),
         DuelEmote("respect", "Respect", 3433),
-        DuelEmote("reflexion", "Je réfléchis…", 3367, bolts = 10),
-        DuelEmote("quoi", "Quoi ?!", 2367, bolts = 20),
-        DuelEmote("eureka", "Eurêka !", 2600, bolts = 35),
+        DuelEmote("reflexion", "Je réfléchis…", 3367, bolts = 15),
+        DuelEmote("quoi", "Quoi ?!", 2367, bolts = 15),
+        DuelEmote("eureka", "Eurêka !", 2600, bolts = 30),
         DuelEmote("tictac", "Tic tac !", 2933, bolts = 60),
         DuelEmote("rage", "Grrr !", 2933, bolts = 100),
     )
@@ -107,8 +107,8 @@ object DuelEmotes {
     fun of(id: String?): DuelEmote? = all.firstOrNull { it.id == id }
     fun owned(best: Int, among: List<DuelEmote> = all): List<DuelEmote> = among.filter { best >= it.bolts }
     fun next(best: Int, among: List<DuelEmote> = all): DuelEmote? = among.filter { best < it.bolts }.minByOrNull { it.bolts }
-    /** The one a duel has just opened, when the best Éclairs went from [before] to [after]. */
-    fun opened(before: Int, after: Int, among: List<DuelEmote> = all): DuelEmote? = among.filter { it.bolts in before + 1..after }.maxByOrNull { it.bolts }
+    /** Those a duel has just opened, when the best Éclairs went from [before] to [after]. */
+    fun opened(before: Int, after: Int, among: List<DuelEmote> = all): List<DuelEmote> = among.filter { it.bolts in before + 1..after }
 }
 
 /** The last duels of the player, kept on the phone and brought up to date with the new ones only. */
