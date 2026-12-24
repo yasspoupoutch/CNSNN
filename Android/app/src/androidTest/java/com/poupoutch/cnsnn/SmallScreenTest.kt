@@ -151,40 +151,8 @@ class SmallScreenTest {
         rule.skipTutorial()
         if (has("Non merci")) rule.onNodeWithText("Non merci").performClick()
 
-        // Double sens: both clues above the answer, every round, before and after a word is found.
+        // Double sens left the home page (24 Dec, Grilles en illimité in its place): no longer shot here.
         val store = LocalStore(context)
-        store.clearRun(PlayMode.DUO)
-        // A draw with the longest clue of all (three lines): the hardest case for a small screen.
-        val recent = store.recent(PlayMode.DUO)
-        val longest = (1uL..2_000uL).first { seed -> DuoGame(seed, recent).duos.any { maxOf(it.first.hint.length, it.second.hint.length) >= 70 } }
-        ModeViewModel.testSeed = longest
-        val expected = DuoGame(longest, recent)
-        rule.onNodeWithText("Double sens").performScrollTo().performClick()
-        waitFor("Manche 1 sur 5")
-        expected.duos.forEachIndexed { index, duo ->
-            waitFor("Manche ${index + 1} sur 5")
-            rule.waitForIdle()
-            checkClues("Manche ${index + 1}")
-            if (maxOf(duo.first.hint.length, duo.second.hint.length) >= 70) shot("06-double-sens-indice-long")
-            if (index == 0) {
-                shot("03-double-sens")
-                WordEngine.normalize(duo.first.word).forEach { rule.onNodeWithContentDescription(it.toString()).performClick() }
-                rule.onNodeWithText("Valider").performClick()
-                rule.waitUntil(5_000) { rule.onAllNodes(hasContentDescription("Trouvé :", substring = true)).fetchSemanticsNodes().isNotEmpty() }
-                Thread.sleep(1_500)
-                checkClues("Manche 1, un mot trouvé")
-                shot("04-double-sens-un-mot")
-            }
-            rule.onNodeWithText("Passer la manche").performClick()
-            val next = if (index == expected.duos.lastIndex) "Voir le résultat" else "Manche suivante"
-            waitFor(next)
-            Thread.sleep(800)
-            if (index == 0) shot("05-double-sens-reponses")
-            rule.onNodeWithText(next).performClick()
-        }
-        waitFor("Partie terminée")
-        rule.onNodeWithText("Accueil").performClick()
-        waitFor("Bonjour,")
 
         // Sprint and Survie: the consonants, the theme and the whole hint above the answer, card after card.
         store.clearRun(PlayMode.SPRINT)

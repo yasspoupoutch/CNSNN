@@ -125,6 +125,7 @@ import com.poupoutch.cnsnn.core.DefiKind
 import com.poupoutch.cnsnn.core.DefiProgress
 import com.poupoutch.cnsnn.core.DefiResult
 import com.poupoutch.cnsnn.core.DefiSchedule
+import com.poupoutch.cnsnn.core.EndlessGrid
 import com.poupoutch.cnsnn.core.Format
 import com.poupoutch.cnsnn.core.GameMode
 import com.poupoutch.cnsnn.core.VowelColor
@@ -565,15 +566,17 @@ object DefiTestHooks { @Volatile var gridSolved = false; @Volatile var place: Pa
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun GridGameScreen(state: AppViewModel, next: (DefiKind?) -> Unit, catchUpDay: String? = null, playClassic: () -> Unit = {}, close: () -> Unit) {
+fun GridGameScreen(state: AppViewModel, next: (DefiKind?) -> Unit, catchUpDay: String? = null, endless: Boolean = false, playClassic: () -> Unit = {}, close: () -> Unit) {
     // A missed day of this week, caught up, or today.
     val day = remember { catchUpDay ?: DailySchedule.key() }
-    val grid = remember(day) { DefiSchedule.grid(day) }
+    // Grilles en illimité: the grid in progress, or a new one, built from the Classique cards (no ranking).
+    val endlessRun = remember { if (endless) state.local.loadEndlessRun() else null }
+    val grid = remember(day) { endlessRun?.let { EndlessGrid.make(it.day.toULongOrNull() ?: 0uL) } ?: DefiSchedule.grid(day) }
     // Played from the home page: the Défi tab needs no discovery any more (Yasin 15 Dec, build 60).
     LaunchedEffect(Unit) { state.local.defiIntroSeen = true }
-    var tutorial by remember { mutableStateOf(!state.local.gridTutorialSeen && state.defiResult(DefiKind.GRID, day) == null && !isTesting()) }
+    var tutorial by remember { mutableStateOf(!endless && !state.local.gridTutorialSeen && state.defiResult(DefiKind.GRID, day) == null && !isTesting()) }
     // A run saved by another version of the app (other grid that day): only the words this grid has, once each.
-    var run by remember { mutableStateOf(state.local.loadDefiRun(DefiKind.GRID, day, catchUpDay != null).let { r -> r.copy(found = r.found.filter { it in grid.words.indices }.distinct()) }
+    var run by remember { mutableStateOf((endlessRun ?: state.local.loadDefiRun(DefiKind.GRID, day, catchUpDay != null)).let { r -> r.copy(found = r.found.filter { it in grid.words.indices }.distinct()) }
         .let { r -> if (DefiTestHooks.gridSolved) r.copy(found = grid.words.indices.toList()) else r }) }
     var hinted by remember { mutableStateOf<Int?>(null) }
     var answer by remember { mutableStateOf("") }
@@ -583,12 +586,12 @@ fun GridGameScreen(state: AppViewModel, next: (DefiKind?) -> Unit, catchUpDay: S
     var mistakeTick by remember { mutableIntStateOf(0) }
     var confirmReveal by remember { mutableStateOf(false) }
     var mysteryHints by remember { mutableIntStateOf(0) }
-    var finished by remember { mutableStateOf(state.defiResult(DefiKind.GRID, day)) }
+    var finished by remember { mutableStateOf(if (endless) null else state.defiResult(DefiKind.GRID, day)) }
     val doneBefore = remember { finished != null }
     val haptics = rememberHaptics()
     val shake = remember { Animatable(0f) }
     val scope = rememberCoroutineScope()
-    fun save(r: DefiRun) { run = r; state.local.saveDefiRun(DefiKind.GRID, r) }
+    fun save(r: DefiRun) { run = r; if (endless) state.local.saveEndlessRun(r) else state.local.saveDefiRun(DefiKind.GRID, r) }
     val foundSet = run.found.toSet()
     val allFound = run.found.size >= grid.words.size
     fun submit() {
@@ -596,7 +599,8 @@ fun GridGameScreen(state: AppViewModel, next: (DefiKind?) -> Unit, catchUpDay: S
         if (grid.mysteryMatches(answer)) {
             haptics.success()
             val result = DefiResult(run.totalMs(), run.hints)
-            state.recordDefi(DefiKind.GRID, result.timeMs, result.hints, day)
+            if (endless) { state.local.clearEndlessRun(); state.local.endlessGrids += 1 }
+            else state.recordDefi(DefiKind.GRID, result.timeMs, result.hints, day)
             finished = result
         } else {
             haptics.retry(); wrong = true
@@ -613,12 +617,13 @@ fun GridGameScreen(state: AppViewModel, next: (DefiKind?) -> Unit, catchUpDay: S
                 // The clock starts now: the tutorial does not count.
                 if (run.found.isEmpty() && run.hints == 0) save(DefiRun(day, System.currentTimeMillis(), catchUp = catchUpDay != null))
             }
+            result != null && endless -> EndlessResultCard(grid, result, state.local.endlessGrids) { following -> next(if (following) DefiKind.GRID else null) }
             result != null -> DefiResultCard(state, DefiKind.GRID, grid.mystery.uppercase(), grid.clue, result, celebrate = !doneBefore, catchUpDay = catchUpDay) { continueDefi ->
                 if (continueDefi && catchUpDay == null && DefiProgress.done(state.progress, day) == 3) playClassic()
                 else next(if (continueDefi && catchUpDay == null && state.defiResult(DefiKind.PHRASE, day) == null) DefiKind.PHRASE else null)
             }
             else -> Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().readableWidth().padding(horizontal = 16.dp)) {
-                DefiTopBar("Grille du jour", grid.theme, { run.totalMs() }, close)
+                DefiTopBar(if (endless) "Grilles en illimité" else "Grille du jour", grid.theme, { run.totalMs() }, close)
                 // Everything on one screen, without scrolling (Yasin, iPhone and Galaxy S9, 5 Dec): the grid takes the
                 // height the clues leave, between 200 and 310 dp (still big enough to slide a finger on), and shrinks
                 // once every word is found. A new scroll state then: the mystery word starts at the top.
@@ -874,6 +879,28 @@ fun PhraseGameScreen(state: AppViewModel, next: (DefiKind?) -> Unit, catchUpDay:
 // ---- Result
 
 /** The end of a Grille or a Phrase: the answer, the time and the place among today's players. */
+/** The end of an unlimited grid: the mystery word, the time, and the next grid straight away. */
+@Composable
+private fun EndlessResultCard(grid: DefiGrid, result: DefiResult, done: Int, next: (Boolean) -> Unit) {
+    Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().readableWidth().padding(8.dp), verticalArrangement = Arrangement.Bottom) {
+        SectionCard(radius = 34.dp, padding = 22.dp) {
+            Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Kicker("Grilles en illimité", Palette.accent)
+                BoardLetters(grid.mystery.uppercase(), 46, Modifier.fillMaxWidth(), gold = true)
+                Text(grid.clue, color = Palette.secondary, textAlign = TextAlign.Center, fontSize = 15.sp)
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    StatTile(Format.clock(result.timeMs), if (result.hints > 0) "dont ${result.hints * 20} s d’indices" else "sans indice", Modifier.weight(1f))
+                    StatTile(Format.number(done), if (done > 1) "grilles terminées" else "grille terminée", Modifier.weight(1f))
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    TonalButton("Terminer", Modifier.weight(1f)) { next(false) }
+                    PrimaryButton("Grille suivante", Modifier.weight(1.4f).testTag("endless.next")) { next(true) }
+                }
+            }
+        }
+    }
+}
+
 @Composable
 private fun DefiResultCard(state: AppViewModel, kind: DefiKind, answer: String, detail: String, result: DefiResult, celebrate: Boolean = false,
                            catchUpDay: String? = null, next: (Boolean) -> Unit) {
