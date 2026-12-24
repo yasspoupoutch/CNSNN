@@ -5,19 +5,17 @@ import CNSNNCore
 /// (interface tests, TestFlight checks) until the English version opens to everyone.
 enum LanguageGate {
     static let key = "cnsnn.language"
-    /// Set once the player picked a language, so the first-launch question never comes back.
-    static let chosenKey = "cnsnn.languageChosen"
     static var isOpen: Bool { ProcessInfo.processInfo.arguments.contains("--languages") }
-    static var stored: GameLanguage { isOpen ? GameLanguage.stored(UserDefaults.standard.string(forKey: key)) : .fr }
+    /// The player's choice, else the phone's language (French for everyone while closed).
+    static var stored: GameLanguage {
+        isOpen ? GameLanguage.resolve(stored: UserDefaults.standard.string(forKey: key), preferred: Locale.preferredLanguages) : .fr
+    }
     static func save(_ language: GameLanguage) {
         UserDefaults.standard.set(language.rawValue, forKey: key)
-        UserDefaults.standard.set(true, forKey: chosenKey)
     }
-    /// First launch only, and only while the languages are open.
-    static var shouldAsk: Bool { isOpen && !UserDefaults.standard.bool(forKey: chosenKey) }
 }
 
-/// The language picker: at first launch, then from Profil > Aide, règles et confidentialité.
+/// The language picker, from Profil > Aide, règles et confidentialité (the first launch takes the phone's language).
 /// Both languages are written in their own words, so every player can read their choice.
 struct LanguagePickerView: View {
     @Environment(AppState.self) private var state

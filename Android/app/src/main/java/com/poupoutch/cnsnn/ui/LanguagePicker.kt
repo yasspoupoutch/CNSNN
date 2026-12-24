@@ -21,20 +21,16 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import com.poupoutch.cnsnn.core.GameLanguage
 import com.poupoutch.cnsnn.state.AppViewModel
 
 /**
- * 2.0: the language of the words, at first launch then from Profil > Aide, règles et confidentialité
- * (same as LanguagePickerView on the iPhone). Both languages are written in their own words.
- * The first-launch question cannot be dismissed without a choice.
+ * 2.0: the language, from Profil > Aide, règles et confidentialité (same as LanguagePickerView on the iPhone);
+ * the first launch takes the phone's language. Both languages are written in their own words.
  */
 @Composable
 fun LanguagePicker(state: AppViewModel) {
-    val firstTime = !state.languageChosen
-    Dialog(onDismissRequest = { if (!firstTime) state.askLanguage = false },
-        properties = DialogProperties(dismissOnBackPress = !firstTime, dismissOnClickOutside = !firstTime)) {
+    Dialog(onDismissRequest = { state.askLanguage = false }) {
         SectionCard(padding = 0.dp, radius = 24.dp) {
             Column(Modifier.fillMaxWidth().padding(top = 24.dp, bottom = 8.dp), horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(12.dp)) {

@@ -22,6 +22,13 @@ public enum GameLanguage: String, CaseIterable, Codable, Sendable {
         }
     }
 
-    /// The language stored on this device, French when none was chosen or the value is unknown.
+    /// The language stored on this device, French when the value is unknown.
     public static func stored(_ value: String?) -> GameLanguage { value.flatMap(GameLanguage.init(rawValue:)) ?? .fr }
+    /// The phone's language when the player never chose one (Yasin, 24 Dec): English phones play in English,
+    /// every other phone in French.
+    public static func phone(_ preferred: [String]) -> GameLanguage { preferred.first?.lowercased().hasPrefix("en") == true ? .en : .fr }
+    /// The player's choice if any, else the phone's language.
+    public static func resolve(stored value: String?, preferred: [String]) -> GameLanguage {
+        value.flatMap(GameLanguage.init(rawValue:)) ?? phone(preferred)
+    }
 }

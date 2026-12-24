@@ -22,5 +22,9 @@ enum class GameLanguage(val code: String, val title: String) {
     companion object {
         /** The language stored on this device, French when none was chosen or the value is unknown. */
         fun stored(value: String?): GameLanguage = entries.firstOrNull { it.code == value } ?: FR
+        /** The phone's language when the player never chose one (Yasin, 24 Dec): English phones play in English. */
+        fun phone(language: String?): GameLanguage = if (language?.lowercase()?.startsWith("en") == true) EN else FR
+        /** The player's choice if any, else the phone's language. */
+        fun resolve(stored: String?, phoneLanguage: String?): GameLanguage = entries.firstOrNull { it.code == stored } ?: phone(phoneLanguage)
     }
 }

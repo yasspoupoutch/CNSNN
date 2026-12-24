@@ -62,12 +62,13 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     var progress by mutableStateOf(Progress()); private set
     var cards by mutableStateOf(SeedCards.all + ExtraCards.all); private set
     /** 2.0: the language of the words played in Classique, Sprint and Survie (French until chosen, and while closed). */
-    var language by mutableStateOf(if (languagesOpen) com.poupoutch.cnsnn.core.GameLanguage.stored(local.language) else com.poupoutch.cnsnn.core.GameLanguage.FR); private set
-    /** First launch only, and only while the languages are open. */
-    var askLanguage by mutableStateOf(languagesOpen && local.language == null)
+    var language by mutableStateOf(
+        if (languagesOpen) com.poupoutch.cnsnn.core.GameLanguage.resolve(local.language, java.util.Locale.getDefault().language)
+        else com.poupoutch.cnsnn.core.GameLanguage.FR); private set
+    /** The language picker of Profil (the first launch takes the phone's language). */
+    var askLanguage by mutableStateOf(false)
     /** The Classique cards of the chosen language: the English ones have no community cards yet. */
     val playCards: List<Card> get() = if (language == com.poupoutch.cnsnn.core.GameLanguage.FR) cards else language.builtInCards
-    val languageChosen: Boolean get() = local.language != null
     fun chooseLanguage(choice: com.poupoutch.cnsnn.core.GameLanguage) { language = choice; local.language = choice.code; askLanguage = false }
     var error by mutableStateOf<String?>(null)
     var isBusy by mutableStateOf(false); private set

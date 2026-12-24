@@ -164,9 +164,9 @@ def fixed(name, e):
     return {'theme': name, 'mystery': e[2], 'clue': e[3], 'letters': letters, 'words': words, 'free': free}
 
 
-def read_phrases():
+def read_phrases(name='proverbes.tsv'):
     rows = []
-    for i, line in enumerate((SHARED / 'proverbes.tsv').read_text(encoding='utf-8').splitlines()):
+    for i, line in enumerate((SHARED / name).read_text(encoding='utf-8').splitlines()):
         if i == 0 or not line.strip():
             continue
         _, moral, phrase = line.split('\t')
@@ -182,7 +182,7 @@ def kotlin_str(s):
     return '"' + s.replace('\\', '\\\\').replace('"', '\\"').replace('$', '\\$') + '"'
 
 
-def render(grids, phrases, dated):
+def render(grids, phrases, dated, english=()):
     def grid_swift(g):
         words = ', '.join(f'DefiWord(word: {swift_str(w)}, clue: {swift_str(c)}, cells: {p})' for w, c, p in g['words'])
         return (f'        DefiGrid(theme: {swift_str(g["theme"])}, mystery: {swift_str(g["mystery"])}, clue: {swift_str(g["clue"])}, '
@@ -200,14 +200,18 @@ def render(grids, phrases, dated):
     sw += ',\n'.join(f'        DefiPhrase(text: {swift_str(p)}, moral: {swift_str(m)})' for p, m in phrases) + '\n    ]\n'
     sw += '    /// Les jours de fête : leur grille et leur phrase à thème.\n    public static let dated: [String: (grid: DefiGrid, phrase: DefiPhrase)] = [\n'
     sw += ',\n'.join(f'        {swift_str(d)}: ({grid_swift(g).strip()}, DefiPhrase(text: {swift_str(p)}, moral: {swift_str(m)}))' for d, (g, p, m) in dated.items())
-    sw += '\n    ]\n}\n'
+    sw += '\n    ]\n'
+    sw += '    /// 2.0: the English phrases (proverb, moral), from Shared/en/proverbs.tsv.\n    public static let englishPhrases: [DefiPhrase] = [\n'
+    sw += ',\n'.join(f'        DefiPhrase(text: {swift_str(p)}, moral: {swift_str(m)})' for p, m in english) + '\n    ]\n}\n'
     kt = head + 'package com.poupoutch.cnsnn.core\n\nobject DefiContent {\n    /** Les grilles ordinaires, une par jour à tour de rôle depuis DefiSchedule.START. */\n    val grids: List<DefiGrid> = listOf(\n'
     kt += ',\n'.join(grid_kotlin(g) for g in grids) + '\n    )\n'
     kt += '    /** Les phrases ordinaires (proverbe, morale), une par jour à tour de rôle. */\n    val phrases: List<DefiPhrase> = listOf(\n'
     kt += ',\n'.join(f'        DefiPhrase({kotlin_str(p)}, {kotlin_str(m)})' for p, m in phrases) + '\n    )\n'
     kt += '    /** Les jours de fête : leur grille et leur phrase à thème. */\n    val dated: Map<String, Pair<DefiGrid, DefiPhrase>> = mapOf(\n'
     kt += ',\n'.join(f'        {kotlin_str(d)} to Pair({grid_kotlin(g).strip()}, DefiPhrase({kotlin_str(p)}, {kotlin_str(m)}))' for d, (g, p, m) in dated.items())
-    kt += '\n    )\n}\n'
+    kt += '\n    )\n'
+    kt += '    /** 2.0: the English phrases (proverb, moral), from Shared/en/proverbs.tsv. */\n    val englishPhrases: List<DefiPhrase> = listOf(\n'
+    kt += ',\n'.join(f'        DefiPhrase({kotlin_str(p)}, {kotlin_str(m)})' for p, m in english) + '\n    )\n}\n'
     return sw, kt
 
 
@@ -227,7 +231,10 @@ def main():
         if name not in built:
             built[name] = fixed(name, e)
         dated[day] = (built[name], e[5], e[6])
-    sw, kt = render(grids, phrases, dated)
+    english = read_phrases('en/proverbs.tsv')
+    if len(english) < 50:
+        raise SystemExit(f'{len(english)} phrases anglaises : il en faut au moins 50')
+    sw, kt = render(grids, phrases, dated, english)
     if '--check' in args:
         if SWIFT.read_text(encoding='utf-8') != sw or KOTLIN.read_text(encoding='utf-8') != kt:
             raise SystemExit('Défi : fichiers générés pas à jour, lancer python3 Scripts/generate_defi.py')

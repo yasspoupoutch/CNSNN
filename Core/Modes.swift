@@ -250,9 +250,10 @@ public struct DuoGame: Codable, Sendable {
     public var completedAt: Int?
     public var endMs: Int?
 
-    public init(seed: UInt64, recent: [String] = []) {
+    /// The duos are kept in the game, so a saved game needs no language (2.0: English duos in English).
+    public init(seed: UInt64, recent: [String] = [], language: GameLanguage = .fr) {
         random = ModeRandom(seed: seed)
-        let bank = DuoBank.all.sorted { $0.id < $1.id }
+        let bank = (language == .en ? EnglishDuos.all : DuoBank.all).sorted { $0.id < $1.id }
         for _ in 0..<min(Self.rounds, bank.count) {
             let picked = Set(duos.map(\.id))
             var options = bank.filter { !picked.contains($0.id) && !recent.contains($0.id) }

@@ -130,10 +130,10 @@ def load_english_cards():
     return cards
 
 
-def load_duos():
+def load_duos(name='duos.tsv', prefix='duo'):
     duos, words, sets = [], {}, {}
-    for number, parts in rows('duos.tsv'):
-        where = f'duos.tsv ligne {number}'
+    for number, parts in rows(name):
+        where = f'{name} ligne {number}'
         if len(parts) != 4:
             raise Invalid(f'{where} : 4 colonnes attendues')
         first, first_hint, second, second_hint = parts
@@ -159,7 +159,7 @@ def load_duos():
         if set_ in sets:
             raise Invalid(f'{where} : les consonnes {set_} sont déjà jouées ligne {sets[set_]}')
         sets[set_] = number
-        duos.append({'id': f'duo-{a.lower()}-{b.lower()}', 'consonants': set_, 'first': (first, first_hint), 'second': (second, second_hint)})
+        duos.append({'id': f'{prefix}-{a.lower()}-{b.lower()}', 'consonants': set_, 'first': (first, first_hint), 'second': (second, second_hint)})
     if len(duos) < 30:
         raise Invalid(f'{len(duos)} duos : il en faut au moins 30')
     return duos
@@ -518,15 +518,15 @@ def kotlin_cards(cards):
     return '\n'.join(lines)
 
 
-def swift_duos(duos):
-    lines = [f'// {HEADER.format("duos.tsv")}', 'import Foundation', '', '/// Double sens: two different French words with exactly the same consonants.', 'public enum DuoBank {', '    public static let all: [Duo] = [']
+def swift_duos(duos, name='DuoBank', source='duos.tsv', doc='/// Double sens: two different French words with exactly the same consonants.'):
+    lines = [f'// {HEADER.format(source)}', 'import Foundation', '', doc, f'public enum {name} {{', '    public static let all: [Duo] = [']
     lines += [f'        Duo(id: {swift_string(d["id"])}, first: DuoWord(word: {swift_string(d["first"][0])}, hint: {swift_string(d["first"][1])}), second: DuoWord(word: {swift_string(d["second"][0])}, hint: {swift_string(d["second"][1])})),' for d in duos]
     lines += ['    ]', '}', '']
     return '\n'.join(lines)
 
 
-def kotlin_duos(duos):
-    lines = [f'// {HEADER.format("duos.tsv")}', 'package com.poupoutch.cnsnn.core', '', '/** Double sens: two different French words with exactly the same consonants (same list as Core/Duos.swift). */', 'object DuoBank {', '    val all: List<Duo> = listOf(']
+def kotlin_duos(duos, name='DuoBank', source='duos.tsv', doc='/** Double sens: two different French words with exactly the same consonants (same list as Core/Duos.swift). */'):
+    lines = [f'// {HEADER.format(source)}', 'package com.poupoutch.cnsnn.core', '', doc, f'object {name} {{', '    val all: List<Duo> = listOf(']
     lines += [f'        Duo({kotlin_string(d["id"])}, DuoWord({kotlin_string(d["first"][0])}, {kotlin_string(d["first"][1])}), DuoWord({kotlin_string(d["second"][0])}, {kotlin_string(d["second"][1])})),' for d in duos]
     lines += ['    )', '}', '']
     return '\n'.join(lines)
@@ -640,6 +640,7 @@ def outputs():
     seeds, cards = load_cards()
     duos = load_duos()
     english = load_english_cards()
+    english_duos = load_duos('en/duos.tsv', 'en-duo')
     pool = sorted(seeds + cards, key=lambda c: c['id'])
     sorted_duos = sorted(duos, key=lambda d: d['id'])
     s = scenarios(pool, sorted_duos)
@@ -648,6 +649,8 @@ def outputs():
         KOTLIN_CORE / 'ExtraCards.kt': kotlin_cards(cards),
         ROOT / 'Core/EnglishCards.swift': swift_english(english),
         KOTLIN_CORE / 'EnglishCards.kt': kotlin_english(english),
+        ROOT / 'Core/EnglishDuos.swift': swift_duos(english_duos, 'EnglishDuos', 'en/duos.tsv', '/// English Double sens (2.0): two different English words with exactly the same consonants.'),
+        KOTLIN_CORE / 'EnglishDuos.kt': kotlin_duos(english_duos, 'EnglishDuos', 'en/duos.tsv', '/** English Double sens (2.0), same list as Core/EnglishDuos.swift. */'),
         ROOT / 'Core/Duos.swift': swift_duos(duos),
         KOTLIN_CORE / 'Duos.kt': kotlin_duos(duos),
         ROOT / 'Tests/Core/ModeVectors.swift': swift_vectors(s),

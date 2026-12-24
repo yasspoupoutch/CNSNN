@@ -247,8 +247,9 @@ data class Duo(val id: String, val first: DuoWord, val second: DuoWord) {
  */
 @Serializable
 class DuoGame private constructor(val random: ModeRandom) {
-    constructor(seed: ULong, recent: List<String> = emptyList()) : this(ModeRandom(seed)) {
-        val bank = DuoBank.all.sortedBy { it.id }
+    /** The duos are kept in the game, so a saved game needs no language (2.0: English duos in English). */
+    constructor(seed: ULong, recent: List<String> = emptyList(), language: GameLanguage = GameLanguage.FR) : this(ModeRandom(seed)) {
+        val bank = (if (language == GameLanguage.EN) EnglishDuos.all else DuoBank.all).sortedBy { it.id }
         repeat(minOf(ROUNDS, bank.size)) {
             val picked = duos.map { it.id }.toSet()
             val options = bank.filter { it.id !in picked && it.id !in recent }.ifEmpty { bank.filter { it.id !in picked } }

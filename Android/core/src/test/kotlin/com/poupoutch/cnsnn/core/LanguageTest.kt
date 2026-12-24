@@ -37,9 +37,25 @@ class LanguageTest {
         assertEquals(GameLanguage.FR, ProgressJson.decodeFromString(SprintGame.serializer(), french).language)
     }
 
+    @Test fun englishDoubleSensAndPhrases() {
+        assertTrue(EnglishDuos.all.size >= 30)
+        for (duo in EnglishDuos.all) {
+            assertEquals(duo.id, WordEngine.consonants(duo.first.word), WordEngine.consonants(duo.second.word))
+            assertTrue(duo.id, duo.id.startsWith("en-duo-"))
+        }
+        assertTrue(DuoGame(3uL, language = GameLanguage.EN).duos.all { it.id.startsWith("en-duo-") })
+        assertTrue(DuoGame(3uL).duos.none { it.id.startsWith("en-") })
+        assertTrue(DefiContent.englishPhrases.size >= 50)
+    }
+
     @Test fun storedLanguage() {
         assertEquals(GameLanguage.FR, GameLanguage.stored(null))
         assertEquals(GameLanguage.EN, GameLanguage.stored("en"))
         assertEquals(GameLanguage.FR, GameLanguage.stored("xx"))
+        assertEquals(GameLanguage.EN, GameLanguage.resolve(null, "en"))
+        assertEquals(GameLanguage.FR, GameLanguage.resolve(null, "fr"))
+        assertEquals(GameLanguage.FR, GameLanguage.resolve(null, "es"))
+        assertEquals(GameLanguage.FR, GameLanguage.resolve(null, null))
+        assertEquals(GameLanguage.FR, GameLanguage.resolve("fr", "en"))
     }
 }

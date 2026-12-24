@@ -82,8 +82,6 @@ struct MainShell: View {
     @Environment(\.requestReview) private var requestReview
     @AppStorage(Tutorial.seenKey) private var tutorialSeen = false
     @State private var showTutorial = false
-    /// 2.0: the language asked once at first launch (only while LanguageGate is open).
-    @State private var askLanguage = LanguageGate.shouldAsk
     /// "À vous de jouer" at the end of the tutorial: the real daily game opens once it has closed.
     @State private var dailyAfterTutorial = false
     @State private var askReminder = false
@@ -106,7 +104,6 @@ struct MainShell: View {
         // Split in two: as one chain, the compiler gave up type-checking it (13 Dec 2026).
         shell
         .modifier(WeeklyResultPresenter { game = GameRoute(mode: .daily) })
-        .sheet(isPresented: $askLanguage) { LanguagePickerView().interactiveDismissDisabled() }
         .alert("Aider CNSNN à se faire connaître ?", isPresented: $askAds) {
             Button("Oui, d’accord") { AdMeasurement.set(true) }
             Button("Non merci", role: .cancel) { AdMeasurement.set(false) }

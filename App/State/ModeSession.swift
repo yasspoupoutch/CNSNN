@@ -74,7 +74,7 @@ import CNSNNCore
         let recent = mode == .duo ? ModeRunStore.recent(mode) : SeenCards.combine(state.progress.seenCards ?? [], ModeRunStore.recent(mode))
         sprint = mode == .sprint ? SprintGame(seed: seed, recent: recent, language: state.language) : nil
         survival = mode == .survival ? SurvivalGame(seed: seed, recent: recent, language: state.language) : nil
-        duo = mode == .duo ? DuoGame(seed: seed, recent: recent) : nil
+        duo = mode == .duo ? DuoGame(seed: seed, recent: recent, language: state.language) : nil
         baseMs = 0; start = .now
         if mode == .sprint { state.startSprintRun() }
         save()

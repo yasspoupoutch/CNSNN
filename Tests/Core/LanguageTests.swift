@@ -32,10 +32,28 @@ final class LanguageTests: XCTestCase {
         XCTAssertTrue(reloaded.card?.id.hasPrefix("en-") == true)
     }
 
+    func testEnglishDoubleSensAndPhrases() {
+        XCTAssertGreaterThanOrEqual(EnglishDuos.all.count, 30)
+        for duo in EnglishDuos.all {
+            XCTAssertEqual(WordEngine.consonants(duo.first.word), WordEngine.consonants(duo.second.word), duo.id)
+            XCTAssertTrue(duo.id.hasPrefix("en-duo-"), duo.id)
+        }
+        let game = DuoGame(seed: 3, language: .en)
+        XCTAssertTrue(game.duos.allSatisfy { $0.id.hasPrefix("en-duo-") })
+        XCTAssertFalse(DuoGame(seed: 3).duos.contains { $0.id.hasPrefix("en-") })
+        XCTAssertGreaterThanOrEqual(DefiContent.englishPhrases.count, 50)
+    }
+
     func testStoredLanguage() {
         XCTAssertEqual(GameLanguage.stored(nil), .fr)
         XCTAssertEqual(GameLanguage.stored("en"), .en)
         XCTAssertEqual(GameLanguage.stored("xx"), .fr)
         XCTAssertEqual(GameLanguage.en.builtInCards.count, EnglishCards.all.count)
+        // No choice yet: the phone's language.
+        XCTAssertEqual(GameLanguage.resolve(stored: nil, preferred: ["en-GB", "fr-FR"]), .en)
+        XCTAssertEqual(GameLanguage.resolve(stored: nil, preferred: ["fr-FR"]), .fr)
+        XCTAssertEqual(GameLanguage.resolve(stored: nil, preferred: ["es-ES"]), .fr)
+        XCTAssertEqual(GameLanguage.resolve(stored: nil, preferred: []), .fr)
+        XCTAssertEqual(GameLanguage.resolve(stored: "fr", preferred: ["en-US"]), .fr)
     }
 }
