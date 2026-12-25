@@ -55,7 +55,7 @@ struct DuelHubView: View {
         .environment(\.colorScheme, .dark)
         .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
         .animation(reduceMotion ? nil : CNSNNTheme.spring, value: page)
-        .task(id: "\(state.uid ?? "")|\(state.inviteCode ?? "")") { joinInvite() }
+        .task(id: [state.uid, state.inviteCode].map { $0 ?? "" }.joined(separator: "|")) { joinInvite() }
         .task(id: state.uid) { await refresh() }
         .fullScreenCover(item: $game, onDismiss: {
             if let challenge = nextChallenge { nextChallenge = nil; game = Game(challenge: challenge) } else { joinInvite(); Task { await refresh() } }
@@ -128,7 +128,7 @@ struct DuelHubView: View {
     @ViewBuilder private var mainPage: some View {
         mine
         HStack(spacing: 12) {
-            tile("Défier un ami", "En direct ou en 48\u{00A0}h", id: "liveFriend", chip: "NOUVEAU · CHRONO 1 MIN") {
+            tile("Défier un ami", "En direct ou en 48 h", id: "liveFriend", chip: "NOUVEAU · CHRONO 1 MIN") {
                 Image(systemName: "person.2.fill").font(.system(size: 17, weight: .semibold)).foregroundStyle(Palette.foreground)
             } action: { open(.friend) }
             tile("Classement", "Top \(DuelBolts.top) et vos amis", id: "duelRanking") { PictoView(picto: .ranking, tint: Palette.foreground, size: 22) } action: { open(.ranking) }
@@ -173,7 +173,9 @@ struct DuelHubView: View {
     private var tally: String {
         guard state.duels.ready else { return " " }
         guard let line = state.duels.rating else { return "+\(DuelBolts.win) ⚡ par victoire" }
-        return "\(line.wins) victoire\(line.wins > 1 ? "s" : "") · \(line.losses) défaite\(line.losses > 1 ? "s" : "")"
+        let wins = line.wins > 1 ? "victoires" : "victoire"
+        let losses = line.losses > 1 ? "défaites" : "défaite"
+        return "\(line.wins) \(wins) · \(line.losses) \(losses)"
     }
 
     private func tile<Icon: View>(_ title: String, _ line: String, id: String, chip: String? = nil, @ViewBuilder icon: () -> Icon, action: @escaping () -> Void) -> some View {
@@ -397,7 +399,6 @@ struct DuelRankingView: View {
         .task(id: "\(friends)|\(attempt)") {
             failed = nil
             do { try await state.duels.loadTop(state: state, onlyFriends: friends) } catch { if !Task.isCancelled { failed = CloudError.message(error) } }
-        }
         }
         .playerCard($card)
     }

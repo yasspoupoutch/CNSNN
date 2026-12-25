@@ -959,11 +959,11 @@ private fun DefiResultCard(state: AppViewModel, kind: DefiKind, answer: String, 
         if (isTesting() || reduceMotion) { ticks = 3; return@LaunchedEffect }
         delay(350)
         // The 3-vowel sound: a tick on each of its notes, the rain on its boom.
-        val notes = DuelSound.WORD_LANDINGS[2]
-        DuelSound.wordFound(context, 3)
+        // Its own sound, not the found word's (Yasin 25 Dec): a kalimba note per tick, the choir on the rain.
+        DuelSound.defiComplete(context)
         var clock = 0f
-        notes.forEachIndexed { index, note -> delay(((note - clock) * 1000).toLong()); clock = note; ticks = index + 1; haptics.key() }
-        delay((DuelSound.WORD_BOOM * 1000).toLong())
+        DuelSound.DEFI_TICKS.forEachIndexed { index, note -> delay(((note - clock) * 1000).toLong()); clock = note; ticks = index + 1; haptics.key() }
+        delay(((DuelSound.DEFI_BOOM - clock) * 1000).toLong())
         haptics.burst(); rain = true
         delay(5000); rain = false
     }

@@ -115,6 +115,23 @@ extension Unlockable {
     }
 }
 
+/// 1.7.2 (Yasin 25 Dec, "H2 chœur"): the whole Défi done (App/Resources/defi-complete.m4a, Android res/raw/defi_complete.m4a;
+/// FluidR3, CC BY 3.0): a kalimba note per tick at `ticks`, then choir, strings and timpani at `boom`, when the vowels rain.
+@MainActor enum DefiSound {
+    private static var player: AVAudioPlayer?
+    static let ticks: [Double] = [0.43, 0.73, 1.03]
+    static let boom = 1.38
+    static func play() {
+        guard !RuntimeFlags.isTesting else { return }
+        if player == nil, let url = Bundle.main.url(forResource: "defi-complete", withExtension: "m4a") {
+            try? AVAudioSession.sharedInstance().setCategory(.ambient, options: .mixWithOthers)
+            player = try? AVAudioPlayer(contentsOf: url)
+        }
+        player?.currentTime = 0
+        player?.play()
+    }
+}
+
 /// The unlock sound (App/Resources/unlock.m4a, Android res/raw/unlock.m4a; FluidR3 instruments, CC BY 3.0):
 /// small knocks while the padlock shakes, the opening on `UnlockTiming.open`. Ambient, like the word's sound.
 @MainActor enum UnlockSound {

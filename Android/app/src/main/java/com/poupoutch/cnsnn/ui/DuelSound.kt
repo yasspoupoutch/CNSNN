@@ -40,6 +40,14 @@ object DuelSound {
     }
     const val DAILY_BADGE_HIT = 2.2f
 
+    /**
+     * 1.7.2 (Yasin 25 Dec, "H2 chœur"): the whole Défi done (res/raw/defi_complete.m4a, as the iPhone's; FluidR3, CC BY 3.0):
+     * a kalimba note per tick at [DEFI_TICKS] s, then choir, strings and timpani at [DEFI_BOOM] s, when the vowels rain.
+     */
+    fun defiComplete(context: Context) = play(context, R.raw.defi_complete)
+    val DEFI_TICKS = listOf(0.43f, 0.73f, 1.03f)
+    const val DEFI_BOOM = 1.38f
+
     fun unlockPlayer(context: Context): MediaPlayer? {
         val audio = context.getSystemService(Context.AUDIO_SERVICE) as? AudioManager ?: return null
         if (audio.ringerMode != AudioManager.RINGER_MODE_NORMAL) return null

@@ -548,15 +548,15 @@ private struct ResultSheet: View {
         guard completesDefi, ticks == 0 else { return }
         guard !reduceMotion, !RuntimeFlags.isTesting else { ticks = 3; return }
         try? await Task.sleep(for: .seconds(1.2))
-        let notes = WordSound.landings[2]
-        WordSound.play(vowels: 3)
+        // Its own sound, not the found word's (Yasin 25 Dec): a kalimba note per tick, the choir on the rain.
+        DefiSound.play()
         var clock = 0.0
-        for (index, note) in notes.enumerated() {
+        for (index, note) in DefiSound.ticks.enumerated() {
             try? await Task.sleep(for: .seconds(note - clock)); clock = note
             withAnimation(.spring(response: 0.3, dampingFraction: 0.5)) { ticks = index + 1 }
             Haptics.key()
         }
-        try? await Task.sleep(for: .seconds(WordSound.boom))
+        try? await Task.sleep(for: .seconds(DefiSound.boom - clock))
         Haptics.burst()
         rain()
     }

@@ -644,11 +644,11 @@ private fun ResultSheet(state: AppViewModel, result: Attempt, card: Card?, mode:
         if (!completesDefi || ticks > 0) return@LaunchedEffect
         if (isTesting() || reduceMotion) { ticks = 3; return@LaunchedEffect }
         delay(1200)
-        val notes = DuelSound.WORD_LANDINGS[2]
-        DuelSound.wordFound(context, 3)
+        // Its own sound, not the found word's (Yasin 25 Dec): a kalimba note per tick, the choir on the rain.
+        DuelSound.defiComplete(context)
         var clock = 0f
-        notes.forEachIndexed { index, note -> delay(((note - clock) * 1000).toLong()); clock = note; ticks = index + 1; haptics.key() }
-        delay((DuelSound.WORD_BOOM * 1000).toLong())
+        DuelSound.DEFI_TICKS.forEachIndexed { index, note -> delay(((note - clock) * 1000).toLong()); clock = note; ticks = index + 1; haptics.key() }
+        delay(((DuelSound.DEFI_BOOM - clock) * 1000).toLong())
         haptics.burst(); rain()
     }
     Surface(Modifier.fillMaxWidth().padding(horizontal = 8.dp).navigationBarsPadding().padding(bottom = 8.dp), shape = RoundedCornerShape(40.dp),
