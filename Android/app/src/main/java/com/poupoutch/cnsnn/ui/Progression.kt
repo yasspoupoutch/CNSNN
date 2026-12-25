@@ -278,7 +278,7 @@ fun ProgressionMoment(moment: Progression.Moment, wordsFound: Int, play: (() -> 
 
 private fun momentTitle(moment: Progression.Moment): String = when (moment) {
     is Progression.Moment.Unlocked -> when (moment.item) {
-        Unlockable.SURVIVAL -> "Survie et Duel débloqués"
+        Unlockable.SURVIVAL -> "Survie débloquée"
         Unlockable.SPRINT, Unlockable.DUO -> "Sprint et Grilles en illimité débloqués"
         Unlockable.DUEL -> "Duel débloqué"
         Unlockable.TOURNAMENT -> "Tournoi débloqué"

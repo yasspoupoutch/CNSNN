@@ -19,7 +19,7 @@ Les captures des fiches App Store et Google Play sont prises dans l'app elle-mê
 
 ## Nouveautés de la 1.7.2 (en test)
 
-- **Nouveau Duel** : un écran à lui, des **Éclairs** à gagner (+3 par victoire, un bonus contre plus fort), un classement des duels, la **revanche**, et le **Chrono 1 min** entre amis (le plus de mots en une minute). Des réactions animées de Yoyo pendant la partie. Le Duel s'ouvre dès 5 mots trouvés.
+- **Nouveau Duel** : un écran à lui, des **Éclairs** à gagner (+3 par victoire, un bonus contre plus fort), un classement des duels, la **revanche**, et le **Chrono 1 min** entre amis (le plus de mots en une minute). Des réactions animées de Yoyo pendant la partie. Le Duel est ouvert dès l'installation.
 - **Carte joueur** : toucher un joueur dans un classement ouvre sa carte (badge, Éclairs, duels), avec **demande d'ami** et défi.
 - **Photos de profil Yoyo** : la mascotte en portrait, quatre au départ, les autres gagnées avec les Défis du jour.
 - **Grilles en illimité** : une nouvelle grille à chaque partie, par thème, pour s'entraîner. Elles prennent la place de Double sens sur l'accueil.

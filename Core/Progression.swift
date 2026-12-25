@@ -1,7 +1,7 @@
 import Foundation
 
 /// 1.7.1 progression (notes/modes-a-debloquer, Yasin 12 Dec): a new player starts with the Mot du jour and
-/// Classique; Survie, Sprint, Duel and Tournoi open with the words found, and the words found climb
+/// Classique; Survie, Sprint and Tournoi open with the words found (Duel: open from the start, 1.7.2), and the words found climb
 /// milestones (10, 50, 100…) in place of the old Classique levels. Players from before 1.7.1 keep
 /// everything open. A friend's duel or challenge link always opens, whatever is locked. Android: Progression.kt.
 public enum Unlockable: String, CaseIterable, Sendable, Identifiable {
@@ -11,8 +11,9 @@ public enum Unlockable: String, CaseIterable, Sendable, Identifiable {
     public var words: Int {
         switch self {
         // Yasin 15 Dec (build 60): 30 was too far. Survie 5, Sprint and Double sens 10, Tournoi 15.
-        // Yasin 23 Dec: Duel at 5 too, so that new players meet the others early.
-        case .survival, .duel: 5
+        // Yasin 25 Dec (1.7.2): the Duel is open from the install, nothing to find first.
+        case .duel: 0
+        case .survival: 5
         case .sprint, .duo: 10
         case .tournament: 15
         }
@@ -20,7 +21,6 @@ public enum Unlockable: String, CaseIterable, Sendable, Identifiable {
     /// Opens at the same number of words as another one: a single moment for both, the other's.
     public var openedWith: Unlockable? {
         switch self {
-        case .duel: .survival
         case .duo: .sprint
         default: nil
         }
@@ -97,8 +97,9 @@ public enum Progression {
     /// the present state silently, see `initialSeen`).
     public static func pending(_ progress: Progress, veteranHere: Bool, seenUnlocks: Set<String>, seenMilestone: Int) -> [Moment] {
         var moments: [Moment] = []
-        for item in Unlockable.allCases where !seenUnlocks.contains(item.rawValue) && isOpen(item, progress: progress, veteranHere: veteranHere) {
-            // Survie and Duel open together: one moment, the Survie's. Sprint and Double sens too: the Sprint's.
+        // Open from the install (Duel): nothing to celebrate.
+        for item in Unlockable.allCases where item.words > 0 && !seenUnlocks.contains(item.rawValue) && isOpen(item, progress: progress, veteranHere: veteranHere) {
+            // Sprint and Double sens too: the Sprint's.
             if let other = item.openedWith, moments.contains(.unlocked(other)) { continue }
             moments.append(.unlocked(item))
         }

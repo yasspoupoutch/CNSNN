@@ -294,7 +294,7 @@ struct ProgressionMomentView: View {
     }
     private var title: String {
         switch moment {
-        case .unlocked(.survival): "Survie et Duel débloqués"
+        case .unlocked(.survival): "Survie débloquée"
         case .unlocked(.sprint), .unlocked(.duo): "Sprint et Grilles en illimité débloqués"
         case .unlocked(let item): "\(item.title) débloqué"
         case .milestone(let words): "\(Format.number(words)) mots trouvés"
