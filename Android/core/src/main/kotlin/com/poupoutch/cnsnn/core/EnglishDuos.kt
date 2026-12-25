@@ -51,7 +51,7 @@ object EnglishDuos {
         Duo("en-duo-dream-drum", DuoWord("Dream", "Pictures in your sleep."), DuoWord("Drum", "You hit it to make a beat.")),
         Duo("en-duo-storm-stream", DuoWord("Storm", "Bad weather with thunder."), DuoWord("Stream", "A small river.")),
         Duo("en-duo-spoon-spin", DuoWord("Spoon", "You eat soup with it."), DuoWord("Spin", "Turn round and round.")),
-        Duo("en-duo-paper-piper", DuoWord("Paper", "You write on it."), DuoWord("Piper", "A person who plays a pipe.")),
+        Duo("en-duo-paper-piper", DuoWord("Paper", "You write on it."), DuoWord("Piper", "The Pied ___ of Hamelin led the rats away.")),
         Duo("en-duo-water-waiter", DuoWord("Water", "We drink it."), DuoWord("Waiter", "He brings your food.")),
         Duo("en-duo-letter-latter", DuoWord("Letter", "A is the first one."), DuoWord("Latter", "The second of two.")),
         Duo("en-duo-butter-better", DuoWord("Butter", "A yellow spread."), DuoWord("Better", "More good.")),

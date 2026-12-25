@@ -176,7 +176,7 @@ public enum DefiContent {
         DefiPhrase(text: "Count your blessings", moral: "Be happy with what you have"),
         DefiPhrase(text: "All that glitters is not gold", moral: "Don’t be fooled by appearances"),
         DefiPhrase(text: "Great minds think alike", moral: "Great minds come to the same idea"),
-        DefiPhrase(text: "Fortune favors the prepared mind", moral: "Being ready matters more than luck"),
+        DefiPhrase(text: "Chance favors the prepared mind", moral: "Being ready matters more than luck"),
         DefiPhrase(text: "Live and learn", moral: "Experience makes you wise"),
         DefiPhrase(text: "Keep calm and carry on", moral: "Keep calm and continue"),
         DefiPhrase(text: "Well begun is half done", moral: "A good start helps a lot"),
@@ -184,7 +184,7 @@ public enum DefiContent {
         DefiPhrase(text: "Waste not, want not", moral: "Do not waste anything"),
         DefiPhrase(text: "Silence is golden", moral: "Silence is sometimes better than words"),
         DefiPhrase(text: "No pain, no gain", moral: "Work hard and you will succeed"),
-        DefiPhrase(text: "The truth will out", moral: "The truth always comes out"),
+        DefiPhrase(text: "Truth will out", moral: "The truth always comes out"),
         DefiPhrase(text: "Hope springs eternal", moral: "Never give up on your dreams")
     ]
 }

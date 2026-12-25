@@ -131,7 +131,7 @@ M	Animaux	Pelican	A bird with a big pouch under its beak.	pélican
 M	Animaux	Seagull	A white bird of the seaside.	mouette
 M	Animaux	Heron	A tall gray bird that fishes in ponds.	héron
 F	Animaux	Stork	A tall white bird said to bring babies.	cigogne
-F	Animaux	Woodpecker	A bird that knocks on tree trunks.	pic-vert
+F	Animaux	Woodpecker	A bird that knocks on tree trunks.	pic
 F	Animaux	Hummingbird	A tiny bird that hovers in front of flowers.	colibri
 F	Animaux	Falcon	A fast bird of prey.	faucon
 M	Animaux	Vulture	A bird that feeds on dead animals.	vautour
@@ -153,7 +153,7 @@ F	Animaux	Stingray	A flat fish with a stinging tail.	raie
 M	Animaux	Clam	A shellfish that closes tight.	palourde
 F	Animaux	Mussel	A black shellfish that grows on rocks.	moule
 F	Animaux	Puffin	A seabird with a colorful beak.	macareux
-M	Animaux	Polar bear	A white bear of the Arctic.	ours polaire
+M	Animaux	Polar bear	The big white hunter of the Arctic ice.	ours polaire
 D	Animaux	Reindeer	An animal that pulls a sleigh in the snow.	renne
 D	Animaux	Hare	A wild rabbit with very long legs.	lièvre
 F	Animaux	Chipmunk	A small striped squirrel.	tamia
@@ -235,7 +235,7 @@ F	Cuisine	Spinach	A green leafy vegetable said to make you strong.	épinard
 F	Cuisine	Pepper	A spice that makes you sneeze.	poivre
 F	Cuisine	Mushroom	It grows in the forest and has a cap.	champignon
 F	Cuisine	Pumpkin	A big orange vegetable carved at Halloween.	citrouille
-M	Cuisine	Corn	Yellow kernels that pop in the microwave.	maïs
+M	Cuisine	Corn	Yellow kernels that grow on a cob.	maïs
 D	Cuisine	Pea	A small green ball that grows in a pod.	petit pois
 D	Cuisine	Bean	A seed that grows in a pod, often baked.	haricot
 D	Cuisine	Celery	A crunchy green stalk.	céleri
@@ -293,7 +293,7 @@ M	Cuisine	Lasagna	Layers of pasta, meat and cheese baked in the oven.	lasagnes
 D	Cuisine	Omelet	Beaten eggs cooked in a pan.	omelette
 M	Cuisine	Steak	A thick slice of beef.	steak
 F	Cuisine	Meatball	A small ball of meat.	boulette
-M	Cuisine	Fish	Eaten on Fridays by some families.	poisson
+M	Cuisine	Fish	It swims with fins and breathes with gills.	poisson
 M	Cuisine	Sushi	A Japanese dish of rice and raw fish.	sushi
 D	Cuisine	Taco	A folded Mexican tortilla with filling.	taco
 M	Cuisine	Burrito	A Mexican wrap filled with rice and beans.	burrito
@@ -347,7 +347,7 @@ M	Cuisine	Microwave	It heats food in a few minutes.	micro-ondes
 M	Cuisine	Apron	You wear it to keep clean while cooking.	tablier
 M	Cuisine	Chef	The head cook of a restaurant.	chef
 D	Cuisine	Menu	The list of dishes in a restaurant.	menu
-D	Cuisine	Waiter	He brings your food at the restaurant.	serveur
+D	Cuisine	Waiter	The person who brings your food at a restaurant.	serveur
 D	Cuisine	Bakery	A shop that sells bread.	boulangerie
 D	Cuisine	Smoothie	A thick drink of blended fruit.	smoothie
 F	Cuisine	Milkshake	A thick drink of milk and ice cream.	milk-shake
@@ -645,7 +645,7 @@ M	Objets	Sled	You slide down snow on it.	luge
 D	Objets	Ski	A long board to slide on snow.	ski
 F	Objets	Marble	A small glass ball to play with.	bille
 F	Objets	Puppet	A toy moved with strings or your hand.	marionnette
-D	Objets	Crayon	A wax stick for coloring.	craie grasse
+D	Objets	Crayon	A wax stick for coloring.	crayon de cire
 F	Objets	Chalk	You write on the blackboard with it.	craie
 F	Objets	Blackboard	The teacher writes on it.	tableau noir
 M	Objets	Globe	A round map of the world.	globe
@@ -737,7 +737,7 @@ D	Nature	Day	When the sun is up.	jour
 F	Nature	Shadow	A dark shape that follows you in the sun.	ombre
 F	Nature	Planet	Earth is one of them.	planète
 M	Nature	Earth	The planet we live on.	Terre
-M	Nature	Comet	A star with a long tail.	comète
+M	Nature	Comet	An icy space rock with a long glowing tail.	comète
 D	Nature	Galaxy	A huge group of stars.	galaxie
 D	Nature	Universe	Everything that exists.	univers
 M	Nature	Space	Astronauts travel there.	espace
@@ -776,14 +776,14 @@ D	Nature	Tide	The sea rising and falling each day.	marée
 M	Nature	Shore	The edge of the sea.	rivage
 D	Nature	Bay	A curved part of the coast.	baie
 F	Nature	Stream	A small river.	ruisseau
-F	Nature	Spring water	Fresh water coming out of the ground.	eau de source
+F	Nature	Spring water	Fresh water bubbling up from underground, often bottled.	eau de source
 D	Nature	Peak	The top of a mountain.	sommet
 D	Nature	Canyon	A deep valley with steep sides.	canyon
 D	Nature	Dune	A hill of sand.	dune
 D	Nature	Oasis	A green spot in the desert.	oasis
 F	Nature	Blossom	The flowers of a fruit tree.	fleur d’arbre
 D	Nature	Bud	A flower before it opens.	bourgeon
-D	Nature	Vine	A climbing plant.	vigne
+D	Nature	Vine	A climbing plant.	plante grimpante
 D	Nature	Ivy	A climbing plant on walls.	lierre
 D	Nature	Weed	An unwanted plant in the garden.	mauvaise herbe
 F	Nature	Clover	A small plant whose four-leaf kind is lucky.	trèfle
@@ -828,15 +828,15 @@ F	Nature	Environment	The world around us we must protect.	environnement
 F	Nature	Pollen	A yellow powder carried by bees.	pollen
 F	Nature	Nectar	A sweet juice in flowers.	nectar
 M	Nature	Path	A small road in the woods.	sentier
-M	Nature	Trail	A path for hiking.	piste
+M	Nature	Trail	A path for hiking.	sentier de randonnée
 F	Nature	Campfire	A fire made outdoors when camping.	feu de camp
-D	Nature	Pear tree	A tree that gives pears.	poirier
+D	Nature	Pear tree	A fruit tree whose fruit is shaped like a light bulb.	poirier
 F	Nature	Orchard	A field of fruit trees.	verger
 D	Nature	Greenhouse	A glass house for plants.	serre
 F	Nature	Landscape	The view of the countryside.	paysage
 M	Nature	Skyline	The outline of buildings against the sky.	ligne d’horizon
 F	Géographie	France	The country of the Eiffel Tower.	France
-F	Géographie	England	The country of Big Ben and the Queen’s palace.	Angleterre
+F	Géographie	England	The country of Big Ben and Buckingham Palace.	Angleterre
 M	Géographie	Spain	The country of flamenco and paella.	Espagne
 D	Géographie	Italy	The country shaped like a boot.	Italie
 M	Géographie	Germany	The country of Berlin.	Allemagne
@@ -973,11 +973,11 @@ M	Géographie	Capital	The main city of a country.	capitale
 F	Géographie	Border	The line between two countries.	frontière
 M	Géographie	Coast	The land along the sea.	côte
 M	Géographie	Peninsula	Land almost surrounded by water.	péninsule
-M	Géographie	Eiffel Tower	The iron tower of Paris.	tour Eiffel
+M	Géographie	Eiffel Tower	The famous iron landmark of Paris.	tour Eiffel
 F	Géographie	Big Ben	The famous clock tower of London.	Big Ben
 M	Géographie	Pyramid	An ancient tomb in Egypt.	pyramide
 M	Géographie	Colosseum	The ancient arena of Rome.	Colisée
-F	Géographie	Great Wall	The very long wall in China.	Grande Muraille
+F	Géographie	Great Wall	A huge ancient barrier stretching across China.	Grande Muraille
 M	Géographie	Statue of Liberty	The green lady with a torch in New York.	statue de la Liberté
 F	Géographie	Taj Mahal	A white marble palace in India.	Taj Mahal
 M	Géographie	Hollywood	The famous movie district of Los Angeles.	Hollywood
@@ -1419,7 +1419,7 @@ F	Métiers	Director	A person who makes films.	réalisateur
 F	Métiers	Producer	A person who pays for a film.	producteur
 M	Métiers	Model	A person who wears clothes in fashion shows.	mannequin
 M	Métiers	Volunteer	A person who works for free.	bénévole
-M	Métiers	Janitor	A person who cleans a building.	concierge
+M	Métiers	Janitor	A person who cleans a building.	agent d’entretien
 F	Sports	Tennis	A sport played with a racket over a net.	tennis
 F	Sports	Basketball	A sport where you throw a ball into a hoop.	basket
 F	Sports	Baseball	An American sport with a bat and four bases.	baseball
@@ -1436,7 +1436,7 @@ F	Sports	Marathon	A very long running race of 42 kilometers.	marathon
 F	Sports	Skiing	The sport of sliding down snowy slopes.	ski
 F	Sports	Surfing	The sport of riding waves.	surf
 F	Sports	Volleyball	A sport where you hit a ball over a high net with your hands.	volley
-F	Sports	Handball	A team sport where you throw the ball into a goal with your hand.	handball
+F	Sports	Handball	A fast team sport where players throw the ball into a goal.	handball
 F	Sports	Badminton	A sport with rackets and a shuttlecock.	badminton
 F	Sports	Table tennis	Ping-pong.	tennis de table
 F	Sports	Chess	A board game with kings and queens.	échecs
@@ -1527,11 +1527,11 @@ F	Général	Mother	Your mom.	mère
 F	Général	Father	Your dad.	père
 F	Général	Brother	A boy with the same parents as you.	frère
 F	Général	Sister	A girl with the same parents as you.	sœur
-F	Général	Grandmother	Your mother’s mother.	grand-mère
-F	Général	Grandfather	Your father’s father.	grand-père
-M	Général	Uncle	Your father’s brother.	oncle
-D	Général	Aunt	Your mother’s sister.	tante
-D	Général	Cousin	The child of your uncle.	cousin
+F	Général	Grandmother	Your mom or dad’s mother.	grand-mère
+F	Général	Grandfather	Your mom or dad’s father.	grand-père
+M	Général	Uncle	Your mom or dad’s brother.	oncle
+D	Général	Aunt	Your mom or dad’s sister.	tante
+D	Général	Cousin	The child of your aunt or uncle.	cousin
 D	Général	Baby	A very young child.	bébé
 F	Général	Child	A young person.	enfant
 D	Général	Boy	A young male.	garçon
@@ -1679,7 +1679,7 @@ D	Général	Thank you	Polite words after a gift.	merci
 M	Général	Sorry	What you say after a mistake.	pardon
 M	Général	Welcome	What you say to a new guest.	bienvenue
 D	Général	Joy	Great happiness.	joie
-D	Général	Fear	The feeling when you see a ghost.	peur
+D	Général	Fear	The feeling during a scary movie.	peur
 M	Général	Anger	A strong mad feeling.	colère
 D	Général	Hope	Wishing for something good.	espoir
 M	Général	Luck	Good fortune.	chance
@@ -1726,16 +1726,16 @@ M	Général	Mystery	Something nobody can explain.	mystère
 F	Général	Monster	A scary creature.	monstre
 M	Général	Giant	A very big person in fairy tales.	géant
 D	Général	Hero	A brave person who saves people.	héros
-M	Général	Superhero	A hero with special powers and a cape.	super-héros
+M	Général	Superhero	A caped character with special powers.	super-héros
 D	Général	Emoji	A small picture in a text message.	émoji
 D	Général	Selfie	A photo you take of yourself.	selfie
-D	Général	Video game	A game played on a screen.	jeu vidéo
+D	Général	Video game	You play it on a console with a joystick.	jeu vidéo
 F	Général	Podcast	A radio show you listen to online.	podcast
 F	Général	Playlist	A list of songs.	playlist
 F	Général	Hashtag	A word after a # sign.	hashtag
 M	Général	Blog	An online diary.	blog
 D	Général	App	A program on your phone.	appli
-M	Général	Birthday cake	A cake with candles.	gâteau d’anniversaire
+M	Général	Birthday cake	You blow out its candles once a year.	gâteau d’anniversaire
 F	Général	Class	A group of students learning together.	classe
 F	Général	Lesson	What the teacher teaches in one hour.	leçon
 F	Général	Homework	School work you do at home.	devoirs
@@ -1827,7 +1827,7 @@ D	Général	Episode	One part of a TV series.	épisode
 F	Général	Channel	A TV station.	chaîne
 D	Général	Audience	The people who watch a show.	public
 M	Général	Stage	Where actors perform.	scène
-M	Général	Ticket office	Where you buy tickets.	guichet
+M	Général	Ticket office	The window where you pay to get in.	guichet
 D	Général	Queue	A line of people waiting.	file d’attente
 D	Général	Choice	What you pick.	choix
 F	Général	Chance	An opportunity.	occasion
@@ -1852,13 +1852,13 @@ D	Général	Defeat	Losing a battle.	défaite
 F	Général	Effort	Hard work to do something.	effort
 M	Général	Sleepover	A night when friends sleep at your home.	soirée pyjama
 F	Général	Pillow fight	A fun battle with cushions.	bataille d’oreillers
-M	Général	Hide and seek	A game where one counts and the others hide.	cache-cache
+M	Général	Hide and seek	One player counts to ten while the others find a spot.	cache-cache
 D	Général	Tag	A game where you chase and touch others.	chat perché
 F	Général	Riddle	A question that is a puzzle.	devinette
 D	Général	Quiz	A short game of questions.	quiz
 F	Général	Crossword	A grid puzzle of words.	mots croisés
-F	Général	Card game	A game played with a deck.	jeu de cartes
-M	Général	Board game	A game played on a table with pieces.	jeu de société
+F	Général	Card game	Solitaire is one, played with a deck.	jeu de cartes
+M	Général	Board game	Monopoly and Scrabble are examples.	jeu de société
 M	Général	Level	A stage in a video game.	niveau
 M	Général	Point	One unit of score.	point
 F	Général	Record	The best score ever.	record
@@ -1912,10 +1912,10 @@ M	Général	Healthy	In good health.	en bonne santé
 D	Général	Alive	Not dead.	vivant
 D	Général	Ready	Prepared.	prêt
 F	Général	Finished	All done, nothing left.	terminé
-F	Général	Living room	The room with the sofa and the TV.	salon
-F	Général	Dining room	The room where you eat.	salle à manger
+F	Général	Living room	Where the family sits on the sofa to watch TV.	salon
+F	Général	Dining room	Where the family sits at the table for meals.	salle à manger
 M	Général	Hallway	A long passage between rooms.	couloir
-D	Général	Yard	The grass around a house.	cour
+D	Général	Yard	The grass around a house.	jardin
 D	Général	Driveway	The path where you park your car at home.	allée
 F	Général	Apartment	A home in a big building.	appartement
 F	Général	Building	A house, an office or a tower.	bâtiment
@@ -1931,7 +1931,7 @@ F	Général	Monument	A building built to remember something.	monument
 F	Général	Tunnel	A passage under a mountain.	tunnel
 M	Général	Highway	A big fast road.	autoroute
 F	Général	Traffic	Lots of cars on the road.	circulation
-F	Général	Traffic light	Red, yellow and green lights for cars.	feu rouge
+F	Général	Traffic light	It tells cars when to stop and go.	feu rouge
 F	Général	Parking	A place to leave your car.	parking
 F	Général	Sidewalk	The path for people beside a road.	trottoir
 F	Général	Crosswalk	White stripes where you cross the street.	passage piéton
@@ -1963,7 +1963,7 @@ F	Général	Advertisement	A message to make you buy something.	publicité
 D	Général	Sale	When prices go down.	soldes
 F	Général	Discount	A lower price.	réduction
 M	Général	Cash	Money in coins and notes.	espèces
-F	Général	Credit card	A plastic card to pay.	carte bancaire
+F	Général	Credit card	Plastic from the bank you pay with.	carte bancaire
 F	Général	Savings	Money you keep for later.	économies
 F	Général	Piggy bank	A little box shaped like an animal for coins.	tirelire
 D	Général	Raincoat	A coat for rainy days.	imperméable
@@ -1983,20 +1983,20 @@ M	Général	Braid	Hair woven in three strands.	tresse
 M	Général	Curl	A round lock of hair.	boucle
 D	Général	Makeup	Colors you put on your face.	maquillage
 D	Général	Tattoo	A drawing inked on the skin.	tatouage
-M	Général	Alphabet soup	Soup with letter-shaped pasta.	soupe alphabet
+M	Général	Alphabet soup	A hot dish with letter-shaped pasta.	soupe alphabet
 F	Général	Blindfold	A cloth tied over the eyes.	bandeau
-M	Général	Treasure map	A map that shows where gold is hidden.	carte au trésor
+M	Général	Treasure map	A pirate’s drawing where X marks the spot.	carte au trésor
 F	Général	Spaceship	A vehicle that travels to the stars.	vaisseau spatial
 D	Général	Alien	A creature from another planet.	extraterrestre
 D	Général	UFO	A flying saucer.	ovni
 M	Général	Caveman	A man who lived in prehistoric times.	homme des cavernes
-F	Général	Viking	A Nordic warrior with a horned helmet.	viking
+F	Général	Viking	A Nordic sea warrior of long ago.	viking
 D	Général	Samurai	A Japanese warrior with a sword.	samouraï
 M	Général	Ninja	A Japanese warrior dressed in black.	ninja
-F	Général	Snow globe	A glass ball with snow inside.	boule à neige
-M	Général	Candy cane	A red and white striped Christmas candy.	sucre d’orge
+F	Général	Snow globe	Shake this glass ball to watch flakes fall.	boule à neige
+M	Général	Candy cane	A red and white striped hooked sweet.	sucre d’orge
 F	Général	Gingerbread	A spicy cake shaped like a little man.	pain d’épices
-F	Général	Christmas tree	A fir tree decorated with lights.	sapin de Noël
+F	Général	Christmas tree	A fir decorated with lights in December.	sapin de Noël
 M	Général	Santa	The man in red who brings presents.	père Noël
 F	Général	Stocking	A big sock hung for Christmas gifts.	chaussette de Noël
 F	Général	Ornament	A shiny ball on the Christmas tree.	boule de Noël

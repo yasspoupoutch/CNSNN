@@ -176,7 +176,7 @@ object DefiContent {
         DefiPhrase("Count your blessings", "Be happy with what you have"),
         DefiPhrase("All that glitters is not gold", "Don’t be fooled by appearances"),
         DefiPhrase("Great minds think alike", "Great minds come to the same idea"),
-        DefiPhrase("Fortune favors the prepared mind", "Being ready matters more than luck"),
+        DefiPhrase("Chance favors the prepared mind", "Being ready matters more than luck"),
         DefiPhrase("Live and learn", "Experience makes you wise"),
         DefiPhrase("Keep calm and carry on", "Keep calm and continue"),
         DefiPhrase("Well begun is half done", "A good start helps a lot"),
@@ -184,7 +184,7 @@ object DefiContent {
         DefiPhrase("Waste not, want not", "Do not waste anything"),
         DefiPhrase("Silence is golden", "Silence is sometimes better than words"),
         DefiPhrase("No pain, no gain", "Work hard and you will succeed"),
-        DefiPhrase("The truth will out", "The truth always comes out"),
+        DefiPhrase("Truth will out", "The truth always comes out"),
         DefiPhrase("Hope springs eternal", "Never give up on your dreams")
     )
 }

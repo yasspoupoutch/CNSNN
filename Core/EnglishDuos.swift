@@ -51,7 +51,7 @@ public enum EnglishDuos {
         Duo(id: "en-duo-dream-drum", first: DuoWord(word: "Dream", hint: "Pictures in your sleep."), second: DuoWord(word: "Drum", hint: "You hit it to make a beat.")),
         Duo(id: "en-duo-storm-stream", first: DuoWord(word: "Storm", hint: "Bad weather with thunder."), second: DuoWord(word: "Stream", hint: "A small river.")),
         Duo(id: "en-duo-spoon-spin", first: DuoWord(word: "Spoon", hint: "You eat soup with it."), second: DuoWord(word: "Spin", hint: "Turn round and round.")),
-        Duo(id: "en-duo-paper-piper", first: DuoWord(word: "Paper", hint: "You write on it."), second: DuoWord(word: "Piper", hint: "A person who plays a pipe.")),
+        Duo(id: "en-duo-paper-piper", first: DuoWord(word: "Paper", hint: "You write on it."), second: DuoWord(word: "Piper", hint: "The Pied ___ of Hamelin led the rats away.")),
         Duo(id: "en-duo-water-waiter", first: DuoWord(word: "Water", hint: "We drink it."), second: DuoWord(word: "Waiter", hint: "He brings your food.")),
         Duo(id: "en-duo-letter-latter", first: DuoWord(word: "Letter", hint: "A is the first one."), second: DuoWord(word: "Latter", hint: "The second of two.")),
         Duo(id: "en-duo-butter-better", first: DuoWord(word: "Butter", hint: "A yellow spread."), second: DuoWord(word: "Better", hint: "More good.")),
