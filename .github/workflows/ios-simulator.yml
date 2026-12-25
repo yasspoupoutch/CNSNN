@@ -55,10 +55,13 @@ jobs:
       - name: Compiler en Release pour le simulateur
         run: |
           set -o pipefail
-          xcodebuild build -project CNSNN.xcodeproj -scheme CNSNN -clonedSourcePackagesDirPath "$CI_ROOT/SourcePackages" \
+          # Watched (Scripts/ci_watch.sh): progress each minute instead of a silent `| tail -30` (25 Dec 2026).
+          Scripts/ci_watch.sh 80 "$CI_ROOT/logs/build-release.log" \
+            xcodebuild build -project CNSNN.xcodeproj -scheme CNSNN -clonedSourcePackagesDirPath "$CI_ROOT/SourcePackages" \
             -configuration Release -sdk iphonesimulator -destination "platform=iOS Simulator,id=$SIMULATOR_ID" \
             -derivedDataPath "$CI_ROOT/DerivedDataRelease" -disableAutomaticPackageResolution \
-            ARCHS=arm64 ONLY_ACTIVE_ARCH=YES CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM= PROVISIONING_PROFILE_SPECIFIER= 2>&1 | tail -30
+            ARCHS=arm64 ONLY_ACTIVE_ARCH=YES CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM= PROVISIONING_PROFILE_SPECIFIER= \
+            OTHER_SWIFT_FLAGS="\$(inherited) $(Scripts/ci_watch_flags.sh)"
       - name: Lancer, sans puis avec le oui à la publicité
         run: |
           set +e
