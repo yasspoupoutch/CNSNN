@@ -34,7 +34,7 @@ jobs:
     name: Lancer la vraie app (Release)
     if: ${{ inputs.lancement }}
     runs-on: xcode-27
-    timeout-minutes: 45
+    timeout-minutes: 100
     defaults:
       run:
         shell: bash
