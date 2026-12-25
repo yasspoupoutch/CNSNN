@@ -584,7 +584,7 @@ struct EndlessResultView: View {
                 HighlightedWord(word: grid.mystery.uppercased(), font: Typo.serif(46))
                 Text(grid.clue).scaledFont(15).foregroundStyle(Palette.secondary).multilineTextAlignment(.center)
                 HStack(spacing: 12) {
-                    stat(Format.clock(result.timeMs), (result.hints ?? 0) > 0 ? "dont \((result.hints ?? 0) * 20) s d’indices" : "sans indice")
+                    stat(Format.time(result.timeMs), (result.hints ?? 0) > 0 ? "dont \((result.hints ?? 0) * 20) s d’indices" : "sans indice")
                     stat(Format.number(done), done > 1 ? "grilles terminées" : "grille terminée")
                 }.padding(.top, 6)
                 HStack(spacing: 10) {
@@ -936,7 +936,7 @@ struct DefiResultView: View {
                 }
                 Text(detail).scaledFont(15).foregroundStyle(Palette.secondary).multilineTextAlignment(.center)
                 HStack(spacing: 12) {
-                    stat(Format.clock(result.timeMs), (result.hints ?? 0) > 0 ? "dont \((result.hints ?? 0) * 20) s d’indices" : "sans indice")
+                    stat(Format.time(result.timeMs), (result.hints ?? 0) > 0 ? "dont \((result.hints ?? 0) * 20) s d’indices" : "sans indice")
                     stat(state.defiPlace(kind, day: day).map { Format.ordinal($0.rank) } ?? "…",
                          state.defiPlace(kind, day: day).map { "sur \(Format.number($0.players)) " + ($0.players > 1 ? "joueurs" : "joueur") } ?? (state.uid == nil ? "hors connexion" : "classement"))
                 }.padding(.top, 6)

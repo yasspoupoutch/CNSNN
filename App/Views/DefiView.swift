@@ -232,17 +232,17 @@ struct DefiView: View {
         case 0:
             let attempt = state.progress.attempts.first { $0.mode == .daily && $0.dailyKey == today && $0.onTime }
             let word = attempt.flatMap { state.card(id: $0.cardID)?.wordFull.uppercased() }
-            let time = attempt.map { $0.correct ? Format.clock($0.shownMs) : "Raté" } ?? ""
+            let time = attempt.map { $0.correct ? Format.time($0.shownMs) : "Raté" } ?? ""
             let place = AppState.placeText(state.homeDayRank(day: today))
             return ("Mot du jour", word, [time, place].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · "))
         case 1:
             let grid = DefiSchedule.grid(forKey: today)
-            let time = state.defiResult(.grid, day: today).map { Format.clock(min($0.timeMs, DefiSchedule.maxMs)) } ?? ""
+            let time = state.defiResult(.grid, day: today).map { Format.time(min($0.timeMs, DefiSchedule.maxMs)) } ?? ""
             let place = AppState.placeText(state.defiPlace(.grid, day: today).map { (rank: Optional($0.rank), players: $0.players) })
             return ("Grille du jour", grid.mystery.uppercased(), [time, place].compactMap { $0 }.joined(separator: " · "))
         default:
             let phrase = DefiSchedule.phrase(forKey: today)
-            let time = state.defiResult(.phrase, day: today).map { Format.clock(min($0.timeMs, DefiSchedule.maxMs)) } ?? ""
+            let time = state.defiResult(.phrase, day: today).map { Format.time(min($0.timeMs, DefiSchedule.maxMs)) } ?? ""
             let place = AppState.placeText(state.defiPlace(.phrase, day: today).map { (rank: Optional($0.rank), players: $0.players) })
             return ("Phrase du jour", phrase.text.uppercased(), [time, place].compactMap { $0 }.joined(separator: " · "))
         }

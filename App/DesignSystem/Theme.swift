@@ -699,6 +699,11 @@ enum Format {
         if total >= 3600 { return "\(total / 3600):" + String(format: "%02d:%02d", total % 3600 / 60, total % 60) }
         return "\(total / 60):" + String(format: "%02d", total % 60)
     }
+    /// A result: "1,8 s" under 10 seconds (tenths cut, never rounded up to "10,0 s"), then like clock.
+    static func time(_ ms: Int) -> String {
+        let t = max(0, ms)
+        return t < 10_000 ? "\(t / 1000),\(t % 1000 / 100) s" : clock(t)
+    }
     static func number(_ value: Int) -> String {
         value.formatted(.number.locale(Locale(identifier: "fr_FR")))
     }

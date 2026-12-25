@@ -90,7 +90,8 @@ struct DailyWidgetView: View {
     private var statusColor: Color { played ? (entry.glance?.lastDailyCorrect == true ? WidgetPalette.mint : WidgetPalette.secondary) : WidgetPalette.gold }
     private var detail: String {
         if played, let glance = entry.glance, glance.lastDailyCorrect {
-            let seconds = glance.lastDailyTimeMs / 1000
+            let ms = max(0, glance.lastDailyTimeMs), seconds = ms / 1000
+            if ms < 10_000 { return "En \(seconds),\(ms % 1000 / 100) s" }
             return "En \(seconds / 60):" + String(format: "%02d", seconds % 60)
         }
         if played { return "Revenez demain" }

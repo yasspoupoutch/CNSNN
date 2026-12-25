@@ -306,12 +306,12 @@ private fun DoneRow(state: AppViewModel, step: Int, today: String, open: (() -> 
         0 -> {
             val attempt = state.progress.attempts.firstOrNull { it.mode == GameMode.DAILY && it.dailyKey == today && it.onTime }
             val word = attempt?.let { state.card(it.cardID)?.wordFull?.uppercase() }
-            val time = attempt?.let { if (it.correct) Format.clock(it.shownMs) else "Raté" }
+            val time = attempt?.let { if (it.correct) Format.time(it.shownMs) else "Raté" }
             word to listOfNotNull(time, placeText(state.homeDayRank(today))).joinToString(" · ")
         }
-        1 -> DefiSchedule.grid(today).mystery.uppercase() to listOfNotNull(state.defiResult(DefiKind.GRID, today)?.let { Format.clock(it.timeMs.coerceAtMost(DefiSchedule.MAX_MS)) },
+        1 -> DefiSchedule.grid(today).mystery.uppercase() to listOfNotNull(state.defiResult(DefiKind.GRID, today)?.let { Format.time(it.timeMs.coerceAtMost(DefiSchedule.MAX_MS)) },
             placeText(state.defiPlace(DefiKind.GRID, today)?.let { it.first to it.second })).joinToString(" · ")
-        else -> DefiSchedule.phrase(today).text.uppercase() to listOfNotNull(state.defiResult(DefiKind.PHRASE, today)?.let { Format.clock(it.timeMs.coerceAtMost(DefiSchedule.MAX_MS)) },
+        else -> DefiSchedule.phrase(today).text.uppercase() to listOfNotNull(state.defiResult(DefiKind.PHRASE, today)?.let { Format.time(it.timeMs.coerceAtMost(DefiSchedule.MAX_MS)) },
             placeText(state.defiPlace(DefiKind.PHRASE, today)?.let { it.first to it.second })).joinToString(" · ")
     }
     Surface(Modifier.fillMaxWidth().testTag("defi.done.$step").then(if (open != null) Modifier.clickable(onClick = open) else Modifier),
@@ -925,7 +925,7 @@ private fun EndlessResultCard(grid: DefiGrid, result: DefiResult, done: Int, nex
                 BoardLetters(grid.mystery.uppercase(), 46, Modifier.fillMaxWidth(), gold = true)
                 Text(grid.clue, color = Palette.secondary, textAlign = TextAlign.Center, fontSize = 15.sp)
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    StatTile(Format.clock(result.timeMs), if (result.hints > 0) "dont ${result.hints * 20} s d’indices" else "sans indice", Modifier.weight(1f))
+                    StatTile(Format.time(result.timeMs), if (result.hints > 0) "dont ${result.hints * 20} s d’indices" else "sans indice", Modifier.weight(1f))
                     StatTile(Format.number(done), if (done > 1) "grilles terminées" else "grille terminée", Modifier.weight(1f))
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -978,7 +978,7 @@ private fun DefiResultCard(state: AppViewModel, kind: DefiKind, answer: String, 
                 else Text(answer, style = Type.serif(30), textAlign = TextAlign.Center)
                 Text(detail, color = Palette.secondary, textAlign = TextAlign.Center, fontSize = 15.sp)
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    StatTile(Format.clock(result.timeMs), if (result.hints > 0) "dont ${result.hints * 20} s d’indices" else "sans indice", Modifier.weight(1f))
+                    StatTile(Format.time(result.timeMs), if (result.hints > 0) "dont ${result.hints * 20} s d’indices" else "sans indice", Modifier.weight(1f))
                     StatTile(place?.let { Format.ordinal(it.first) } ?: "…",
                         place?.let { "sur ${Format.number(it.second)} " + if (it.second > 1) "joueurs" else "joueur" } ?: if (state.uid == null) "hors connexion" else "classement",
                         Modifier.weight(1f))

@@ -83,7 +83,7 @@ struct ModerationView: View {
                     HStack {
                         VStack(alignment: .leading, spacing: 2) {
                             Text(row.username)
-                            Text(Format.clock(row.timeMs) + (row.wrongAnswers == 0 ? " · sans faute" : " · \(row.wrongAnswers) erreur\(row.wrongAnswers > 1 ? "s" : "")"))
+                            Text(Format.time(row.timeMs) + (row.wrongAnswers == 0 ? " · sans faute" : " · \(row.wrongAnswers) erreur\(row.wrongAnswers > 1 ? "s" : "")"))
                                 .font(.footnote.monospacedDigit()).foregroundStyle(.secondary)
                         }
                         Spacer()

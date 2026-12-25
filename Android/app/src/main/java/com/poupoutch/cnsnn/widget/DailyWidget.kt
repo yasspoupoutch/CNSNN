@@ -63,7 +63,7 @@ class DailyWidget : GlanceAppWidget() {
         val white = ColorProvider(Color(0xFFF4F5F8)); val grey = ColorProvider(Color(0xB8F4F5F8))
         val status = if (!played) "À jouer" else if (found) "Trouvé" else "Raté"
         val detail = when {
-            found -> "En " + Format.clock(glance!!.lastDailyTimeMs)
+            found -> "En " + Format.time(glance!!.lastDailyTimeMs)
             played -> "Revenez demain"
             else -> DailySchedule.difficulty(DailySchedule.key(now))?.let { "Difficulté : " + it.label.lowercase() } ?: "Un nouveau mot vous attend"
         }

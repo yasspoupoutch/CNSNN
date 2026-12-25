@@ -345,11 +345,11 @@ private fun Leaderboard(state: AppViewModel, refreshToken: Int) {
         // The official time: a hint adds a minute.
         // A day's result keeps the pseudo of when it was played: the current one when known.
         // A word revealed by the last hint comes after every found one, with its own time.
-        Board.TODAY -> state.currentNames.let { names -> today.map { Line(it.uid, names[it.uid] ?: it.username, Format.clock(if (it.revealed) it.timeMs else it.scoreMs),
+        Board.TODAY -> state.currentNames.let { names -> today.map { Line(it.uid, names[it.uid] ?: it.username, Format.time(if (it.revealed) it.timeMs else it.scoreMs),
             if (it.revealed) "mot révélé" else Mistakes.text(it.wrongAnswers) + hintDetail(it.usedHint, it.usedVowels, it.usedLetters), avatar = it.avatar, sign = it.sign) } }
         // The most words found this week first, then the lowest total time.
         Board.GRID, Board.PHRASE -> (state.defiTop[(if (board == Board.GRID) "grille-" else "phrase-") + DailySchedule.key()] ?: emptyList()).let { top -> val names = state.currentNames; top.map {
-            Line(it.uid, names[it.uid] ?: it.username, Format.clock(it.timeMs), if (it.hints > 1) "${it.hints} indices" else if (it.hints == 1) "1 indice" else null, avatar = it.avatar, sign = it.sign) } }
+            Line(it.uid, names[it.uid] ?: it.username, Format.time(it.timeMs), if (it.hints > 1) "${it.hints} indices" else if (it.hints == 1) "1 indice" else null, avatar = it.avatar, sign = it.sign) } }
         Board.WEEK -> players.map(::weekLine)
         Board.SPRINT -> state.rankings.sprint.mapIndexed { index, it -> Line(it.uid, it.username, words(it.best), crown = index == 0, avatar = it.avatar, sign = it.sign) }
     }.filter { it.id !in hidden }
@@ -559,7 +559,7 @@ private fun FriendsBoard(state: AppViewModel, refreshToken: Int) {
                 RankRow(index, row.username, state.avatarOf(row.uid, row.avatar), state.signOf(row.uid, row.avatar, row.sign), mine,
                     listOfNotNull(row.week?.let { "semaine " + weekDays(it) + " · " + Format.clock(it.timeMs) } ?: "pas joué cette semaine", if (row.streak > 0) "série ${row.streak}" else null,
                         if (today?.correct == true) Mistakes.text(row.todayWrong ?: 0) else null, if (today?.correct == true && row.todayHint) "indice" else null).joinToString(" · "),
-                    when { today == null -> "pas joué"; today.correct -> Format.clock(row.todayScoreMs ?: today.timeMs); else -> "raté" },
+                    when { today == null -> "pas joué"; today.correct -> Format.time(row.todayScoreMs ?: today.timeMs); else -> "raté" },
                     if (today?.correct == true) Palette.foreground else Palette.tertiary,
                     // Friend challenges: "2 victoires · 1 défaite" against this friend.
                     extra = if (mine) null else state.challengeTally(row.uid).label, badge = state.champions?.badge(row.uid),

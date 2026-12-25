@@ -195,6 +195,8 @@ object Format {
         if (total >= 3600) return "${total / 3600}:" + "%02d:%02d".format(total % 3600 / 60, total % 60)
         return "${total / 60}:" + "%02d".format(total % 60)
     }
+    /** A result: "1,8 s" under 10 seconds (tenths cut, never rounded up to "10,0 s"), then like clock. */
+    fun time(ms: Int): String { val t = maxOf(0, ms); return if (t < 10_000) "${t / 1000},${t % 1000 / 100} s" else clock(t) }
     /** French grouping with a narrow no-break space: 12 345. */
     fun number(value: Int): String = "%,d".format(java.util.Locale.US, value).replace(',', ' ')
     /** "0 mot trouvé", "1 mot trouvé", "459 mots trouvés" (French: plural from 2). */

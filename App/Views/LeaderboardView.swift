@@ -245,11 +245,11 @@ struct LeaderboardView: View {
         switch board {
         // A day's result keeps the pseudo of when it was played: the current one when known.
         // A word revealed by the last hint comes after every found one, with its own time.
-        case .today: today.map { Row(id: $0.uid, name: names[$0.uid] ?? $0.username, value: Format.clock($0.revealed ? $0.timeMs : $0.scoreMs),
+        case .today: today.map { Row(id: $0.uid, name: names[$0.uid] ?? $0.username, value: Format.time($0.revealed ? $0.timeMs : $0.scoreMs),
                                      detail: $0.revealed ? "mot révélé" : Mistakes.text($0.wrongAnswers) + HintCost.detail(usedHint: $0.usedHint, usedVowels: $0.usedVowels, letters: $0.usedLetters),
                                      avatar: $0.avatar, sign: $0.sign) }
         case .grid, .phrase:
-            (state.rankings.defiTop[defiKey] ?? []).map { Row(id: $0.uid, name: names[$0.uid] ?? $0.username, value: Format.clock($0.timeMs),
+            (state.rankings.defiTop[defiKey] ?? []).map { Row(id: $0.uid, name: names[$0.uid] ?? $0.username, value: Format.time($0.timeMs),
                                                              detail: $0.hints > 0 ? ($0.hints > 1 ? "\($0.hints) indices" : "1 indice") : nil,
                                                              avatar: $0.avatar, sign: $0.sign) }
         case .week: players.map(weekRow)
@@ -466,7 +466,7 @@ struct FriendsBoard: View {
 
     private func todayText(_ row: FriendStanding) -> String {
         guard let today = row.today else { return "pas joué" }
-        return today.correct ? Format.clock(row.todayScoreMs ?? today.timeMs) : "raté"
+        return today.correct ? Format.time(row.todayScoreMs ?? today.timeMs) : "raté"
     }
 
     /// Two reads per friend: kept a few minutes like the other rankings (see AppState.rankings).

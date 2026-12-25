@@ -264,7 +264,7 @@ private fun GameContent(state: AppViewModel, game: GameViewModel, mode: GameMode
             if (word != null) androidx.compose.runtime.key(id) {
                 WordCelebration(word, (game.placed ?: game.card?.wordNoVowels ?: "").uppercase(), game.boardBounds, showsRank = mode == GameMode.DAILY && game.ranked && game.catchUpDay == null,
                     standing = { game.standing }, showSheet = { sheetShown = true },
-                    bravo = { Format.clock(game.result?.let { game.officialMs(it) } ?: 0) to state.streak }, started = { if (celebration == id) game.bursting = true }, veiled = { if (celebration == id) veiled = it },
+                    bravo = { Format.time(game.result?.let { game.officialMs(it) } ?: 0) to state.streak }, started = { if (celebration == id) game.bursting = true }, veiled = { if (celebration == id) veiled = it },
                     ended = { if (celebration == id) celebration = null })
             }
         }
@@ -665,19 +665,19 @@ private fun ResultSheet(state: AppViewModel, result: Attempt, card: Card?, mode:
             Row(Modifier.padding(top = 18.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 if (catchUp) {
                     // Counted: the real time, the hints (30 s each), then 5 minutes more.
-                    ResultTile(Format.clock(DailyScore.catchUpScoreMs(result.timeMs, usedHint, result.correct, usedVowels, letters)), "compté", Modifier.weight(1f))
+                    ResultTile(Format.time(DailyScore.catchUpScoreMs(result.timeMs, usedHint, result.correct, usedVowels, letters)), "compté", Modifier.weight(1f))
                     val penalty = DailyScore.penaltyMs(usedHint, usedVowels, letters)
                     ResultTile(if (penalty == 0) "non" else hintCost(penalty), if ((usedHint && usedVowels) || letters > 0) "indices" else "indice", Modifier.weight(1f))
                     ResultTile("${CatchUp.toPlay(state.catchUpDays())}", "à rattraper", Modifier.weight(1f))
                 } else if (mode == GameMode.DAILY) {
                     // The official time: the hints add 30 s each, a lost day counts ten.
                     // Shown by the last hint: classed after the found words, on its own time.
-                    if (revealedWord) ResultTile(Format.clock(result.timeMs), "mot révélé", Modifier.weight(1f))
-                    else ResultTile(Format.clock(officialMs), when { !result.correct -> "compté"; usedHint && usedVowels -> "avec indices"; usedHint || usedVowels -> "avec indice"; else -> "temps" }, Modifier.weight(1f))
+                    if (revealedWord) ResultTile(Format.time(result.timeMs), "mot révélé", Modifier.weight(1f))
+                    else ResultTile(Format.time(officialMs), when { !result.correct -> "compté"; usedHint && usedVowels -> "avec indices"; usedHint || usedVowels -> "avec indice"; else -> "temps" }, Modifier.weight(1f))
                     ResultTile("$wrongAnswers", if (wrongAnswers > 1) "erreurs" else "erreur", Modifier.weight(1f))
                     ResultTile("${state.streak}", "jours de série", Modifier.weight(1f))
                 } else {
-                    ResultTile(Format.clock(result.timeMs), "temps", Modifier.weight(1f))
+                    ResultTile(Format.time(result.timeMs), "temps", Modifier.weight(1f))
                     ResultTile(Format.number(state.progress.correctAnswers), "mots trouvés", Modifier.weight(1f))
                     ResultTile("${state.progress.level}", "niveau", Modifier.weight(1f))
                 }

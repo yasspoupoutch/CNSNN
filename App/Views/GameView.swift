@@ -69,7 +69,7 @@ struct GameView: View {
                 let from = session.placed ?? card.wordNoVowels
                 WordCelebration(word: card.wordFull.uppercased(), from: from.uppercased(), boardSize: from.count > 5 ? 64 : 88, origin: boardFrame, showsRank: mode == .daily && session.ranked && catchUpDay == nil,
                                 standing: { session.standing },
-                                bravo: { (Format.clock(DailyScore.scoreMs(timeMs: session.result?.timeMs ?? 0, usedHint: session.usedHint, usedVowels: session.usedVowels, letters: session.lettersUsed, correct: true)),
+                                bravo: { (Format.time(DailyScore.scoreMs(timeMs: session.result?.timeMs ?? 0, usedHint: session.usedHint, usedVowels: session.usedVowels, letters: session.lettersUsed, correct: true)),
                                           state.official?.currentStreak() ?? state.progress.streak()) },
                                 showSheet: { sheetShown = true },
                                 started: { if self.celebration == celebration { boardHidden = true } },
@@ -456,21 +456,21 @@ private struct ResultSheet: View {
             HStack(spacing: 10) {
                 if catchUp {
                     // Counted in the week: the real time, the hints, then 5 minutes more.
-                    tile(Format.clock(DailyScore.catchUpScoreMs(timeMs: result.timeMs, usedHint: usedHint, usedVowels: usedVowels, letters: letters, correct: result.correct)), "compté", Palette.foreground)
+                    tile(Format.time(DailyScore.catchUpScoreMs(timeMs: result.timeMs, usedHint: usedHint, usedVowels: usedVowels, letters: letters, correct: result.correct)), "compté", Palette.foreground)
                     tile(hintsTile, hintsLabel, Palette.foreground)
                     tile("\(CatchUp.toPlay(state.catchUpDays()))", "à rattraper", Palette.foreground)
                 } else if mode == .daily {
                     // The ranked time: the vowels add 30 s, the sentence 30 s more, a lost word counts ten.
                     if revealedWord {
                         // Shown by the last hint: classed after the found words, on its own time.
-                        tile(Format.clock(result.timeMs), "mot révélé", Palette.foreground)
+                        tile(Format.time(result.timeMs), "mot révélé", Palette.foreground)
                     } else {
-                        tile(Format.clock(DailyScore.scoreMs(timeMs: result.timeMs, usedHint: usedHint, usedVowels: usedVowels, letters: letters, correct: result.correct)), result.correct ? "temps" : "compté", Palette.foreground)
+                        tile(Format.time(DailyScore.scoreMs(timeMs: result.timeMs, usedHint: usedHint, usedVowels: usedVowels, letters: letters, correct: result.correct)), result.correct ? "temps" : "compté", Palette.foreground)
                     }
                     tile(hintsTile, hintsLabel, Palette.foreground)
                     tile("\(state.official?.currentStreak() ?? state.progress.streak())", "jours de série", Palette.foreground)
                 } else {
-                    tile(Format.clock(result.timeMs), "temps", Palette.foreground)
+                    tile(Format.time(result.timeMs), "temps", Palette.foreground)
                     tile("\(state.progress.classicStreak)", "de suite", Palette.foreground)
                     tile(Format.number(state.progress.correctAnswers), "mots trouvés", Palette.foreground)
                 }
@@ -629,7 +629,7 @@ private struct ResultSheet: View {
         if revealedWord { return mode == .daily ? "Voici le mot du jour." : "Voici le mot." }
         guard result.correct else { return "Pas cette fois…" }
         // "Bravo !" first: a far place in the ranking left only the time, nothing kind (Yasin 15 Dec, build 60).
-        return firstTry ? "Du premier coup, sans indice." : "Bravo ! Trouvé en \(Format.clock(result.timeMs))."
+        return firstTry ? "Du premier coup, sans indice." : "Bravo ! Trouvé en \(Format.time(result.timeMs))."
     }
 
     private func tile(_ value: String, _ label: String, _ color: Color) -> some View {

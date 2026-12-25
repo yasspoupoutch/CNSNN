@@ -307,7 +307,7 @@ struct HomeView: View {
     /// Time (30 min at most) in gold, then the place, on one line like the Mot du jour.
     private func defiLine(_ result: DefiResult, place: (rank: Int, players: Int)?) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 8) {
-            Text(Format.clock(min(result.timeMs, DefiSchedule.maxMs))).scaledFont(20, .bold).monospacedDigit().foregroundStyle(Palette.accent)
+            Text(Format.time(min(result.timeMs, DefiSchedule.maxMs))).scaledFont(20, .bold).monospacedDigit().foregroundStyle(Palette.accent)
                 .fixedSize()
             if let place {
                 Text("· " + Format.ordinal(place.rank) + " / " + Format.number(place.players) + " joueur" + (place.players > 1 ? "s" : ""))
@@ -574,7 +574,7 @@ struct HomeView: View {
         let word = (state.card(id: attempt.cardID)?.wordFull ?? "").uppercased()
         let counted = attempt.correct && attempt.timeMs >= DailyScore.missedMs
         let rank = state.homeDayRank(day: todayKey)
-        let time = Text(attempt.correct ? Format.clock(counted ? attempt.timeMs : attempt.shownMs) : "Raté").monospacedDigit()
+        let time = Text(attempt.correct ? Format.time(counted ? attempt.timeMs : attempt.shownMs) : "Raté").monospacedDigit()
             .foregroundColor(attempt.correct ? Palette.accent : Palette.secondary)
         let place = rank.flatMap { r in r.rank.map { Format.ordinal($0) + " / " + Format.number(r.players) + " joueur" + (r.players > 1 ? "s" : "") } }
         VStack(alignment: .leading, spacing: 10) {
@@ -844,12 +844,12 @@ enum ShareText {
             + (attempt.catchUp == true ? " (rattrapé)" : "")
         let hints = DailySchedule.hintsTaken(attempt)
         let outcome = attempt.correct
-            ? "⏱ " + Format.clock(attempt.shownMs) + (hints > 0 ? " " + String(repeating: "💡", count: min(hints, 8)) : " sans indice")
+            ? "⏱ " + Format.time(attempt.shownMs) + (hints > 0 ? " " + String(repeating: "💡", count: min(hints, 8)) : " sans indice")
             : "❌ pas trouvé"
         return title + "\n" + outcome + (card.map { "\n" + $0.wordNoVowels } ?? "") + invitation
     }
     static func classic(_ attempt: Attempt, card: Card?) -> String {
-        let outcome = attempt.correct ? "trouvé en \(Format.clock(attempt.shownMs))" : "raté"
+        let outcome = attempt.correct ? "trouvé en \(Format.time(attempt.shownMs))" : "raté"
         return "CNSNN · Classique : \(outcome)" + (card.map { "\n" + $0.wordNoVowels } ?? "") + invitation
     }
     /// Every share says where to get the game.
@@ -882,7 +882,7 @@ struct ShareCard: View {
     @MainActor static func image(_ attempt: Attempt, card: Card?, mode: GameMode) -> Image? {
         guard let card else { return nil }
         let title = mode == .daily ? "Mot du jour · " + (attempt.dailyKey ?? DailySchedule.key(attempt.date)) : "Classique"
-        let outcome = attempt.correct ? "Trouvé en \(Format.clock(attempt.shownMs))" : "Raté cette fois"
+        let outcome = attempt.correct ? "Trouvé en \(Format.time(attempt.shownMs))" : "Raté cette fois"
         let renderer = ImageRenderer(content: ShareCard(title: title, consonants: card.wordNoVowels, outcome: outcome, correct: attempt.correct))
         renderer.scale = 3
         return renderer.uiImage.map { Image(uiImage: $0) }

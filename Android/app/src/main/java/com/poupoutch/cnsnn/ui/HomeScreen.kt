@@ -495,7 +495,7 @@ internal fun DailyFoundTitle(word: String, correct: Boolean, actions: @Composabl
 /** The time in gold ("Raté" for a lost word) and today's place: two lines on the right, or one under a long word. */
 @Composable
 internal fun DailyResult(correct: Boolean, timeMs: Int, rank: Pair<Int?, Int>?, stacked: Boolean) {
-    val time = if (correct) Format.clock(timeMs) else "Raté"
+    val time = if (correct) Format.time(timeMs) else "Raté"
     val timeColor = if (correct) Palette.accent else Palette.secondary
     val place = rank?.let { (place, players) -> place?.let { Format.ordinal(it) + " / " + Format.number(players) + " joueur" + if (players > 1) "s" else "" } }
     val spoken = Modifier.testTag("dailyResult").semantics(mergeDescendants = true) {}
@@ -796,7 +796,7 @@ private fun HomeDefiCard(state: AppViewModel, today: String, kind: DefiKind, cat
 @Composable
 private fun DefiLine(result: DefiResult, place: Pair<Int, Int>?, modifier: Modifier = Modifier) {
     Row(modifier.testTag("home.defi.numbers").semantics(mergeDescendants = true) { }, verticalAlignment = Alignment.Bottom) {
-        Text(Format.clock(result.timeMs.coerceAtMost(DefiSchedule.MAX_MS)), fontSize = 20.sp, fontWeight = FontWeight.Bold,
+        Text(Format.time(result.timeMs.coerceAtMost(DefiSchedule.MAX_MS)), fontSize = 20.sp, fontWeight = FontWeight.Bold,
             color = Palette.accent, maxLines = 1, softWrap = false)
         if (place != null) {
             val (rank, players) = place
