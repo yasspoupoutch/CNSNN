@@ -102,12 +102,20 @@ class StoreScreenshotsTest {
         rule.waitUntil(20_000) { has("Jouer la Phrase") || has("Continuer") }
         rule.waitUntil(20_000) { !has("Validation du temps officiel…") }
         shot("03-resultat")
-        if (has("Jouer la Phrase")) rule.onNodeWithText("Jouer la Phrase").performClick()
-        else rule.onAllNodes(hasContentDescription("Fermer")).onFirst().performClick()
-        Thread.sleep(1_500)
-        // Back to the home page, past the Phrase or the reminder offer shown after a first result.
-        repeat(3) { if (!has("Classement")) { scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }; Thread.sleep(800) } }
-        waitFor("Classement")
+        if (has("Jouer la Phrase")) {
+            rule.onNodeWithText("Jouer la Phrase").performClick()
+            Thread.sleep(1_500)
+            scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
+        } else {
+            // Never a back press here: on the home page it would close the app.
+            if (has("Non merci")) rule.onNodeWithText("Non merci").performClick()
+            rule.onAllNodes(hasContentDescription("Fermer")).onFirst().performClick()
+        }
+        // The reminder offer can come after a first result: answer it, then the home page.
+        rule.waitUntil(20_000) {
+            if (has("Non merci")) runCatching { rule.onNodeWithText("Non merci").performClick() }
+            has("Classement") && !has("Non merci")
+        }
         rule.onNodeWithText("Classement").performClick()
         waitFor("Lina")
         shot("04-classement")
