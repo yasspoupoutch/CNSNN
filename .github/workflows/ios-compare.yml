@@ -1,0 +1,143 @@
+name: CNSNN - iPhone 1.7.1 contre 1.7.2 (compilation seule)
+
+# Control test asked by Yasin (25 Dec 2026): since 16 Dec the 1.7.2 never finished compiling on GitHub's Macs
+# (37 to 90 min) while the 1.7.1 compiled in Release in 5 min on 15 Dec with the same Xcode (27A266a).
+# Here, on ONE Mac, one after the other, with the same packages and settings, only the app code differs:
+#   1.7.1 = 63abb51, the code of TestFlight build 61 that went to the App Store,
+#   1.7.2 = a4ccf15, head of claude/project-thread-3it8dm (draft PR 170).
+# Compile only (Release, simulator, unsigned): no tests, no TestFlight, no store, nothing written anywhere.
+# Each build is watched by Scripts/ci_watch.sh (what compiles each minute, slow expressions, stop at the limit);
+# the steps never fail the job (no failure email): the verdict is in the job summary.
+on:
+  push:
+    branches: ['claude/project-thread-h1dfn8']
+    paths: ['.github/workflows/ios-compare.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cnsnn-ios-compare
+  cancel-in-progress: true
+
+jobs:
+  compare:
+    name: Compiler 1.7.1 puis 1.7.2 sur le même Mac
+    runs-on: xcode-27
+    timeout-minutes: 150
+    defaults:
+      run:
+        shell: bash
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_27.app/Contents/Developer
+      V171: 63abb5134b643e28352053a598d5cac158a2b720
+      V172: a4ccf15fcd2af65b4f1d3a6fd949896c87f39492
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+          path: outils
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+          ref: ${{ env.V171 }}
+          path: v171
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+          ref: ${{ env.V172 }}
+          path: v172
+
+      - name: Mac et Xcode
+        run: |
+          xcodebuild -version
+          sysctl -n machdep.cpu.brand_string hw.ncpu hw.memsize || true
+          echo "Image : ${ImageOS:-?} ${ImageVersion:-?}"
+          # How fast this Mac is, before any build (23 Dec: trivial commands took minutes).
+          start=$(date +%s); for i in $(seq 1 200); do git -C v171 rev-parse HEAD > /dev/null; done
+          echo "200 commandes git : $(( $(date +%s) - start )) s (quelques secondes sur un Mac normal)"
+          mkdir -p "$RUNNER_TEMP/logs"
+
+      - name: Télécharger les paquets (Firebase, Meta, Google) une seule fois
+        id: resolve
+        continue-on-error: true
+        timeout-minutes: 25
+        run: |
+          set -o pipefail
+          cd v171
+          xcodebuild -resolvePackageDependencies -project CNSNN.xcodeproj -scheme CNSNN \
+            -clonedSourcePackagesDirPath "$RUNNER_TEMP/SourcePackages" 2>&1 | tail -15
+          # Same package versions for the 1.7.2.
+          resolved=CNSNN.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved
+          mkdir -p "../v172/$(dirname "$resolved")"
+          cp "$resolved" "../v172/$resolved"
+          cat "$resolved" | grep -E '"(identity|version)"' | paste - - | head -30 || true
+
+      - name: Compiler la 1.7.1 (limite 40 min)
+        id: v171
+        if: ${{ steps.resolve.outcome == 'success' }}
+        continue-on-error: true
+        run: |
+          set +e
+          cd v171
+          start=$(date +%s)
+          ../outils/Scripts/ci_watch.sh 40 "$RUNNER_TEMP/logs/v171.log" \
+            xcodebuild build -project CNSNN.xcodeproj -scheme CNSNN -clonedSourcePackagesDirPath "$RUNNER_TEMP/SourcePackages" \
+            -configuration Release -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath "$RUNNER_TEMP/DD171" -disableAutomaticPackageResolution \
+            ARCHS=arm64 ONLY_ACTIVE_ARCH=YES CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY= DEVELOPMENT_TEAM= \
+            OTHER_SWIFT_FLAGS="\$(inherited) $(../outils/Scripts/ci_watch_flags.sh)"
+          status=$?
+          echo "minutes=$(( ($(date +%s) - start) / 60 ))" >> "$GITHUB_OUTPUT"
+          echo "status=$status" >> "$GITHUB_OUTPUT"
+          exit "$status"
+
+      - name: Compiler la 1.7.2 (limite 70 min)
+        id: v172
+        if: ${{ steps.resolve.outcome == 'success' }}
+        continue-on-error: true
+        run: |
+          set +e
+          cd v172
+          start=$(date +%s)
+          ../outils/Scripts/ci_watch.sh 70 "$RUNNER_TEMP/logs/v172.log" \
+            xcodebuild build -project CNSNN.xcodeproj -scheme CNSNN -clonedSourcePackagesDirPath "$RUNNER_TEMP/SourcePackages" \
+            -configuration Release -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath "$RUNNER_TEMP/DD172" -disableAutomaticPackageResolution \
+            ARCHS=arm64 ONLY_ACTIVE_ARCH=YES CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY= DEVELOPMENT_TEAM= \
+            OTHER_SWIFT_FLAGS="\$(inherited) $(../outils/Scripts/ci_watch_flags.sh)"
+          status=$?
+          echo "minutes=$(( ($(date +%s) - start) / 60 ))" >> "$GITHUB_OUTPUT"
+          echo "status=$status" >> "$GITHUB_OUTPUT"
+          exit "$status"
+
+      - name: Verdict
+        if: ${{ always() }}
+        run: |
+          word() { case "$1" in 0) echo "compilée";; 124) echo "TEMPS DÉPASSÉ";; "") echo "pas lancée";; *) echo "ERREUR (statut $1)";; esac; }
+          {
+            echo "## iPhone : 1.7.1 contre 1.7.2 sur le même Mac"
+            echo "- Paquets : ${{ steps.resolve.outcome }}"
+            echo "- 1.7.1 : $(word '${{ steps.v171.outputs.status }}') en ${{ steps.v171.outputs.minutes || '?' }} min (15 déc. : 5 min)"
+            echo "- 1.7.2 : $(word '${{ steps.v172.outputs.status }}') en ${{ steps.v172.outputs.minutes || '?' }} min"
+            for v in v171 v172; do
+              log="$RUNNER_TEMP/logs/$v.log"; [ -f "$log" ] || continue
+              echo "### $v : expressions les plus lentes"
+              echo '```'
+              grep -oE '[^ ]+\.swift:[0-9]+:[0-9]+: warning: .* took [0-9]+ms to type-check' "$log" | sed 's#^.*/##' | sort -u \
+                | awk '{ for (i = 1; i <= NF; i++) if ($i == "took") { ms = $(i + 1); sub(/ms/, "", ms) } print ms "\t" $0 }' \
+                | sort -rn | head -10 | cut -f2 || true
+              grep -E 'error:' "$log" | sort -u | head -10 || true
+              echo '```'
+            done
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: ${{ always() }}
+        continue-on-error: true
+        timeout-minutes: 10
+        with:
+          name: comparaison-ios-${{ github.run_id }}
+          path: ${{ runner.temp }}/logs/
+          retention-days: 7
