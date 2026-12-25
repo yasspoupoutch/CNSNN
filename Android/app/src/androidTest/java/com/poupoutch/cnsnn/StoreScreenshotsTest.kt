@@ -6,6 +6,8 @@ import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -95,12 +97,16 @@ class StoreScreenshotsTest {
         Thread.sleep(2_500)
         rule.onNodeWithText("Valider").performClick()
         // 1.7.1: the result leads to the Phrase du jour (« Jouer la Phrase »), then back to the home page.
-        waitFor("Jouer la Phrase")
+        // 1.7.2: a new player (fewer than 5 Classique words, as on this fresh install) gets « Continuer »
+        // towards Classique instead; the picture is taken either way, then the result is closed.
+        rule.waitUntil(20_000) { has("Jouer la Phrase") || has("Continuer") }
         rule.waitUntil(20_000) { !has("Validation du temps officiel…") }
         shot("03-resultat")
-        rule.onNodeWithText("Jouer la Phrase").performClick()
+        if (has("Jouer la Phrase")) rule.onNodeWithText("Jouer la Phrase").performClick()
+        else rule.onAllNodes(hasContentDescription("Fermer")).onFirst().performClick()
         Thread.sleep(1_500)
-        scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
+        // Back to the home page, past the Phrase or the reminder offer shown after a first result.
+        repeat(3) { if (!has("Classement")) { scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }; Thread.sleep(800) } }
         waitFor("Classement")
         rule.onNodeWithText("Classement").performClick()
         waitFor("Lina")
