@@ -9,7 +9,7 @@ private fun assertFalse(value: Boolean) = Assert.assertFalse(value)
 private fun assertNull(value: Any?, message: String? = null) = Assert.assertNull(message, value)
 
 class DefiTest {
-    private val all = DefiContent.grids + DefiContent.dated.values.map { it.first }
+    private val all = DefiContent.grids + DefiContent.dated.values.map { it.first } + DefiContent.englishGrids
 
     @Test fun everyGridHoldsItsWordsAndTheMysteryWord() {
         for (grid in all) {

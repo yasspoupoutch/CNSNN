@@ -46,6 +46,7 @@ class LanguageTest {
         assertTrue(DuoGame(3uL, language = GameLanguage.EN).duos.all { it.id.startsWith("en-duo-") })
         assertTrue(DuoGame(3uL).duos.none { it.id.startsWith("en-") })
         assertTrue(DefiContent.englishPhrases.size >= 50)
+        assertTrue(DefiContent.englishGrids.size >= 50)
     }
 
     @Test fun storedLanguage() {

@@ -1,0 +1,887 @@
+# English grids (2.0): same format as Shared/grilles.txt. One theme line, then its words.
+# "= MYSTERY | clue of the mystery word | theme", then "word | clue" (about 15 candidates;
+# the generator keeps 7 to 12 so the free cells are exactly the consonants of the mystery word).
+# Every word and mystery word is also an English card, so none can be a secret daily word.
+# Clues come from Shared/en/cards.tsv, rewritten here when they would give away the mystery word.
+= PINEAPPLE | A tropical fruit with a spiky crown | Fruits
+APPLE | A red or green fruit that keeps the doctor away
+BANANA | A long yellow fruit that monkeys love
+ORANGE | A fruit that shares its name with a color
+LEMON | A sour yellow fruit
+CHERRY | A small red fruit with a stone that grows in pairs
+GRAPE | A small fruit that grows in bunches
+PEAR | A fruit shaped like a light bulb
+PEACH | A soft fruit with fuzzy skin
+MANGO | A sweet tropical fruit with a big flat stone
+KIWI | A brown hairy fruit, green inside
+PLUM | A small purple fruit with a stone
+APRICOT | A small orange fruit with a stone
+MELON | A round summer fruit with orange flesh
+LIME | A small green citrus fruit
+FIG | A soft sweet fruit full of tiny seeds
+DATE | A sweet brown fruit from a palm tree
+PAPAYA | An orange tropical fruit with black seeds
+= TRACTOR | It pulls the plow on the farm | On the farm
+COW | A farm animal that gives us milk
+SHEEP | A farm animal covered in wool
+GOAT | A farm animal with a beard that climbs rocks
+CHICKEN | A farm bird that lays eggs
+DUCK | A bird that quacks and swims on ponds
+HORSE | You can ride it and it neighs
+DONKEY | A farm animal with long ears that brays
+ROOSTER | A farm bird that crows at dawn
+GOOSE | A big bird that honks
+HAY | Dried grass for horses
+FARMER | A person who grows crops and raises animals
+LAMB | A baby sheep
+CALF | A baby cow
+FOAL | A baby horse
+HEN | A female chicken
+BULL | A male cow with horns
+FIELD | Open land on a farm
+WHEAT | A grain used to make flour
+= OCTOPUS | Eight arms and no bones | Under the sea
+SHARK | A big fish with sharp teeth feared by swimmers
+WHALE | The largest animal in the ocean
+DOLPHIN | A smart sea mammal that jumps out of the waves
+CRAB | A sea animal that walks sideways
+LOBSTER | A big red shellfish with claws
+SEAL | A sea mammal that claps its flippers
+SQUID | A sea animal with ten arms that squirts ink
+SHRIMP | A small pink shellfish
+CORAL | A colorful sea reef
+REEF | A ridge of coral in the sea
+EEL | A fish shaped like a snake
+CLAM | A shellfish that closes tight
+MUSSEL | A black shellfish that grows on rocks
+OYSTER | A shellfish that can hide a pearl
+TUNA | A big fish often found in cans
+STARFISH | A sea animal shaped like a star
+= COMPUTER | You can surf without water on it | Technology
+PHONE | You call your friends with it
+LAPTOP | A computer you can fold and carry
+TABLET | A flat screen you touch
+KEYBOARD | You type on it
+SCREEN | The part of a TV that shows pictures
+CAMERA | You take photos with it
+CABLE | A long wire that connects devices
+CHARGER | It fills your phone with power
+BATTERY | It powers your devices
+INTERNET | The worldwide web of connected machines
+WEBSITE | A page you visit on the internet
+PASSWORD | A secret word to log in
+EMAIL | A message sent by internet
+VIDEO | Moving pictures you watch on a screen
+APP | A program on your phone
+BLOG | An online diary
+SELFIE | A photo you take of yourself
+ROBOT | A machine that can move by itself
+= RAINBOW | Seven colors after the rain | Weather
+RAIN | Water that falls from the clouds
+SNOW | White flakes that fall in winter
+WIND | Moving air that makes trees sway
+STORM | Bad weather with thunder and lightning
+THUNDER | The loud rumble after lightning
+LIGHTNING | A flash of light in a storm
+FOG | A thick cloud near the ground
+ICE | Frozen water
+FROST | A thin white layer of ice on cold mornings
+HAIL | Small balls of ice falling from the sky
+CLOUD | It is white and fluffy and floats in the sky
+SUN | It shines in the sky during the day
+MIST | A light fog
+BREEZE | A light gentle wind
+TORNADO | A spinning storm
+HURRICANE | A huge storm over the ocean
+= SKELETON | It holds you up from the inside | The body
+HEAD | The top part of your body
+HAND | It has five fingers
+ARM | It goes from your shoulder to your hand
+LEG | You walk on it
+FOOT | You stand on it
+KNEE | The middle joint of your leg
+ELBOW | The middle joint of your arm
+NOSE | You smell with it
+MOUTH | You eat and speak with it
+NECK | It holds your head
+TOE | You have ten of them on your feet
+HEEL | The back of your foot
+ANKLE | The joint between your leg and foot
+WRIST | You wear a watch on it
+THUMB | The short thick finger
+= HOMEWORK | School work that follows you home | At school
+PENCIL | You write with it and can erase
+ERASER | It removes pencil marks
+RULER | You draw straight lines with it
+BOOK | You read it page by page
+PEN | You write with ink using it
+GLUE | It sticks things together
+PAPER | You write on sheets of it
+NOTEBOOK | A book of blank pages for notes
+TEACHER | A person who teaches in a school
+LESSON | What the teacher teaches in one hour
+EXAM | A big test at school
+TEST | Questions to check what you know
+GRADE | A mark you get on a test
+RECESS | A break between classes
+CHALK | You write on the blackboard with it
+DESK | A table for writing and studying
+CLASS | A group of students learning together
+PUPIL | A child at school
+= CHAMPION | The best of them all | Sports
+TENNIS | A sport played with a racket over a net
+GOLF | A sport where you hit a small ball into holes
+RUGBY | A sport with an oval ball and scrums
+HOCKEY | A sport played on ice with sticks and a puck
+BOXING | A sport where you fight with gloves
+JUDO | A Japanese martial art with throws
+KARATE | A martial art with kicks and chops
+ROWING | The sport of racing boats with oars
+FENCING | The sport of fighting with swords
+SKIING | The sport of sliding down snowy slopes
+SURFING | The sport of riding waves
+CHESS | A board game with kings and queens
+DARTS | A game where you throw small arrows at a board
+RELAY | A race where runners pass a baton
+SPRINT | A short race at full speed
+MEDAL | A prize given to the winner
+TROPHY | A cup given to the winner
+TEAM | A group of players
+= KITCHEN | The room where dinner is made | In the kitchen
+OVEN | You bake a cake inside it
+FRIDGE | It keeps food cold
+STOVE | You cook on top of it
+PAN | A flat pot for frying
+POT | A deep pan for boiling
+KNIFE | You use it to cut
+FORK | It has prongs and helps you eat
+SPOON | You eat soup with it
+PLATE | You put your food on it
+BOWL | A deep dish for cereal
+CUP | You drink tea from it
+MUG | A big cup for hot drinks
+GLASS | You drink water from it
+KETTLE | It boils water
+TOASTER | A machine that browns bread
+BLENDER | A machine that makes smoothies
+LADLE | A big spoon for soup
+WHISK | It beats eggs
+GRATER | It shreds cheese
+= ASTRONAUT | Some people go to work in space | Space
+MOON | It lights up the night sky
+STAR | It twinkles in the night sky
+PLANET | Earth is one of them
+COMET | An icy space rock with a long glowing tail
+GALAXY | A huge group of stars
+ORBIT | The path of a planet around the sun
+MARS | The red planet
+VENUS | The hottest planet
+SATURN | The planet with beautiful rings
+JUPITER | The biggest planet
+METEOR | A shooting star
+ROCKET | It flies into space
+EARTH | The planet we live on
+ASTEROID | A big space rock
+SATELLITE | A machine that orbits the Earth
+= SWEATER | Knitted and warm | Clothes
+SHIRT | You wear it with buttons
+PANTS | You wear them on your legs
+DRESS | A one-piece garment with a skirt
+SKIRT | A garment that hangs from the waist
+JACKET | A short coat
+COAT | You wear it outside in winter
+HAT | You wear it on your head
+CAP | A hat with a visor
+SCARF | You wrap it around your neck in winter
+GLOVE | You wear it on your hand
+SOCK | You wear it inside your shoe
+SHOE | You wear it on your foot
+BOOT | A tall shoe for rain or snow
+BELT | It holds your pants up
+TIE | Men wear it around the neck with a suit
+JEANS | Blue pants made of denim
+SHORTS | Short pants for summer
+HOODIE | A sweatshirt with a hood
+= MECHANIC | The car doctor | Jobs
+DOCTOR | He or she treats sick people
+NURSE | She or he cares for patients at the hospital
+BAKER | A person who makes bread
+BUTCHER | A person who sells meat
+PILOT | A person who flies a plane
+DRIVER | A person who drives a bus or a taxi
+DENTIST | A doctor for your teeth
+VET | A doctor for animals
+LAWYER | A person who defends you in court
+JUDGE | A person who decides in court
+PLUMBER | A person who fixes pipes
+SAILOR | A person who works on a ship
+TAILOR | A person who makes suits
+CHEF | The head cook in the kitchen
+GUARD | A person who keeps watch
+COACH | A person who trains a team
+MINER | A person who works underground
+= PASSPORT | You need it to cross borders | Europe
+FRANCE | The country of the Eiffel Tower
+SPAIN | The country of flamenco and paella
+ITALY | The country shaped like a boot
+GERMANY | The country of Berlin
+GREECE | The country of the Acropolis
+POLAND | The country of Warsaw
+NORWAY | The country of fjords
+SWEDEN | A Nordic country with a yellow cross on its flag
+DENMARK | The country of Copenhagen
+AUSTRIA | The country of Vienna
+BELGIUM | The country of Brussels and waffles
+IRELAND | The green island of shamrocks
+MALTA | A small island country in the Mediterranean
+MONACO | A tiny rich country on the French Riviera
+CROATIA | A country with a coast full of islands on the Adriatic
+HUNGARY | The country of Budapest
+ROMANIA | The country of Bucharest
+PORTUGAL | The country of Lisbon
+= CHOCOLATE | One square is never enough | Sweet treats
+CAKE | A sweet treat with candles for a birthday
+COOKIE | A small sweet biscuit, sometimes with chocolate chips
+CANDY | Sweets that children love
+HONEY | A sweet golden food made by bees
+SUGAR | It makes coffee sweet
+CARAMEL | Melted sugar that turns golden brown
+DONUT | A sweet fried ring
+CUPCAKE | A small cake with frosting on top
+PIE | A baked dish with a crust and filling
+BROWNIE | A square, fudgy cocoa cake
+TART | A small open pie with fruit
+SYRUP | A sweet sticky liquid poured on pancakes
+LOLLIPOP | A candy on a stick
+MARSHMALLOW | A soft white candy roasted over a fire
+= GARDENER | Green thumbs at work | In the garden
+ROSE | A flower with thorns, symbol of love
+TULIP | A colorful spring flower from Holland
+DAISY | A white flower with a yellow heart
+LILY | A tall white flower with a strong scent
+SEED | A plant grows from it
+GRASS | Green blades covering a lawn
+BUSH | A small low tree
+SHOVEL | You dig with it
+RAKE | You gather leaves with it
+HOSE | You water the garden with it
+WEED | An unwanted plant in the garden
+ROOT | The part of a plant under the ground
+STEM | The long part holding a flower
+PETAL | A colored part of a flower
+THORN | A sharp point on a rose stem
+SOIL | Plants grow in it
+WORM | A long soft animal that lives in the soil
+CLOVER | A small plant whose four-leaf kind is lucky
+DANDELION | A yellow flower whose seeds you blow
+LAVENDER | A purple flower that smells good
+POPPY | A red flower in the fields
+BUD | A flower before it opens
+= DRAGONFLY | It hunts over ponds on four wings | Bugs
+BEE | An insect that makes honey
+ANT | A tiny insect that lives in a colony
+FLY | A buzzing insect that lands on your food
+WASP | A yellow and black insect that stings
+MOTH | An insect that flies toward lights at night
+FLEA | A tiny jumping insect that bothers dogs
+BEETLE | An insect with a hard shell
+CRICKET | An insect that chirps at night
+TERMITE | An insect that eats wood
+SPIDER | It has eight legs and spins a web
+MOSQUITO | A small insect whose bite itches
+LADYBUG | A red insect with black spots
+SLUG | A snail without a shell
+SNAIL | A slow animal that carries its house
+BUTTERFLY | An insect with colorful wings that was once a caterpillar
+= MUSICIAN | Someone who plays for a living | Music
+GUITAR | A string instrument with six strings
+PIANO | An instrument with black and white keys
+DRUM | You hit it to make a beat
+VIOLIN | A small string instrument played with a bow
+TRUMPET | A brass instrument you blow into
+FLUTE | A thin instrument you blow across
+SONG | Music with words
+SINGER | A person who sings
+CONCERT | A live show on stage with music
+MICROPHONE | It makes your voice louder
+SPEAKER | It plays music out loud
+PLAYLIST | A list of songs
+DANCE | Move to the rhythm of music
+SING | Make music with your voice
+RHYME | Words that end with the same sound
+WHISTLE | You blow into it to make a sharp sound
+= SUITCASE | You pack it before you leave | Travel
+TICKET | You need it to take the train or see a film
+PLANE | It flies in the sky with passengers
+TRAIN | It runs on rails
+HOTEL | You sleep there on vacation
+MAP | It shows you the way
+TOURIST | A person visiting a place on vacation
+LUGGAGE | Your bags for a trip
+SOUVENIR | A little thing you bring back from a trip
+POSTCARD | A picture card sent from vacation
+AIRPORT | Planes take off from there
+STATION | You catch the train there
+JOURNEY | A long trip
+TRIP | A short journey
+TAXI | A car you pay to ride in
+= WOODPECKER | It knocks but never comes in | Birds
+OWL | A night bird that hoots
+EAGLE | A large bird of prey
+PARROT | A colorful bird that can repeat words
+PIGEON | A gray bird often seen in city squares
+SWAN | A white bird with a long elegant neck
+CROW | A black bird that caws
+SPARROW | A small brown bird often seen in gardens
+ROBIN | A small bird with a red breast
+FLAMINGO | A pink bird standing on one leg
+PEACOCK | A bird that spreads its colorful tail like a fan
+OSTRICH | The biggest bird, too heavy to fly
+PELICAN | A bird with a big pouch under its beak
+HERON | A tall gray bird that fishes in ponds
+STORK | A tall white bird said to bring babies
+FALCON | A fast bird of prey
+CANARY | A small yellow singing bird
+TOUCAN | A tropical bird with a huge colorful beak
+SWALLOW | A bird that arrives with spring
+= ELEPHANT | It never forgets, they say | Savanna
+LION | The king of the jungle with a big mane
+ZEBRA | A wild horse with black and white stripes
+GIRAFFE | The tallest animal, with a very long neck
+HIPPO | A huge animal that spends its day in rivers
+RHINO | A big animal with a horn on its nose
+CHEETAH | The fastest land animal
+LEOPARD | A big spotted cat that climbs trees
+HYENA | A wild animal that seems to laugh
+GAZELLE | A graceful and fast African animal
+ANTELOPE | A fast animal of the savanna with horns
+BUFFALO | A large wild ox
+MONKEY | A clever animal that swings from tree to tree
+GORILLA | The biggest ape, it beats its chest
+CAMEL | A desert animal with humps on its back
+MEERKAT | A small animal that stands up to keep watch
+VULTURE | A bird that feeds on dead animals
+= BASEMENT | The room under your feet | At home
+ROOF | It covers the top of a house
+WALL | It separates rooms
+DOOR | You open it to enter a room
+WINDOW | A glass opening in a wall
+FLOOR | You walk on it
+CEILING | The top of a room
+STAIRS | You climb them to go up a floor
+ATTIC | The room under the roof
+GARAGE | The car sleeps there
+BALCONY | A small platform outside a window
+BEDROOM | The room where you sleep
+BATHROOM | The room where you take a shower
+HALLWAY | A long passage between rooms
+CHIMNEY | Smoke goes out through it
+GATE | A door in a fence
+FENCE | It surrounds a garden
+MAILBOX | Letters arrive in it
+= SURPRISE | You did not see it coming | Feelings
+HAPPY | Feeling joy
+SAD | Feeling unhappy
+ANGRY | Feeling mad
+SCARED | Feeling fear
+TIRED | Needing sleep
+BORED | Having nothing fun to do
+PROUD | Pleased with what you did
+SHY | Afraid to talk to people
+BRAVE | Not afraid
+JOY | Great happiness
+FEAR | The feeling during a scary movie
+ANGER | A strong mad feeling
+HOPE | Wishing for something good
+CALM | Peaceful and quiet
+JEALOUS | Wanting what others have
+LONELY | Sad to be alone
+NERVOUS | Worried before a test
+CURIOUS | Wanting to know everything
+= PRACTICE | It makes perfect | Action words
+RUN | Move fast on your feet
+WALK | Move on foot at a normal pace
+JUMP | Push off the ground into the air
+SWIM | Move through water with your arms and legs
+CLIMB | Go up a tree or a wall
+THROW | Send a ball through the air
+CATCH | Grab a ball in the air
+KICK | Hit with your foot
+PUSH | Press something away from you
+PULL | Draw something toward you
+DRAW | Make a picture with a pencil
+PAINT | Color with a brush
+READ | Look at words and understand them
+WRITE | Put words on paper
+COOK | Prepare a meal
+DIVE | Jump head first into water
+CRAWL | Move on hands and knees
+= BROCCOLI | A tiny green tree on your plate | Vegetables
+CARROT | An orange vegetable that rabbits love
+POTATO | A vegetable used to make fries
+ONION | A vegetable that makes you cry when you cut it
+GARLIC | A strong-smelling bulb used in many dishes
+CUCUMBER | A long green vegetable, cool and crunchy
+LETTUCE | A green leafy vegetable used in salads
+CABBAGE | A round leafy vegetable
+SPINACH | A green leafy vegetable said to make you strong
+CORN | Yellow kernels that grow on a cob
+PEA | A small green ball that grows in a pod
+BEAN | A seed that grows in a pod, often baked
+CELERY | A crunchy green stalk
+RADISH | A small red root with a peppery taste
+BEET | A dark red root vegetable
+LEEK | A long vegetable used in soups
+TURNIP | A white and purple root vegetable
+PUMPKIN | A big orange vegetable carved at Halloween
+ZUCCHINI | A long green summer squash
+= HAMMER | It hits the nail on the head | Toolbox
+NAIL | It holds two boards together
+SCREW | You turn it into wood
+SAW | It cuts wood back and forth
+DRILL | It makes holes in the wall
+ROPE | A thick cord for climbing or tying
+CHAIN | A row of metal rings
+LADDER | You climb it to reach high places
+WIRE | A thin metal thread
+SCISSORS | You cut paper with them
+SCREWDRIVER | You turn screws with it
+BUCKET | You carry water in it
+MAGNET | It attracts metal
+= HELICOPTER | It flies without wings | Vehicles
+CAR | A vehicle with four wheels
+BUS | A big vehicle that carries many people
+BOAT | It floats on water
+SHIP | A very big boat
+TRUCK | A big vehicle that carries goods
+SCOOTER | A small vehicle you push with your foot
+CANOE | A light boat you paddle
+RAFT | A flat boat made of logs
+SLED | You slide down snow on it
+BICYCLE | It has two wheels and pedals
+AMBULANCE | It rushes sick people to the hospital
+SUBMARINE | A ship that goes under water
+= BREAKFAST | The first meal of the day | Breakfast
+TOAST | A slice of bread browned in a machine
+BUTTER | A yellow spread made from cream
+JAM | Fruit cooked with sugar to spread on toast
+MILK | A white drink that comes from cows
+EGG | Hens lay it
+CEREAL | Grains eaten with milk from a bowl
+JUICE | A drink made by squeezing fruit
+COFFEE | A hot brown drink that wakes you up
+TEA | A hot drink made with leaves
+YOGURT | A creamy dairy food eaten with a spoon
+PANCAKE | A flat round cake cooked in a pan, often with syrup
+WAFFLE | A crispy cake with a grid pattern
+CROISSANT | A buttery French pastry shaped like a crescent
+BAGEL | A bread roll with a hole in the middle
+OATMEAL | A warm porridge of oats
+MUFFIN | A small cake baked in a cup
+BREAD | It is baked from flour and comes in loaves
+= MOUNTAIN | Everest is the tallest one | Landscapes
+VALLEY | Low land between hills
+RIVER | Water flowing to the sea
+LAKE | A large body of fresh water
+POND | A small lake where ducks swim
+OCEAN | A huge body of salt water
+BEACH | Sand by the sea
+ISLAND | Land surrounded by water
+CAVE | A big hole in a rocky hillside
+CLIFF | A high steep rock face
+DESERT | A dry land of sand
+JUNGLE | A thick tropical forest
+SWAMP | Wet muddy land
+CANYON | A deep valley with steep sides
+DUNE | A hill of sand
+VOLCANO | It spits lava
+GLACIER | A huge river of ice
+= SNOWMAN | He has a carrot for a nose | Winter
+SKI | A long board to slide on snow
+SKATE | A boot with a blade for ice
+MITTEN | A glove without fingers
+BEANIE | A warm knitted hat
+IGLOO | A house made of snow blocks
+ICICLE | A spike of ice hanging from a roof
+SNOWBALL | A ball of snow you throw at friends
+COLD | The feeling in winter
+AVALANCHE | A huge slide of snow down a mountain
+PENGUIN | A black and white bird that cannot fly
+REINDEER | An animal that pulls a sleigh in the snow
+BLANKET | It keeps you warm in bed
+HEATER | It warms up a room
+SNOWFLAKE | A tiny ice star falling from the sky
+FREEZE | Turn to ice
+= SUNSCREEN | It saves your skin at the beach | Summer
+SAND | Tiny grains on the beach
+WAVE | Water that rolls onto the beach
+SHELL | A turtle hides inside it
+SWIMSUIT | You wear it at the beach
+TOWEL | You dry yourself with it
+SURF | Ride the waves on a board
+TAN | Brown skin after the sun
+SUNBURN | Red skin after too much sun
+PICNIC | A meal eaten outdoors on a blanket
+CAMPING | Sleeping in a tent outdoors
+VACATION | A long break from work or school
+HEAT | It makes you sweat in summer
+SANDAL | An open shoe for summer
+= HAMSTER | It runs on a wheel all night | Pets
+CAT | A pet that purrs and chases mice
+DOG | A loyal pet that barks and wags its tail
+RABBIT | A small animal with long ears that loves carrots
+MOUSE | A tiny rodent that loves cheese
+GOLDFISH | A small orange pet fish
+TURTLE | A slow animal that carries its shell
+FERRET | A playful pet with a long body
+PUPPY | A baby dog
+KITTEN | A baby cat
+PONY | A small horse
+KENNEL | A small house for a dog
+CAGE | A home with bars for a bird
+PET | An animal you keep at home
+PAW | A dog’s foot
+TAIL | A dog wags it when happy
+= BIRTHDAY | Once a year, the day is yours | Party
+CANDLE | It gives light with a small flame
+BALLOON | You blow it up for a party
+GIFT | A present wrapped in paper
+PRESENT | A gift wrapped with a bow
+MUSIC | Sounds that form songs
+GUEST | A person invited to your home
+HOST | The person who welcomes the guests
+INVITATION | A card asking you to come to a party
+CONFETTI | Tiny pieces of colored paper thrown at parties
+COSTUME | Clothes you wear to dress up
+PARTY | A fun gathering with music
+CARD | A small piece of thick paper, like a birthday one
+= LABORATORY | Where experiments happen | Science
+ATOM | The tiniest piece of matter
+CELL | The tiny unit of life
+GERM | A tiny thing that can make you sick
+VIRUS | It gives you a cold
+ENERGY | It makes things move or work
+GRAVITY | It makes apples fall to the ground
+LIGHT | It lets you see in the dark
+SOUND | What you hear
+MOLECULE | A group of atoms
+EXPERIMENT | A test in a science lab
+FOSSIL | The trace of an ancient animal in stone
+OXYGEN | The gas we breathe
+CHEMISTRY | The science of substances
+PHYSICS | The science of matter and energy
+BIOLOGY | The science of living things
+MICROSCOPE | It helps you see tiny things
+= CALENDAR | Every day has its square on it | Time
+SECOND | Sixty of them make a minute
+MINUTE | Sixty of them make an hour
+HOUR | Sixty minutes
+DAY | When the sun is up
+WEEK | Seven days
+MONTH | About thirty days
+YEAR | Twelve months
+CENTURY | A hundred years
+MORNING | The start of the day
+EVENING | The end of the day
+NIGHT | When it is dark and we sleep
+TODAY | This very day
+TOMORROW | The day after today
+MONDAY | The first day of the week
+FRIDAY | The last day of the school week
+WEEKEND | Saturday and Sunday
+CLOCK | It tells the time on the wall
+WATCH | A small clock worn on the wrist
+= FOREST | Lots of trees together | Trees
+OAK | A tall tree that gives acorns
+PINE | A tree with needles
+MAPLE | A tree whose leaf is on Canada’s flag
+WILLOW | A tree whose branches hang down
+BIRCH | A tree with white bark
+PALM | The inside of your hand
+BARK | The skin of a tree
+LEAF | It is green and falls in autumn
+BRANCH | A tree’s arm
+TRUNK | The thick body of a tree
+TWIG | A tiny branch
+ACORN | The nut of an oak tree
+LOG | A piece of a fallen tree
+MOSS | Soft green carpet on rocks
+FERN | A green plant with feathery leaves
+IVY | A climbing plant on walls
+BAMBOO | A tall grass loved by pandas
+= RESTAURANT | You eat there and someone else cleans up | Restaurant
+MENU | The list of dishes you choose from
+WAITER | The person who brings your plate to the table
+PIZZA | A round Italian dish with tomato and cheese
+BURGER | A sandwich with a beef patty in a round bun
+PASTA | An Italian dish of noodles
+SOUP | A hot liquid dish eaten with a spoon
+SALAD | A dish of mixed leaves with dressing
+STEAK | A thick slice of beef
+FRIES | Long strips of fried potato
+TACO | A folded Mexican tortilla with filling
+SUSHI | A Japanese dish of rice and raw fish
+CURRY | A spicy dish from India
+KEBAB | Meat cooked on a skewer
+DESSERT | The sweet course at the end of a meal
+LUNCH | The meal at noon
+DINNER | The evening meal
+NAPKIN | You wipe your mouth with it
+= PARENT | A mom or a dad | Family
+MOTHER | Your mom
+FATHER | Your dad
+BROTHER | A boy who shares your mom and dad
+SISTER | A girl who shares your mom and dad
+UNCLE | Your mom or dad’s brother
+AUNT | Your mom or dad’s sister
+COUSIN | The child of your aunt or uncle
+BABY | A very young child
+CHILD | A young person
+TWIN | Born on the same day as a sibling
+HUSBAND | A married man
+WIFE | A married woman
+FAMILY | Parents and children together
+GRANDMOTHER | Your mom or dad’s mother
+GRANDFATHER | Your mom or dad’s father
+TEENAGER | A person between thirteen and nineteen
+= DOWNTOWN | The busy heart of a city | In the city
+STREET | A road in a town
+ROAD | Cars drive on it
+BRIDGE | It crosses over a river
+TOWER | A tall narrow building
+PARK | A green place in the city with trees
+MUSEUM | A place where you see old and precious things
+LIBRARY | A place full of books to borrow
+MARKET | A place with stalls selling fresh food
+THEATER | You watch plays there
+TRAFFIC | Lots of cars on the road
+SUBWAY | An underground train
+SIDEWALK | The path for people beside a road
+CROSSWALK | White stripes where you cross the street
+BUILDING | A house, an office or a tower
+= SHAMPOO | It makes bubbles in your hair | Bathroom
+SOAP | You wash your hands with it
+TOOTHBRUSH | You clean your teeth with it
+TOOTHPASTE | You put it on your brush
+COMB | You fix your hair with its teeth
+BRUSH | A tool with bristles for hair or paint
+SINK | You wash your hands in it
+SHOWER | You stand under it to wash
+BATHTUB | You take a bath in it
+TOILET | The bathroom seat you flush
+MIRROR | You see yourself in it
+RAZOR | It shaves your beard
+SPONGE | You wash dishes with it
+PERFUME | It makes you smell nice
+LIPSTICK | It colors your lips
+HAIRDRYER | It dries your hair with hot air
+= GEOGRAPHY | The school subject of maps | Countries
+CHINA | The country of the Great Wall
+JAPAN | The land of the rising sun
+INDIA | The country of the Taj Mahal
+KOREA | A country split into North and South
+BRAZIL | The country of the Amazon and carnival
+PERU | The country of Machu Picchu
+CHILE | A very long and thin country
+CUBA | The Caribbean island of Havana
+MEXICO | The country of tacos and sombreros
+CANADA | The country of maple syrup
+EGYPT | The country of the pyramids
+KENYA | A country famous for safaris and runners
+MALI | The West African country of Timbuktu
+GHANA | A West African country famous for cocoa
+NEPAL | The country of Mount Everest
+IRAN | The country of Tehran
+QATAR | A small rich country of Doha
+JORDAN | The country of Petra
+= CINNAMON | A sweet spice made from bark | Spices and herbs
+SALT | White grains that make food tasty
+PEPPER | A spice that makes you sneeze
+MINT | A fresh-tasting herb used in tea
+BASIL | A fragrant herb used in pesto
+PARSLEY | A green herb sprinkled on dishes
+THYME | A small herb used in stews
+GINGER | A spicy root used in cookies and tea
+VANILLA | A sweet flavor from a black pod
+SAFFRON | A precious red spice that turns rice yellow
+NUTMEG | A spice often grated on mashed potatoes
+CHILI | A very hot little pepper
+MUSTARD | A yellow spicy sauce for hot dogs
+SAUCE | A liquid served with a dish to add flavor
+VINEGAR | A sour liquid used in salad dressing
+OIL | A liquid used for frying
+= CROCODILE | Never smile at one | Reptiles and friends
+SNAKE | A long animal with no legs that hisses
+LIZARD | A small reptile that loves warm rocks
+FROG | A green animal that jumps and croaks
+TOAD | A bumpy cousin of the frog
+PYTHON | A big snake that squeezes its prey
+COBRA | A snake that spreads its hood
+IGUANA | A big green lizard
+CHAMELEON | A lizard that changes color
+ALLIGATOR | A big reptile of Florida swamps
+TORTOISE | A turtle that lives on land and can live very long
+TADPOLE | A baby frog that swims
+DINOSAUR | A giant reptile that lived long ago
+= TREASURE | X marks the spot | Adventure
+PIRATE | A sea robber with a hook and a parrot
+KNIGHT | A soldier in armor on a horse
+CASTLE | A big stone building with towers for a king
+GIANT | A very big person in fairy tales
+MONSTER | A scary creature
+HERO | A brave person who saves people
+PRINCESS | The daughter of a king
+PRINCE | The son of a king
+KING | He wears a crown and rules a country
+QUEEN | The wife of a king or a ruler herself
+CROWN | A king wears it
+LEGEND | An old story told for ages
+VIKING | A Nordic sea warrior of long ago
+NINJA | A Japanese warrior dressed in black
+SAMURAI | A Japanese warrior with a sword
+= PUZZLE | A thousand pieces to fit | Games
+DOLL | A toy that looks like a little person
+KITE | It flies in the wind on a string
+BALL | It is round and bounces
+DICE | Cubes with dots you roll in board games
+MARBLE | A small glass ball to play with
+PUPPET | A toy moved with strings or your hand
+QUIZ | A short game of questions
+RIDDLE | A tricky question to guess
+TOY | A thing children play with
+SWING | A seat that goes back and forth in a park
+SLIDE | You go down it at the playground
+GAME | Something you play for fun
+LEVEL | A stage in a video game
+BONUS | Something extra you get
+CROSSWORD | A grid puzzle of words
+CHECKERS | A board game with round pieces that jump
+= SAVINGS | Money kept for later | Money
+COIN | A round piece of money
+CASH | Money in coins and notes
+BANK | You keep your money there
+PRICE | How much something costs
+SALE | When prices go down
+DISCOUNT | A lower price
+SALARY | Money you earn for your work
+WALLET | You keep your money in it
+PURSE | A small bag for money
+DOLLAR | The money of the United States
+EURO | The money of France
+PAY | Give money for something
+BUY | Pay to get something
+SELL | Give something for money
+SPEND | Use your money
+RICH | Having a lot of money
+POOR | Having little money
+CHEAP | It costs little
+= CAPITAL | The main city of a country | Capitals
+PARIS | The capital of France
+LONDON | Big Ben rings there
+MADRID | The heart of Spain, home of the Prado museum
+ROME | The Colosseum stands there
+BERLIN | The capital of Germany
+LISBON | Portugal’s city of seven hills and yellow trams
+ATHENS | The Acropolis stands above it
+DUBLIN | Ireland’s city on the River Liffey
+VIENNA | The capital of Austria
+PRAGUE | The capital of the Czech Republic
+MOSCOW | Home of the Kremlin and Red Square
+CAIRO | The capital of Egypt
+TOKYO | The capital of Japan
+SEOUL | The capital of South Korea
+BANGKOK | Thailand’s city of tuk-tuks and floating markets
+DELHI | Home of India’s Red Fort
+OTTAWA | The Canadian city where Parliament sits
+= HOSPITAL | Where sick people get better | Health
+MEDICINE | It helps you get better
+PILL | A small tablet you swallow
+VACCINE | A shot that protects from disease
+FEVER | A high body temperature when you are sick
+FLU | An illness with fever in winter
+HEADACHE | A pain in your head
+COUGH | Clear your throat noisily
+SNEEZE | What your nose makes you do: achoo!
+BANDAGE | It covers a wound
+CRUTCH | It helps you walk with a broken leg
+SCAR | A mark left by a healed wound
+BRUISE | A blue mark after a bump
+BLISTER | A bubble on your skin from new shoes
+ALLERGY | When your body reacts to pollen or cats
+SURGEON | A doctor who operates
+= FOREHEAD | Above your eyebrows | The face
+EAR | You listen with it
+LIP | The soft edge of your mouth
+TOOTH | You bite with it
+TONGUE | You taste with it
+CHEEK | The soft side of your face
+CHIN | The bottom of your face
+BEARD | Hair on a man’s chin
+MUSTACHE | Hair above a man’s lip
+FRECKLE | A small brown spot on the skin
+WRINKLE | A line on old skin
+EYELASH | A small hair on the edge of the eyelid
+JAW | The bone that moves when you chew
+SKIN | It covers your whole body
+SMILE | Curve your lips when you are happy
+WINK | Close one eye as a sign
+EYEBROW | Hair above your eye
+= FIREWORKS | Colors that explode in the night | Celebrations
+WEDDING | The day two people get married
+HOLIDAY | A day off to celebrate
+FESTIVAL | A big celebration with music and shows
+PARADE | People marching in the street to celebrate
+BONFIRE | A big fire outdoors for a celebration
+GARLAND | A string of decorations
+LANTERN | A lamp you carry with a handle
+= ACROBAT | Flips under the big top | Show time
+CLOWN | A funny person at the circus
+CIRCUS | A big-top show with clowns
+STAGE | Where actors perform
+ACTOR | A person who plays in movies
+DANCER | A person who dances on stage
+AUDIENCE | The people who watch a show
+SHOW | A performance on stage or TV
+MOVIE | A story you watch at the cinema
+CINEMA | You watch films there
+DIRECTOR | A person who makes films
+POPCORN | A snack eaten at the movies
+CURTAIN | It covers the window
+MASK | It covers your face
+TRAMPOLINE | You bounce on it
+CLAP | Hit your hands together to applaud
+LAUGHTER | The sound of people laughing
+TENT | A shelter for camping
+= CONTINENT | Africa is one of them | World map
+EUROPE | Home of France, Spain and Italy
+AFRICA | Home of the Sahara and the Nile
+ASIA | The biggest continent
+AMERICA | Columbus sailed there in 1492
+ARCTIC | The cold area around the North Pole
+ATLANTIC | The ocean between Europe and America
+PACIFIC | The biggest ocean
+SAHARA | The biggest hot desert
+AMAZON | The biggest river in South America
+NILE | The longest river in Africa
+ANDES | The long mountains of South America
+ALPS | The mountains of Switzerland
+EVEREST | The highest mountain in the world
+COAST | The land along the sea
+BORDER | The line between two countries
+= RECTANGLE | A door is shaped like one | Shapes and numbers
+CIRCLE | A perfectly round shape
+SQUARE | A shape with four equal sides
+TRIANGLE | A shape with three sides
+CUBE | A box shape with six equal faces
+SPHERE | A shape like a ball
+LINE | A long thin mark
+DOT | A tiny round mark
+ANGLE | The space between two lines that meet
+ZERO | The number for nothing
+HUNDRED | Ten times ten
+THOUSAND | Ten times a hundred
+MILLION | A thousand thousands
+HALF | One of two equal parts
+DOZEN | Twelve of something
+NUMBER | One, two, three are examples
+PERCENT | Out of a hundred

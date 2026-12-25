@@ -38,9 +38,9 @@ def skel(value):
     return ''.join(c for c in normalize(value) if c not in 'AEIOUY')
 
 
-def read_grids():
+def read_grids(name='grilles.txt'):
     themes, cur = [], None
-    for line in (SHARED / 'grilles.txt').read_text(encoding='utf-8').splitlines():
+    for line in (SHARED / name).read_text(encoding='utf-8').splitlines():
         line = line.strip()
         if not line or line.startswith('#'):
             continue
@@ -182,7 +182,7 @@ def kotlin_str(s):
     return '"' + s.replace('\\', '\\\\').replace('"', '\\"').replace('$', '\\$') + '"'
 
 
-def render(grids, phrases, dated, english=()):
+def render(grids, phrases, dated, english=(), english_grids=()):
     def grid_swift(g):
         words = ', '.join(f'DefiWord(word: {swift_str(w)}, clue: {swift_str(c)}, cells: {p})' for w, c, p in g['words'])
         return (f'        DefiGrid(theme: {swift_str(g["theme"])}, mystery: {swift_str(g["mystery"])}, clue: {swift_str(g["clue"])}, '
@@ -202,7 +202,9 @@ def render(grids, phrases, dated, english=()):
     sw += ',\n'.join(f'        {swift_str(d)}: ({grid_swift(g).strip()}, DefiPhrase(text: {swift_str(p)}, moral: {swift_str(m)}))' for d, (g, p, m) in dated.items())
     sw += '\n    ]\n'
     sw += '    /// 2.0: the English phrases (proverb, moral), from Shared/en/proverbs.tsv.\n    public static let englishPhrases: [DefiPhrase] = [\n'
-    sw += ',\n'.join(f'        DefiPhrase(text: {swift_str(p)}, moral: {swift_str(m)})' for p, m in english) + '\n    ]\n}\n'
+    sw += ',\n'.join(f'        DefiPhrase(text: {swift_str(p)}, moral: {swift_str(m)})' for p, m in english) + '\n    ]\n'
+    sw += '    /// 2.0: the English grids, from Shared/en/grids.txt.\n    public static let englishGrids: [DefiGrid] = [\n'
+    sw += ',\n'.join(grid_swift(g) for g in english_grids) + '\n    ]\n}\n'
     kt = head + 'package com.poupoutch.cnsnn.core\n\nobject DefiContent {\n    /** Les grilles ordinaires, une par jour à tour de rôle depuis DefiSchedule.START. */\n    val grids: List<DefiGrid> = listOf(\n'
     kt += ',\n'.join(grid_kotlin(g) for g in grids) + '\n    )\n'
     kt += '    /** Les phrases ordinaires (proverbe, morale), une par jour à tour de rôle. */\n    val phrases: List<DefiPhrase> = listOf(\n'
@@ -211,7 +213,9 @@ def render(grids, phrases, dated, english=()):
     kt += ',\n'.join(f'        {kotlin_str(d)} to Pair({grid_kotlin(g).strip()}, DefiPhrase({kotlin_str(p)}, {kotlin_str(m)}))' for d, (g, p, m) in dated.items())
     kt += '\n    )\n'
     kt += '    /** 2.0: the English phrases (proverb, moral), from Shared/en/proverbs.tsv. */\n    val englishPhrases: List<DefiPhrase> = listOf(\n'
-    kt += ',\n'.join(f'        DefiPhrase({kotlin_str(p)}, {kotlin_str(m)})' for p, m in english) + '\n    )\n}\n'
+    kt += ',\n'.join(f'        DefiPhrase({kotlin_str(p)}, {kotlin_str(m)})' for p, m in english) + '\n    )\n'
+    kt += '    /** 2.0: the English grids, from Shared/en/grids.txt. */\n    val englishGrids: List<DefiGrid> = listOf(\n'
+    kt += ',\n'.join(grid_kotlin(g) for g in english_grids) + '\n    )\n}\n'
     return sw, kt
 
 
@@ -234,16 +238,20 @@ def main():
     english = read_phrases('en/proverbs.tsv')
     if len(english) < 50:
         raise SystemExit(f'{len(english)} phrases anglaises : il en faut au moins 50')
-    sw, kt = render(grids, phrases, dated, english)
+    english_grids = [build(t, set()) for t in read_grids('en/grids.txt')]
+    if len(english_grids) < 50:
+        raise SystemExit(f'{len(english_grids)} grilles anglaises : il en faut au moins 50')
+    sw, kt = render(grids, phrases, dated, english, english_grids)
     if '--check' in args:
         if SWIFT.read_text(encoding='utf-8') != sw or KOTLIN.read_text(encoding='utf-8') != kt:
             raise SystemExit('Défi : fichiers générés pas à jour, lancer python3 Scripts/generate_defi.py')
         return
     SWIFT.write_text(sw, encoding='utf-8')
     KOTLIN.write_text(kt, encoding='utf-8')
-    for g in grids + list(built.values()):
+    for g in grids + list(built.values()) + english_grids:
         print(f"{g['mystery']:<14} {len(g['words'])} mots  " + ' '.join(w for w, _, _ in g['words']))
-    print(f'{len(grids)} grilles, {len(phrases)} phrases, {len(dated)} jours de fête')
+    print(f'{len(grids)} grilles, {len(phrases)} phrases, {len(dated)} jours de fête, '
+          f'{len(english_grids)} grilles et {len(english)} phrases anglaises')
 
 
 if __name__ == '__main__':

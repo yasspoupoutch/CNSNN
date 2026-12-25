@@ -42,6 +42,7 @@ final class LanguageTests: XCTestCase {
         XCTAssertTrue(game.duos.allSatisfy { $0.id.hasPrefix("en-duo-") })
         XCTAssertFalse(DuoGame(seed: 3).duos.contains { $0.id.hasPrefix("en-") })
         XCTAssertGreaterThanOrEqual(DefiContent.englishPhrases.count, 50)
+        XCTAssertGreaterThanOrEqual(DefiContent.englishGrids.count, 50)
     }
 
     func testStoredLanguage() {

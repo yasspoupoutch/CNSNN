@@ -2,7 +2,7 @@ import XCTest
 @testable import CNSNNCore
 
 final class DefiTests: XCTestCase {
-    private var all: [DefiGrid] { DefiContent.grids + DefiContent.dated.values.map(\.grid) }
+    private var all: [DefiGrid] { DefiContent.grids + DefiContent.dated.values.map(\.grid) + DefiContent.englishGrids }
 
     func testEveryGridHoldsItsWordsAndTheMysteryWord() {
         for grid in all {
