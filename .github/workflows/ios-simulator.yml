@@ -53,17 +53,19 @@ jobs:
       # was booting hung past 15 min three times, when ios-compare.yml (no simulator) took 2 min.
       - run: Scripts/ci_ios.sh resolve
         timeout-minutes: 25
-      - run: Scripts/ci_ios.sh simulator
       - name: Compiler en Release pour le simulateur
         run: |
           set -o pipefail
           # Watched (Scripts/ci_watch.sh): progress each minute instead of a silent `| tail -30` (25 Dec 2026).
           Scripts/ci_watch.sh 80 "$CI_ROOT/logs/build-release.log" \
             xcodebuild build -project CNSNN.xcodeproj -scheme CNSNN -clonedSourcePackagesDirPath "$CI_ROOT/SourcePackages" \
-            -configuration Release -sdk iphonesimulator -destination "platform=iOS Simulator,id=$SIMULATOR_ID" \
+            -configuration Release -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
             -derivedDataPath "$CI_ROOT/DerivedDataRelease" -disableAutomaticPackageResolution \
             ARCHS=arm64 ONLY_ACTIVE_ARCH=YES CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM= PROVISIONING_PROFILE_SPECIFIER= \
             OTHER_SWIFT_FLAGS="\$(inherited) $(Scripts/ci_watch_flags.sh)"
+      # The simulator boots only now: booted during the build (or the package fetch), it slowed the
+      # 3-core Mac so much that the build passed 60 min on 26 Dec, when ios-compare.yml took 6 min.
+      - run: Scripts/ci_ios.sh simulator
       - name: Lancer, sans puis avec le oui à la publicité
         run: |
           set +e
