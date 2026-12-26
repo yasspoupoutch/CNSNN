@@ -1,0 +1,26 @@
+12-26 23:42:20.115  5119  5195 W PALIERVIDEO: moment node: 1
+12-26 23:42:20.119   482  1814 D CompatibilityChangeReporter: Compat change id reported: 161252188; UID 10175; state: DISABLED
+12-26 23:42:20.119   482  1814 I ActivityTaskManager: START u0 {act=android.intent.action.MAIN cat=[android.intent.category.LAUNCHER] flg=0x10000000 cmp=com.poupoutch.cnsnn.test/androidx.test.core.app.InstrumentationActivityInvoker$EmptyActivity} from uid 10174
+12-26 23:42:20.124   482  1814 D CompatibilityChangeReporter: Compat change id reported: 265464455; UID 10175; state: DISABLED
+12-26 23:42:20.124   482  1814 D CompatibilityChangeReporter: Compat change id reported: 265452344; UID 10175; state: DISABLED
+12-26 23:42:20.124   482  1814 D CompatibilityChangeReporter: Compat change id reported: 266124927; UID 10175; state: DISABLED
+12-26 23:42:20.124   482  1814 D CompatibilityChangeReporter: Compat change id reported: 265451093; UID 10175; state: DISABLED
+12-26 23:42:20.124   482  1814 D CompatibilityChangeReporter: Compat change id reported: 265456536; UID 10175; state: DISABLED
+12-26 23:42:20.125   482  1814 D CompatibilityChangeReporter: Compat change id reported: 255940284; UID 10175; state: DISABLED
+12-26 23:42:20.125   482  1814 D CompatibilityChangeReporter: Compat change id reported: 236283604; UID 10175; state: DISABLED
+12-26 23:42:20.125   482  1814 D CompatibilityChangeReporter: Compat change id reported: 263959004; UID 10175; state: DISABLED
+12-26 23:42:20.125   482  1814 D CompatibilityChangeReporter: Compat change id reported: 264304459; UID 10175; state: DISABLED
+12-26 23:42:20.125   482  1814 D CompatibilityChangeReporter: Compat change id reported: 264301586; UID 10175; state: DISABLED
+12-26 23:42:20.125   482  1814 D CompatibilityChangeReporter: Compat change id reported: 254631730; UID 10175; state: DISABLED
+12-26 23:42:20.125   482  1814 D CompatibilityChangeReporter: Compat change id reported: 273509367; UID 10175; state: DISABLED
+12-26 23:42:20.125   482  1814 D CompatibilityChangeReporter: Compat change id reported: 263259275; UID 10175; state: DISABLED
+12-26 23:42:20.127   482  1814 D CompatibilityChangeReporter: Compat change id reported: 194480991; UID 10175; state: ENABLED
+12-26 23:42:20.130   482  1814 D CompatibilityChangeReporter: Compat change id reported: 174042980; UID 10175; state: DISABLED
+12-26 23:42:20.137   482  1814 D CompatibilityChangeReporter: Compat change id reported: 184838306; UID 10175; state: DISABLED
+12-26 23:42:20.137   482  1814 D CompatibilityChangeReporter: Compat change id reported: 185004937; UID 10175; state: DISABLED
+12-26 23:42:20.137   482  1814 D CompatibilityChangeReporter: Compat change id reported: 181136395; UID 10175; state: DISABLED
+12-26 23:42:20.137   482  1814 D CompatibilityChangeReporter: Compat change id reported: 174042936; UID 10175; state: DISABLED
+12-26 23:42:20.138   482  1814 D CompatibilityChangeReporter: Compat change id reported: 197654537; UID 10175; state: ENABLED
+12-26 23:42:20.142   482  1814 D CompatibilityChangeReporter: Compat change id reported: 205907456; UID 10175; state: ENABLED
+12-26 23:42:20.144   482  1814 D CompatibilityChangeReporter: Compat change id reported: 194833441; UID 10175; state: ENABLED
+12-26 23:42:20.164   482   515 D CompatibilityChangeReporter: Compat change id reported: 135634846; UID 10175; state: DISABLED
