@@ -53,11 +53,19 @@ import CNSNNCore
 final class NotificationRouter: NSObject, UNUserNotificationCenterDelegate {
     static let shared = NotificationRouter()
     @MainActor weak var state: AppState?
-    func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse) async {
-        guard response.notification.request.identifier.hasPrefix(Reminders.dailyPrefix) else { return }
-        await MainActor.run { state?.dailyRequest += 1 }
+    // Completion-handler versions on purpose (1.7.2): with the async ones, iOS got its "done" back on a
+    // background thread and UIKit crashed the app ("Call must be made on main thread", Crashlytics 21 Dec).
+    // Here the handler is always called on the main thread.
+    func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse,
+                                withCompletionHandler completionHandler: @escaping () -> Void) {
+        let daily = response.notification.request.identifier.hasPrefix(Reminders.dailyPrefix)
+        DispatchQueue.main.async {
+            MainActor.assumeIsolated { if daily { self.state?.dailyRequest += 1 } }
+            completionHandler()
+        }
     }
-    func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification) async -> UNNotificationPresentationOptions {
-        [.banner, .sound]
+    func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification,
+                                withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void) {
+        DispatchQueue.main.async { completionHandler([.banner, .sound]) }
     }
 }
