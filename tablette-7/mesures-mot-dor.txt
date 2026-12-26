@@ -1,0 +1,4 @@
+Barre de l’appli : 120 px, barre vue par la fenêtre du Mot d’or : 0 px
+Mot d’or, Valider : marge 107 dp
+Mot d’or, Indice : marge 348 dp
+Mot d’or, espace : marge 102 dp

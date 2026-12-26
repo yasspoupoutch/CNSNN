@@ -1,0 +1,31 @@
+Écran : 411 × 890 dp
+Tuto : bulle : marge 712 dp
+Tuto : touche Valider : marge 16 dp
+Tuto : J’ai déjà un compte : marge 822 dp
+Sprint, carte 1, indice : marge 6 dp
+Sprint, carte 2, indice : marge 6 dp
+Sprint, carte 3, indice : marge 6 dp
+Sprint, carte 4, indice : marge 6 dp
+Sprint, carte 5, indice : marge 6 dp
+Sprint, carte 6, indice : marge 6 dp
+Sprint, carte 7, indice : marge 6 dp
+Sprint, carte 8, indice : marge 6 dp
+Survie, carte 1, indice : marge 6 dp
+Survie, carte 2, indice : marge 6 dp
+Survie, carte 3, indice : marge 6 dp
+Défi, mot 1, indice : marge 6 dp
+Défi, mot 2, indice : marge 6 dp
+Défi, mot 3, indice : marge 6 dp
+Défi, mot 4, indice : marge 6 dp
+Défi, mot 5, indice : marge 6 dp
+Duel, mot 1, indice : marge 6 dp
+Duel, mot 2, indice : marge 6 dp
+Classique, indices révélés, indice : marge 241 dp
+Mot du jour, indices révélés, indice : marge 210 dp
+Mot du jour, indices révélés, mot raté DITE : marge 164 dp
+Mot du jour, indices révélés, mot raté DRIGE : marge 164 dp
+Mot du jour, indices révélés, mot raté DKJFJD : marge 164 dp
+Mot du jour, deux lettres placées, indice : marge 241 dp
+Mot du jour, deux lettres placées, mot raté DITE : marge 195 dp
+Mot du jour, deux lettres placées, mot raté DRIGE : marge 195 dp
+Mot du jour, deux lettres placées, mot raté DKJFJD : marge 195 dp

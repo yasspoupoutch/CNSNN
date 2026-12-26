@@ -1,0 +1,12 @@
+Grille, bouton Indice : marge 704 dp
+Grille, dernier indice : marge 471 dp
+Grille : 380 dp de côté (police système 1.15)
+Mot mystère, indice : marge 872 dp
+Mot mystère, ligne de réponse : marge 780 dp
+Mot mystère, Valider : marge 17 dp
+Phrase, Valider : marge 17 dp
+Mot mystère long, Valider : marge 17 dp
+Phrase longue, Valider : marge 17 dp
+Classement : « Vous êtes » à 52 % de la hauteur
+31-accueil-phrase : modes à 656 dp du bas sous la carte
+32-accueil-grille : modes à 656 dp du bas sous la carte
