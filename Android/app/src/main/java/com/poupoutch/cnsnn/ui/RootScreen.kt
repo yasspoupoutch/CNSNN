@@ -447,6 +447,13 @@ private fun MainShell(state: AppViewModel, play: (GameMode, Category?, Difficult
             DailyBadgeReveal(moment.level) { state.moments = state.moments.drop(1) }
             return@let
         }
+        // 1.7.2: a word milestone has its own moment (the words fly in, the number bursts in gold).
+        if (moment is com.poupoutch.cnsnn.core.Progression.Moment.Milestone) {
+            androidx.compose.runtime.key(moment) {
+                MilestoneReveal(moment.words, remember(moment) { state.recentFoundConsonants() }) { state.moments = state.moments.drop(1) }
+            }
+            return@let
+        }
         val item = (moment as? com.poupoutch.cnsnn.core.Progression.Moment.Unlocked)?.item
         ProgressionMoment(moment, state.wordsFound,
             play = item?.let { unlocked -> {

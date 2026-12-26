@@ -163,10 +163,19 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val inGame = unlockedInGame
         unlockedInGame = emptySet()
         val found = progressionMoments(before).filterNot { it is com.poupoutch.cnsnn.core.Progression.Moment.Unlocked && it.item.key in inGame }
+            // 1.7.2: 10 words is the moment Sprint and Grilles open (celebrated on its own, often in the game): no second window.
+            .filterNot { it is com.poupoutch.cnsnn.core.Progression.Moment.Milestone && it.words <= 10 }
         if (found.isEmpty()) return
         for (m in found) if (m is com.poupoutch.cnsnn.core.Progression.Moment.Unlocked) freshlyOpened = freshlyOpened + com.poupoutch.cnsnn.core.Progression.opened(m.item)
         moments = moments + found
     }
+    /** 1.7.2: the player's latest words found (Mot du jour, Classique), in consonants, for the milestone moment. */
+    fun recentFoundConsonants(limit: Int = 32): List<String> = progress.attempts.asReversed().asSequence()
+        .filter { it.correct }
+        .mapNotNull { card(it.cardID)?.wordFull?.takeIf { w -> w.isNotEmpty() } }
+        .map { com.poupoutch.cnsnn.core.WordEngine.consonants(it) }
+        .filter { it.length in 2..8 }
+        .distinct().take(limit).toList()
     /** What is open and reached now, taken when a game opens: what differs when it closes is celebrated. */
     fun progressionSnapshot(): Pair<Set<String>, Int> = com.poupoutch.cnsnn.core.Progression.initialSeen(progress, veteranHere)
     fun progressionMoments(since: Pair<Set<String>, Int>): List<com.poupoutch.cnsnn.core.Progression.Moment> =

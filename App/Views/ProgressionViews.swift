@@ -1452,3 +1452,229 @@ struct RewardTiles: View {
         .accessibilityIdentifier(id)
     }
 }
+
+/// 1.7.2 (Yasin 27 Dec, mockup B "Les mots arrivent", notes/paliers-mots): the word milestone's sound
+/// (App/Resources/milestone.m4a, Android res/raw/milestone.m4a; FluidR3, CC BY 3.0): a marimba note per wave of words
+/// at `ticks`, a harp run, then timpani, horns and strings at `hit`, when the number bursts.
+@MainActor enum MilestoneSound {
+    private static var player: AVAudioPlayer?
+    static let ticks: [Double] = (0..<14).map { 0.25 + 2.05 * pow(Double($0) / 13, 0.75) }
+    static let hit = 2.5
+    static let text = 3.05
+    static func play() -> ContinuousClock.Instant {
+        if player == nil, !RuntimeFlags.isTesting, let url = Bundle.main.url(forResource: "milestone", withExtension: "m4a") {
+            try? AVAudioSession.sharedInstance().setCategory(.ambient, options: .mixWithOthers)
+            player = try? AVAudioPlayer(contentsOf: url)
+            player?.prepareToPlay()
+        }
+        guard let player else { return .now }
+        let lead = 0.12
+        player.currentTime = 0
+        player.play(atTime: player.deviceCurrentTime + lead)
+        return .now + .milliseconds(Int((lead + AVAudioSession.sharedInstance().outputLatency) * 1000))
+    }
+    static func stop() { player?.stop() }
+}
+
+/// 1.7.2 (Yasin 27 Dec, mockup B): a word milestone, every mode counted. The player's own words, in consonants, fly
+/// to the middle on the sound's notes, the counter climbs with each arrival, then the number bursts in gold (ring,
+/// sparks, vowel rain) and the 1.7.1 texts come. The badge keeps its coin and beam: here only the number shines.
+/// Android: MilestoneReveal in ui/MilestoneReveal.kt, same timings.
+struct MilestoneRevealView: View {
+    let words: Int
+    var close: () -> Void
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var start: Date?
+    @State private var skipped = false
+    /// The rain is over: the timeline stops redrawing.
+    @State private var done = false
+    private let flying: [Flying]
+    private let sparks: [Spark]
+    private let rain: [Drop]
+    private let previous: Int
+
+    /// Words shown when the player has fewer of their own (Sprint and Survie words are not kept).
+    static let fallback = ["CHT", "LPN", "MSN", "PLG", "TRTR", "BLN", "FRMG", "CHVL", "PMM", "CRCDL", "STL", "JRDN", "SRS", "LVR", "BTX", "PPLN",
+                           "MNTGN", "FLR", "NG", "VN", "TMT", "CHCLT", "RBR", "PSSN", "CLBR", "DRGN", "CRB", "SL", "PN", "BLLN", "GTX", "CRSSNT"]
+    struct Flying { let text: String; let arrive: Double; let flight: Double; let angle: Double; let bend: Double; let turn: Double }
+    struct Spark { let angle: Double; let speed: Double; let radius: Double; let gold: Bool; let letter: Int }
+    struct Drop { let letter: Int; let x: Double; let delay: Double; let speed: Double; let turn: Double; let size: Double }
+    private struct Seeded: RandomNumberGenerator {
+        var state: UInt64
+        mutating func next() -> UInt64 { state = state &* 6364136223846793005 &+ 1442695040888963407; return state }
+    }
+
+    init(words: Int, ownWords: [String], close: @escaping () -> Void) {
+        self.words = words
+        self.close = close
+        previous = Progression.milestones.last { $0 < words } ?? 0
+        var random = Seeded(state: UInt64(words) &+ 7)
+        var pool: [String] = []
+        for word in ownWords + Self.fallback where !pool.contains(word) { pool.append(word) }
+        var list: [Flying] = []
+        // 1 word on each of the first 4 notes, 2 on the next 4, then 3, then 4: 32 words, the last waves the densest.
+        for (k, at) in MilestoneSound.ticks.enumerated() {
+            for _ in 0..<(1 + k / 4) {
+                list.append(Flying(text: pool[list.count % pool.count], arrive: at, flight: .random(in: 0.7...0.95, using: &random),
+                                   angle: .random(in: 0...(2 * .pi), using: &random), bend: Bool.random(using: &random) ? 1.2 : -1.2,
+                                   turn: .random(in: -0.3...0.3, using: &random)))
+            }
+        }
+        flying = list
+        sparks = (0..<46).map { i in
+            Spark(angle: .random(in: 0...(2 * .pi), using: &random), speed: .random(in: 120...380, using: &random), radius: .random(in: 1.5...4, using: &random),
+                  gold: Bool.random(using: &random), letter: Double.random(in: 0...1, using: &random) < 0.35 ? i % 6 : -1)
+        }
+        rain = (0..<44).map { i in
+            Drop(letter: i % 5, x: .random(in: 0...1, using: &random), delay: .random(in: 0...0.7, using: &random), speed: .random(in: 0.55...1.05, using: &random),
+                 turn: .random(in: -3...3, using: &random), size: .random(in: 0.6...1.4, using: &random))
+        }
+    }
+
+    private func time(_ now: Date) -> Double {
+        if reduceMotion || skipped { return MilestoneSound.text + 1 }
+        guard let start else { return 0 }
+        return max(0, now.timeIntervalSince(start))
+    }
+    private var numberSize: CGFloat { words >= 1000 ? 96 : 120 }
+    private func count(arrived: Int) -> Int { previous + Int(Double(words - previous) * Double(arrived) * 0.98 / Double(flying.count)) }
+
+    var body: some View {
+        TimelineView(.animation(paused: done || reduceMotion || start == nil)) { timeline in
+            let t = time(timeline.date)
+            GeometryReader { geo in
+                let h = geo.size.height
+                ZStack(alignment: .top) {
+                    Rectangle().fill(.ultraThinMaterial).overlay(Color(red: 0.03, green: 0.03, blue: 0.05).opacity(0.86))
+                    Canvas { ctx, size in draw(&ctx, size: size, t: t) } symbols: { symbols }
+                    texts.frame(width: geo.size.width).offset(y: h * 0.58).allowsHitTesting(t >= MilestoneSound.text)
+                        .opacity(BadgeEase.out((t - MilestoneSound.text) / 0.5)).offset(y: 10 * (1 - BadgeEase.out((t - MilestoneSound.text) / 0.5)))
+                }
+                .contentShape(Rectangle())
+                .onTapGesture { if t < MilestoneSound.text { skipped = true; MilestoneSound.stop() } }
+            }
+        }
+        .ignoresSafeArea()
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("milestone.moment")
+        .task { await run() }
+    }
+
+    @ViewBuilder private var symbols: some View {
+        ForEach(Array(Set(flying.map(\.text))), id: \.self) { word in
+            Text(word).font(.system(size: 20, weight: .black)).tracking(2).foregroundStyle(Palette.foreground).tag("w" + word)
+            Text(word).font(.system(size: 20, weight: .black)).tracking(2).foregroundStyle(Palette.accent).tag("g" + word)
+        }
+        ForEach(0..<6, id: \.self) { i in
+            Text(String(flying[i].text.prefix(1))).font(.system(size: 15, weight: .bold)).foregroundStyle(Palette.foreground).tag("l\(i)")
+        }
+        ForEach(Array("AEIOU".enumerated()), id: \.offset) { i, v in
+            Text(String(v)).font(.custom("InstrumentSerif-Regular", fixedSize: 36)).foregroundStyle(Palette.accent).tag("v\(i)")
+        }
+    }
+
+    private var texts: some View {
+        VStack(spacing: 6) {
+            Text("\(Format.number(words)) mots trouvés").scaledFont(26, .heavy).foregroundStyle(Palette.foreground).multilineTextAlignment(.center)
+            Text(Progression.nextMilestone(words: words).map { "Prochain palier : \(Format.number($0)) mots" } ?? "Le dernier palier !")
+                .scaledFont(14).foregroundStyle(Palette.secondary).multilineTextAlignment(.center)
+            Button { Haptics.selection(); close() } label: { Text("Continuer") }
+                .buttonStyle(PrimaryPillStyle(height: 50)).frame(width: 240).padding(.top, 8)
+                .accessibilityIdentifier("moment.close")
+        }
+        .padding(.horizontal, 24)
+    }
+
+    private func draw(_ ctx: inout GraphicsContext, size: CGSize, t: Double) {
+        let u = t - MilestoneSound.hit
+        let center = CGPoint(x: size.width / 2, y: size.height * 0.4)
+        let reach = max(size.width, size.height) * 0.62
+        // 1. The words fly in on a curve, shrink and turn gold as they land; each arrival moves the counter.
+        var arrived = 0
+        for w in flying {
+            let k = (t - (w.arrive - w.flight)) / w.flight
+            if k >= 1 { arrived += 1; continue }
+            if k < 0 { continue }
+            let e = k * k * (3 - 2 * k), a = 1 - e
+            let from = CGPoint(x: center.x + cos(w.angle) * reach * 0.75, y: center.y + sin(w.angle) * reach)
+            let bend = CGPoint(x: center.x + cos(w.angle + w.bend) * size.width * 0.35, y: center.y + sin(w.angle + w.bend) * size.height * 0.25)
+            let x = a * a * from.x + 2 * a * e * bend.x + e * e * center.x
+            let y = a * a * from.y + 2 * a * e * bend.y + e * e * center.y
+            guard let symbol = ctx.resolveSymbol(id: (k > 0.6 ? "g" : "w") + w.text) else { continue }
+            var inner = ctx
+            inner.opacity = min(1, k * 5) * (k > 0.85 ? (1 - k) / 0.15 : 1)
+            inner.translateBy(x: x, y: y)
+            inner.rotate(by: .radians(w.turn * (1 - e)))
+            inner.scaleBy(x: 1.15 - 0.7 * e, y: 1.15 - 0.7 * e)
+            inner.draw(symbol, at: .zero)
+        }
+        let pulse = MilestoneSound.ticks.map { at -> Double in let x = (t - at) / 0.2; return x >= 0 && x <= 1 ? 1 - x : 0 }.max() ?? 0
+        if u < 0 { glow(&ctx, at: center, radius: 90 + pulse * 40 + Double(arrived) * 1.2, alpha: 0.08 + pulse * 0.25) }
+        // 2. The burst on the hit: light, ring, sparks (some are the words' first letters), vowels raining.
+        if u > 0 { burst(&ctx, size: size, center: center, u: u) }
+        // 3. The number: white and growing while it counts, gold with a bounce from the hit.
+        let value = u < 0 ? count(arrived: arrived) : words
+        let grow = u < 0 ? 0.55 + 0.3 * Double(arrived) / Double(flying.count) + pulse * 0.06 : 1 + 0.3 * exp(-u * 7) * cos(u * 16)
+        let number = Text(Format.number(value)).font(.custom("InstrumentSerif-Regular", fixedSize: numberSize))
+            .foregroundStyle(u < 0 ? AnyShapeStyle(Palette.foreground) : AnyShapeStyle(LinearGradient(colors: [Palette.accentTop, Palette.accentBottom], startPoint: .top, endPoint: .bottom)))
+        var inner = ctx
+        inner.opacity = min(1, t / 0.2)
+        inner.translateBy(x: center.x, y: center.y)
+        inner.scaleBy(x: grow, y: grow)
+        inner.draw(inner.resolve(number), at: .zero)
+    }
+
+    private func glow(_ ctx: inout GraphicsContext, at p: CGPoint, radius: Double, alpha: Double) {
+        guard alpha > 0, radius > 0 else { return }
+        let rect = CGRect(x: p.x - radius, y: p.y - radius, width: radius * 2, height: radius * 2)
+        ctx.fill(Path(ellipseIn: rect), with: .radialGradient(Gradient(colors: [Palette.accent.opacity(min(1, alpha)), Palette.accent.opacity(0)]),
+                                                              center: p, startRadius: 0, endRadius: radius))
+    }
+
+    private func burst(_ ctx: inout GraphicsContext, size: CGSize, center: CGPoint, u: Double) {
+        if u < 0.5 { glow(&ctx, at: center, radius: size.width * 0.6, alpha: 0.45 * (1 - u / 0.5)) }
+        if u < 1.1 {
+            let k = u / 1.1, r = 40 + u * size.width * 0.55
+            ctx.stroke(Path(ellipseIn: CGRect(x: center.x - r, y: center.y - r, width: r * 2, height: r * 2)),
+                       with: .color(Palette.accentTop.opacity(0.9 * (1 - k))), lineWidth: 3 * (1 - k) + 0.5)
+        }
+        let k = u / 1.3
+        if k >= 0, k <= 1 {
+            for s in sparks {
+                let d = s.speed * (1 - pow(1 - k, 3))
+                let p = CGPoint(x: center.x + cos(s.angle) * d, y: center.y + sin(s.angle) * d + 60 * k * k)
+                var inner = ctx
+                inner.opacity = 1 - k
+                if s.letter >= 0, let letter = ctx.resolveSymbol(id: "l\(s.letter)") {
+                    inner.draw(letter, at: p)
+                } else {
+                    inner.fill(Path(ellipseIn: CGRect(x: p.x - s.radius, y: p.y - s.radius, width: s.radius * 2, height: s.radius * 2)),
+                               with: .color(s.gold ? Palette.accent : Palette.foreground))
+                }
+            }
+        }
+        for r in rain {
+            let f = u - r.delay
+            guard f > 0 else { continue }
+            let y = -30 + f * r.speed * size.height
+            guard y < size.height + 30, let vowel = ctx.resolveSymbol(id: "v\(r.letter)") else { continue }
+            var inner = ctx
+            inner.opacity = min(1, f * 4) * (y > size.height * 0.8 ? max(0, 1 - (y - size.height * 0.8) / (size.height * 0.2)) : 1)
+            inner.translateBy(x: r.x * size.width, y: y)
+            inner.rotate(by: .radians(r.turn * f))
+            inner.scaleBy(x: r.size, y: r.size)
+            inner.draw(vowel, at: .zero)
+        }
+    }
+
+    private func run() async {
+        guard !reduceMotion else { Haptics.success(); return }
+        let begin = MilestoneSound.play()
+        let lead = ContinuousClock.now.duration(to: begin)
+        start = Date().addingTimeInterval(Double(lead.components.seconds) + Double(lead.components.attoseconds) / 1e18)
+        try? await ContinuousClock().sleep(until: begin + .milliseconds(Int(MilestoneSound.hit * 1000)))
+        if !skipped { Haptics.success() }
+        try? await ContinuousClock().sleep(until: begin + .milliseconds(Int((MilestoneSound.hit + 4.5) * 1000)))
+        done = true
+    }
+}
