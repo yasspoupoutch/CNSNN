@@ -49,9 +49,11 @@ jobs:
         run: |
           printf 'CI_ROOT=%s/cnsnn-ci\n' "$RUNNER_TEMP" >> "$GITHUB_ENV"
           CI_ROOT="$RUNNER_TEMP/cnsnn-ci" Scripts/ci_ios.sh setup
-      - run: Scripts/ci_ios.sh simulator
+      # Packages first, before the simulator boots: on 25-26 Dec, fetching Firebase while the simulator
+      # was booting hung past 15 min three times, when ios-compare.yml (no simulator) took 2 min.
       - run: Scripts/ci_ios.sh resolve
-        timeout-minutes: 15
+        timeout-minutes: 25
+      - run: Scripts/ci_ios.sh simulator
       - name: Compiler en Release pour le simulateur
         run: |
           set -o pipefail
@@ -121,12 +123,12 @@ jobs:
           printf 'CI_ROOT=%s/cnsnn-ci\n' "$RUNNER_TEMP" >> "$GITHUB_ENV"
           CI_ROOT="$RUNNER_TEMP/cnsnn-ci" Scripts/ci_ios.sh setup
 
-      - name: Choisir un simulateur iPhone et le démarrer pendant la compilation
-        run: Scripts/ci_ios.sh simulator
-
       - name: Télécharger les dépendances Firebase avec Swift Package Manager
         timeout-minutes: 30
         run: Scripts/ci_ios.sh resolve
+
+      - name: Choisir un simulateur iPhone et le démarrer pendant la compilation
+        run: Scripts/ci_ios.sh simulator
 
       - name: Compiler l'application et tous les tests une seule fois (sans signature Apple)
         # 23 Dec 2026: the build passed 90 min twice; stop at 55 so the next step can show where it stood.
