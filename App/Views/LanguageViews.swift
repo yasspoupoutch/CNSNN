@@ -1,0 +1,50 @@
+import SwiftUI
+import CNSNNCore
+
+/// 2.0: the language of the words. Closed for now: the picker only shows with `--languages`
+/// (interface tests, TestFlight checks) until the English version opens to everyone.
+enum LanguageGate {
+    static let key = "cnsnn.language"
+    static var isOpen: Bool { ProcessInfo.processInfo.arguments.contains("--languages") }
+    /// The player's choice, else the phone's language (French for everyone while closed).
+    static var stored: GameLanguage {
+        isOpen ? GameLanguage.resolve(stored: UserDefaults.standard.string(forKey: key), preferred: Locale.preferredLanguages) : .fr
+    }
+    static func save(_ language: GameLanguage) {
+        UserDefaults.standard.set(language.rawValue, forKey: key)
+    }
+}
+
+/// The language picker, from Profil > Aide, règles et confidentialité (the first launch takes the phone's language).
+/// Both languages are written in their own words, so every player can read their choice.
+struct LanguagePickerView: View {
+    @Environment(AppState.self) private var state
+    @Environment(\.dismiss) private var dismiss
+    var body: some View {
+        VStack(spacing: 18) {
+            Text("Choisis ta langue\nChoose your language").scaledFont(24, .bold).multilineTextAlignment(.center)
+                .padding(.top, 28).accessibilityAddTraits(.isHeader)
+            VStack(spacing: 0) {
+                ForEach(GameLanguage.allCases, id: \.self) { language in
+                    if language != GameLanguage.allCases.first { Rectangle().fill(Palette.line).frame(height: 1) }
+                    Button {
+                        state.setLanguage(language)
+                        dismiss()
+                    } label: {
+                        HStack(spacing: 14) {
+                            Text(language.title).scaledFont(18, .semibold).foregroundStyle(Palette.foreground)
+                            Spacer()
+                            if state.language == language {
+                                Image(systemName: "checkmark").font(.system(size: 16, weight: .bold)).foregroundStyle(Palette.mint)
+                            }
+                        }.padding(.horizontal, 18).frame(minHeight: 60).contentShape(Rectangle())
+                    }
+                    .accessibilityIdentifier("language." + language.rawValue)
+                }
+            }.glassPanel(radius: 24, padding: 0).buttonStyle(PressStyle(scale: 0.99))
+            Spacer(minLength: 0)
+        }
+        .padding(.horizontal, 20)
+        .presentationDetents([.medium])
+    }
+}

@@ -202,6 +202,7 @@ struct HelpSettingsView: View {
     @Environment(\.dismiss) private var dismiss
     @State private var privacy = false
     @State private var rules = false
+    @State private var language = false
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
@@ -209,6 +210,11 @@ struct HelpSettingsView: View {
                     .accessibilityAddTraits(.isHeader)
                 AdMeasurementSettings()
                 VStack(spacing: 0) {
+                    if LanguageGate.isOpen {
+                        Button { language = true } label: { row("Langue · \(state.language.title)", symbol: "globe") }
+                            .accessibilityIdentifier("profile.language")
+                        Rectangle().fill(Palette.line).frame(height: 1)
+                    }
                     Button {
                         dismiss()
                         Task { try? await Task.sleep(for: .seconds(0.5)); state.tutorialRequest += 1 }
@@ -227,6 +233,7 @@ struct HelpSettingsView: View {
         .scrollIndicators(.hidden)
         .sheet(isPresented: $privacy) { PrivacyView() }
         .sheet(isPresented: $rules) { CommunityRulesView() }
+        .sheet(isPresented: $language) { LanguagePickerView() }
     }
     private func row(_ title: String, symbol: String) -> some View {
         HStack(spacing: 14) {

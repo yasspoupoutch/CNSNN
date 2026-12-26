@@ -145,6 +145,7 @@ fun RootScreen(state: AppViewModel) {
     }
     // Players from before the community rules accept them once before playing on.
     if (introDone && !state.isRestoring && CommunityRules.mustAccept(state.progress)) RulesAcceptance(accept = state::acceptRules)
+    if (state.askLanguage) LanguagePicker(state)
     state.error?.let { message ->
         AlertDialog(onDismissRequest = { state.error = null }, confirmButton = { TextButton({ state.error = null }) { Text("Compris") } },
             title = { Text("CNSNN") }, text = { Text(message) })

@@ -1,0 +1,83 @@
+# English Double sens (2.0): two different English words with exactly the same consonants, in the same order
+# (Y counts as a vowel, like in the whole game). Tab-separated: word 1, clue 1, word 2, clue 2.
+# Scripts/generate_content.py checks each pair, then writes Core/EnglishDuos.swift and EnglishDuos.kt.
+Cat	A pet that purrs.	Coat	You wear it in winter.
+Bat	It flies at night and hangs upside down.	Boat	It floats on water.
+Hat	You wear it on your head.	Heat	It makes you sweat in summer.
+Mat	You wipe your feet on it.	Meat	Beef and lamb are kinds of it.
+Pan	You fry eggs in it.	Pain	What you feel when you get hurt.
+Ran	Past of run.	Rain	Water falling from clouds.
+Man	An adult male.	Moon	It lights up the night sky.
+Bed	You sleep in it.	Bead	A small ball with a hole for a necklace.
+Red	The color of strawberries.	Road	Cars drive on it.
+Pet	An animal you keep at home.	Pot	A deep pan for boiling.
+Tin	A soft gray metal.	Ten	The number after nine.
+Bin	You throw trash in it.	Bone	Your skeleton is made of them.
+Sun	It shines during the day.	Son	A boy, child of his parents.
+Fan	It blows cool air.	Fun	What you have at a party.
+Cap	A hat with a visor.	Cup	You drink tea from it.
+Map	It shows you the way.	Mop	You clean the floor with it.
+Tap	Water comes out of it.	Top	The highest part.
+Lip	The edge of your mouth.	Leap	A big jump.
+Ship	A very big boat.	Shop	A place where you buy things.
+Tree	It has a trunk and leaves.	True	Not false.
+Lake	A large body of fresh water.	Look	Turn your eyes toward something.
+Cake	A sweet treat for a birthday.	Cook	Prepare a meal.
+Book	You read it.	Bake	Cook in the oven.
+Rice	Small white grains.	Race	A contest to see who is fastest.
+Nose	You smell with it.	Noise	A loud sound.
+Horse	You can ride it.	Hers	It belongs to her.
+Bear	A big furry animal.	Bar	A long piece of metal.
+Deer	A forest animal with antlers.	Door	You open it to enter.
+Pear	A fruit shaped like a light bulb.	Pour	Make a liquid flow.
+Car	A vehicle with four wheels.	Core	The center of an apple.
+Farm	Where cows and crops are raised.	Form	A paper to fill in.
+Wall	It separates rooms.	Well	A deep hole for water.
+Ball	It is round and bounces.	Bell	It rings.
+Hill	A small mountain.	Hall	A large room for events.
+Tail	A dog wags it.	Tool	A hammer is one.
+Seal	A sea mammal that claps.	Sail	The wind pushes it.
+Gold	A precious yellow metal.	Glad	Pleased and happy about something.
+Land	The ground, not the sea.	Lend	Give for a while.
+Hand	It has five fingers.	Hound	A hunting dog.
+Sand	Tiny grains on the beach.	Sound	What you hear.
+Round	Shaped like a ball.	Ruined	Completely spoiled.
+Bread	It is baked in loaves.	Bird	An animal with feathers.
+Train	It runs on rails.	Turn	Rotate like a wheel.
+Plane	It flies with passengers.	Plan	An idea of what you will do.
+Dream	Pictures in your sleep.	Drum	You hit it to make a beat.
+Storm	Bad weather with thunder.	Stream	A small river.
+Spoon	You eat soup with it.	Spin	Turn round and round.
+Paper	You write on it.	Piper	A person who plays a pipe.
+Water	We drink it.	Waiter	He brings your food.
+Letter	A is the first one.	Latter	The second of two.
+Butter	A yellow spread.	Better	More good.
+Bottle	It holds water.	Battle	A fight between armies.
+Garden	A place where flowers grow.	Guardian	A person who protects.
+Mister	A polite title for a man.	Master	An expert.
+Model	A person who poses for photos.	Medal	A prize for the winner.
+Salad	A dish of mixed leaves.	Solid	Hard, not liquid.
+Lion	The king of the jungle.	Line	A long thin mark.
+Fire	It burns and gives heat.	Fair	Just and equal.
+Hair	It grows on your head.	Hero	A brave person who saves people.
+Loud	The opposite of quiet.	Lady	A polite word for a woman.
+Kite	It flies on a string in the wind.	Kit	A set of tools.
+Note	A short written message.	Nut	A hard-shelled seed.
+Rope	A thick cord.	Ripe	Ready to eat, for fruit.
+Wish	Something you want very much.	Wash	Clean with water.
+Desk	A table for work.	Disk	A flat round object.
+Nest	A bird’s home.	Nasty	Very unpleasant.
+Test	Questions to check what you know.	Toast	Bread browned in a machine.
+Coast	Land along the sea.	Cost	The price of something.
+Beast	A wild animal.	Best	Better than all the others.
+Last	At the very end.	List	Items written one after another.
+Mist	A light fog.	Must	Have to.
+Clock	It tells the time.	Click	The sound of a mouse button.
+Block	A big cube of stone.	Black	The color of night.
+Truck	A big vehicle for goods.	Trick	A clever stunt.
+Duck	A bird that quacks.	Deck	The floor of a ship.
+Sock	You wear it in a shoe.	Sick	Not well.
+Rock	A hard piece of stone.	Rack	A frame for hanging things.
+Paint	Color you put on walls.	Point	A dot or a score.
+Coin	A round piece of money.	Cane	A walking stick.
+Mint	A fresh herb.	Meant	Past of mean.

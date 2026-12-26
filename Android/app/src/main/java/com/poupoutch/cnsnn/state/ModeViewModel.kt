@@ -97,9 +97,9 @@ class ModeViewModel : ViewModel() {
         val seed = testSeed ?: ModeRandom.seed()
         // Cards: this phone's and the account's (seen on another phone); duos: this phone's.
         val recent = if (mode == PlayMode.DUO) state.local.recent(mode) else SeenCards.combine(state.progress.seenCards.orEmpty(), state.local.recent(mode))
-        sprint = if (mode == PlayMode.SPRINT) SprintGame(seed, recent) else null
-        survival = if (mode == PlayMode.SURVIVAL) SurvivalGame(seed, recent) else null
-        duo = if (mode == PlayMode.DUO) DuoGame(seed, recent) else null
+        sprint = if (mode == PlayMode.SPRINT) SprintGame(seed, recent, state.language) else null
+        survival = if (mode == PlayMode.SURVIVAL) SurvivalGame(seed, recent, state.language) else null
+        duo = if (mode == PlayMode.DUO) DuoGame(seed, recent, state.language) else null
         baseMs = 0; start = SystemClock.elapsedRealtime()
         if (mode == PlayMode.SPRINT) state.startSprintRun()
         version++
