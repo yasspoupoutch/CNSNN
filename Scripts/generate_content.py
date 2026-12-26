@@ -108,6 +108,17 @@ def load_cards():
     return seeds, cards
 
 
+def load_duel_ids(seeds, cards):
+    """Shared/cartes-duel.txt: the cards every app version still in use knows (duel, défi, tournoi)."""
+    known = {c['id'] for c in cards}
+    ids = []
+    for number, parts in rows('cartes-duel.txt'):
+        if parts[0] not in known or parts[0] in ids:
+            raise Invalid(f'cartes-duel.txt ligne {number} : « {parts[0]} » inconnu ou en double')
+        ids.append(parts[0])
+    return [c['id'] for c in seeds] + ids
+
+
 def load_duos():
     duos, words, sets = [], {}, {}
     for number, parts in rows('duos.tsv'):
@@ -340,10 +351,12 @@ class DuoGame:
 # ---- Scenarios replayed by both test suites
 
 # Friend challenge: 2 easy, 2 medium and 1 hard word, the same for both players (Core/Challenge.swift).
+DUEL_IDS = set()  # Filled by outputs() from Shared/cartes-duel.txt.
 CHALLENGE_LEVELS = [[100, 0, 0], [100, 0, 0], [0, 100, 0], [0, 100, 0], [0, 0, 100]]
 
 
 def challenge_draw(pool, seed, recent=()):
+    pool = [c for c in pool if c['id'] in DUEL_IDS]
     rng, used = Random(seed), []
     for weights in CHALLENGE_LEVELS:
         used.append(pick(pool, weights, set(used), set(recent), rng)['id'])
@@ -469,6 +482,30 @@ def kotlin_cards(cards):
     return '\n'.join(lines)
 
 
+def swift_duel_ids(ids):
+    parts = [ids[i:i + CHUNK] for i in range(0, len(ids), CHUNK)]
+    lines = [f'// {HEADER.format("cartes-duel.txt")}', 'import Foundation', '',
+             '/// The cards a duel, a défi or a tournament round may draw: every app version still in use knows them,', '/// so both players always get the same 5 words.',
+             'public enum DuelCards {', '    public static let ids: Set<String> = Set(' + ' + '.join(f'part{i}' for i in range(len(parts))) + ')']
+    for i, part in enumerate(parts):
+        lines += ['', f'    private static let part{i}: [String] = [']
+        lines += [f'        {swift_string(x)},' for x in part]
+        lines += ['    ]']
+    return '\n'.join(lines + ['}', ''])
+
+
+def kotlin_duel_ids(ids):
+    parts = [ids[i:i + CHUNK] for i in range(0, len(ids), CHUNK)]
+    lines = [f'// {HEADER.format("cartes-duel.txt")}', 'package com.poupoutch.cnsnn.core', '',
+             '/** The cards a duel, a défi or a tournament round may draw: every app version still in use knows them, so both players always get the same 5 words. */',
+             'object DuelCards {', '    val ids: Set<String> by lazy { (' + ' + '.join(f'part{i}()' for i in range(len(parts))) + ').toSet() }']
+    for i, part in enumerate(parts):
+        lines += ['', f'    private fun part{i}(): List<String> = listOf(']
+        lines += [f'        {kotlin_string(x)},' for x in part]
+        lines += ['    )']
+    return '\n'.join(lines + ['}', ''])
+
+
 def swift_duos(duos):
     lines = [f'// {HEADER.format("duos.tsv")}', 'import Foundation', '', '/// Double sens: two different French words with exactly the same consonants.', 'public enum DuoBank {', '    public static let all: [Duo] = [']
     lines += [f'        Duo(id: {swift_string(d["id"])}, first: DuoWord(word: {swift_string(d["first"][0])}, hint: {swift_string(d["first"][1])}), second: DuoWord(word: {swift_string(d["second"][0])}, hint: {swift_string(d["second"][1])})),' for d in duos]
@@ -591,11 +628,16 @@ def outputs():
     seeds, cards = load_cards()
     duos = load_duos()
     pool = sorted(seeds + cards, key=lambda c: c['id'])
+    duel_ids = load_duel_ids(seeds, cards)
+    DUEL_IDS.clear()
+    DUEL_IDS.update(duel_ids)
     sorted_duos = sorted(duos, key=lambda d: d['id'])
     s = scenarios(pool, sorted_duos)
     return {
         ROOT / 'Core/ExtraCards.swift': swift_cards(cards),
         KOTLIN_CORE / 'ExtraCards.kt': kotlin_cards(cards),
+        ROOT / 'Core/DuelCards.swift': swift_duel_ids(duel_ids),
+        KOTLIN_CORE / 'DuelCards.kt': kotlin_duel_ids(duel_ids),
         ROOT / 'Core/Duos.swift': swift_duos(duos),
         KOTLIN_CORE / 'Duos.kt': kotlin_duos(duos),
         ROOT / 'Tests/Core/ModeVectors.swift': swift_vectors(s),

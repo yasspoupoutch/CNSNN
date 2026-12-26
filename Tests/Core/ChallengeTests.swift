@@ -10,6 +10,13 @@ final class ChallengeTests: XCTestCase {
         }
     }
 
+    func testDrawsOnlyCardsEveryVersionKnows() {
+        // A card added in 1.7.1 left the other player's screen empty when the duel was drawn by a newer phone.
+        XCTAssertGreaterThan(ChallengeRules.pool.count, 4000)
+        XCTAssertFalse(ChallengeRules.pool.contains { $0.id == "seed-abdominaux" })
+        for seed: UInt64 in 0..<300 { XCTAssertTrue(ChallengeRules.draw(seed: seed).allSatisfy { DuelCards.ids.contains($0) }) }
+    }
+
     func testTwoEasyTwoMediumOneHardDistinctPublicWords() {
         for seed: UInt64 in [1, 2, 3, 99, 12345] {
             let ids = ChallengeRules.draw(seed: seed)
