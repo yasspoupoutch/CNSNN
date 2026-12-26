@@ -112,11 +112,12 @@ class StoreScreenshotsTest {
             rule.onAllNodes(hasContentDescription("Fermer")).onFirst().performClick()
         }
         // The reminder offer can come after a first result: answer it, then the home page.
-        rule.waitUntil(20_000) {
+        // 45 s: the result sheet closes, the reminder offer comes 2 s after, then the new home page (1.7.2).
+        rule.waitUntil(45_000) {
             if (has("Non merci")) runCatching { rule.onNodeWithText("Non merci").performClick() }
             has("Classement") && !has("Non merci")
         }
-        rule.onNodeWithText("Classement").performClick()
+        rule.onAllNodes(hasText("Classement")).onFirst().performClick()
         waitFor("Lina")
         shot("04-classement")
 
