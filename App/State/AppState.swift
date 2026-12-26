@@ -399,6 +399,17 @@ import CNSNNCore
         persist()
         if let cloud, let uid { cloud.acceptRules(uid: uid, version: CommunityRules.version) }
     }
+    /// 1.7.2: the player's latest words found (Mot du jour, Classique), in consonants, for the milestone moment.
+    func recentFoundConsonants(limit: Int = 32) -> [String] {
+        var list: [String] = []
+        for attempt in progress.attempts.reversed() where attempt.correct {
+            guard let word = card(id: attempt.cardID)?.wordFull, !word.isEmpty else { continue }
+            let consonants = WordEngine.consonants(word)
+            if (2...8).contains(consonants.count), !list.contains(consonants) { list.append(consonants) }
+            if list.count >= limit { break }
+        }
+        return list
+    }
     func card(id: String) -> Card? {
         if let day = FirebaseRepository.secretDay(cardID: id) { return progress.dailyWords?[day] }
         if let published = publishedDaily, published.card.id == id { return published.card }

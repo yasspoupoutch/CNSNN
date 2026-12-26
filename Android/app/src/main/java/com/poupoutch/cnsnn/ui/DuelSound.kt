@@ -48,6 +48,24 @@ object DuelSound {
     val DEFI_TICKS = listOf(0.43f, 0.73f, 1.03f)
     const val DEFI_BOOM = 1.38f
 
+    /**
+     * 1.7.2 (Yasin 27 Dec, mockup B "Les mots arrivent", notes/paliers-mots): a word milestone (res/raw/milestone.m4a,
+     * the iPhone's milestone.m4a; FluidR3, CC BY 3.0): a marimba note per wave of words at [MILESTONE_TICKS] s, a harp
+     * run, then timpani, horns and strings at [MILESTONE_HIT] s. Prepared, NOT started (MilestoneReveal starts it).
+     */
+    fun milestonePlayer(context: Context): MediaPlayer? {
+        val audio = context.getSystemService(Context.AUDIO_SERVICE) as? AudioManager ?: return null
+        if (audio.ringerMode != AudioManager.RINGER_MODE_NORMAL) return null
+        return runCatching {
+            val attributes = AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_GAME)
+                .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build()
+            MediaPlayer.create(context, R.raw.milestone, attributes, audio.generateAudioSessionId())
+        }.getOrNull()
+    }
+    val MILESTONE_TICKS = List(14) { k -> 0.25f + 2.05f * Math.pow(k / 13.0, 0.75).toFloat() }
+    const val MILESTONE_HIT = 2.5f
+    const val MILESTONE_TEXT = 3.05f
+
     fun unlockPlayer(context: Context): MediaPlayer? {
         val audio = context.getSystemService(Context.AUDIO_SERVICE) as? AudioManager ?: return null
         if (audio.ringerMode != AudioManager.RINGER_MODE_NORMAL) return null

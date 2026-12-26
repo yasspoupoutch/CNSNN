@@ -195,6 +195,9 @@ struct MainShell: View {
             if let moment = moments.first {
                 if case .dailyBadge(let level) = moment {
                     DailyBadgeRevealView(level: level, close: nextMoment).id(moments.count).transition(.opacity)
+                } else if case .milestone(let words) = moment {
+                    // 1.7.2: a word milestone has its own moment (the words fly in, the number bursts in gold).
+                    MilestoneRevealView(words: words, ownWords: state.recentFoundConsonants(), close: nextMoment).id(moments.count).transition(.opacity)
                 } else {
                     ProgressionMomentView(moment: moment, wordsFound: state.wordsFound, play: momentPlay(moment), close: nextMoment)
                         .id(moments.count)
@@ -311,6 +314,8 @@ struct MainShell: View {
             }
             // Already celebrated inside the Classique game.
             found.removeAll { if case .unlocked(let item) = $0 { return state.unlockedInGame.contains(item.rawValue) }; return false }
+            // 1.7.2: 10 words is the moment Sprint and Grilles open (celebrated on its own, often in the game): no second window.
+            found.removeAll { if case .milestone(let words) = $0 { return words <= 10 }; return false }
         }
         state.unlockedInGame = []
         // A new badge of the Mots du jour found (Bronze I on the first one): full screen, before the rest.
