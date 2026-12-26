@@ -262,5 +262,5 @@ fun DuelNobody(state: AppViewModel, again: () -> Unit, invite: () -> Unit, yoyo:
     }
 }
 
-/** The button on "Personne pour l'instant" (text to confirm with Yasin). */
+/** The button on "Personne pour l'instant" (text OK Yasin 27 Dec). */
 internal const val YOYO_PLAY = "Jouer contre Yoyo maintenant"

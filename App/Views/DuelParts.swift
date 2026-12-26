@@ -14,7 +14,7 @@ extension Palette {
 }
 
 enum DuelText {
-    /// Yoyo, when nobody was found (texts to confirm with Yasin; the same on Android).
+    /// Yoyo, when nobody was found (texts OK Yasin 27 Dec; the same on Android).
     static let yoyoPlay = "Jouer contre Yoyo maintenant"
     static let yoyoNoBolts = "Contre Yoyo, c’est pour le plaisir : pas d’éclairs en jeu."
     /// "42 ⚡", the way every screen writes the Éclairs.
