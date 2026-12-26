@@ -38,6 +38,7 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -251,15 +252,16 @@ private fun BadgeClimb(level: Int, close: () -> Unit) {
         // Row of a level (Légende III first) and the scroll that centres it.
         fun center(l: Int) = topPx + (count - l) * rowPx + rowPx / 2
         fun scrollFor(l: Int) = (center(l) - viewH * 0.48f).toInt().coerceAtLeast(0)
-        val rise = 0.55f; val climb0 = 0.65f; val climb1 = 1.45f; val land = 1.45f
-        val up0 = 2.2f; val up1 = 4.4f; val down0 = 4.8f; val down1 = 6.4f
+        // Yasin 26 Dec: the gauge must be seen climbing to the new tier (50 -> 75), stop there, then a pause.
+        val rise = 0.55f; val climb0 = 0.8f; val climb1 = 2.6f; val land = 2.6f
+        val up0 = 4.0f; val up1 = 6.2f; val down0 = 6.6f; val down1 = 8.2f
         val scope = rememberCoroutineScope()
         LaunchedEffect(Unit) {
             scroll.scrollTo(scrollFor(level))
             if (reduceMotion) return@LaunchedEffect
             val start = withFrameNanos { it }
             var landed = false
-            while (t < 7f) {
+            while (t < down1 + 0.5f) {
                 val frame = withFrameNanos { it }
                 t = (frame - start) / 1e9f
                 if (!landed && t >= land) { landed = true; haptics.success() }
@@ -304,6 +306,16 @@ private fun BadgeClimb(level: Int, close: () -> Unit) {
                             drawCircle(if (on) mix(badgeMetal(l), Color.White, 0.6f) else Color(0xFF3A363E), 8.dp.toPx(), c, style = Stroke(2.dp.toPx()))
                         }
                     }
+                    // The count beside the gauge's tip: the last tier's words, then up to the new one.
+                    val tiers = DailyBadge.tiers
+                    val fromWords = if (level > 1) tiers[level - 2] else 0
+                    val words = (fromWords + (tiers[level - 1] - fromWords) * climbK).toInt()
+                    val tipY = with(density) { (if (level > 1) center(level - 1) else center(1) + rowPx * 0.5f).let { it + (center(level) - it) * climbK }.toDp() }
+                    if (t > climb0 - 0.3f) Column(Modifier.offset(x = 48.dp, y = tipY - 22.dp).alpha(clamp01((t - climb0 + 0.3f) / 0.3f) * (1f - easeOut((t - up0) / 0.4f)))) {
+                        Text("$words", style = Type.serif(30), color = if (t >= land) metal else mix(metal, Color.White, 0.5f),
+                            modifier = Modifier.graphicsLayer { val k = if (t > land) 1f + 0.3f * exp(-(t - land) * 6f) else 1f; scaleX = k; scaleY = k; transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0f, 0.5f) })
+                        Text("mots du jour", fontSize = 11.sp, color = Palette.secondary)
+                    }
                     Column(Modifier.fillMaxWidth().padding(top = topPad)) {
                         for (l in count downTo 1) {
                             // Only the new badge changes frame to frame: the other rows are skipped by Compose.
@@ -332,16 +344,15 @@ private fun LadderRow(l: Int, level: Int, lit: Float, pop: Float, rowH: androidx
     val isNew = l == level
     val metal = badgeMetal(l)
     Column(Modifier.fillMaxWidth().height(rowH), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-        Box(contentAlignment = Alignment.Center) {
-            if (isNew && lit > 0f) Canvas(Modifier.size(200.dp)) {
-                drawCircle(Brush.radialGradient(listOf(metal.copy(alpha = 0.45f * lit), metal.copy(alpha = 0f))), size.minDimension / 2)
-            }
+        Box(Modifier.size(124.dp).drawBehind {
+            if (isNew && lit > 0f) drawCircle(Brush.radialGradient(listOf(metal.copy(alpha = 0.45f * lit), metal.copy(alpha = 0f)), center, 100.dp.toPx()), 100.dp.toPx())
+        }, contentAlignment = Alignment.Center) {
             Box(Modifier.graphicsLayer { scaleX = pop; scaleY = pop }) {
                 DailyBadgeImage(l, 120.dp, locked = !reached && !isNew)
                 if (isNew && lit < 1f) DailyBadgeImage(l, 120.dp, locked = true, modifier = Modifier.alpha(1f - lit))
             }
         }
-        Spacer(Modifier.height(10.dp))
+        Spacer(Modifier.height(8.dp))
         Text(DailyBadge.name(l).uppercase(), style = Type.serif(16), letterSpacing = 4.sp,
             color = if (reached || (isNew && lit > 0.5f)) metal else Color(0xFF6F6A72))
         Text(dailyBadgeNeed(l), fontSize = 12.sp, color = if (reached || isNew) Palette.secondary else Color(0xFF6A6570))
