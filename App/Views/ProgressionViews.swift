@@ -708,9 +708,6 @@ struct DailyBadgeImage: View {
     }
 }
 
-/// 1.7.1 (Yasin 13 Dec, notes/modes-a-debloquer/bronze-complet.html): a badge of the Mots du jour reached, over
-/// the whole screen. The medal spins in, slowing down, and faces front on the sound's hit with a gold flash;
-/// then its name, what it took, and the next one. Android: DailyBadgeReveal in ui/Progression.kt.
 /// The badge as a thick coin turning on itself (Yasin 13 Dec mockup v7; build 59: "il n'est pas épais"): the metal
 /// edge is a stack of darkened layers set behind the face along the coin's axis, so it shows as the coin turns; the
 /// face is never mirrored (same face on both sides).
@@ -738,19 +735,151 @@ struct ThickCoin: View, Animatable {
     }
 }
 
+/// 1.7.2 (Yasin 26 Dec: "on avait choisi une animation bcp plus éclatante !"): the badge moment as approved on 13 Dec
+/// (notes/modes-a-debloquer/bronze-complet.html): white flash, full-screen beam in the badge's metal with streaks while
+/// the coin rises and spins, flash on the sound's hit, the beam opens into a dark world (ray, halo, rising dust, a
+/// light ring), the name; then "Vos badges" (BadgeClimbView): the ladder rises, the gauge on the side climbs to the
+/// new badge, which lights, the ladder runs up to Légende and back. Android: DailyBadgeReveal in ui/BadgeReveal.kt.
+struct BadgeMetal {
+    let r: Double, g: Double, b: Double
+    func color(_ a: Double = 1) -> Color { Color(red: r, green: g, blue: b).opacity(a) }
+    func mix(_ o: BadgeMetal, _ k: Double) -> BadgeMetal { BadgeMetal(r: r + (o.r - r) * k, g: g + (o.g - g) * k, b: b + (o.b - b) * k) }
+    static let white = BadgeMetal(r: 1, g: 1, b: 1)
+    static let black = BadgeMetal(r: 0.03, g: 0.02, b: 0.01)
+    /// The light of each metal (Bronze, Argent, Or, Platine, Diamant, Légende), taken from the coins' rims.
+    static func of(_ level: Int) -> BadgeMetal {
+        switch (min(max(level, 1), DailyBadge.tiers.count) - 1) / 3 {
+        case 0: return BadgeMetal(r: 0.91, g: 0.63, b: 0.44)
+        case 1: return BadgeMetal(r: 0.83, g: 0.87, b: 0.90)
+        case 2: return BadgeMetal(r: 0.97, g: 0.76, b: 0.29)
+        case 3: return BadgeMetal(r: 0.75, g: 0.90, b: 0.92)
+        case 4: return BadgeMetal(r: 0.66, g: 0.85, b: 1.0)
+        default: return BadgeMetal(r: 0.94, g: 0.78, b: 0.47)
+        }
+    }
+}
+
+enum BadgeEase {
+    static func clamp(_ x: Double) -> Double { min(1, max(0, x)) }
+    static func out(_ x: Double) -> Double { 1 - pow(1 - clamp(x), 3) }
+    static func inOut(_ x: Double) -> Double { let v = clamp(x); return v < 0.5 ? 4 * v * v * v : 1 - pow(-2 * v + 2, 3) / 2 }
+    /// cubic-bezier(0.15, 0.6, 0.3, 1), the spin's slowing down.
+    static func spin(_ x: Double) -> Double {
+        let p = clamp(x)
+        var u = p
+        for _ in 0..<8 {
+            let bx = 3 * (1 - u) * (1 - u) * u * 0.15 + 3 * (1 - u) * u * u * 0.3 + u * u * u
+            let dx = 3 * (1 - u) * (1 - u) * 0.15 + 6 * (1 - u) * u * (0.3 - 0.15) + 3 * u * u * (1 - 0.3)
+            if abs(dx) < 1e-6 { break }
+            u = min(1, max(0, u - (bx - p) / dx))
+        }
+        return 3 * (1 - u) * (1 - u) * u * 0.6 + 3 * (1 - u) * u * u * 1 + u * u * u
+    }
+    /// A fixed pseudo-random number in 0..<1 for each index.
+    static func rand(_ i: Int, _ salt: Double) -> Double { let v = sin(Double(i) * 12.9898 + salt * 78.233) * 43758.5453; return v - floor(v) }
+}
+
+/// Everything around the coin, drawn at time `t` (beam and streaks, world, ring, twinkles, flashes).
+enum BadgeLight {
+    static func draw(_ ctx: inout GraphicsContext, size: CGSize, t: Double, hit: Double, metal: BadgeMetal, coinY: CGFloat) {
+        let w = size.width, h = size.height
+        let b = BadgeEase.inOut((t - hit - 0.1) / 0.9)
+        let beam = t < hit ? 1 : BadgeEase.clamp(1 - (t - hit - 0.05) / 0.6)
+        if beam > 0 { drawBeam(&ctx, w: w, h: h, t: t, metal: metal, widen: b, alpha: beam) }
+        let world = BadgeEase.clamp((t - hit - 0.05) / 0.6)
+        if world > 0 { drawWorld(&ctx, w: w, h: h, t: t, metal: metal, coinY: coinY, alpha: world) }
+        if t > hit + 0.1, b < 1 {
+            let r = CGFloat(60 + b * 420)
+            let rect = CGRect(x: w / 2 - r, y: coinY - r, width: 2 * r, height: 2 * r)
+            ctx.stroke(Path(ellipseIn: rect), with: .color(metal.color(0.5 * (1 - b))), lineWidth: 10)
+            ctx.stroke(Path(ellipseIn: rect), with: .color(metal.mix(.white, 0.8).color(1 - b)), lineWidth: 2)
+        }
+        if t > hit + 0.6 { drawTwinkles(&ctx, w: w, t: t, coinY: coinY) }
+    }
+
+    private static func drawBeam(_ ctx: inout GraphicsContext, w: CGFloat, h: CGFloat, t: Double, metal: BadgeMetal, widen: Double, alpha: Double) {
+        var c = ctx
+        c.opacity = alpha
+        c.translateBy(x: w / 2, y: 0)
+        c.scaleBy(x: CGFloat(1 + widen * 2.5), y: 1)
+        c.translateBy(x: -w / 2, y: 0)
+        let deep = BadgeMetal.black.mix(metal, 0.28), mid = BadgeMetal.black.mix(metal, 0.72)
+        let stops: [Gradient.Stop] = [
+            .init(color: BadgeMetal.black.color(), location: 0), .init(color: deep.color(), location: 0.22),
+            .init(color: mid.color(), location: 0.38), .init(color: metal.color(), location: 0.46),
+            .init(color: metal.mix(.white, 0.85).color(), location: 0.5), .init(color: metal.color(), location: 0.54),
+            .init(color: mid.color(), location: 0.62), .init(color: deep.color(), location: 0.78),
+            .init(color: BadgeMetal.black.color(), location: 1)]
+        c.fill(Path(CGRect(x: 0, y: 0, width: w, height: h)),
+               with: .linearGradient(Gradient(stops: stops), startPoint: .zero, endPoint: CGPoint(x: w, y: 0)))
+        var s = ctx
+        s.opacity = alpha
+        for i in 0..<26 {
+            let x = CGFloat(BadgeEase.rand(i, 1)) * w
+            let len = CGFloat(0.08 + BadgeEase.rand(i, 2) * 0.18) * h
+            let speed = 1.2 + BadgeEase.rand(i, 3) * 1.2
+            let phase = BadgeEase.rand(i, 4)
+            let y = CGFloat((t * speed + phase).truncatingRemainder(dividingBy: 1.3) - 0.3) * h
+            let g = Gradient(colors: [Color(red: 1, green: 0.94, blue: 0.88).opacity(0), Color(red: 1, green: 0.94, blue: 0.88).opacity(0.9 * (0.35 + 0.65 * BadgeEase.rand(i, 5))), Color(red: 1, green: 0.94, blue: 0.88).opacity(0)])
+            s.fill(Path(roundedRect: CGRect(x: x - 1, y: y, width: 2, height: len), cornerRadius: 1),
+                   with: .linearGradient(g, startPoint: CGPoint(x: x, y: y), endPoint: CGPoint(x: x, y: y + len)))
+        }
+    }
+
+    private static func drawWorld(_ ctx: inout GraphicsContext, w: CGFloat, h: CGFloat, t: Double, metal: BadgeMetal, coinY: CGFloat, alpha: Double) {
+        var c = ctx
+        c.opacity = alpha
+        let center = CGPoint(x: w / 2, y: coinY)
+        let bg = Gradient(colors: [BadgeMetal.black.mix(metal, 0.26).color(), BadgeMetal.black.mix(metal, 0.1).color(), BadgeMetal.black.color()])
+        c.fill(Path(CGRect(x: 0, y: 0, width: w, height: h)), with: .radialGradient(bg, center: center, startRadius: 0, endRadius: max(w, h) * 0.62))
+        let rw: CGFloat = 120
+        let ray = Gradient(colors: [metal.color(0), metal.color(0.16), metal.mix(.white, 0.7).color(0.36), metal.color(0.16), metal.color(0)])
+        c.fill(Path(CGRect(x: w / 2 - rw / 2, y: 0, width: rw, height: h)),
+               with: .linearGradient(ray, startPoint: CGPoint(x: w / 2 - rw / 2, y: 0), endPoint: CGPoint(x: w / 2 + rw / 2, y: 0)))
+        let r = CGFloat(190 * (1 + 0.05 * sin(t * 2.2)))
+        c.fill(Path(ellipseIn: CGRect(x: center.x - r, y: center.y - r, width: 2 * r, height: 2 * r)),
+               with: .radialGradient(Gradient(colors: [metal.color(0.3), metal.color(0)]), center: center, startRadius: 0, endRadius: r))
+        for i in 0..<40 {
+            let speed = 0.03 + BadgeEase.rand(i, 6) * 0.05
+            let phase = BadgeEase.rand(i, 7)
+            let y = h - CGFloat((t * speed + phase).truncatingRemainder(dividingBy: 1)) * h
+            let x = CGFloat(0.15 + BadgeEase.rand(i, 8) * 0.7) * w + CGFloat(sin(t * 0.8 + phase * 10)) * 6
+            let a = 0.3 + 0.7 * max(0, sin(t * 2 + phase * 10))
+            c.fill(Path(ellipseIn: CGRect(x: x - 4, y: y - 4, width: 8, height: 8)), with: .color(metal.color(0.35 * a)))
+            c.fill(Path(ellipseIn: CGRect(x: x - 1.3, y: y - 1.3, width: 2.6, height: 2.6)), with: .color(metal.mix(.white, 0.6).color(a)))
+        }
+    }
+
+    private static func drawTwinkles(_ ctx: inout GraphicsContext, w: CGFloat, t: Double, coinY: CGFloat) {
+        let spots: [(CGFloat, CGFloat)] = [(-92, -70), (88, -96), (104, 40), (-100, 60), (0, -128), (60, 92), (-58, -112)]
+        for (i, spot) in spots.enumerated() {
+            let v = max(0, sin(t * 2.6 + Double(i) * 1.3))
+            let cx = w / 2 + spot.0 * 1.2, cy = coinY + spot.1 * 1.2
+            let r = CGFloat(4 + 6 * v)
+            var p = Path()
+            p.move(to: CGPoint(x: cx, y: cy - r))
+            p.addQuadCurve(to: CGPoint(x: cx + r, y: cy), control: CGPoint(x: cx + r * 0.12, y: cy - r * 0.12))
+            p.addQuadCurve(to: CGPoint(x: cx, y: cy + r), control: CGPoint(x: cx + r * 0.12, y: cy + r * 0.12))
+            p.addQuadCurve(to: CGPoint(x: cx - r, y: cy), control: CGPoint(x: cx - r * 0.12, y: cy + r * 0.12))
+            p.addQuadCurve(to: CGPoint(x: cx, y: cy - r), control: CGPoint(x: cx - r * 0.12, y: cy - r * 0.12))
+            ctx.fill(p, with: .color(Color(red: 1, green: 0.94, blue: 0.87).opacity(v * v)))
+        }
+    }
+}
+
 struct DailyBadgeRevealView: View {
     let level: Int
     var close: () -> Void
     /// The sound's hit (seconds after it starts): the badge faces front.
     static let hit = 2.2
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var spin = 0.0
-    @State private var shown = false
-    @State private var flash = false
-    @State private var textIn = false
-    @State private var ladder = false
+    /// When the sound starts (nil until the moment runs).
+    @State private var start: Date?
+    @State private var finger = 0.0
     /// The angle when a finger took the coin (nil: not held).
     @State private var dragFrom: Double?
+    @State private var ladder = false
+    @State private var climb = false
 
     static func nextText(_ level: Int) -> String {
         guard level < DailyBadge.tiers.count else { return "Le plus haut badge !" }
@@ -758,72 +887,270 @@ struct DailyBadgeRevealView: View {
         return "Prochain : " + DailyBadge.name(level + 1) + " à \(need) mots du jour"
     }
 
+    private func time(_ now: Date) -> Double {
+        if reduceMotion { return Self.hit + 3 }
+        guard let start else { return 0 }
+        return max(0, now.timeIntervalSince(start))
+    }
+
     var body: some View {
-        ZStack {
-            Rectangle().fill(.ultraThinMaterial).overlay(Color(red: 0.03, green: 0.03, blue: 0.06).opacity(0.9)).ignoresSafeArea()
-            RadialGradient(colors: [Palette.accent.opacity(flash ? 0.45 : 0.12), .clear], center: .center, startRadius: 0, endRadius: 260)
-                .offset(y: -60).ignoresSafeArea().allowsHitTesting(false)
-            VStack(spacing: 18) {
-                ThickCoin(level: level, size: 190, angle: spin)
-                    .contentShape(Circle())
-                    // Once revealed, the coin turns under the finger and settles facing front with its momentum
-                    // (Yasin, mockup v7 approved 13 Dec; build 59: "on devait pouvoir le faire tourner").
-                    .gesture(DragGesture(minimumDistance: 2)
-                        .onChanged { drag in
-                            guard textIn else { return }
-                            if dragFrom == nil { dragFrom = spin }
-                            var t = Transaction(); t.disablesAnimations = true
-                            withTransaction(t) { spin = (dragFrom ?? spin) + Double(drag.translation.width) * 0.9 }
-                        }
-                        .onEnded { drag in
-                            guard textIn, dragFrom != nil else { return }
-                            dragFrom = nil
-                            let flung = spin + Double(drag.predictedEndTranslation.width - drag.translation.width) * 0.9
-                            let rest = (flung / 360).rounded() * 360
-                            withAnimation(.spring(response: 0.9, dampingFraction: 0.75)) { spin = rest }
-                            Haptics.selection()
-                        })
-                    .accessibilityHint("Faites tourner le badge du doigt")
-                    .scaleEffect(shown ? (flash ? 1.08 : 1) : 0.3).opacity(shown ? 1 : 0)
-                    .shadow(color: Palette.accent.opacity(flash ? 0.8 : 0.25), radius: flash ? 40 : 18)
-                VStack(spacing: 8) {
-                    Text(level == 1 ? "Votre premier badge" : "Nouveau badge").scaledFont(15, .semibold).foregroundStyle(Palette.secondary)
-                    Text(DailyBadge.name(level).uppercased()).font(Typo.serif(34)).tracking(6).foregroundStyle(Palette.accent)
-                    Text(DailyBadge.tiers[level - 1] == 1 ? "1 mot du jour trouvé" : "\(DailyBadge.tiers[level - 1]) mots du jour trouvés")
-                        .scaledFont(14).foregroundStyle(Palette.foreground)
-                    Text(Self.nextText(level)).scaledFont(13).foregroundStyle(Palette.tertiary)
-                    Button { Haptics.selection(); close() } label: { Text("Continuer") }
-                        .buttonStyle(PrimaryPillStyle(height: 50)).frame(width: 240).padding(.top, 10)
-                        .accessibilityIdentifier("badge.close")
-                    Button { ladder = true } label: { Text("Voir tous les badges").scaledFont(14).foregroundStyle(Palette.secondary).frame(minHeight: 44) }
-                        .buttonStyle(PressStyle())
-                }
-                .multilineTextAlignment(.center)
-                .opacity(textIn ? 1 : 0).offset(y: textIn ? 0 : 12)
-            }
-            .padding(24)
+        TimelineView(.animation) { timeline in
+            stage(time(timeline.date))
         }
+        .ignoresSafeArea()
         .accessibilityElement(children: .contain)
         .sheet(isPresented: $ladder) {
             DailyBadgeLadderSheet(highlight: level).presentationDetents([.large]).presentationDragIndicator(.visible)
                 .presentationBackground { NightSheetBackground() }
         }
+        .overlay { if climb { BadgeClimbView(level: level, close: close) } }
         .task { await run() }
     }
 
+    private func stage(_ t: Double) -> some View {
+        GeometryReader { geo in
+            let w = geo.size.width, h = geo.size.height
+            let coinY = h * 0.36
+            let metal = BadgeMetal.of(level)
+            ZStack(alignment: .topLeading) {
+                Color(red: 0.027, green: 0.024, blue: 0.03)
+                Canvas { ctx, size in
+                    BadgeLight.draw(&ctx, size: size, t: t, hit: Self.hit, metal: metal, coinY: coinY)
+                }
+                coin(t, h: h).position(x: w / 2, y: coinY + coinLift(t, h: h))
+                texts(t, metal: metal).frame(width: w).position(x: w / 2, y: coinY + 245)
+                flash(t, metal: metal, w: w, h: h)
+            }
+        }
+    }
+
+    private func coinLift(_ t: Double, h: CGFloat) -> CGFloat {
+        let rise = BadgeEase.out((t - 0.1) / 1.1)
+        let u = t - Self.hit
+        let float = u > 0.3 ? sin(u * 1.8) * 4 : 0
+        return CGFloat(1 - rise) * h * 0.45 + CGFloat(float)
+    }
+
+    private func textIn(_ t: Double) -> Double { BadgeEase.out((t - Self.hit - 0.6) / 0.4) }
+
+    private func coin(_ t: Double, h: CGFloat) -> some View {
+        let rise = BadgeEase.out((t - 0.1) / 1.1)
+        let u = t - Self.hit
+        let wobble = u > 0 ? 14 * exp(-u * 5) * sin(u * 18) : 0
+        let land = u > 0 ? 1 + 0.12 * max(0, 1 - u / 0.5) : 1
+        let spin = 1440 * BadgeEase.spin(t / Self.hit) + wobble + finger
+        let ready = textIn(t) > 0.99
+        return ThickCoin(level: level, size: 190, angle: spin)
+            .scaleEffect(CGFloat((0.8 + 0.2 * rise) * land))
+            .opacity(BadgeEase.clamp(t / 0.15))
+            .contentShape(Circle())
+            // Once revealed, the coin turns under the finger and settles facing front with its momentum.
+            .gesture(DragGesture(minimumDistance: 2)
+                .onChanged { drag in
+                    guard ready else { return }
+                    if dragFrom == nil { dragFrom = finger }
+                    finger = (dragFrom ?? finger) + Double(drag.translation.width) * 0.9
+                }
+                .onEnded { drag in
+                    guard ready, dragFrom != nil else { return }
+                    dragFrom = nil
+                    let flung = finger + Double(drag.predictedEndTranslation.width - drag.translation.width) * 0.9
+                    settle(to: (flung / 360).rounded() * 360)
+                    Haptics.selection()
+                })
+            .accessibilityHint("Faites tourner le badge du doigt")
+    }
+
+    /// The coin settles facing front after a fling (drawn by the timeline, so moved by hand).
+    private func settle(to rest: Double) {
+        let from = finger
+        Task { @MainActor in
+            let steps = 40
+            for i in 1...steps {
+                try? await Task.sleep(for: .milliseconds(18))
+                let k = BadgeEase.out(Double(i) / Double(steps))
+                finger = from + (rest - from) * k
+            }
+        }
+    }
+
+    private func texts(_ t: Double, metal: BadgeMetal) -> some View {
+        let p = textIn(t)
+        return VStack(spacing: 8) {
+            Text(level == 1 ? "Votre premier badge" : "Nouveau badge").scaledFont(15, .semibold).foregroundStyle(Palette.secondary)
+            Text(DailyBadge.name(level).uppercased()).font(Typo.serif(36)).tracking(8).foregroundStyle(metal.color())
+                .scaleEffect(CGFloat(0.6 + 0.4 * p))
+            Text(DailyBadge.tiers[level - 1] == 1 ? "1 mot du jour trouvé" : "\(DailyBadge.tiers[level - 1]) mots du jour trouvés")
+                .scaledFont(14).foregroundStyle(Palette.foreground)
+            Text(Self.nextText(level)).scaledFont(13).foregroundStyle(Palette.tertiary)
+            Button { Haptics.selection(); climb = true } label: { Text("Continuer") }
+                .buttonStyle(PrimaryPillStyle(height: 50)).frame(width: 240).padding(.top, 10)
+                .accessibilityIdentifier("badge.close")
+            Button { ladder = true } label: { Text("Voir tous les badges").scaledFont(14).foregroundStyle(Palette.secondary).frame(minHeight: 44) }
+                .buttonStyle(PressStyle())
+        }
+        .multilineTextAlignment(.center)
+        .padding(.horizontal, 24)
+        .opacity(p).offset(y: CGFloat(12 * (1 - p)))
+        .allowsHitTesting(p > 0.5)
+    }
+
+    private func flash(_ t: Double, metal: BadgeMetal, w: CGFloat, h: CGFloat) -> some View {
+        let f1 = t < 0.05 ? 1 : BadgeEase.clamp(1 - (t - 0.05) / 0.35)
+        let f2 = t < Self.hit ? 0 : BadgeEase.clamp(1 - (t - Self.hit - 0.05) / 0.35) * 0.7
+        let colors = [Color.white, metal.mix(.white, 0.7).color(), metal.color(0.6), metal.color(0.3)]
+        return RadialGradient(colors: colors, center: UnitPoint(x: 0.5, y: 0.45), startRadius: 0, endRadius: max(w, h) * 0.7)
+            .opacity(max(f1, f2)).allowsHitTesting(false)
+    }
+
     private func run() async {
-        guard !reduceMotion else { shown = true; textIn = true; return }
-        let start = BadgeSound.play()
-        let clock = ContinuousClock()
-        // Four full turns that slow down and stop facing front on the hit (3.5 ended on the mirrored back, build 59).
-        withAnimation(.easeOut(duration: 0.25)) { shown = true }
-        withAnimation(.timingCurve(0.15, 0.6, 0.3, 1, duration: Self.hit)) { spin = 1440 }
-        try? await clock.sleep(until: start + .milliseconds(Int(Self.hit * 1000)))
+        guard !reduceMotion else { return }
+        let begin = BadgeSound.play()
+        let lead = ContinuousClock.now.duration(to: begin)
+        let seconds = Double(lead.components.seconds) + Double(lead.components.attoseconds) / 1e18
+        start = Date().addingTimeInterval(seconds)
+        try? await ContinuousClock().sleep(until: begin + .milliseconds(Int(Self.hit * 1000)))
         Haptics.success()
-        withAnimation(.easeOut(duration: 0.18)) { flash = true }
-        try? await Task.sleep(for: .seconds(0.35))
-        withAnimation(.easeOut(duration: 0.8)) { flash = false }
-        withAnimation(.spring(response: 0.5, dampingFraction: 0.8)) { textIn = true }
+    }
+}
+
+/// "Vos badges" after a new badge: the 18 coins from Légende (top) to Bronze I, the gauge on the side climbs from
+/// the last badge to the new one, which lights up; the ladder runs up to Légende and comes back. A tap skips the tour.
+struct BadgeClimbView: View {
+    let level: Int
+    var close: () -> Void
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var start = Date()
+    @State private var skippedAt: Double?
+    private let rowH: CGFloat = 190
+    private let topPad: CGFloat = 110
+    private let rise = 0.55, climb0 = 0.65, climb1 = 1.45, land = 1.45, up0 = 2.2, up1 = 4.4, down0 = 4.8, down1 = 6.4
+    private var count: Int { DailyBadge.tiers.count }
+
+    private func center(_ l: Int) -> CGFloat { topPad + CGFloat(count - l) * rowH + rowH / 2 }
+    private func home(_ viewH: CGFloat) -> CGFloat { max(0, center(level) - viewH * 0.48) }
+
+    private func scroll(_ t: Double, viewH: CGFloat) -> CGFloat {
+        let home = home(viewH)
+        guard let s = skippedAt else { return tour(t, home: home) }
+        let k = CGFloat(BadgeEase.inOut((t - s) / 0.5))
+        return home * k + tour(s, home: home) * (1 - k)
+    }
+
+    /// Up to Légende and back to the new badge.
+    private func tour(_ t: Double, home: CGFloat) -> CGFloat {
+        if t < up0 { return home }
+        if t < up1 { return home * CGFloat(1 - BadgeEase.inOut((t - up0) / (up1 - up0))) }
+        if t < down0 { return 0 }
+        return home * CGFloat(BadgeEase.inOut((t - down0) / (down1 - down0)))
+    }
+
+    var body: some View {
+        TimelineView(.animation) { timeline in
+            let t = reduceMotion ? 9 : timeline.date.timeIntervalSince(start)
+            GeometryReader { geo in
+                ladder(t, size: geo.size)
+            }
+        }
+        .ignoresSafeArea()
+        .task {
+            try? await Task.sleep(for: .seconds(land))
+            Haptics.success()
+        }
+    }
+
+    private func ladder(_ t: Double, size: CGSize) -> some View {
+        let lift = BadgeEase.inOut(t / rise)
+        let lit = BadgeEase.out((t - land) / 0.5)
+        let done = BadgeEase.out((t - land - 0.6) / 0.4)
+        let total = topPad + rowH * CGFloat(count) + 260
+        return ZStack(alignment: .top) {
+            RadialGradient(colors: [Color(red: 0.11, green: 0.08, blue: 0.05), Color(red: 0.03, green: 0.027, blue: 0.04)],
+                           center: UnitPoint(x: 0.5, y: 0.7), startRadius: 0, endRadius: size.height * 0.7)
+            ZStack(alignment: .top) {
+                Canvas { ctx, _ in gauge(&ctx, t: t, lit: lit) }
+                VStack(spacing: 0) {
+                    ForEach((1...count).reversed(), id: \.self) { l in row(l, lit: lit, t: t) }
+                }
+                .padding(.top, topPad)
+            }
+            .frame(width: size.width, height: total, alignment: .top)
+            .offset(y: -scroll(t, viewH: size.height))
+            .frame(width: size.width, height: size.height, alignment: .top)
+            .clipped()
+            Text("VOS BADGES").font(.system(size: 13, weight: .bold)).tracking(2).foregroundStyle(Palette.secondary)
+                .padding(.top, 64).padding(.bottom, 36).frame(maxWidth: .infinity)
+                .background(LinearGradient(colors: [Color(red: 0.03, green: 0.027, blue: 0.04), Color(red: 0.03, green: 0.027, blue: 0.04).opacity(0.95), .clear],
+                                           startPoint: .top, endPoint: .bottom))
+                .opacity(lift)
+            VStack {
+                Spacer()
+                Button { Haptics.selection(); close() } label: { Text("Continuer") }
+                    .buttonStyle(PrimaryPillStyle(height: 50)).frame(width: 240)
+                    .accessibilityIdentifier("badge.ladder.close")
+                    .padding(.top, 40).padding(.bottom, 44)
+                    .frame(maxWidth: .infinity)
+                    .background(LinearGradient(colors: [.clear, Color(red: 0.03, green: 0.027, blue: 0.04).opacity(0.95)], startPoint: .top, endPoint: .bottom))
+                    .opacity(done).allowsHitTesting(done > 0.5)
+            }
+        }
+        .frame(width: size.width, height: size.height)
+        .contentShape(Rectangle())
+        .onTapGesture {
+            if t > 0.6, t < down1, skippedAt == nil { skippedAt = t }
+        }
+        .offset(y: CGFloat(1 - lift) * size.height)
+        .accessibilityIdentifier("badge.ladder")
+    }
+
+    private func gauge(_ ctx: inout GraphicsContext, t: Double, lit: Double) {
+        let metal = BadgeMetal.of(level)
+        let x: CGFloat = 30
+        let bottom = center(1) + rowH * 0.5
+        let from = level > 1 ? center(level - 1) : bottom
+        let k = CGFloat(BadgeEase.inOut((t - climb0) / (climb1 - climb0)))
+        let fill = from + (center(level) - from) * k
+        var track = Path(); track.move(to: CGPoint(x: x, y: center(count) - rowH * 0.3)); track.addLine(to: CGPoint(x: x, y: bottom))
+        ctx.stroke(track, with: .color(.white.opacity(0.08)), style: StrokeStyle(lineWidth: 4, lineCap: .round))
+        var bar = Path(); bar.move(to: CGPoint(x: x, y: fill)); bar.addLine(to: CGPoint(x: x, y: bottom))
+        let g = Gradient(colors: [metal.mix(.white, 0.4).color(), BadgeMetal.black.mix(metal, 0.6).color()])
+        ctx.stroke(bar, with: .linearGradient(g, startPoint: CGPoint(x: x, y: fill), endPoint: CGPoint(x: x, y: bottom)), style: StrokeStyle(lineWidth: 4, lineCap: .round))
+        let glow = CGFloat(9 * (1 + 0.4 * (1 - lit) * Double(k)))
+        ctx.fill(Path(ellipseIn: CGRect(x: x - glow, y: fill - glow, width: 2 * glow, height: 2 * glow)), with: .color(metal.mix(.white, 0.5).color(0.6)))
+        for l in 1...count {
+            let on = l < level || (l == level && t >= land)
+            let m = BadgeMetal.of(l)
+            let dot = CGRect(x: x - 8, y: center(l) - 8, width: 16, height: 16)
+            ctx.fill(Path(ellipseIn: dot), with: .color(on ? m.color() : Color(red: 0.1, green: 0.094, blue: 0.11)))
+            ctx.stroke(Path(ellipseIn: dot), with: .color(on ? m.mix(.white, 0.6).color() : Color(red: 0.23, green: 0.21, blue: 0.24)), lineWidth: 2)
+        }
+    }
+
+    private func row(_ l: Int, lit: Double, t: Double) -> some View {
+        let reached = l < level
+        let isNew = l == level
+        let pop = isNew && t > land ? 1 + 0.25 * exp(-(t - land) * 6) * cos((t - land) * 14) : 1
+        let shining = reached || (isNew && lit > 0.5)
+        let metal = BadgeMetal.of(l)
+        return VStack(spacing: 4) {
+            ZStack {
+                if isNew {
+                    Circle().fill(RadialGradient(colors: [metal.color(0.45 * lit), metal.color(0)], center: .center, startRadius: 0, endRadius: 100))
+                        .frame(width: 200, height: 200)
+                }
+                DailyBadgeImage(level: l, size: 120, locked: !reached && !isNew)
+                if isNew { DailyBadgeImage(level: l, size: 120, locked: true).opacity(1 - lit) }
+            }
+            .frame(height: 124)
+            .scaleEffect(CGFloat(pop))
+            Text(DailyBadge.name(l).uppercased()).font(Typo.serif(16)).tracking(4)
+                .foregroundStyle(shining ? metal.color() : Color(red: 0.44, green: 0.42, blue: 0.45))
+                .padding(.top, 6)
+            Text(DailyBadge.tiers[l - 1] == 1 ? "1 mot du jour trouvé" : "\(DailyBadge.tiers[l - 1]) mots du jour trouvés")
+                .font(.system(size: 12)).foregroundStyle(reached || isNew ? Palette.secondary : Color(red: 0.42, green: 0.4, blue: 0.44))
+        }
+        .frame(maxWidth: .infinity)
+        .frame(height: rowH)
     }
 }
 

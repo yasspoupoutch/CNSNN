@@ -568,6 +568,10 @@ final class CNSNNScreenshotTests: XCTestCase {
         capture("52-badge-doigt", settle: 0.15)
         let close = app.buttons["badge.close"]
         if close.waitForExistence(timeout: 8) { close.tap() }
+        // 1.7.2: "Vos badges", the gauge climbs, the ladder runs to Légende and back.
+        capture("52b-vos-badges", settle: 1.8)
+        let ladderClose = app.buttons["badge.ladder.close"]
+        if ladderClose.waitForExistence(timeout: 10) { sleep(6); ladderClose.tap() }
         XCTAssertTrue(app.buttons["moment.play"].waitForExistence(timeout: 8))
         capture("53-survie-debloquee", settle: 2.5)
         app.terminate()

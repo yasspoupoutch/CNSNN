@@ -493,7 +493,7 @@ fun dailyBadgeNext(level: Int): String {
     if (level >= tiers.size) return "Le plus haut badge !"
     return "Prochain : " + com.poupoutch.cnsnn.core.DailyBadge.name(level + 1) + " à ${tiers[level]} mots du jour"
 }
-private fun dailyBadgeNeed(level: Int): String = com.poupoutch.cnsnn.core.DailyBadge.tiers[level - 1].let { if (it == 1) "1 mot du jour trouvé" else "$it mots du jour trouvés" }
+internal fun dailyBadgeNeed(level: Int): String = com.poupoutch.cnsnn.core.DailyBadge.tiers[level - 1].let { if (it == 1) "1 mot du jour trouvé" else "$it mots du jour trouvés" }
 internal val dailyBadgeImages = intArrayOf(
     com.poupoutch.cnsnn.R.drawable.badge_01, com.poupoutch.cnsnn.R.drawable.badge_02, com.poupoutch.cnsnn.R.drawable.badge_03,
     com.poupoutch.cnsnn.R.drawable.badge_04, com.poupoutch.cnsnn.R.drawable.badge_05, com.poupoutch.cnsnn.R.drawable.badge_06,
@@ -533,11 +533,6 @@ fun DailyBadgeImage(level: Int, size: Dp, locked: Boolean = false, modifier: Mod
     }
 }
 
-/**
- * 1.7.1 (Yasin 13 Dec, notes/modes-a-debloquer/bronze-complet.html): a badge of the Mots du jour reached, full screen.
- * The medal spins in, slowing down, and faces front on the sound's hit with a gold flash; then its name, what it took
- * and the next one. iPhone: DailyBadgeRevealView.
- */
 /** The badge as a thick coin turning on itself (Yasin 13 Dec mockup v7; build 59: "il n'est pas épais"): the metal
  *  edge is a stack of darkened layers behind the face along the coin's axis, showing as the coin turns; the face is
  *  never mirrored (same face on both sides). iOS: ThickCoin. */
@@ -561,78 +556,6 @@ fun ThickCoin(level: Int, size: Dp, angle: Float, modifier: Modifier = Modifier)
         DailyBadgeImage(level, size, modifier = Modifier.graphicsLayer {
             rotationY = angle; cameraDistance = 12f * density; scaleX = mirror
         })
-    }
-}
-
-@Composable
-fun DailyBadgeReveal(level: Int, close: () -> Unit) {
-    val context = LocalContext.current
-    val haptics = rememberHaptics()
-    val reduceMotion = rememberReduceMotion()
-    val spin = remember(level) { Animatable(0f) }
-    val shown = remember(level) { Animatable(0f) }
-    val flash = remember(level) { Animatable(0f) }
-    val text = remember(level) { Animatable(0f) }
-    var ladder by remember { androidx.compose.runtime.mutableStateOf(false) }
-    LaunchedEffect(level) {
-        val player = if (isTesting()) null else DuelSound.badgePlayer(context)
-        try {
-            if (reduceMotion) { shown.snapTo(1f); text.snapTo(1f); return@LaunchedEffect }
-            player?.start()
-            val began = System.nanoTime()
-            fun clock(): Float = player?.let { runCatching { it.currentPosition / 1000f }.getOrNull() } ?: ((System.nanoTime() - began) / 1e9f)
-            launch { shown.animateTo(1f, tween(250)) }
-            // Four full turns that slow down and stop facing front on the hit (3.5 ended on the mirrored back, build 59).
-            launch { spin.animateTo(1440f, tween((DuelSound.DAILY_BADGE_HIT * 1000).toInt(), easing = androidx.compose.animation.core.CubicBezierEasing(0.15f, 0.6f, 0.3f, 1f))) }
-            while (clock() < DuelSound.DAILY_BADGE_HIT) withFrameNanos { }
-            haptics.success()
-            flash.animateTo(1f, tween(180))
-            launch { flash.animateTo(0f, tween(800)) }
-            text.animateTo(1f, tween(500))
-            player?.let { while (it.isPlaying) delay(100) }
-        } finally { player?.release() }
-    }
-    Dialog(onDismissRequest = {}, properties = DialogProperties(usePlatformDefaultWidth = false, dismissOnBackPress = false, dismissOnClickOutside = false)) {
-        Box(Modifier.fillMaxSize().background(Color(0xFF08080F).copy(alpha = 0.94f)).testTag("badge.moment"), contentAlignment = Alignment.Center) {
-            Box(Modifier.size(420.dp).alpha(0.12f + 0.33f * flash.value).background(Brush.radialGradient(listOf(Palette.accent, Color.Transparent))))
-            Column(Modifier.padding(24.dp).verticalScroll(rememberScrollState()), horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                val scope = androidx.compose.runtime.rememberCoroutineScope()
-                // Once revealed, the coin turns under the finger and settles facing front with its momentum
-                // (Yasin, mockup v7 approved 13 Dec; build 59: "on devait pouvoir le faire tourner").
-                ThickCoin(level, 190.dp, spin.value, Modifier.graphicsLayer {
-                    val k = (0.3f + 0.7f * shown.value) * (1f + 0.08f * flash.value); scaleX = k; scaleY = k; alpha = shown.value
-                }.pointerInput(level) {
-                    val tracker = androidx.compose.ui.input.pointer.util.VelocityTracker()
-                    detectHorizontalDragGestures(
-                        onDragStart = { tracker.resetTracking() },
-                        onDragEnd = {
-                            if (text.value < 0.99f) return@detectHorizontalDragGestures
-                            val v = tracker.calculateVelocity().x / density * 0.9f
-                            val rest = kotlin.math.round((spin.value + v * 0.35f) / 360f) * 360f
-                            haptics.selection()
-                            scope.launch { spin.animateTo(rest, androidx.compose.animation.core.spring(dampingRatio = 0.75f, stiffness = 60f), initialVelocity = v) }
-                        }) { change, dx ->
-                        if (text.value < 0.99f) return@detectHorizontalDragGestures
-                        tracker.addPosition(change.uptimeMillis, change.position)
-                        change.consume()
-                        scope.launch { spin.snapTo(spin.value + dx / density * 0.9f) }
-                    }
-                }.semantics { contentDescription = "Badge " + com.poupoutch.cnsnn.core.DailyBadge.name(level) + ", à faire tourner du doigt" })
-                Spacer(Modifier.height(10.dp))
-                Column(Modifier.alpha(text.value).offset(y = (12 * (1f - text.value)).dp), horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(if (level == 1) "Votre premier badge" else "Nouveau badge", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = Palette.secondary)
-                    Text(com.poupoutch.cnsnn.core.DailyBadge.name(level).uppercase(), style = Type.serif(34), color = Palette.accent, letterSpacing = 6.sp, textAlign = TextAlign.Center)
-                    Text(dailyBadgeNeed(level), fontSize = 14.sp, textAlign = TextAlign.Center)
-                    Text(dailyBadgeNext(level), fontSize = 13.sp, color = Palette.tertiary, textAlign = TextAlign.Center)
-                    Spacer(Modifier.height(10.dp))
-                    PrimaryButton("Continuer", Modifier.widthIn(max = 280.dp).testTag("badge.close")) { haptics.selection(); close() }
-                    TextButton({ ladder = true }, Modifier.heightIn(min = 44.dp)) { Text("Voir tous les badges", color = Palette.secondary) }
-                }
-            }
-        }
-        if (ladder) DailyBadgeLadder(highlight = level) { ladder = false }
     }
 }
 
