@@ -162,11 +162,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         unlockedInGame = emptySet()
         val found = progressionMoments(before).filterNot { it is com.poupoutch.cnsnn.core.Progression.Moment.Unlocked && it.item.key in inGame }
         if (found.isEmpty()) return
-        for (m in found) if (m is com.poupoutch.cnsnn.core.Progression.Moment.Unlocked) {
-            freshlyOpened = freshlyOpened + m.item.key
-            if (m.item == com.poupoutch.cnsnn.core.Unlockable.DUEL) freshlyOpened = freshlyOpened + com.poupoutch.cnsnn.core.Unlockable.TOURNAMENT.key
-            if (m.item == com.poupoutch.cnsnn.core.Unlockable.SPRINT) freshlyOpened = freshlyOpened + com.poupoutch.cnsnn.core.Unlockable.DUO.key
-        }
+        for (m in found) if (m is com.poupoutch.cnsnn.core.Progression.Moment.Unlocked) freshlyOpened = freshlyOpened + com.poupoutch.cnsnn.core.Progression.opened(m.item)
         moments = moments + found
     }
     /** What is open and reached now, taken when a game opens: what differs when it closes is celebrated. */
@@ -413,7 +409,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val user = uid ?: return
         cloudSave?.cancel()
         cloud.deleteAccount(user, password)
-        local.erase(user); local.erase(null); local.clearChallenges(user)
+        local.erase(user); local.erase(null); local.clearChallenges(user); local.clearDuels(user)
         chooseAvatar(0); chooseSign(null)
         resetToGuest()
     }
@@ -437,7 +433,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             cloud.signOut()
             error = "Vos données sont supprimées. Reconnectez-vous une fois avec votre email pour supprimer aussi le compte."
         }
-        local.erase(user); local.clearChallenges(user)
+        local.erase(user); local.clearChallenges(user); local.clearDuels(user)
         resetToGuest()
     }
 
@@ -886,6 +882,15 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         ChallengeWatch.setActive(getApplication(), true)
         return challenge
     }
+    /** "Revanche" once the opponent of a live duel has left: they have 48 h to answer, friend or not. */
+    suspend fun sendRevenge(last: com.poupoutch.cnsnn.core.LiveDuel): Challenge {
+        val user = uid ?: throw CloudError(CloudError.Kind.OFFLINE)
+        if (isSuspended) throw CloudError(CloudError.Kind.SUSPENDED)
+        val challenge = cloud.sendRevenge(last, user, progress.username, ChallengeRules.draw(ModeRandom.seed(), progress.recentCards))
+        challenges = listOf(challenge) + challenges
+        ChallengeWatch.setActive(getApplication(), true)
+        return challenge
+    }
     /** Joins a challenge by its code (typed, or from an opened link); its author becomes a friend. */
     suspend fun joinChallenge(code: String): Challenge {
         val user = uid ?: throw CloudError(CloudError.Kind.OFFLINE)
@@ -908,8 +913,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             is CloudRepository.InviteTarget.OfChallenge -> joinChallenge(code) to null
         }
     }
-    /** A live duel to open ("random", "link" or "join:ID"), or "tournament": the app's navigation takes it. */
+    /** The Duel screen ("hub"), a live duel to open ("random", "link", "link-chrono" or "join:ID"), or "tournament": the app's navigation takes it. */
     var liveDuelRequest by mutableStateOf<String?>(null)
+    /** The live duels: Éclairs, place, last duels and ranking, read when the Duel screen is open. */
+    val duels = DuelStore()
     /** The weekly tournament (sign-ups, bracket), read when it is on screen. */
     val tournament = TournamentStore().also { store ->
         store.changed = { if (!store.demo) com.poupoutch.cnsnn.reminders.TournamentAlarms.update(getApplication(), store) }

@@ -41,7 +41,7 @@ export async function renamePlayer(db, uid, name) {
   batch.update(db.doc(`users/${uid}`), { username: name, updatedAt: now });
   batch.set(db.doc(`usernames/${name.toLowerCase()}`), { uid, createdAt: now });
   for (const r of (await db.collection('usernames').where('uid', '==', uid).get()).docs) batch.delete(r.ref);
-  const optional = [db.doc(`leaderboard/${uid}`), db.doc(`sprintRecords/${uid}`), ...recentMondays().map((w) => db.doc(`tournaments/${w}/players/${uid}`))];
+  const optional = [db.doc(`leaderboard/${uid}`), db.doc(`sprintRecords/${uid}`), db.doc(`duelRanking/${uid}`), ...recentMondays().map((w) => db.doc(`tournaments/${w}/players/${uid}`))];
   for (const ref of optional) {
     const doc = await ref.get();
     if (doc.exists) batch.update(ref, ref.path.startsWith('tournaments/') ? { name } : { username: name });

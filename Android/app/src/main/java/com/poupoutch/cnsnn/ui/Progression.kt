@@ -172,8 +172,7 @@ fun InGameUnlocks(state: com.poupoutch.cnsnn.state.AppViewModel, active: Boolean
             .filterNot { it.key in state.unlockedInGame }
         val item = opened.firstOrNull() ?: return@LaunchedEffect
         state.unlockedInGame = state.unlockedInGame + opened.map { it.key }
-        state.freshlyOpened = state.freshlyOpened + opened.map { it.key } + (if (Unlockable.DUEL in opened) listOf(Unlockable.TOURNAMENT.key) else emptyList()) +
-            (if (Unlockable.SPRINT in opened) listOf(Unlockable.DUO.key) else emptyList())
+        state.freshlyOpened = state.freshlyOpened + opened.flatMap { Progression.opened(it) }
         kotlinx.coroutines.delay(1800)
         shown = item
     }
@@ -278,9 +277,10 @@ fun ProgressionMoment(moment: Progression.Moment, wordsFound: Int, play: (() -> 
 
 private fun momentTitle(moment: Progression.Moment): String = when (moment) {
     is Progression.Moment.Unlocked -> when (moment.item) {
-        Unlockable.DUEL, Unlockable.TOURNAMENT -> "Duel et Tournoi débloqués"
+        Unlockable.SURVIVAL -> "Survie et Duel débloqués"
         Unlockable.SPRINT, Unlockable.DUO -> "Sprint et Double sens débloqués"
-        Unlockable.SURVIVAL -> "Survie débloquée"
+        Unlockable.DUEL -> "Duel débloqué"
+        Unlockable.TOURNAMENT -> "Tournoi débloqué"
     }
     is Progression.Moment.Milestone -> "${Format.number(moment.words)} mots trouvés"
     is Progression.Moment.Badge -> "Badge " + GoldWord.badgeNames[moment.badge.coerceIn(1, 6) - 1]
@@ -295,7 +295,8 @@ private fun momentSubtitle(moment: Progression.Moment, wordsFound: Int): String 
 }
 private fun momentPlayLabel(moment: Progression.Moment): String = when (moment) {
     is Progression.Moment.Unlocked -> when (moment.item) {
-        Unlockable.DUEL, Unlockable.TOURNAMENT -> "Lancer un duel"
+        Unlockable.DUEL -> "Lancer un duel"
+        Unlockable.TOURNAMENT -> "Voir le tournoi"
         else -> "Jouer en ${moment.item.title}"
     }
     else -> "Continuer"

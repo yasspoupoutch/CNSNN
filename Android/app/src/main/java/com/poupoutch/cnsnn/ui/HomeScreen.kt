@@ -7,7 +7,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.filled.Bolt
+import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.ViewAgenda
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -129,11 +129,10 @@ fun HomeScreen(state: AppViewModel, play: (GameMode, Category?, Difficulty?) -> 
     var catchUp by rememberSaveable { mutableStateOf<String?>(null) }
     // A missed Grille or Phrase of this week: "grille/2026-12-08".
     var defiCatchUp by rememberSaveable { mutableStateOf<String?>(null) }
-    var challenges by rememberSaveable { mutableStateOf(false) }
-    // "Défier un ami" on the daily result opens the sheet once back here.
+    // "Défier un ami" on the daily result opens the Duel screen once back here.
     var seenRequest by rememberSaveable { mutableStateOf(state.challengeRequest) }
-    LaunchedEffect(state.challengeRequest) { if (state.challengeRequest != seenRequest) { seenRequest = state.challengeRequest; challenges = true } }
-    LaunchedEffect(state.inviteCode) { if (state.inviteCode != null) challenges = true }
+    LaunchedEffect(state.challengeRequest) { if (state.challengeRequest != seenRequest) { seenRequest = state.challengeRequest; state.liveDuelRequest = "hub" } }
+    LaunchedEffect(state.inviteCode) { if (state.inviteCode != null) state.liveDuelRequest = "hub" }
     LaunchedEffect(state.uid) {
         state.refreshChallenges(); state.refreshSprintLeader(); state.refreshChampions()
         state.tournament.refresh(state)
@@ -172,7 +171,7 @@ fun HomeScreen(state: AppViewModel, play: (GameMode, Category?, Difficulty?) -> 
             Text(CloudError.serverFull(), fontSize = 14.sp, color = Palette.secondary)
         }
         TopCards(state, today, playDefi, { kind, day -> defiCatchUp = kind.key + "/" + day }) { DailyCard(state, today, play = { play(GameMode.DAILY, null, null) }, catchUp = { catchUp = it }) }
-        Modes(state, openClassic = { classic = true }, playMode = playMode, openChallenges = { challenges = true }, playChallenge = { playChallenge(it.id) })
+        Modes(state, openClassic = { classic = true }, playMode = playMode, openChallenges = { state.liveDuelRequest = "hub" }, playChallenge = { playChallenge(it.id) })
         Row(Modifier.fillMaxWidth().padding(bottom = 16.dp), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
             Icon(if (state.uid == null) Icons.Filled.CloudOff else Icons.Filled.CloudDone, null, Modifier.size(16.dp), tint = Palette.tertiary)
             Text(syncLabel(state), style = MaterialTheme.typography.bodySmall, color = Palette.tertiary, modifier = Modifier.padding(start = 6.dp))
@@ -203,17 +202,6 @@ fun HomeScreen(state: AppViewModel, play: (GameMode, Category?, Difficulty?) -> 
             title = { Text("Rattraper la ${if (kind == DefiKind.GRID.key) "grille" else "phrase"} du ${Format.weekday(day)} ?") },
             text = { Text("Elle compte au classement de ce jour avec 5 minutes en plus. Le chrono démarre dès l’ouverture.") },
             containerColor = Palette.surfaceHigh)
-    }
-    if (challenges) {
-        val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-        val scope = rememberCoroutineScope()
-        ModalBottomSheet({ challenges = false }, sheetState = sheet, containerColor = Palette.surfaceHigh) {
-            ChallengeSheet(state, { c ->
-                scope.launch { sheet.hide() }.invokeOnCompletion { challenges = false; playChallenge(c.id) }
-            }, { start ->
-                scope.launch { sheet.hide() }.invokeOnCompletion { challenges = false; state.liveDuelRequest = start }
-            })
-        }
     }
 }
 
@@ -277,7 +265,7 @@ val PlayMode.picto: Picto get() = when (this) {
     PlayMode.DUO -> Picto.DUO
 }
 val PlayMode.icon: ImageVector get() = when (this) {
-    PlayMode.SPRINT -> Icons.Filled.Bolt
+    PlayMode.SPRINT -> Icons.Filled.Timer
     PlayMode.SURVIVAL -> Icons.Filled.Favorite
     PlayMode.DUO -> Icons.Filled.ViewAgenda
 }

@@ -34,10 +34,10 @@ enum ModeVectors {
         DuoCase(seed: 77, duos: ["duo-menton-monotone", "duo-province-provence", "duo-langue-long", "duo-creature-critere", "duo-profit-prefet"], steps: [DuoStep(action: "skip@500000", round: 0, found: 0, solved: 0, errors: 0, playMs: 500000, record: 99499, finished: false), DuoStep(action: "next@500000", round: 1, found: 0, solved: 0, errors: 0, playMs: 500000, record: 99499, finished: false), DuoStep(action: "ko@500001", round: 1, found: 0, solved: 0, errors: 1, playMs: 500001, record: 99499, finished: false), DuoStep(action: "skip@500002", round: 1, found: 0, solved: 0, errors: 1, playMs: 500002, record: 99499, finished: false), DuoStep(action: "next@500002", round: 2, found: 0, solved: 0, errors: 1, playMs: 500002, record: 99499, finished: false), DuoStep(action: "skip@500003", round: 2, found: 0, solved: 0, errors: 1, playMs: 500003, record: 99499, finished: false), DuoStep(action: "next@500003", round: 3, found: 0, solved: 0, errors: 1, playMs: 500003, record: 99499, finished: false), DuoStep(action: "skip@500004", round: 3, found: 0, solved: 0, errors: 1, playMs: 500004, record: 99499, finished: false), DuoStep(action: "next@500004", round: 4, found: 0, solved: 0, errors: 1, playMs: 500004, record: 99499, finished: false), DuoStep(action: "a@900000", round: 4, found: 1, solved: 0, errors: 1, playMs: 900000, record: 99099, finished: false), DuoStep(action: "skip@900000", round: 4, found: 1, solved: 0, errors: 1, playMs: 900000, record: 99099, finished: true)])
     ]
     static let challenge: [ChallengeCase] = [
-        ChallengeCase(seed: 0, recent: [], cards: ["seed-042", "seed-celeste", "seed-patiner", "seed-tourcoing", "seed-empire"]),
-        ChallengeCase(seed: 42, recent: [], cards: ["seed-035", "seed-tesla", "seed-madmax", "seed-fortnite", "seed-addisabeba"]),
-        ChallengeCase(seed: 9223372036854775813, recent: [], cards: ["seed-mercedes", "seed-lesaventuresdetintin", "seed-tigresse", "seed-zigzaguer", "seed-tacher"]),
-        ChallengeCase(seed: 18446744073709551615, recent: [], cards: ["seed-126", "seed-cordeasauter", "seed-stuartlittle", "seed-gigoter", "seed-ouganda"]),
-        ChallengeCase(seed: 42, recent: ["seed-035", "seed-tesla", "seed-madmax"], cards: ["seed-satellite", "seed-profiter", "seed-lalaland", "seed-temoignage", "seed-addisabeba"])
+        ChallengeCase(seed: 0, recent: [], cards: ["seed-cohabitation", "seed-verluisant", "seed-alphabet", "seed-serbie", "seed-tiroir"]),
+        ChallengeCase(seed: 42, recent: [], cards: ["seed-mathematicien", "seed-pression", "seed-playmobil", "seed-poitrine", "seed-murene"]),
+        ChallengeCase(seed: 9223372036854775813, recent: [], cards: ["seed-gourmandise", "seed-petitesouris", "seed-luberon", "seed-magicien", "seed-echafaudage"]),
+        ChallengeCase(seed: 18446744073709551615, recent: [], cards: ["seed-hollywood", "seed-pommedeterre", "seed-cyclone", "seed-toronto", "seed-lin"]),
+        ChallengeCase(seed: 42, recent: ["seed-mathematicien", "seed-pression", "seed-playmobil"], cards: ["seed-tomcruise", "seed-rentrer", "seed-fable", "seed-boxer", "seed-murene"])
     ]
 }

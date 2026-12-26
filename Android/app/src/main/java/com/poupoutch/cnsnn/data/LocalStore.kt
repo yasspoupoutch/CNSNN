@@ -3,6 +3,7 @@ package com.poupoutch.cnsnn.data
 import android.content.Context
 import com.poupoutch.cnsnn.core.Card
 import com.poupoutch.cnsnn.core.Challenge
+import com.poupoutch.cnsnn.core.LiveDuel
 import com.poupoutch.cnsnn.core.DuoGame
 import com.poupoutch.cnsnn.core.Glance
 import com.poupoutch.cnsnn.core.PlayMode
@@ -224,6 +225,16 @@ class LocalStore(context: Context) {
             .putLong("challenges.cache.$uid.full", fullAtMs).apply()
     }
     fun clearChallenges(uid: String) { prefs.edit().remove("challenges.cache.$uid").remove("challenges.cache.$uid.full").apply() }
+    /** The player's last live duels (core DuelLog), so only the new ones are read. */
+    fun loadDuels(uid: String): List<LiveDuel> = prefs.getString("duels.cache.$uid", null)?.let { json ->
+        runCatching { ProgressJson.decodeFromString(ListSerializer(LiveDuel.serializer()), json) }.getOrNull() } ?: emptyList()
+    fun saveDuels(uid: String, list: List<LiveDuel>) {
+        prefs.edit().putString("duels.cache.$uid", ProgressJson.encodeToString(ListSerializer(LiveDuel.serializer()), list)).apply()
+    }
+    /** Duels a 48-hour rematch was already sent for (one each). */
+    fun revenged(uid: String): Set<String> = prefs.getStringSet("duels.revenged.$uid", emptySet())!!.toSet()
+    fun setRevenged(uid: String, ids: Set<String>) { prefs.edit().putStringSet("duels.revenged.$uid", ids).apply() }
+    fun clearDuels(uid: String) { prefs.edit().remove("duels.cache.$uid").remove("duels.revenged.$uid").apply() }
     /** When the app last read the challenges itself: the background check then has nothing new to find. */
     var challengesReadAt: Long
         get() = prefs.getLong("challenges.readAt", 0)
