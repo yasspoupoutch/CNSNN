@@ -493,5 +493,5 @@ private fun shareText(duel: LiveDuel, uid: String, result: LiveDuel.Result): Str
     return "⚡ Duel CNSNN${if (duel.mode == DuelMode.CHRONO) " · 1 minute" else ""} : $outcome$score\nÀ qui le tour ? ${Site.APP}"
 }
 
-/** Under the result of a duel against Yoyo (text to confirm with Yasin). */
+/** Under the result of a duel against Yoyo (text OK Yasin 27 Dec). */
 internal const val YOYO_NO_BOLTS = "Contre Yoyo, c’est pour le plaisir : pas d’éclairs en jeu."
