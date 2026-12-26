@@ -343,11 +343,11 @@ final class CNSNNScreenshotTests: XCTestCase {
         app.launchArguments = base + ["--grid-solved"]
         app.launch()
         if UIDevice.current.userInterfaceIdiom == .pad { XCUIDevice.shared.orientation = .portrait }
-        let dots = app.descendants(matching: .any)["home.topDots"]
-        XCTAssertTrue(dots.waitForExistence(timeout: 10))
+        let tabs = app.buttons["home.tab.0"]
+        XCTAssertTrue(tabs.waitForExistence(timeout: 10))
         sleep(1)
-        swipeTopCard(dots); capture("18-accueil-phrase-avant")
-        swipeTopCard(dots); capture("19-accueil-grille-avant")
+        showTopTab(app, 1); capture("18-accueil-phrase-avant")
+        showTopTab(app, 2); capture("19-accueil-grille-avant")
         openDefi(app, step: 1)
         XCTAssertTrue(app.buttons["Valider"].waitForExistence(timeout: 10))
         typeIfPresent(app, "ABCDEFGHIJKLMNOP")
@@ -362,11 +362,11 @@ final class CNSNNScreenshotTests: XCTestCase {
         // 2. Done: the 3 home cards, then the Défi tab.
         app.launchArguments = base + ["--defi-done"]
         app.launch()
-        XCTAssertTrue(dots.waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["home.tab.0"].waitForExistence(timeout: 10))
         sleep(1)
         capture("30-accueil-mot-du-jour")
-        swipeTopCard(dots); capture("31-accueil-phrase")
-        swipeTopCard(dots); capture("32-accueil-grille")
+        showTopTab(app, 1); capture("31-accueil-phrase")
+        showTopTab(app, 2); capture("32-accueil-grille")
         let tab = app.buttons["Défi"].firstMatch
         XCTAssertTrue(tab.waitForExistence(timeout: 10))
         tab.tap()
@@ -398,10 +398,11 @@ final class CNSNNScreenshotTests: XCTestCase {
         capture("28-grille-classement")
     }
 
-    /// The home's top cards: a swipe left to the next one, above the dots.
-    @MainActor private func swipeTopCard(_ dots: XCUIElement) {
-        let card = dots.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0)).withOffset(CGVector(dx: 120, dy: -120))
-        card.press(forDuration: 0.05, thenDragTo: card.withOffset(CGVector(dx: -260, dy: 0)))
+    /// The top card's tab (0 Mot, 1 Phrase, 2 Grille), tapped like a player would.
+    @MainActor private func showTopTab(_ app: XCUIApplication, _ index: Int) {
+        let tab = app.buttons["home.tab.\(index)"]
+        XCTAssertTrue(tab.waitForExistence(timeout: 10))
+        tab.tap()
         sleep(1)
     }
 

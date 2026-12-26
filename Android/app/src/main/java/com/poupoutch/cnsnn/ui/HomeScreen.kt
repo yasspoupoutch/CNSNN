@@ -384,7 +384,7 @@ private fun DailyCard(state: AppViewModel, today: String, play: () -> Unit, catc
     val crown = state.champions?.weekCrown(today)
     val crowned = crown != null && crown.first == state.uid
     // Last week's number 1: a gold edge on their own card.
-    val edge = if (crowned) Modifier.border(1.5.dp, Brush.verticalGradient(listOf(Palette.accentTop, Palette.accent.copy(alpha = 0.25f))), RoundedCornerShape(28.dp)) else Modifier
+    val edge = if (crowned || LocalTopDone.current) Modifier.border(1.5.dp, Brush.verticalGradient(listOf(Palette.accentTop, Palette.accent.copy(alpha = 0.25f))), RoundedCornerShape(28.dp)) else Modifier
     val holiday = Holiday.of(today)
     SectionCard(Modifier.tutorialTarget(TutorialTarget.DAILY)
         .holidayPicture(holiday, Holiday.Spot.CORNER, 72.dp, Alignment.TopStart, x = (-18).dp, y = (-30).dp, rotation = -16f)
@@ -393,6 +393,7 @@ private fun DailyCard(state: AppViewModel, today: String, play: () -> Unit, catc
         .holidayPicture(holiday, Holiday.Spot.SCENE, 120.dp, Alignment.BottomEnd, x = (-6).dp, y = 16.dp)
         .heightIn(min = LocalTopCardHeight.current)
         .then(edge), radius = 28.dp, padding = 18.dp) {
+        Spacer(Modifier.height(LocalTopTabsRoom.current))
         if (crown != null) WeekCrown(crown.second, crowned)
         if (attempt != null) {
             val card = state.card(attempt.cardID)
@@ -652,13 +653,25 @@ private fun TopCards(state: AppViewModel, today: String, playDefi: (DefiKind) ->
     var width by remember { mutableStateOf(1f) }
     val scope = rememberCoroutineScope()
     val haptics = rememberHaptics()
-    val titles = listOf("Mot du jour", "Phrase du jour", "Grille du jour")
     // The tallest card's own height, measured once per state of the day: the other two take it inside their glass
     // (a weighted spacer above their week), so there is never an empty band under a short card (Yasin's S9, 5 Dec).
     val dayState = listOf(today, state.progress.attempts.any { it.dailyKey == today }, state.defiResult(DefiKind.GRID, today) != null,
         state.defiResult(DefiKind.PHRASE, today) != null, state.champions?.weekCrown(today), state.uid != null)
     var tallest by remember(dayState) { mutableIntStateOf(0) }
     val density = LocalDensity.current
+    // Today's three steps in the tabs' order: Mot, Phrase, Grille.
+    val done = DefiProgress.steps(state.progress, today).let { listOf(it[0], it[2], it[1]) }
+    val allDone = !done.contains(false)
+    var tabsHeight by remember { mutableIntStateOf(0) }
+    val goTo: (Int) -> Unit = { index ->
+        if (index != page) { page = index; haptics.selection() }
+        scope.launch { position.animateTo(index.toFloat(), spring(dampingRatio = 0.86f, stiffness = 420f)) }
+    }
+    // Opens on the first step still to play (all done: stays where it is).
+    LaunchedEffect(done) {
+        val next = done.indexOf(false)
+        if (next >= 0 && done[page]) { page = next; position.animateTo(next.toFloat(), spring(dampingRatio = 0.86f, stiffness = 420f)) }
+    }
     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Box(Modifier.fillMaxWidth().onSizeChanged { width = maxOf(1f, it.width.toFloat()) }.pointerInput(Unit) {
             var dragPos = 0f
@@ -694,7 +707,8 @@ private fun TopCards(state: AppViewModel, today: String, playDefi: (DefiKind) ->
                     }
                     .onSizeChanged { if (it.height > tallest) tallest = it.height }
                     .then(if (shown) Modifier else Modifier.clearAndSetSemantics {})) {
-                    CompositionLocalProvider(LocalTopCardHeight provides with(density) { tallest.toDp() }) {
+                    CompositionLocalProvider(LocalTopCardHeight provides with(density) { tallest.toDp() },
+                        LocalTopTabsRoom provides with(density) { if (tabsHeight == 0) 0.dp else tabsHeight.toDp() + 8.dp }, LocalTopDone provides allDone) {
                         when (index) {
                             0 -> daily()
                             1 -> HomeDefiCard(state, today, DefiKind.PHRASE, { catchUpDefi(DefiKind.PHRASE, it) }) { playDefi(DefiKind.PHRASE) }
@@ -705,12 +719,40 @@ private fun TopCards(state: AppViewModel, today: String, playDefi: (DefiKind) ->
             }
             // Under the card shown, over the hidden ones: taps on a hidden card never reach it.
             Box(Modifier.matchParentSize().zIndex(0.5f).pointerInput(page) { detectTapGestures { } })
+            // The three tabs (Yasin, 26 Dec): stay put while the cards slide under them; each card keeps room for them.
+            TopTabs(done, page, allDone, goTo, Modifier.align(Alignment.TopCenter).zIndex(2f).padding(start = 14.dp, end = 14.dp, top = 14.dp)
+                .onSizeChanged { tabsHeight = it.height })
         }
-        Row(Modifier.testTag("home.topDots").semantics { contentDescription = titles[page] + ", carte ${page + 1} sur 3" },
-            horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-            for (index in 0..2) Box(Modifier.size(if (index == page) 18.dp else 7.dp, 7.dp)
-                .background(if (index == page) Palette.accent else Color.White.copy(alpha = 0.25f), RoundedCornerShape(50)))
+    }
+}
+
+/** Mot · Phrase · Grille: a mint check on a step done, a red dot on one still to play; gold line once all three are done. */
+@Composable
+private fun TopTabs(done: List<Boolean>, page: Int, allDone: Boolean, select: (Int) -> Unit, modifier: Modifier) {
+    val names = listOf("Mot", "Phrase", "Grille")
+    val spoken = listOf("Mot du jour", "Phrase du jour", "Grille du jour")
+    Column(modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(Modifier.fillMaxWidth().background(Color.Black.copy(alpha = 0.28f), RoundedCornerShape(14.dp)).padding(3.dp),
+            horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+            for (index in 0..2) {
+                val selected = index == page
+                Row(Modifier.weight(1f).clip(RoundedCornerShape(11.dp))
+                    .background(if (selected) Color.White.copy(alpha = 0.14f) else Color.Transparent)
+                    .clickable { select(index) }
+                    .padding(vertical = 8.dp)
+                    .testTag("home.tab.$index")
+                    .semantics(mergeDescendants = true) { contentDescription = spoken[index] + if (done[index]) ", fait" else ", à faire" },
+                    horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+                    Text(names[index], fontSize = 14.sp, fontWeight = if (selected) FontWeight.Bold else FontWeight.SemiBold,
+                        color = if (selected) Palette.foreground else Palette.secondary, maxLines = 1)
+                    Spacer(Modifier.width(6.dp))
+                    if (done[index]) Icon(Icons.Filled.Check, null, Modifier.size(13.dp), tint = Palette.mint)
+                    else Box(Modifier.size(7.dp).background(Palette.red, CircleShape))
+                }
+            }
         }
+        if (allDone) Text("Défi du jour terminé, bravo !", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Palette.accent,
+            modifier = Modifier.testTag("home.defi.complete"))
     }
 }
 
@@ -725,8 +767,10 @@ private fun HomeDefiCard(state: AppViewModel, today: String, kind: DefiKind, cat
     val result = state.defiResult(kind, today)
     val place = state.defiPlace(kind, today)
     SectionCard(Modifier.fillMaxWidth().heightIn(min = LocalTopCardHeight.current)
+        .then(if (LocalTopDone.current) Modifier.border(1.5.dp, Brush.verticalGradient(listOf(Palette.accentTop, Palette.accent.copy(alpha = 0.35f))), RoundedCornerShape(28.dp)) else Modifier)
         .then(if (result != null) Modifier.clickable(onClick = open) else Modifier).testTag("home.defi.${kind.key}"),
         radius = 28.dp, padding = 18.dp) {
+        Spacer(Modifier.height(LocalTopTabsRoom.current))
         Row(verticalAlignment = Alignment.CenterVertically) {
             Kicker(kind.title, Palette.foreground)
             if (result != null) Text("✓ trouvé", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = Palette.mint, modifier = Modifier.padding(start = 8.dp))
@@ -809,6 +853,10 @@ private fun DefiLine(result: DefiResult, place: Pair<Int, Int>?, modifier: Modif
 
 /** The height the top cards share (the tallest one's), given by TopCards. */
 private val LocalTopCardHeight = compositionLocalOf { 0.dp }
+/** Room left at the top of each top card for the tabs over it, given by TopCards (0 elsewhere). */
+private val LocalTopTabsRoom = compositionLocalOf { 0.dp }
+/** The three daily steps done: a gold edge on the top card until midnight. */
+private val LocalTopDone = compositionLocalOf { false }
 
 /** Always the same made-up consonants: the Grille card shows what the game looks like, never today's grid (it could be searched before the clock starts). */
 internal const val DECOY_GRID = "BRTMSLCPNDVTGRLSMCHNTBPRFLDSKMTNRCVL"
