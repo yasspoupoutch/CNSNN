@@ -126,6 +126,34 @@ final class TournamentTests: XCTestCase {
         XCTAssertEqual(TournamentFormat.roundName(1, of: 6), "Tour 1")
     }
 
+    func test96PlacesFrom18January() {
+        let bigger = TournamentRules.biggerFrom, begin = TournamentRules.deadlineMs(week: bigger)!
+        XCTAssertEqual(TournamentRules.maxPlayers(week: "2027-01-11"), 64)
+        XCTAssertEqual(TournamentRules.maxPlayers(week: bigger), 96)
+        // 100 signed up: the first 96 play, 32 matches of 3 on Monday, then 32, 16, 8, 4, 2: still 6 rounds.
+        let bracket = TournamentBracket(week: bigger, signedUp: players(100), runs: [], nowMs: begin)
+        XCTAssertEqual(bracket.players.count, 96)
+        XCTAssertFalse(bracket.players.contains { ["p97", "p100"].contains($0.uid) })
+        XCTAssertEqual(bracket.rounds.map(\.count), [32, 16, 8, 4, 2, 1])
+        XCTAssertTrue(bracket.rounds[0].allSatisfy { $0.c != nil })
+        XCTAssertEqual(TournamentRules.rounds(players: 96, week: bigger), 6)
+        XCTAssertEqual(TournamentBracket(week: bigger, signedUp: players(80), runs: [], nowMs: begin).rounds.map(\.count), [32, 16, 8, 4, 2, 1])
+        // The week before stays at 64.
+        XCTAssertEqual(TournamentBracket(week: "2027-01-11", signedUp: players(100), runs: [], nowMs: begin).players.count, 64)
+    }
+
+    func testWaitingListTexts() {
+        XCTAssertEqual(TournamentFormat.signUpLine(mine: true, waiting: 3, deadline: "lundi 9 h"),
+                       "Vous êtes 3e sur la liste d’attente. Si un inscrit se désinscrit avant lundi 9 h, le 1er de la liste prend sa place.")
+        XCTAssertEqual(TournamentFormat.signUpLine(mine: true, waiting: nil, deadline: "lundi 9 h"), "Vous êtes inscrit. Premier match lundi 9 h.")
+        XCTAssertTrue(TournamentFormat.signUpDetail(count: 100, places: 96).hasPrefix("Complet (96 places) · 4 sur la liste d’attente · "))
+        XCTAssertTrue(TournamentFormat.signUpDetail(count: 1, places: 64).hasPrefix("1 inscrit · 64 places · "))
+        XCTAssertEqual(TournamentFormat.signUpButton(count: 96, places: 96), "S’inscrire sur la liste d’attente")
+        XCTAssertEqual(TournamentFormat.signUpButton(count: 95, places: 96), "S’inscrire")
+        XCTAssertEqual(TournamentFormat.homeLine(waiting: 1, day: "lundi 9 h"), "Liste d’attente (1er) · début lundi 9 h")
+        XCTAssertTrue(TournamentFormat.waitingOut(week: "2026-12-28").hasPrefix("Le tableau de cette semaine était complet (64 joueurs)"))
+    }
+
     func testWeeksToDeleteWithTheAccount() {
         let monday16 = TournamentRules.deadlineMs(week: "2026-11-16")!
         XCTAssertEqual(TournamentRules.weeks(untilMs: monday16 - 1), ["2026-11-09", "2026-11-16"])

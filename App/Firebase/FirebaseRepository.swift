@@ -1415,7 +1415,7 @@ enum DailyGuesses {
         return db.collection("tournaments").document(week)
     }
     private static var nowMs: Int { Int(Date().timeIntervalSince1970 * 1000) }
-    /// The players signed up for a week (the draw takes the first 64).
+    /// The players signed up for a week (the draw takes the first 64, or 96: TournamentRules.maxPlayers(week:)).
     func tournamentPlayers(week: String) async throws -> [TournamentPlayer] {
         try await tournament(week).collection("players").order(by: "at").limit(to: 200).getDocuments(source: .server).documents.compactMap { doc in
             guard let at = doc.data()["at"] as? Timestamp else { return nil }
@@ -1428,6 +1428,13 @@ enum DailyGuesses {
     }
     func isSignedUp(week: String, uid: String) async throws -> Bool {
         try await tournament(week, uid: uid).collection("players").document(uid).getDocument(source: .server).exists
+    }
+    /// My place in the sign-ups (1 = the first one), nil when I am not signed up: past the places of the
+    /// bracket, my place on the waiting list. One read for my sign-up, one for the count before it.
+    func signUpPlace(week: String, uid: String) async throws -> Int? {
+        let players = try tournament(week, uid: uid).collection("players")
+        guard let at = try await players.document(uid).getDocument(source: .server).data()?["at"] as? Timestamp else { return nil }
+        return try await players.whereField("at", isLessThan: at).count.getAggregation(source: .server).count.intValue + 1
     }
     func signUp(week: String, uid: String, username: String) async throws {
         let ref = try tournament(week, uid: uid).collection("players").document(uid)

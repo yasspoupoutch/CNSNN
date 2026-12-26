@@ -82,7 +82,7 @@ struct TournamentView: View {
             VStack(alignment: .leading, spacing: 10) {
                 switch bracket.standing(of: uid, nowMs: store.nowMs) {
                 case .out:
-                    Text("Le tableau de cette semaine est complet (64 joueurs).").scaledFont(15)
+                    Text(TournamentFormat.waitingOut(week: store.currentWeek)).scaledFont(15).fixedSize(horizontal: false, vertical: true)
                 case .match(let round, let match):
                     SectionKicker(text: TournamentFormat.roundName(round, of: total), color: Palette.duelText)
                     matchCard(store, uid: uid, round: round, match: match, total: total)
@@ -149,14 +149,14 @@ struct TournamentView: View {
         let deadline = TournamentRules.deadlineMs(week: store.nextWeek).map(TournamentText.day) ?? "lundi 9 h"
         return VStack(alignment: .leading, spacing: 10) {
             SectionKicker(text: "Prochain tournoi", color: Palette.accent)
-            Text(store.nextMine ? "Vous êtes inscrit. Premier match \(deadline)." : "Inscriptions ouvertes jusqu’à \(deadline).")
+            Text(TournamentFormat.signUpLine(mine: store.nextMine, waiting: store.nextWaiting, deadline: deadline))
                 .scaledFont(17, .semibold).fixedSize(horizontal: false, vertical: true)
-            Text("\(store.nextCount) inscrit\(store.nextCount > 1 ? "s" : "") · 64 places · un match par jour, 24 h pour le jouer. Chaque mot passé ajoute 20 s ; à égalité, le moins d’erreurs passe.")
+            Text(TournamentFormat.signUpDetail(count: store.nextCount, places: store.nextMax))
                 .scaledFont(13).foregroundStyle(Palette.secondary).fixedSize(horizontal: false, vertical: true)
             if store.nextMine {
                 Button("Se désinscrire") { confirmWithdraw = true }.buttonStyle(GlassPillStyle(height: 46))
             } else {
-                Button { Haptics.selection(); Task { await store.signUp(state: state) } } label: { Label("S’inscrire", systemImage: "plus") }
+                Button { Haptics.selection(); Task { await store.signUp(state: state) } } label: { Label(TournamentFormat.signUpButton(count: store.nextCount, places: store.nextMax), systemImage: "plus") }
                     .buttonStyle(DuelButtonStyle(height: 46)).frame(maxWidth: .infinity)
             }
         }

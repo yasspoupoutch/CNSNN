@@ -35,7 +35,7 @@ async function players() {
   await seed('users/alice', { uid: 'alice', username: 'Alice' });
   await seed('users/bob', { uid: 'bob', username: 'Bob' });
 }
-const signUp = (uid, name, over = {}) => ({ uid, name, at: serverTimestamp(), v: 3, ...over });
+const signUp = (uid, name, over = {}) => ({ uid, name, at: serverTimestamp(), v: 4, ...over });
 
 test('sign-ups: own place, real name, server time, only before Monday 08:00 UTC', async () => {
   await players();
@@ -47,7 +47,10 @@ test('sign-ups: own place, real name, server time, only before Monday 08:00 UTC'
   await assertFails(setDoc(doc(a, `tournaments/${iso(start(upcoming) + DAY)}/players/alice`), signUp('alice', 'Alice')));
   await assertFails(setDoc(doc(a, `tournaments/${current}/players/alice`), signUp('alice', 'Alice')));
   await assertFails(setDoc(doc(a, `tournaments/${iso(start(upcoming) + 7 * DAY)}/players/alice`), signUp('alice', 'Alice')));
-  await assertFails(setDoc(doc(a, `tournaments/${upcoming}/players/alice`), signUp('alice', 'Alice', { v: 4 })));
+  await assertFails(setDoc(doc(a, `tournaments/${upcoming}/players/alice`), signUp('alice', 'Alice', { v: 5 })));
+  // From 2027-01-18 (96 places, 1.7.2) only the apps that know it ('v' 4); before, the 1.6-1.7.1 apps ('v' 3) too.
+  const app16 = setDoc(doc(a, `tournaments/${upcoming}/players/alice`), signUp('alice', 'Alice', { v: 3 }));
+  if (upcoming >= '2027-01-18') await assertFails(app16); else { await assertSucceeds(app16); await deleteDoc(doc(a, `tournaments/${upcoming}/players/alice`)); }
   // The 1.5 apps ('v' 2) sign up only for the tournaments before 2026-12-21 (nobody played: first signed up went through).
   const app15 = setDoc(doc(a, `tournaments/${upcoming}/players/alice`), signUp('alice', 'Alice', { v: 2 }));
   if (upcoming >= '2026-12-21') await assertFails(app15); else { await assertSucceeds(app15); await deleteDoc(doc(a, `tournaments/${upcoming}/players/alice`)); }

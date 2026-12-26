@@ -7,7 +7,11 @@ import Foundation
 // runs stamped by Firestore (tournaments/{week}/…, see Firebase/firestore.rules). Same as Tournament.kt.
 
 public enum TournamentRules {
-    public static let maxPlayers = 64
+    /// The places of the bracket: 64, then 96 from `biggerFrom` (round 1 is then 32 matches of 3, still
+    /// 6 rounds). Whoever signs up after that is on the waiting list: a withdrawal before Monday 9 h lets the next one in.
+    public static let maxPlayers = 96
+    public static let biggerFrom = "2027-01-18"
+    public static func maxPlayers(week: String) -> Int { week >= biggerFrom ? maxPlayers : 64 }
     /// From this tournament on, everyone plays every round: neighbours meet, and with an odd number the
     /// last match is played by 3 (the fastest goes through). Before: a full bracket of 2, 4, 8… with byes.
     /// A date, not a version: every phone must draw the same bracket.
@@ -19,7 +23,8 @@ public enum TournamentRules {
     public static let absentOutFrom = "2026-12-21"
     public static func absentOut(week: String) -> Bool { week >= absentOutFrom }
     /// What the app writes in its sign-up ('v'), so the rules let in only the apps that draw the same bracket.
-    public static let version = 3
+    /// 4 (1.7.2): 96 places from `biggerFrom`.
+    public static let version = 4
     public static let dayMs = 86_400_000
     /// Sign-ups close, and the first round opens, on Monday at 08:00 UTC.
     public static let startHourMs = 8 * 3_600_000
@@ -46,10 +51,10 @@ public enum TournamentRules {
     /// Round r (from 1) is open for 24 hours, the first one from the Monday deadline.
     public static func roundStartMs(week: String, round: Int) -> Int? { deadlineMs(week: week).map { $0 + (round - 1) * dayMs } }
     public static func roundEndMs(week: String, round: Int) -> Int? { deadlineMs(week: week).map { $0 + round * dayMs } }
-    /// 2 players: 1 round (the final); up to 64: 6 rounds. Everyone playing (from `everyonePlaysFrom`):
+    /// 2 players: 1 round (the final); up to 64 (96 with matches of 3 on Monday): 6 rounds. Everyone playing (from `everyonePlaysFrom`):
     /// 3 players, one match of 3; 10 players, 5 matches, then 2 (one of 3), then the final.
     public static func rounds(players: Int, week: String = "") -> Int {
-        let count = min(players, maxPlayers)
+        let count = min(players, maxPlayers(week: week))
         guard count >= 2 else { return 0 }
         var size = 1, rounds = 0
         if everyonePlays(week: week) {
@@ -170,14 +175,14 @@ public struct TournamentBracket: Sendable, Equatable {
     }
 
     public let week: String
-    /// The players in the draw: the first 64 signed up.
+    /// The players in the draw: the first 64 (96) signed up.
     public let players: [TournamentPlayer]
     public private(set) var rounds: [[Match]] = []
 
     /// The bracket as it stands at `nowMs` (the server's time) given the runs read so far.
     public init(week: String, signedUp: [TournamentPlayer], runs: [TournamentRun], nowMs: Int) {
         self.week = week
-        var entrants = Array(signedUp.sorted { ($0.atMs, $0.uid) < ($1.atMs, $1.uid) }.prefix(TournamentRules.maxPlayers))
+        var entrants = Array(signedUp.sorted { ($0.atMs, $0.uid) < ($1.atMs, $1.uid) }.prefix(TournamentRules.maxPlayers(week: week)))
         var random = ModeRandom(seed: TournamentRules.seed(week))
         if entrants.count > 1 {
             for i in stride(from: entrants.count - 1, to: 0, by: -1) { entrants.swapAt(i, random.int(i + 1)) }
@@ -311,6 +316,28 @@ public struct TournamentBracket: Sendable, Equatable {
 }
 
 public enum TournamentFormat {
+    // The waiting list (1.7.2): past the places of the bracket, sign-ups go on, in order.
+    static func ordinal(_ n: Int) -> String { n == 1 ? "1er" : "\(n)e" }
+    /// The sign-up card's first line; `deadline` is "lundi 9 h".
+    public static func signUpLine(mine: Bool, waiting: Int?, deadline: String) -> String {
+        if let waiting { return "Vous êtes \(ordinal(waiting)) sur la liste d’attente. Si un inscrit se désinscrit avant \(deadline), le 1er de la liste prend sa place." }
+        return mine ? "Vous êtes inscrit. Premier match \(deadline)." : "Inscriptions ouvertes jusqu’à \(deadline)."
+    }
+    public static func signUpDetail(count: Int, places: Int) -> String {
+        let rules = "un match par jour, 24 h pour le jouer. Chaque mot passé ajoute 20 s ; à égalité, le moins d’erreurs passe."
+        if count > places { return "Complet (\(places) places) · \(count - places) sur la liste d’attente · " + rules }
+        return "\(count) inscrit\(count > 1 ? "s" : "") · \(places) places · " + rules
+    }
+    public static func signUpButton(count: Int, places: Int) -> String { count >= places ? "S’inscrire sur la liste d’attente" : "S’inscrire" }
+    /// Signed up for the week under way but not in the bracket.
+    public static func waitingOut(week: String) -> String {
+        "Le tableau de cette semaine était complet (\(TournamentRules.maxPlayers(week: week)) joueurs) : vous êtes resté sur la liste d’attente. Rendez-vous au prochain tournoi !"
+    }
+    /// The home card's line once signed up.
+    public static func homeLine(waiting: Int?, day: String) -> String {
+        waiting.map { "Liste d’attente (\(ordinal($0))) · début \(day)" } ?? "Inscrit · début \(day)"
+    }
+
     /// A slot's name: the player, "personne", or where it comes from: "Gagnant de Léa / Sam", or
     /// "Gagnant du match 3" while that match is not known yet either.
     public static func slotName(_ bracket: TournamentBracket, round: Int, match: TournamentBracket.Match, position: Int) -> String {

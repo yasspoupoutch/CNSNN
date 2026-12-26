@@ -11,6 +11,15 @@ import CNSNNCore
     private(set) var nextWeek = ""
     private(set) var nextCount = 0
     private(set) var nextMine = false
+    /// My place in next week's sign-ups, read only when there are more than the places of the bracket.
+    private(set) var nextPlace: Int?
+    /// Next week's places (64, then 96).
+    var nextMax: Int { TournamentRules.maxPlayers(week: nextWeek) }
+    /// On next week's waiting list: my rank on it (1 = the first one in if somebody withdraws).
+    var nextWaiting: Int? {
+        guard nextMine, let place = nextPlace, place > nextMax else { return nil }
+        return place - nextMax
+    }
     private(set) var currentWeek = ""
     /// Am I in the week under way? Its whole bracket is read only then, or on the tournament screen.
     private(set) var currentMine = false
@@ -56,8 +65,15 @@ import CNSNNCore
         loading = true; defer { loading = false }
         do {
             nextWeek = next
-            nextMine = try await cloud.isSignedUp(week: next, uid: uid)
             nextCount = try await cloud.tournamentCount(week: next)
+            // Full: my place tells whether I am in the bracket or on the waiting list (one more read).
+            if nextCount > TournamentRules.maxPlayers(week: next) {
+                nextPlace = try await cloud.signUpPlace(week: next, uid: uid)
+                nextMine = nextPlace != nil
+            } else {
+                nextPlace = nil
+                nextMine = try await cloud.isSignedUp(week: next, uid: uid)
+            }
             if !currentLoaded { currentMine = try await cloud.isSignedUp(week: week, uid: uid) }
             readAt = Date()
             failures = 0; message = nil
@@ -110,7 +126,7 @@ import CNSNNCore
         if state.isSuspended { message = CloudError.suspended.errorDescription; return }
         do {
             try await cloud.signUp(week: nextWeek, uid: uid, username: state.progress.username)
-            nextMine = true; nextCount += 1; message = nil
+            nextMine = true; nextCount += 1; nextPlace = nextCount > nextMax ? nextCount : nil; message = nil
             // Signing up is the moment to offer the reminders of the tournament (start, each round).
             await TournamentAlarms.ask()
             TournamentAlarms.update(self)
@@ -120,7 +136,7 @@ import CNSNNCore
         guard let cloud = state.cloud, let uid = state.uid, !nextWeek.isEmpty else { return }
         do {
             try await cloud.withdraw(week: nextWeek, uid: uid)
-            nextMine = false; nextCount = max(0, nextCount - 1); message = nil
+            nextMine = false; nextCount = max(0, nextCount - 1); nextPlace = nil; message = nil
             TournamentAlarms.update(self)
         } catch { message = CloudError.message(error) }
     }

@@ -35,6 +35,15 @@ class TournamentStore {
     var nextWeek by mutableStateOf(""); private set
     var nextCount by mutableIntStateOf(0); private set
     var nextMine by mutableStateOf(false); private set
+    /** My place in next week's sign-ups, read only when there are more than the places of the bracket. */
+    var nextPlace by mutableStateOf<Int?>(null); private set
+    /** Next week's places (64, then 96). */
+    val nextMax: Int get() = TournamentRules.maxPlayers(nextWeek)
+    /** On next week's waiting list: my rank on it (1 = the first one in if somebody withdraws). */
+    val nextWaiting: Int? get() {
+        val place = nextPlace ?: return null
+        return if (nextMine && place > nextMax) place - nextMax else null
+    }
     var currentWeek by mutableStateOf(""); private set
     var currentMine by mutableStateOf(false); private set
     var current by mutableStateOf<List<TournamentPlayer>>(emptyList()); private set
@@ -79,11 +88,13 @@ class TournamentStore {
         loading = true
         try {
             // Read first, then set: the pictures' invented tournament may have arrived meanwhile.
-            val mine = state.cloud.isSignedUp(next, me)
             val count = state.cloud.tournamentCount(next)
+            // Full: my place tells whether I am in the bracket or on the waiting list (one more read).
+            val place = if (count > TournamentRules.maxPlayers(next)) state.cloud.signUpPlace(next, me) else null
+            val mine = if (count > TournamentRules.maxPlayers(next)) place != null else state.cloud.isSignedUp(next, me)
             val playing = if (!currentLoaded) state.cloud.isSignedUp(week, me) else currentMine
             if (demo) return
-            nextWeek = next; nextMine = mine; nextCount = count
+            nextWeek = next; nextMine = mine; nextCount = count; nextPlace = place
             if (!currentLoaded) currentMine = playing
             readAt = now
             failures = 0; message = null
@@ -142,7 +153,7 @@ class TournamentStore {
         if (state.isSuspended) { message = CloudError.Kind.SUSPENDED.message; return }
         try {
             state.cloud.signUp(nextWeek, me, state.progress.username)
-            nextMine = true; nextCount += 1; message = null
+            nextMine = true; nextCount += 1; nextPlace = if (nextCount > nextMax) nextCount else null; message = null
             changed()
         } catch (e: Exception) { message = CloudError.message(e) }
     }
@@ -151,7 +162,7 @@ class TournamentStore {
         if (nextWeek.isEmpty()) return
         try {
             state.cloud.withdraw(nextWeek, me)
-            nextMine = false; nextCount = maxOf(0, nextCount - 1); message = null
+            nextMine = false; nextCount = maxOf(0, nextCount - 1); nextPlace = null; message = null
             changed()
         } catch (e: Exception) { message = CloudError.message(e) }
     }

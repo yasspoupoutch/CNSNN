@@ -9,7 +9,11 @@ import kotlinx.serialization.Serializable
 // runs stamped by Firestore (tournaments/{week}/…, see Firebase/firestore.rules). Same as Tournament.swift.
 
 object TournamentRules {
-    const val MAX_PLAYERS = 64
+    /** The places of the bracket: 64, then 96 from [BIGGER_FROM] (round 1 is then 32 matches of 3, still
+     *  6 rounds). Whoever signs up after that is on the waiting list: a withdrawal before Monday 9 h lets the next one in. */
+    const val MAX_PLAYERS = 96
+    const val BIGGER_FROM = "2027-01-18"
+    fun maxPlayers(week: String): Int = if (week >= BIGGER_FROM) MAX_PLAYERS else 64
     /** From this tournament on, everyone plays every round: neighbours meet, and with an odd number the
      *  last match is played by 3 (the fastest goes through). Before: a full bracket of 2, 4, 8… with byes.
      *  A date, not a version: every phone must draw the same bracket. */
@@ -21,7 +25,8 @@ object TournamentRules {
     const val ABSENT_OUT_FROM = "2026-12-21"
     fun absentOut(week: String): Boolean = week >= ABSENT_OUT_FROM
     /** What the app writes in its sign-up ('v'), so the rules let in only the apps that draw the same bracket. */
-    const val VERSION = 3
+    /** 4 (1.7.2): 96 places from [BIGGER_FROM]. */
+    const val VERSION = 4
     const val DAY_MS = 86_400_000L
     /** Sign-ups close, and the first round opens, on Monday at 08:00 UTC. */
     const val START_HOUR_MS = 8 * 3_600_000L
@@ -47,10 +52,10 @@ object TournamentRules {
     /** Round r (from 1) is open for 24 hours, the first one from the Monday deadline. */
     fun roundStartMs(week: String, round: Int): Long? = deadlineMs(week)?.let { it + (round - 1) * DAY_MS }
     fun roundEndMs(week: String, round: Int): Long? = deadlineMs(week)?.let { it + round * DAY_MS }
-    /** 2 players: 1 round (the final); up to 64: 6 rounds. Everyone playing (from [EVERYONE_PLAYS_FROM]):
+    /** 2 players: 1 round (the final); up to 64 (96 with matches of 3 on Monday): 6 rounds. Everyone playing (from [EVERYONE_PLAYS_FROM]):
      *  3 players, one match of 3; 10 players, 5 matches, then 2 (one of 3), then the final. */
     fun rounds(players: Int, week: String = ""): Int {
-        val count = minOf(players, MAX_PLAYERS)
+        val count = minOf(players, maxPlayers(week))
         if (count < 2) return 0
         var size = 1
         var rounds = 0
@@ -164,7 +169,7 @@ class TournamentBracket(val week: String, signedUp: List<TournamentPlayer>, runs
     val rounds: List<List<Match>>
 
     init {
-        val entrants = signedUp.sortedWith(compareBy({ it.atMs }, { it.uid })).take(TournamentRules.MAX_PLAYERS).toMutableList()
+        val entrants = signedUp.sortedWith(compareBy({ it.atMs }, { it.uid })).take(TournamentRules.maxPlayers(week)).toMutableList()
         val random = ModeRandom(TournamentRules.seed(week))
         for (i in entrants.size - 1 downTo 1) { val j = random.int(i + 1); val t = entrants[i]; entrants[i] = entrants[j]; entrants[j] = t }
         players = entrants
@@ -288,6 +293,26 @@ class TournamentBracket(val week: String, signedUp: List<TournamentPlayer>, runs
 }
 
 object TournamentFormat {
+    // The waiting list (1.7.2): past the places of the bracket, sign-ups go on, in order.
+    internal fun ordinal(n: Int): String = if (n == 1) "1er" else "${n}e"
+    /** The sign-up card's first line; [deadline] is "lundi 9 h". */
+    fun signUpLine(mine: Boolean, waiting: Int?, deadline: String): String = when {
+        waiting != null -> "Vous êtes ${ordinal(waiting)} sur la liste d’attente. Si un inscrit se désinscrit avant $deadline, le 1er de la liste prend sa place."
+        mine -> "Vous êtes inscrit. Premier match $deadline."
+        else -> "Inscriptions ouvertes jusqu’à $deadline."
+    }
+    fun signUpDetail(count: Int, places: Int): String {
+        val rules = "un match par jour, 24 h pour le jouer. Chaque mot passé ajoute 20 s ; à égalité, le moins d’erreurs passe."
+        return if (count > places) "Complet ($places places) · ${count - places} sur la liste d’attente · $rules"
+        else "$count inscrit${if (count > 1) "s" else ""} · $places places · $rules"
+    }
+    fun signUpButton(count: Int, places: Int): String = if (count >= places) "S’inscrire sur la liste d’attente" else "S’inscrire"
+    /** Signed up for the week under way but not in the bracket. */
+    fun waitingOut(week: String): String =
+        "Le tableau de cette semaine était complet (${TournamentRules.maxPlayers(week)} joueurs) : vous êtes resté sur la liste d’attente. Rendez-vous au prochain tournoi !"
+    /** The home card's line once signed up. */
+    fun homeLine(waiting: Int?, day: String): String = waiting?.let { "Liste d’attente (${ordinal(it)}) · début $day" } ?: "Inscrit · début $day"
+
     /** A slot's name: the player, "personne", or where it comes from: "Gagnant de Léa / Sam", or
      *  "Gagnant du match 3" while that match is not known yet either. */
     fun slotName(bracket: TournamentBracket, round: Int, match: TournamentBracket.Match, position: Int): String {

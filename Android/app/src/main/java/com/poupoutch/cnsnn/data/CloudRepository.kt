@@ -1160,7 +1160,7 @@ class CloudRepository(
     // ---- Weekly tournament (Core/Tournament.kt, same documents as the iPhone app)
 
     private fun tournament(week: String) = db.collection("tournaments").document(week)
-    /** The players signed up for a week (the draw takes the first 64). */
+    /** The players signed up for a week (the draw takes the first 64, or 96: [TournamentRules.maxPlayers]). */
     suspend fun tournamentPlayers(week: String): List<TournamentPlayer> =
         tournament(week).collection("players").orderBy("at").limit(200).get(Source.SERVER).await().documents.mapNotNull { doc ->
             val at = doc.getTimestamp("at") ?: return@mapNotNull null
@@ -1170,6 +1170,13 @@ class CloudRepository(
     suspend fun tournamentCount(week: String): Int = count(tournament(week).collection("players"))
     suspend fun isSignedUp(week: String, uid: String): Boolean =
         tournament(week).collection("players").document(uid).get(Source.SERVER).await().exists()
+    /** My place in the sign-ups (1 = the first one), null when I am not signed up: past the places of the
+     *  bracket, my place on the waiting list. One read for my sign-up, one for the count before it. */
+    suspend fun signUpPlace(week: String, uid: String): Int? {
+        val players = tournament(week).collection("players")
+        val at = players.document(uid).get(Source.SERVER).await().getTimestamp("at") ?: return null
+        return count(players.whereLessThan("at", at)) + 1
+    }
     suspend fun signUp(week: String, uid: String, username: String) {
         val ref = tournament(week).collection("players").document(uid)
         if (!awaitWrite(ref.set(mapOf("uid" to uid, "name" to username, "at" to FieldValue.serverTimestamp(), "v" to TournamentRules.VERSION)))) throw CloudError(CloudError.Kind.OFFLINE)

@@ -78,6 +78,7 @@ import androidx.compose.material.icons.filled.Group
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
 import com.poupoutch.cnsnn.core.TournamentRules
+import com.poupoutch.cnsnn.core.TournamentFormat
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.Modifier
@@ -427,7 +428,7 @@ private fun tournamentStatus(state: AppViewModel): Pair<String, Boolean> {
         }
     } else if (store.currentMine) return "Votre match de la semaine" to false
     val day = TournamentRules.deadlineMs(TournamentRules.nextWeek(now))?.let(TournamentText::day) ?: "lundi 9 h"
-    return (if (store.nextMine) "Inscrit · début $day" else "Inscriptions jusqu’à $day") to false
+    return (if (store.nextMine) TournamentFormat.homeLine(store.nextWaiting, day) else "Inscriptions jusqu’à $day") to false
 }
 
 /** Under instrumentation (the pictures, the tests): no endless animation. */

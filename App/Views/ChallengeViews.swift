@@ -220,7 +220,7 @@ struct DuelTournamentCards: View {
             return ("Votre match de la semaine", false)
         }
         let day = TournamentRules.deadlineMs(week: TournamentRules.nextWeek(nowMs: now)).map(TournamentText.day) ?? "lundi 9 h"
-        if store.nextMine { return ("Inscrit · début \(day)", false) }
+        if store.nextMine { return (TournamentFormat.homeLine(waiting: store.nextWaiting, day: day), false) }
         return ("Inscriptions jusqu’à \(day)", false)
     }
 
