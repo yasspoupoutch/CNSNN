@@ -214,18 +214,8 @@ fun DailyBadgeReveal(level: Int, close: () -> Unit) {
                     drawPath(star, Color(0xFFFFF0DE).copy(alpha = v * v))
                 }
             }
-            // 4. The texts of the app, under the coin.
-            Column(Modifier.fillMaxWidth().offset { androidx.compose.ui.unit.IntOffset(0, (coinY + 120f * dp + 12f * dp * (1f - textIn)).toInt()) }
-                .alpha(textIn).padding(horizontal = 24.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(if (level == 1) "Votre premier badge" else "Nouveau badge", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = Palette.secondary)
-                Text(DailyBadge.name(level).uppercase(), style = Type.serif(36), color = metal, letterSpacing = 8.sp, textAlign = TextAlign.Center,
-                    modifier = Modifier.graphicsLayer { val k = 0.6f + 0.4f * textIn; scaleX = k; scaleY = k })
-                Text(dailyBadgeNeed(level), fontSize = 14.sp, textAlign = TextAlign.Center)
-                Text(dailyBadgeNext(level), fontSize = 13.sp, color = Palette.tertiary, textAlign = TextAlign.Center)
-                Spacer(Modifier.height(10.dp))
-                PrimaryButton("Continuer", Modifier.widthIn(max = 280.dp).testTag("badge.close")) { if (textIn > 0.5f) { haptics.selection(); ladder = true } }
-                TextButton({ if (textIn > 0.5f) allBadges = true }, Modifier.heightIn(min = 44.dp)) { Text("Voir tous les badges", color = Palette.secondary) }
-            }
+            // 4. The texts of the app, under the coin (skipped by Compose once shown).
+            RevealTexts(level, metal, textIn, coinY, dp, { haptics.selection(); ladder = true }, { allBadges = true })
             // 5. Flashes: white at the start, then on the hit.
             val flash1 = if (t < 0.05f) 1f else clamp01(1f - (t - 0.05f) / 0.35f)
             val flash2 = if (t < hit) 0f else clamp01(1f - (t - hit - 0.05f) / 0.35f) * 0.7f
@@ -316,25 +306,8 @@ private fun BadgeClimb(level: Int, close: () -> Unit) {
                     }
                     Column(Modifier.fillMaxWidth().padding(top = topPad)) {
                         for (l in count downTo 1) {
-                            val reached = l < level
-                            val isNew = l == level
-                            Column(Modifier.fillMaxWidth().height(rowH), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-                                Box(contentAlignment = Alignment.Center) {
-                                    if (isNew && lit > 0f) Canvas(Modifier.size(200.dp)) {
-                                        drawCircle(Brush.radialGradient(listOf(metal.copy(alpha = 0.45f * lit), metal.copy(alpha = 0f))), size.minDimension / 2)
-                                    }
-                                    Box(Modifier.graphicsLayer { if (isNew) { scaleX = pop; scaleY = pop } }) {
-                                        DailyBadgeImage(l, 120.dp, locked = !reached && !isNew)
-                                        if (isNew) {
-                                            DailyBadgeImage(l, 120.dp, locked = true, modifier = Modifier.alpha(1f - lit))
-                                        }
-                                    }
-                                }
-                                Spacer(Modifier.height(10.dp))
-                                Text(DailyBadge.name(l).uppercase(), style = Type.serif(16), letterSpacing = 4.sp,
-                                    color = if (reached || (isNew && lit > 0.5f)) badgeMetal(l) else Color(0xFF6F6A72))
-                                Text(dailyBadgeNeed(l), fontSize = 12.sp, color = if (reached || isNew) Palette.secondary else Color(0xFF6A6570))
-                            }
+                            // Only the new badge changes frame to frame: the other rows are skipped by Compose.
+                            if (l == level) LadderRow(l, level, lit, pop, rowH) else LadderRow(l, level, 0f, 1f, rowH)
                         }
                     }
                 }
@@ -350,5 +323,42 @@ private fun BadgeClimb(level: Int, close: () -> Unit) {
                 PrimaryButton("Continuer", Modifier.widthIn(max = 280.dp).testTag("badge.ladder.close")) { if (done > 0.5f) { haptics.selection(); close() } }
             }
         }
+    }
+}
+
+@Composable
+private fun LadderRow(l: Int, level: Int, lit: Float, pop: Float, rowH: androidx.compose.ui.unit.Dp) {
+    val reached = l < level
+    val isNew = l == level
+    val metal = badgeMetal(l)
+    Column(Modifier.fillMaxWidth().height(rowH), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+        Box(contentAlignment = Alignment.Center) {
+            if (isNew && lit > 0f) Canvas(Modifier.size(200.dp)) {
+                drawCircle(Brush.radialGradient(listOf(metal.copy(alpha = 0.45f * lit), metal.copy(alpha = 0f))), size.minDimension / 2)
+            }
+            Box(Modifier.graphicsLayer { scaleX = pop; scaleY = pop }) {
+                DailyBadgeImage(l, 120.dp, locked = !reached && !isNew)
+                if (isNew && lit < 1f) DailyBadgeImage(l, 120.dp, locked = true, modifier = Modifier.alpha(1f - lit))
+            }
+        }
+        Spacer(Modifier.height(10.dp))
+        Text(DailyBadge.name(l).uppercase(), style = Type.serif(16), letterSpacing = 4.sp,
+            color = if (reached || (isNew && lit > 0.5f)) metal else Color(0xFF6F6A72))
+        Text(dailyBadgeNeed(l), fontSize = 12.sp, color = if (reached || isNew) Palette.secondary else Color(0xFF6A6570))
+    }
+}
+
+@Composable
+private fun RevealTexts(level: Int, metal: Color, textIn: Float, coinY: Float, dp: Float, next: () -> Unit, all: () -> Unit) {
+    Column(Modifier.fillMaxWidth().offset { androidx.compose.ui.unit.IntOffset(0, (coinY + 120f * dp + 12f * dp * (1f - textIn)).toInt()) }
+        .alpha(textIn).padding(horizontal = 24.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(if (level == 1) "Votre premier badge" else "Nouveau badge", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = Palette.secondary)
+        Text(DailyBadge.name(level).uppercase(), style = Type.serif(36), color = metal, letterSpacing = 8.sp, textAlign = TextAlign.Center,
+            modifier = Modifier.graphicsLayer { val k = 0.6f + 0.4f * textIn; scaleX = k; scaleY = k })
+        Text(dailyBadgeNeed(level), fontSize = 14.sp, textAlign = TextAlign.Center)
+        Text(dailyBadgeNext(level), fontSize = 13.sp, color = Palette.tertiary, textAlign = TextAlign.Center)
+        Spacer(Modifier.height(10.dp))
+        PrimaryButton("Continuer", Modifier.widthIn(max = 280.dp).testTag("badge.close")) { if (textIn > 0.5f) next() }
+        TextButton({ if (textIn > 0.5f) all() }, Modifier.heightIn(min = 44.dp)) { Text("Voir tous les badges", color = Palette.secondary) }
     }
 }
