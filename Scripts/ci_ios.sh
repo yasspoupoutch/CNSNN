@@ -34,8 +34,9 @@ case "${1:-}" in
     ;;
 
   resolve)
+    # Like ios-compare.yml, which fetched the packages in 2 min on 25 Dec when this step, with
+    # -derivedDataPath and the unsigned build settings, hung past its 15 min limit: only the packages folder.
     xcodebuild -resolvePackageDependencies "${project[@]}" \
-      -derivedDataPath "$CI_ROOT/DerivedData" "${unsigned[@]}" \
       2>&1 | tee "$CI_ROOT/logs/packages.log"
     ;;
 
