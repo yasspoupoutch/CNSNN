@@ -158,6 +158,8 @@ struct DuelNobodyView: View {
     var short: Bool
     var again: () -> Void
     var invite: () -> Void
+    /// Yoyo plays at once, at the player's level (no Éclairs): real players stay first, he comes only now.
+    var yoyo: () -> Void
     var play: (Challenge) -> Void
 
     @State private var friends: [(uid: String, name: String)] = []
@@ -219,6 +221,8 @@ struct DuelNobodyView: View {
                 }
                 .scrollIndicators(.hidden)
             }
+            Button { Haptics.selection(); yoyo() } label: { Text(DuelText.yoyoPlay).lineLimit(1).minimumScaleFactor(0.7).padding(.horizontal, 14) }
+                .buttonStyle(PrimaryPillStyle()).accessibilityIdentifier("playYoyo").padding(.top, short ? 6 : 10)
             if short {
                 HStack(spacing: 10) { againButton; inviteButton("Inviter un ami") }.padding(.top, 8).padding(.bottom, 4)
             } else {

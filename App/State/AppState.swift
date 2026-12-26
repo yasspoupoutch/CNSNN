@@ -545,6 +545,7 @@ import CNSNNCore
     /// and no sign means the initial.
     func sign(of player: String, color: Int? = nil, published: String? = nil) -> String? {
         if player == uid { return CNSNNTheme.savedSign }
+        if player == YoyoBot.uid { return YoyoBot.sign }
         if color != nil { return published }
         return knownLooks[player]?.sign
     }

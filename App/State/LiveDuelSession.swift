@@ -15,6 +15,8 @@ import CNSNNCore
         case link(DuelMode)
         /// A friend's duel, from its code.
         case join(String)
+        /// Yoyo, when nobody else is there: on this phone alone (YoyoBot).
+        case yoyo
     }
     enum Phase: Equatable {
         case connecting
@@ -72,8 +74,13 @@ import CNSNNCore
     private var queueListener: ListenerRegistration?
     private var searchTask: Task<Void, Never>?
     private var counted = false
+    private var yoyoTask: Task<Void, Never>?
+    private var yoyoLevel: YoyoBot.Level?
 
     init(start: Start) { self.start = start }
+
+    /// Against Yoyo: nothing sent, no Éclairs.
+    var againstYoyo: Bool { start == .yoyo }
 
     var mode: DuelMode { duel?.mode ?? { if case .link(let mode) = start { return mode }; return .words }() }
 
@@ -92,6 +99,10 @@ import CNSNNCore
     func begin(state: AppState) async {
         // Pictures only (offline): the invented duel plays on its own.
         if ScreenshotDemo.duelActive { demo(state: state); return }
+        if againstYoyo {
+            if let uid = state.uid { yoyo(uid: uid, state: state) } else { phase = .failed(CloudError.offline.errorDescription ?? "") }
+            return
+        }
         guard let cloud = state.cloud, let uid = state.uid else { phase = .failed(CloudError.offline.errorDescription ?? ""); return }
         if state.isSuspended { phase = .failed(CloudError.suspended.errorDescription ?? ""); return }
         phase = .connecting
@@ -108,12 +119,70 @@ import CNSNNCore
                 watch(joined.duel, state: state)
             case .random:
                 await search(state: state)
+            case .yoyo:
+                break
             }
         } catch { phase = .failed(CloudError.message(error)) }
     }
     private func learn(_ learnt: ServerClock?, state: AppState) {
         guard let learnt else { return }
         clock = learnt; state.duels.clock = learnt
+    }
+
+    // MARK: Yoyo, when nobody else is there
+
+    /// A duel against Yoyo, on this phone alone: his moments on each word are drawn before the start from his
+    /// level (YoyoBot), then he moves forward on his own. Nothing is written anywhere but his level on the phone.
+    private func yoyo(uid: String, state: AppState) {
+        clock = ServerClock()
+        let ids = draw(state)
+        guard let cards = ChallengeRules.cards(ids) else { phase = .failed(CloudError.duelUpdate.errorDescription ?? ""); return }
+        let level = Self.savedYoyoLevel ?? YoyoBot.firstLevel(myScoresMs: myScores(state, uid: uid))
+        let plan = YoyoBot.plan(cards: cards, level: level, seed: ModeRandom.seed())
+        yoyoLevel = level
+        let startMs = nowMs + LiveDuelRules.countdownMs
+        let id = "yoyo-\(startMs)"
+        apply(LiveDuel(id: id, cardIds: ids, createdMs: nowMs, startMs: startMs, from: .init(uid: uid, name: state.progress.username),
+                       to: .init(uid: YoyoBot.uid, name: YoyoBot.name)), state: state)
+        yoyoTask?.cancel()
+        yoyoTask = Task { [weak self] in
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .milliseconds(200))
+                guard let self, let duel = self.duel, duel.id == id, duel.result(for: uid, now: self.nowMs) == nil else { return }
+                let elapsed = self.nowMs - startMs
+                guard elapsed >= 0 else { continue }
+                let side = plan.side(duel.to, startMs: startMs, elapsedMs: elapsed)
+                if side != duel.to { var next = duel; next.to = side; self.apply(next, state: state) }
+            }
+        }
+    }
+    /// The player's 5-word times: their duels and their challenges.
+    private func myScores(_ state: AppState, uid: String) -> [Int] {
+        state.duels.log.filter { $0.mode == .words && !$0.mine(uid).quit }.compactMap { $0.scoreMs($0.mine(uid)) }
+            + state.challenges.compactMap { $0.mine(uid).scoreMs }
+    }
+    /// Yoyo's level, on this phone only (nil: never played him).
+    private static var savedYoyoLevel: YoyoBot.Level? {
+        get { UserDefaults.standard.data(forKey: "yoyo.level").flatMap { try? JSONDecoder().decode(YoyoBot.Level.self, from: $0) } }
+        set { UserDefaults.standard.set(newValue.flatMap { try? JSONEncoder().encode($0) }, forKey: "yoyo.level") }
+    }
+    /// The duel against Yoyo is over: his next level, and his reaction.
+    private func yoyoOver(_ duel: LiveDuel, result: LiveDuel.Result, uid: String) {
+        guard let level = yoyoLevel else { return }
+        yoyoLevel = nil
+        let me = duel.mine(uid)
+        Self.savedYoyoLevel = YoyoBot.next(level, result: result, myScoreMs: me.quit ? nil : duel.scoreMs(me))
+        let emote: String? = switch result { case .won: "respect"; case .lost: "mdr"; case .draw: nil }
+        if !me.quit, let emote = DuelEmotes.of(emote) { theirEmote = emote; theirEmoteAt = Date() }
+    }
+    /// "Revanche" against Yoyo: a new duel at once, on the same screen.
+    private func replayYoyo(state: AppState) {
+        guard let uid = state.uid else { return }
+        yoyoTask?.cancel(); yoyoTask = nil
+        duel = nil; game = nil; answer = ""; answerWrong = false; cursor = nil; passed = nil; counted = false
+        rematch = .none; notice = nil
+        myEmote = nil; myEmoteAt = nil; theirEmote = nil; theirEmoteAt = nil; scoredAt = nil
+        yoyo(uid: uid, state: state)
     }
 
     // MARK: Pictures (`--duel-demo`, tests only)
@@ -281,7 +350,7 @@ import CNSNNCore
             // Someone was found (or the friend arrived): a little chime before the 3-2-1.
             if fresh.startMs.map({ nowMs < $0 }) ?? true { DuelSound.found() }
             game = ChallengeGame(cards: cards)
-            if !counted { counted = true; state.noteLiveDuelPlayed() }
+            if !counted { counted = true; if !againstYoyo { state.noteLiveDuelPlayed() } }
         }
         phase = .live
         guard let uid = myUID, let before, before.id == fresh.id else { return }
@@ -311,7 +380,7 @@ import CNSNNCore
     func send(_ emote: DuelEmote, state: AppState) {
         guard let duel, duel.startMs != nil, emoteReady else { return }
         myEmote = emote; myEmoteAt = Date()
-        if let cloud = state.cloud, let uid = state.uid { cloud.sendEmote(duel, uid: uid, emote: emote) }
+        if !againstYoyo, let cloud = state.cloud, let uid = state.uid { cloud.sendEmote(duel, uid: uid, emote: emote) }
     }
 
     // MARK: The end: Éclairs, then the rematch
@@ -321,6 +390,8 @@ import CNSNNCore
     func settle(_ result: LiveDuel.Result, state: AppState) {
         guard let duel, settledId != duel.id, !ScreenshotDemo.duelActive else { return }
         settledId = duel.id
+        // Against Yoyo: no Éclairs, only his level.
+        if againstYoyo { if let uid = state.uid { yoyoOver(duel, result: result, uid: uid) }; return }
         Task {
             for wait in [0, 1.5, 4] {
                 try? await Task.sleep(for: .seconds(wait))
@@ -330,6 +401,7 @@ import CNSNNCore
     }
     /// "Revanche": the same opponent and the same kind of duel, as soon as they accept.
     func askRematch(state: AppState) {
+        if againstYoyo { replayYoyo(state: state); return }
         guard let cloud = state.cloud, let uid = state.uid, let last = duel, !rematchBusy else { return }
         if case .offered(let offered) = rematch { accept(offered, state: state); return }
         rematchBusy = true; notice = nil
@@ -456,6 +528,13 @@ import CNSNNCore
 
     /// My total so far, after each word: the other player sees it at once.
     private func send(state: AppState) {
+        if againstYoyo, let uid = state.uid, var duel, let game {
+            guard game.index > duel.mine(uid).done else { return }
+            duel.from.done = game.index; duel.from.skips = game.skips
+            duel.from.finishedMs = game.finished ? nowMs : nil
+            apply(duel, state: state)
+            return
+        }
         guard let cloud = state.cloud, let uid = state.uid, let duel, let game else { return }
         if duel.mode == .chrono {
             if game.finished { finishChrono(state: state) }
@@ -480,6 +559,14 @@ import CNSNNCore
     func leave(state: AppState) {
         stopQueue()
         dropRematch(state: state)
+        // Leaving Yoyo before the end: lost, he slows down a little.
+        if againstYoyo, let uid = state.uid, let duel, settledId != duel.id, duel.result(for: uid, now: nowMs) == nil {
+            settledId = duel.id
+            var quit = duel; quit.from.quit = true
+            yoyoOver(quit, result: .lost, uid: uid)
+        }
+        yoyoTask?.cancel(); yoyoTask = nil
+        if againstYoyo { return }
         if let cloud = state.cloud, let uid = state.uid {
             if case .searching = phase { Task { _ = await cloud.leaveDuelQueue(uid: uid) } }
             if let duel {

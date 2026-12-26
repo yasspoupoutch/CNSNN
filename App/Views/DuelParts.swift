@@ -14,6 +14,9 @@ extension Palette {
 }
 
 enum DuelText {
+    /// Yoyo, when nobody was found (texts to confirm with Yasin; the same on Android).
+    static let yoyoPlay = "Jouer contre Yoyo maintenant"
+    static let yoyoNoBolts = "Contre Yoyo, c’est pour le plaisir : pas d’éclairs en jeu."
     /// "42 ⚡", the way every screen writes the Éclairs.
     static func bolts(_ count: Int) -> String { "\(count) ⚡" }
     /// The same text for VoiceOver: "42 éclairs" (the word may already follow the sign).
