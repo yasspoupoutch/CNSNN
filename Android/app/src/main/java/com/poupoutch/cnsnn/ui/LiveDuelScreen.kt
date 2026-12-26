@@ -183,7 +183,7 @@ fun LiveDuelScreen(state: AppViewModel, start: String, playChallenge: (String) -
             } else when (val phase = duelVm.phase) {
                 LiveDuelViewModel.Phase.Connecting -> Centered { CircularProgressIndicator(color = Palette.secondary); Line("Connexion…") }
                 is LiveDuelViewModel.Phase.Searching -> Unit
-                LiveDuelViewModel.Phase.Nobody -> DuelNobody(state, again = { duelVm.searchAgain(state) }, invite = { duelVm.restart("link", state) }) { duelVm.leave(state); playChallenge(it) }
+                LiveDuelViewModel.Phase.Nobody -> DuelNobody(state, again = { duelVm.searchAgain(state) }, invite = { duelVm.restart("link", state) }, yoyo = { duelVm.restart("yoyo", state) }) { duelVm.leave(state); playChallenge(it) }
                 LiveDuelViewModel.Phase.Waiting -> Waiting(duelVm)
                 LiveDuelViewModel.Phase.Live -> if (duel != null && uid != null && duelState != null) Live(state, duelVm, duel, uid, duelState, now, wallNow, short, if (folded) leave else null, scored, playChallenge)
                     else Centered { CircularProgressIndicator(color = Palette.secondary) }
@@ -453,6 +453,10 @@ private fun Gained(state: AppViewModel, duelVm: LiveDuelViewModel, duel: LiveDue
     val gain = state.duels.gain?.takeIf { it.duel == duel.id } ?: if (demo) DuelStore.Gain(duel.id, 3, 45, true) else null
     // The room is kept from the start, so nothing jumps when the server has counted the duel.
     Column(Modifier.padding(top = gap).heightIn(min = 74.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        if (duelVm.againstYoyo) {
+            Text(YOYO_NO_BOLTS, fontSize = 13.sp, color = Palette.secondary, textAlign = TextAlign.Center, modifier = Modifier.padding(horizontal = 24.dp).testTag("yoyoNoBolts"))
+            return@Column
+        }
         if (gain == null) return@Column
         if (!gain.counted) {
             if (result != LiveDuel.Result.DRAW) Text("Contre ${other.name}, les ${DuelBolts.PER_OPPONENT} premiers duels du jour comptent pour les éclairs.", fontSize = 13.sp, color = Palette.secondary,
@@ -488,3 +492,6 @@ private fun shareText(duel: LiveDuel, uid: String, result: LiveDuel.Result): Str
     val score = if (duel.mine(uid).quit || duel.theirs(uid).quit) "" else ", " + DuelLog.score(duel, uid)
     return "⚡ Duel CNSNN${if (duel.mode == DuelMode.CHRONO) " · 1 minute" else ""} : $outcome$score\nÀ qui le tour ? ${Site.APP}"
 }
+
+/** Under the result of a duel against Yoyo (text to confirm with Yasin). */
+internal const val YOYO_NO_BOLTS = "Contre Yoyo, c’est pour le plaisir : pas d’éclairs en jeu."

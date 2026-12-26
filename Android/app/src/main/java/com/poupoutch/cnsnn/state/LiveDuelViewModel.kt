@@ -20,6 +20,7 @@ import com.poupoutch.cnsnn.core.ModeRandom
 import com.poupoutch.cnsnn.core.ServerClock
 import com.poupoutch.cnsnn.core.TypedAnswer
 import com.poupoutch.cnsnn.core.WordEngine
+import com.poupoutch.cnsnn.core.YoyoBot
 import com.poupoutch.cnsnn.data.CloudError
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -93,6 +94,12 @@ class LiveDuelViewModel : ViewModel() {
     private var searchJob: Job? = null
     private var counted = false
     private var loaded = false
+    /** Against Yoyo: played on this phone alone, nothing sent, no Éclairs (YoyoBot). */
+    val againstYoyo: Boolean get() = start == "yoyo"
+    /** Nothing goes to the server: the test pictures, and Yoyo. */
+    private val offline: Boolean get() = start.startsWith("demo") || againstYoyo
+    private var yoyoJob: Job? = null
+    private var yoyoLevel: YoyoBot.Level? = null
     val mode: DuelMode get() = duel?.mode ?: if (start == "link-chrono" || start == "demo-chrono") DuelMode.CHRONO else DuelMode.WORDS
 
     val nowMs: Long get() = clock.now()
@@ -114,6 +121,7 @@ class LiveDuelViewModel : ViewModel() {
             try {
                 when {
                     start.startsWith("demo") -> demo(start, state)
+                    start == "yoyo" -> yoyo(state)
                     start.startsWith("link") -> {
                         val (made, learnt) = state.cloud.createLinkDuel(uid, state.progress.username, draw(state, mode), mode, state.duels.freshBolts(state))
                         learn(learnt, state)
@@ -207,6 +215,51 @@ class LiveDuelViewModel : ViewModel() {
         }
     }
 
+    // ---- Yoyo, when nobody else is there
+
+    /**
+     * A duel against Yoyo, on this phone alone: his moments on each word are drawn before the start from his
+     * level (YoyoBot), then he moves forward on his own. Nothing is written anywhere but his level on the phone.
+     */
+    private fun yoyo(state: AppViewModel) {
+        val uid = state.uid ?: return
+        clock.offsetMs = 0
+        val ids = draw(state)
+        val cards = ChallengeRules.cards(ids) ?: run { phase = Phase.Failed(CloudError.Kind.DUEL_UPDATE.message); return }
+        val level = state.local.yoyoLevel ?: YoyoBot.firstLevel(myScores(state, uid))
+        val plan = YoyoBot.plan(cards, level, ModeRandom.seed())
+        yoyoLevel = level
+        val startMs = nowMs + LiveDuelRules.COUNTDOWN_MS
+        val id = "yoyo-$startMs"
+        apply(LiveDuel(id, ids, nowMs, startMs, LiveDuel.Side(uid, state.progress.username), LiveDuel.Side(YoyoBot.UID, YoyoBot.NAME)), state)
+        yoyoJob?.cancel()
+        yoyoJob = viewModelScope.launch {
+            while (true) {
+                delay(200)
+                val d = duel?.takeIf { it.id == id } ?: return@launch
+                if (d.result(uid, nowMs) != null) return@launch
+                val elapsed = nowMs - startMs
+                if (elapsed < 0) continue
+                val side = plan.side(d.to, startMs, elapsed)
+                if (side != d.to) apply(d.copy(to = side), state)
+            }
+        }
+    }
+    /** The player's 5-word times: their duels and their challenges. */
+    private fun myScores(state: AppViewModel, uid: String): List<Long> =
+        state.duels.log.filter { it.mode == DuelMode.WORDS && !it.mine(uid).quit }.mapNotNull { it.scoreMs(it.mine(uid)) } +
+            state.challenges.mapNotNull { it.mine(uid).scoreMs }
+    /** The duel against Yoyo is over: his next level, and his reaction. */
+    private fun yoyoOver(d: LiveDuel, result: LiveDuel.Result, state: AppViewModel) {
+        val uid = state.uid ?: return
+        val level = yoyoLevel ?: return
+        yoyoLevel = null
+        val me = d.mine(uid)
+        state.local.yoyoLevel = YoyoBot.next(level, result, d.scoreMs(me).takeIf { !me.quit })
+        val emote = when (result) { LiveDuel.Result.WON -> "respect"; LiveDuel.Result.LOST -> "mdr"; LiveDuel.Result.DRAW -> null }
+        if (!me.quit) DuelEmotes.of(emote)?.let { theirEmote = it; theirEmoteAt = System.currentTimeMillis() }
+    }
+
     // ---- Random opponent
 
     private suspend fun search(state: AppViewModel) {
@@ -291,7 +344,7 @@ class LiveDuelViewModel : ViewModel() {
             // Someone was found (or the friend arrived): the screen plays a little chime before the 3-2-1.
             if (fresh.startMs?.let { nowMs < it } != false) foundTick++
             game = ChallengeGame(cards); version++
-            if (!counted) { counted = true; if (!start.startsWith("demo")) state.noteLiveDuelPlayed() }
+            if (!counted) { counted = true; if (!offline) state.noteLiveDuelPlayed() }
         }
         val uid = state.uid ?: return
         if (before?.id != fresh.id) return
@@ -318,7 +371,7 @@ class LiveDuelViewModel : ViewModel() {
         val now = System.currentTimeMillis()
         if (!emoteReady(now) || d.startMs == null) return
         myEmote = emote; myEmoteAt = now
-        if (!start.startsWith("demo")) state.cloud.sendEmote(d, uid, emote)
+        if (!offline) state.cloud.sendEmote(d, uid, emote)
     }
 
     // ---- The end: Éclairs, then the rematch
@@ -328,6 +381,8 @@ class LiveDuelViewModel : ViewModel() {
         val d = duel ?: return
         if (settledId == d.id || start.startsWith("demo")) return
         settledId = d.id
+        // Against Yoyo: no Éclairs, only his level.
+        if (againstYoyo) return yoyoOver(d, result, state)
         // On the app's scope: closing the screen at once must not lose the Éclairs.
         state.viewModelScope.launch {
             for (wait in listOf(0L, 1_500L, 4_000L)) {
@@ -341,6 +396,7 @@ class LiveDuelViewModel : ViewModel() {
         val uid = state.uid ?: return
         val last = duel ?: return
         if (rematchBusy) return
+        if (againstYoyo) return restart("yoyo", state)
         (rematch as? Rematch.Offered)?.let { return accept(it.duel, state) }
         rematchBusy = true; notice = null
         // On the app's scope: closed meanwhile, the rematch just asked is withdrawn, or the other one would accept it alone.
@@ -415,6 +471,7 @@ class LiveDuelViewModel : ViewModel() {
         rematch = Rematch.None; notice = null
         myEmote = null; myEmoteAt = 0; theirEmote = null; theirEmoteAt = 0; scoredAt = 0
         chronoSent = false
+        yoyoJob?.cancel(); yoyoJob = null
     }
 
     // ---- Playing
@@ -464,6 +521,11 @@ class LiveDuelViewModel : ViewModel() {
         val d = duel ?: return
         val current = game ?: return
         if (start.startsWith("demo")) return
+        if (againstYoyo) {
+            val me = d.mine(uid)
+            if (current.index > me.done) apply(d.copy(from = me.copy(done = current.index, skips = current.skips, finishedMs = if (current.finished) nowMs else null)), state)
+            return
+        }
         if (d.mode == DuelMode.CHRONO) {
             if (current.finished) finishChrono(state) else state.cloud.moveInChrono(d, uid, current.index, current.skips, current.errors, finish = false)
             return
@@ -479,7 +541,7 @@ class LiveDuelViewModel : ViewModel() {
         val uid = state.uid ?: return
         val d = duel ?: return
         val current = game ?: return
-        if (chronoSent || d.mode != DuelMode.CHRONO || d.mine(uid).finished || start.startsWith("demo")) return
+        if (chronoSent || d.mode != DuelMode.CHRONO || d.mine(uid).finished || offline) return
         chronoSent = true
         answer = ""; cursor = null
         state.cloud.moveInChrono(d, uid, current.index, current.skips, current.errors, finish = true)
@@ -490,7 +552,13 @@ class LiveDuelViewModel : ViewModel() {
         stopQueue()
         dropRematch(state)
         val uid = state.uid
-        if (uid != null && !start.startsWith("demo")) {
+        // Leaving Yoyo before the end: lost, he slows down a little.
+        duel?.takeIf { againstYoyo && uid != null && settledId != it.id && it.result(uid, nowMs) == null }?.let { d ->
+            settledId = d.id
+            yoyoOver(d.copy(from = d.from.copy(quit = true)), LiveDuel.Result.LOST, state)
+        }
+        yoyoJob?.cancel(); yoyoJob = null
+        if (uid != null && !offline) {
             // On the app's scope: this screen's own ends as it closes.
             if (phase is Phase.Searching) state.viewModelScope.launch { state.cloud.leaveDuelQueue(uid) }
             duel?.let { d ->
@@ -509,6 +577,7 @@ class LiveDuelViewModel : ViewModel() {
     }
 
     override fun onCleared() {
+        yoyoJob?.cancel()
         stopQueue()
         duelListener?.remove()
         againListener?.remove()

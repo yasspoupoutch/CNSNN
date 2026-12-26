@@ -276,6 +276,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     /** The sign in a player's avatar (null: the initial), like [avatarOf]. A line with a colour and no sign means the initial. */
     fun signOf(player: String, color: Int? = null, published: String? = null): String? {
         if (player == uid) return sign
+        if (player == com.poupoutch.cnsnn.core.YoyoBot.UID) return com.poupoutch.cnsnn.core.YoyoBot.SIGN
         if (color != null) return published
         return knownLooks[player]?.second
     }

@@ -146,7 +146,7 @@ struct LiveDuelView: View {
         case .searching:
             Color.clear
         case .nobody:
-            DuelNobodyView(short: short, again: { session.searchAgain(state: state) }, invite: { restart(.link(.words)) }) { made in
+            DuelNobodyView(short: short, again: { session.searchAgain(state: state) }, invite: { restart(.link(.words)) }, yoyo: { restart(.yoyo) }) { made in
                 session.leave(state: state)
                 playChallenge(made)
             }
@@ -376,7 +376,10 @@ struct LiveDuelView: View {
         let gain = state.duels.gain?.duel == duel.id ? state.duels.gain : demo ? DuelStore.Gain(duel: duel.id, change: 3, total: 45, counted: true) : nil
         // The room is kept from the start, so nothing jumps when the server has counted the duel.
         return VStack(spacing: 8) {
-            if let gain, gain.counted {
+            if session.againstYoyo {
+                Text(DuelText.yoyoNoBolts).scaledFont(13).foregroundStyle(Palette.secondary).multilineTextAlignment(.center).padding(.horizontal, 24)
+                    .accessibilityIdentifier("yoyoNoBolts")
+            } else if let gain, gain.counted {
                 let won = gain.change > 0, change = won ? "+\(gain.change)" : gain.change < 0 ? "−\(-gain.change)" : "0"
                 HStack(spacing: 8) {
                     BoltText(change + " ⚡", 20, .heavy).foregroundStyle(won ? Palette.accent : Palette.foreground)

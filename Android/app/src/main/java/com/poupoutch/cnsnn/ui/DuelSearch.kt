@@ -197,7 +197,7 @@ private class Foe(val uid: String, val name: String, val line: String, val duel:
 
 /** The minute is over and nobody came: players who can answer within 48 hours, then searching again or a friend by link. */
 @Composable
-fun DuelNobody(state: AppViewModel, again: () -> Unit, invite: () -> Unit, play: (String) -> Unit) {
+fun DuelNobody(state: AppViewModel, again: () -> Unit, invite: () -> Unit, yoyo: () -> Unit, play: (String) -> Unit) {
     val haptics = rememberHaptics()
     val scope = rememberCoroutineScope()
     val uid = state.uid
@@ -249,6 +249,8 @@ fun DuelNobody(state: AppViewModel, again: () -> Unit, invite: () -> Unit, play:
                     Text(notice ?: "5 mots maintenant, 48 h pour vous répondre.", fontSize = 13.sp, color = if (notice != null) Palette.red else DuelBlue.faint, textAlign = TextAlign.Center, modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 10.dp))
                 } else Text("Invitez un ami : le duel démarre dès l’ouverture du lien.", fontSize = 15.sp, color = Palette.secondary, textAlign = TextAlign.Center, modifier = Modifier.padding(start = 24.dp, end = 24.dp, top = 8.dp))
             }
+            // Yoyo plays at once, at the player's level (no Éclairs): real players stay first, he comes only now.
+            PrimaryButton(YOYO_PLAY, Modifier.padding(top = if (short) 6.dp else 10.dp).testTag("playYoyo")) { haptics.selection(); yoyo() }
             if (short) Row(Modifier.padding(top = 8.dp, bottom = 10.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 HalfButton("Chercher encore", Modifier.weight(1f)) { haptics.selection(); again() }
                 HalfButton("Inviter un ami", Modifier.weight(1f)) { haptics.selection(); invite() }
@@ -259,3 +261,6 @@ fun DuelNobody(state: AppViewModel, again: () -> Unit, invite: () -> Unit, play:
         }
     }
 }
+
+/** The button on "Personne pour l'instant" (text to confirm with Yasin). */
+internal const val YOYO_PLAY = "Jouer contre Yoyo maintenant"
