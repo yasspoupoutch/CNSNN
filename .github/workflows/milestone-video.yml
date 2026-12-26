@@ -73,6 +73,7 @@ jobs:
           set -euo pipefail
           f="$RUNNER_TEMP/shots/frames"
           mkdir -p notes-video
+          sudo apt-get install -y -q ffmpeg > /dev/null
           ffmpeg -y -loglevel error -framerate 30 -i "$f/f%04d.jpg" -i Android/app/src/main/res/raw/milestone.m4a \
             -filter_complex "[0:v]scale=540:-2,format=yuv420p[v];[1:a]adelay=500|500[a]" -map "[v]" -map "[a]" \
             -c:v libx264 -crf 22 -c:a aac -b:a 128k notes-video/palier-100.mp4
@@ -83,3 +84,4 @@ jobs:
           git add notes-video
           git commit -m "Temporaire : vidéo du palier 100 [skip ci]"
           git push origin HEAD:refs/heads/claude/project-thread-62n1bc
+# relance ffmpeg
