@@ -136,12 +136,14 @@ struct LeaderboardView: View {
                     if mine { Text("vous").scaledFont(11, .semibold).foregroundStyle(Palette.secondary).fixedSize() }
                 }
                 if let detail = row.detail {
-                    Text(detail).scaledFont(12).foregroundStyle(Palette.tertiary).lineLimit(1)
+                    // Long details ("sans faute · indices +2 min 30 s") shrink a little instead of pushing the time.
+                    Text(detail).scaledFont(12).foregroundStyle(Palette.tertiary).lineLimit(1).minimumScaleFactor(0.8)
                 }
             }
             .layoutPriority(1)
             Spacer(minLength: 8)
-            Text(row.value).scaledFont(15, .semibold).monospacedDigit()
+            // The time never wraps: "2:56" was cut into "2:5 / 6" next to a long detail (Yasin 26 Dec).
+            Text(row.value).scaledFont(15, .semibold).monospacedDigit().lineLimit(1).fixedSize()
         }
         .padding(.horizontal, 16).frame(minHeight: 52)
         .background(mine ? Palette.fill1 : .clear)
@@ -183,7 +185,7 @@ struct LeaderboardView: View {
                 Text(Format.ordinal(mine.rank)).scaledFont(14, .bold).monospacedDigit().foregroundStyle(Palette.tertiary).frame(minWidth: 34, alignment: .leading)
                 Text("Votre record").scaledFont(15, .bold)
                 Spacer(minLength: 8)
-                Text(Self.words(mine.record.best)).scaledFont(15, .semibold).monospacedDigit()
+                Text(Self.words(mine.record.best)).scaledFont(15, .semibold).monospacedDigit().lineLimit(1).fixedSize()
             }
             .padding(.horizontal, 16).frame(minHeight: 52).glassPanel(radius: 24, padding: 0)
             .accessibilityElement(children: .combine)
@@ -437,14 +439,14 @@ struct FriendsBoard: View {
                             }
                             Text((row.week.map { "semaine " + Format.weekDays($0) + " · " + Format.clock($0.timeMs) } ?? "pas joué cette semaine") + (row.streak > 0 ? " · série \(row.streak)" : "")
                                  + (row.today?.correct == true ? " · " + Mistakes.text(row.todayWrong ?? 0) + (row.todayHint || row.todayVowels ? " · indice" : "") : ""))
-                                .scaledFont(12).foregroundStyle(Palette.tertiary).lineLimit(1)
+                                .scaledFont(12).foregroundStyle(Palette.tertiary).lineLimit(1).minimumScaleFactor(0.8)
                             // Friend challenges: "2 victoires · 1 défaite" against this friend.
                             if !mine, let tally = state.challengeTally(friend: row.uid).label {
                                 Text(tally).scaledFont(12, .medium).foregroundStyle(Palette.duelSoft).lineLimit(1)
                             }
                         }
                         Spacer(minLength: 8)
-                        Text(todayText(row)).scaledFont(15, .semibold).monospacedDigit()
+                        Text(todayText(row)).scaledFont(15, .semibold).monospacedDigit().lineLimit(1).fixedSize()
                             .foregroundStyle(row.today?.correct == true ? Palette.foreground : Palette.tertiary)
                     }
                     .padding(.horizontal, 16).frame(minHeight: 58)

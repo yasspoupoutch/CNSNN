@@ -452,7 +452,7 @@ private fun RankRow(index: Int, name: String, color: Int, sign: String?, mine: B
                 if (badge != null) TappableBadge(badge.first, badge.second, 18.dp, Modifier.padding(start = 6.dp, end = if (badge.second) 6.dp else 0.dp))
                 if (mine) Text("vous", fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = Palette.secondary, modifier = Modifier.padding(start = 6.dp))
             }
-            if (!detail.isNullOrEmpty()) Text(detail, fontSize = 12.sp, color = Palette.tertiary, maxLines = 1)
+            if (!detail.isNullOrEmpty()) Text(detail, fontSize = 12.sp, color = Palette.tertiary, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
             if (!extra.isNullOrEmpty()) Text(extra, fontSize = 12.sp, fontWeight = FontWeight.Medium, color = Duel.soft, maxLines = 1)
         }
         // Never on two lines, whatever the pseudo beside it (Yasin 14 Dec, S9: "Salim Ibrahim" + badge at the Sprint).
