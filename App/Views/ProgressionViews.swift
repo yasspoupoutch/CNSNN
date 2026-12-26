@@ -1024,7 +1024,8 @@ struct BadgeClimbView: View {
     @State private var skippedAt: Double?
     private let rowH: CGFloat = 190
     private let topPad: CGFloat = 110
-    private let rise = 0.55, climb0 = 0.65, climb1 = 1.45, land = 1.45, up0 = 2.2, up1 = 4.4, down0 = 4.8, down1 = 6.4
+    // Yasin 26 Dec: the gauge must be seen climbing to the new tier (50 -> 75), stop there, then a pause.
+    private let rise = 0.55, climb0 = 0.8, climb1 = 2.6, land = 2.6, up0 = 4.0, up1 = 6.2, down0 = 6.6, down1 = 8.2
     private var count: Int { DailyBadge.tiers.count }
 
     private func center(_ l: Int) -> CGFloat { topPad + CGFloat(count - l) * rowH + rowH / 2 }
@@ -1069,6 +1070,7 @@ struct BadgeClimbView: View {
                            center: UnitPoint(x: 0.5, y: 0.7), startRadius: 0, endRadius: size.height * 0.7)
             ZStack(alignment: .top) {
                 Canvas { ctx, _ in gauge(&ctx, t: t, lit: lit) }
+                counter(t).frame(maxWidth: .infinity, alignment: .topLeading)
                 VStack(spacing: 0) {
                     ForEach((1...count).reversed(), id: \.self) { l in row(l, lit: lit, t: t) }
                 }
@@ -1101,6 +1103,26 @@ struct BadgeClimbView: View {
         }
         .offset(y: CGFloat(1 - lift) * size.height)
         .accessibilityIdentifier("badge.ladder")
+    }
+
+    /// The count beside the gauge's tip: the last tier's words, then up to the new one.
+    private func counter(_ t: Double) -> some View {
+        let tiers = DailyBadge.tiers
+        let fromWords = level > 1 ? tiers[level - 2] : 0
+        let k = BadgeEase.inOut((t - climb0) / (climb1 - climb0))
+        let words = Int(Double(fromWords) + Double(tiers[level - 1] - fromWords) * k)
+        let from = level > 1 ? center(level - 1) : center(1) + rowH * 0.5
+        let tipY = from + (center(level) - from) * CGFloat(k)
+        let metal = BadgeMetal.of(level)
+        let pop = t > land ? 1 + 0.3 * exp(-(t - land) * 6) : 1
+        let shown = BadgeEase.clamp((t - climb0 + 0.3) / 0.3) * (1 - BadgeEase.out((t - up0) / 0.4))
+        return VStack(alignment: .leading, spacing: 0) {
+            Text("\(words)").font(Typo.serif(30)).foregroundStyle(t >= land ? metal.color() : metal.mix(.white, 0.5).color())
+                .scaleEffect(CGFloat(pop), anchor: .leading)
+            Text("mots du jour").font(.system(size: 11)).foregroundStyle(Palette.secondary)
+        }
+        .offset(x: 48, y: tipY - 22)
+        .opacity(shown)
     }
 
     private func gauge(_ ctx: inout GraphicsContext, t: Double, lit: Double) {
