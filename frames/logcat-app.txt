@@ -1,0 +1,27 @@
+12-26 20:05:17.176  4881  4881 W BADGEVIDEO: moments after 70: [DailyBadge(level=7)]
+12-26 20:05:17.187  4881  5035 W BADGEVIDEO: moment node: 1
+12-26 20:05:17.339  4881  5054 D EGL_emulation: app_time_stats: avg=207.86ms min=164.86ms max=309.84ms count=5
+12-26 20:05:17.340  4881  4889 I poupoutch.cnsnn: NativeAlloc concurrent copying GC freed 8694(339KB) AllocSpace objects, 0(0B) LOS objects, 49% free, 11MB/22MB, paused 17us,15us total 184.721ms
+12-26 20:05:17.370  1731  1731 I BgTaskExecutorImpl: Starting EXCLUSIVE background task INTERNAL_PERIODIC_TASK_SYNC.
+12-26 20:05:17.381  1731  1731 I BgTaskExecutorImpl: Starting PERIODIC background task ACTIVITY_LEVEL_TASK.
+12-26 20:05:17.381  1731  1731 I BgTaskExecutorImpl: Starting PERIODIC background task AWARE_TIP_WORKER_PROCESS_TIPS.
+12-26 20:05:17.386  1731  1731 I BgTaskExecutorImpl: Starting PERIODIC background task CHROME_EXPERIMENT_SYNC.
+12-26 20:05:17.393  1731  1731 I BgTaskExecutorImpl: Starting PERIODIC background task CLEAR_DATA_DETECTOR.
+12-26 20:05:17.401  1731  2462 W SearchServiceCore: Abort, client detached.
+12-26 20:05:17.401  1731  2462 W SearchServiceCore: Abort, client detached.
+12-26 20:05:17.401  1731  2462 W SearchServiceCore: Abort, client detached.
+12-26 20:05:17.401  1731  2462 W SearchServiceCore: Abort, client detached.
+12-26 20:05:17.418  1731  1731 I BgTaskExecutorImpl: Starting PERIODIC background task CONTACT_AFFINITY_MODEL_CONTACTS_CHANGE_REFRESH.
+12-26 20:05:17.448  1731  2462 E TipSharedPrefManager: invalid tip 40070019: tip does not need conditions checked only once
+12-26 20:05:17.448  1731  2462 E TipSharedPrefManager: invalid tip 40070055: tip does not need conditions checked only once
+12-26 20:05:17.452  1731  2462 I A       : Using proto config with mendel
+12-26 20:05:17.452  1731  2462 I A       : Using proto config with mendel
+12-26 20:05:17.453  1731  2462 I A       : Using proto config with mendel
+12-26 20:05:17.453  1731  2462 I A       : Merging legacy hotword config map with new proto.
+12-26 20:05:17.453  1731  2462 I A       : Adding from config to map. Locale: cmn-Hant-TW modelPrefix: x_google Location:4e7cae00daee30ec565c34e3aa67a51f isSpeakerIdSupported: true
+12-26 20:05:17.453  1731  2462 I A       : Adding from config to map. Locale: id-ID modelPrefix: x_google Location:cfffcc1a4c1c084c003c8eb27f73d770 isSpeakerIdSupported: true
+12-26 20:05:17.453  1731  2462 I A       : Adding from config to map. Locale: ko-KR modelPrefix: x_google Location:0b132163a2eb2c1194b202067475724b isSpeakerIdSupported: true
+12-26 20:05:17.453  1731  2462 I A       : Skipping. Expected model: 2 Found: 1
+12-26 20:05:17.453  1731  2462 I A       : Adding from config to map. Locale: zh-TW modelPrefix: x_google Location:4e7cae00daee30ec565c34e3aa67a51f isSpeakerIdSupported: true
+12-26 20:05:17.456  1731  2462 E TipSharedPrefManager: invalid tip 40070197: tip does not need conditions checked only once
+12-26 20:05:17.456  1731  2462 I A       : Using proto config with mendel
