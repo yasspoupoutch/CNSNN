@@ -34,6 +34,8 @@ struct HomeView: View {
     /// True while a finger slides the top card sideways and just after: the Phrase and Grille cards are
     /// buttons, and a swipe that ends on them must not open the game (Yasin's TestFlight 1.7, 4 Dec).
     @State private var swipingTop = false
+    /// The tabs' height over the top cards, measured: each card leaves that much room at its top.
+    @State private var topTabsHeight: CGFloat = 52
     @AppStorage(Holiday.previewKey) private var preview = ""
     @AppStorage(EndlessGridCount.key) private var endlessDone = 0
     /// A holiday (Noël, Nouvel An, Épiphanie): its pictures on the cards, as in notes/grille-6x6/fetes.
@@ -168,13 +170,75 @@ struct HomeView: View {
         return raw
     }
 
+    /// Today's three steps in the tabs' order: Mot, Phrase, Grille.
+    private var topDone: [Bool] {
+        let steps = DefiProgress.steps(state.progress, day: todayKey)
+        return [steps[0], steps[2], steps[1]]
+    }
+    private var allTopDone: Bool { !topDone.contains(false) }
+
+    private var topTabs: some View {
+        let names = ["Mot", "Phrase", "Grille"]
+        let done = topDone
+        return VStack(spacing: 10) {
+            HStack(spacing: 3) {
+                ForEach(0..<3, id: \.self) { index in
+                    let selected = index == topPage
+                    Button {
+                        guard index != topPage else { return }
+                        Haptics.selection()
+                        withAnimation(.spring(response: 0.38, dampingFraction: 0.86)) { topPage = index }
+                    } label: {
+                        HStack(spacing: 6) {
+                            Text(names[index]).scaledFont(14, selected ? .bold : .semibold).lineLimit(1).minimumScaleFactor(0.7)
+                                .foregroundStyle(selected ? Palette.foreground : Palette.secondary)
+                            if done[index] {
+                                Image(systemName: "checkmark").font(.system(size: 11, weight: .bold)).foregroundStyle(Palette.mint)
+                            } else {
+                                Circle().fill(Palette.red).frame(width: 7, height: 7)
+                            }
+                        }
+                        .frame(maxWidth: .infinity).padding(.vertical, 8)
+                        .background(RoundedRectangle(cornerRadius: 11, style: .continuous).fill(selected ? Color.white.opacity(0.14) : .clear))
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(PressStyle())
+                    .accessibilityLabel(["Mot du jour", "Phrase du jour", "Grille du jour"][index] + (done[index] ? ", fait" : ", à faire"))
+                    .accessibilityAddTraits(selected ? .isSelected : [])
+                    .accessibilityIdentifier("home.tab.\(index)")
+                }
+            }
+            .padding(3)
+            .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Color.black.opacity(0.28)))
+            if allTopDone {
+                Text("Défi du jour terminé, bravo !").scaledFont(13, .bold).foregroundStyle(Palette.accent)
+                    .accessibilityIdentifier("home.defi.complete")
+            }
+        }
+        .animation(CNSNNTheme.ease, value: allTopDone)
+    }
+
+    /// Room for the tabs at the top of each card.
+    private func topRoom() -> some View { Color.clear.frame(height: max(0, topTabsHeight - 6)) }
+
     private var topCards: some View {
         let pages = 3
         return VStack(spacing: 10) {
             ZStack(alignment: .top) {
-                dailyCard.topPage(0, position: topPosition, width: topWidth)
-                defiCard(.phrase).topPage(1, position: topPosition, width: topWidth)
-                defiCard(.grid).topPage(2, position: topPosition, width: topWidth)
+                dailyCard.goldDone(allTopDone).topPage(0, position: topPosition, width: topWidth)
+                defiCard(.phrase).goldDone(allTopDone).topPage(1, position: topPosition, width: topWidth)
+                defiCard(.grid).goldDone(allTopDone).topPage(2, position: topPosition, width: topWidth)
+            }
+            // Opens on the first step still to play (all done: stays where it is).
+            .onChange(of: topDone, initial: true) { _, done in
+                if done[topPage], let next = done.firstIndex(of: false) { topPage = next }
+            }
+            // The three tabs (Yasin, 26 Dec): Mot · Phrase · Grille, a red dot on the ones still to play, a check on the
+            // ones done. They stay put while the cards slide under them; each card keeps room for them at its top.
+            .overlay(alignment: .top) {
+                topTabs.padding(.horizontal, 16).padding(.top, 16)
+                    .background(GeometryReader { proxy in Color.clear.onAppear { topTabsHeight = proxy.size.height }
+                        .onChange(of: proxy.size.height) { _, height in topTabsHeight = height } })
             }
             .background(GeometryReader { proxy in Color.clear.onAppear { topWidth = max(1, proxy.size.width) }
                 .onChange(of: proxy.size.width) { _, width in topWidth = max(1, width) } })
@@ -198,23 +262,6 @@ struct HomeView: View {
                         withAnimation(.spring(response: 0.38, dampingFraction: 0.86)) { topPage = next }
                     }
             )
-            HStack(spacing: 7) {
-                ForEach(0..<pages, id: \.self) { index in
-                    Capsule().fill(index == topPage ? Palette.accent : Color.white.opacity(0.25))
-                        .frame(width: index == topPage ? 18 : 7, height: 7)
-                }
-            }
-            .animation(CNSNNTheme.ease, value: topPage)
-            .accessibilityElement()
-            .accessibilityLabel(["Mot du jour", "Phrase du jour", "Grille du jour"][topPage] + ", carte \(topPage + 1) sur \(pages)")
-            .accessibilityAdjustableAction { direction in
-                switch direction {
-                case .increment: withAnimation(CNSNNTheme.ease) { topPage = min(pages - 1, topPage + 1) }
-                case .decrement: withAnimation(CNSNNTheme.ease) { topPage = max(0, topPage - 1) }
-                @unknown default: break
-                }
-            }
-            .accessibilityIdentifier("home.topDots")
         }
     }
 
@@ -230,6 +277,7 @@ struct HomeView: View {
             Haptics.selection(); play(GameRoute(mode: .classic, defi: kind))
         }
         return VStack(alignment: .leading, spacing: 0) {
+            topRoom()
             HStack(alignment: .center, spacing: 8) {
                 SectionKicker(text: kind.title, color: Palette.foreground)
                 if result != nil { Label("trouvé", systemImage: "checkmark").scaledFont(13, .semibold).foregroundStyle(Palette.mint) }
@@ -359,6 +407,7 @@ struct HomeView: View {
         let crown = state.champions?.weekCrown(today: todayKey)
         let crowned = crown != nil && crown?.uid == state.uid
         return VStack(alignment: .leading, spacing: 0) {
+            topRoom()
             if let crown { weekCrown(name: crown.name, mine: crowned) }
             HStack(alignment: .center, spacing: 8) {
                 dailyKicker(done: todayAttempt != nil)
@@ -910,6 +959,17 @@ struct ShareResultLink<Label: View>: View {
 }
 
 private extension View {
+    /// The three daily steps done: a gold edge on the top card until midnight.
+    func goldDone(_ done: Bool) -> some View {
+        overlay {
+            if done {
+                RoundedRectangle(cornerRadius: 32, style: .continuous)
+                    .strokeBorder(LinearGradient(colors: [Palette.accentTop, Palette.accent.opacity(0.35)], startPoint: .top, endPoint: .bottom), lineWidth: 1.5)
+                    .allowsHitTesting(false)
+            }
+        }
+    }
+
     /// One page of the home's top card: in place when it is the current one (following the finger while
     /// swiped), otherwise hidden beside it. Hidden pages still give their height, so nothing under them moves.
     /// One of the top cards, slid to where it stands: `position` is in pages (1.5 = halfway from the Phrase to
