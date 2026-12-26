@@ -93,7 +93,7 @@ fun GoldBadge(badge: Int, sparkle: Boolean = false, size: Dp = 22.dp, modifier: 
     val metal = badge.coerceIn(1, 6)
     val name = GoldWord.badgeNames[metal - 1]
     Box(modifier.size(size).semantics { contentDescription = "Badge Mot d’or $name" + if (sparkle) ", Mot d’or trouvé" else "" }) {
-        androidx.compose.foundation.Image(androidx.compose.ui.res.painterResource(dailyBadgeImages[(metal - 1) * 3]), null, Modifier.size(size))
+        androidx.compose.foundation.Image(dailyBadgePainter((metal - 1) * 3 + 1), null, Modifier.size(size), filterQuality = androidx.compose.ui.graphics.FilterQuality.High)
         if (sparkle) SparklePicto(size * 0.5f, Modifier.align(Alignment.TopEnd).offset(x = size * 0.22f, y = -size * 0.22f))
     }
 }
