@@ -40,6 +40,7 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -508,16 +509,16 @@ internal val dailyBadgeImages = intArrayOf(
 private val dailyBadgeBitmaps = HashMap<Int, androidx.compose.ui.graphics.ImageBitmap>()
 
 @Composable
-internal fun dailyBadgePainter(level: Int): androidx.compose.ui.graphics.painter.Painter {
+internal fun dailyBadgeBitmap(level: Int): androidx.compose.ui.graphics.ImageBitmap {
     val resources = androidx.compose.ui.platform.LocalContext.current.resources
     val bitmap = remember(level) {
         dailyBadgeBitmaps.getOrPut(level) {
             val options = android.graphics.BitmapFactory.Options().apply { inScaled = false }
             android.graphics.BitmapFactory.decodeResource(resources, dailyBadgeImages[level - 1], options)
-                .apply { setHasMipMap(true) }.let { androidx.compose.ui.graphics.asImageBitmap(it) }
+                .apply { setHasMipMap(true) }.asImageBitmap()
         }
     }
-    return androidx.compose.ui.graphics.painter.BitmapPainter(bitmap, filterQuality = androidx.compose.ui.graphics.FilterQuality.High)
+    return bitmap
 }
 
 /** One of the 18 badges of the Mots du jour (Yasin's round C_ medals, res/drawable-nodpi/badge_01…18). Locked: darkened + padlock. */
@@ -526,7 +527,7 @@ fun DailyBadgeImage(level: Int, size: Dp, locked: Boolean = false, modifier: Mod
     val l = level.coerceIn(1, dailyBadgeImages.size)
     Box(modifier.size(size).semantics { contentDescription = "Badge " + com.poupoutch.cnsnn.core.DailyBadge.name(l) + if (locked) ", à gagner" else "" },
         contentAlignment = Alignment.Center) {
-        androidx.compose.foundation.Image(dailyBadgePainter(l), null, Modifier.size(size), filterQuality = androidx.compose.ui.graphics.FilterQuality.High,
+        androidx.compose.foundation.Image(dailyBadgeBitmap(l), null, Modifier.size(size), filterQuality = androidx.compose.ui.graphics.FilterQuality.High,
             colorFilter = if (locked) androidx.compose.ui.graphics.ColorFilter.tint(Color.Black.copy(alpha = 0.62f), androidx.compose.ui.graphics.BlendMode.SrcAtop) else null)
         if (locked) LockPicto(Palette.secondary, size * 0.34f)
     }
