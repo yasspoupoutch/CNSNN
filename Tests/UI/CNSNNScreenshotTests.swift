@@ -258,7 +258,16 @@ final class CNSNNScreenshotTests: XCTestCase {
         // 6. iPad turned sideways: home and a game again.
         guard iPad else { return }
         XCUIDevice.shared.orientation = .landscapeLeft
-        app.buttons["Jouer"].firstMatch.tap()
+        // Let the rotation finish: a tap sent while it runs lands where the tab was before turning
+        // (on Stats or Amis), so the test waits, then checks it really is on Jouer (the Classique tile),
+        // since Stats has a "Classement" button too.
+        Thread.sleep(forTimeInterval: 3)
+        let playTab = app.tabBars.buttons["Jouer"].exists ? app.tabBars.buttons["Jouer"] : app.buttons["Jouer"].firstMatch
+        for _ in 0..<3 where !tile(app, "Classique").exists {
+            playTab.tap()
+            _ = tile(app, "Classique").waitForExistence(timeout: 5)
+        }
+        XCTAssertTrue(tile(app, "Classique").waitForExistence(timeout: 10), "onglet Jouer pas ouvert en paysage")
         XCTAssertTrue(app.buttons["Classement"].waitForExistence(timeout: 10))
         assertOnScreen(app, app.buttons["Profil"], "barre d’onglets (paysage)")
         capture("06-accueil-paysage", settle: 2)
