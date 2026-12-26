@@ -36,6 +36,11 @@ public struct ModeRandom: Codable, Sendable, Equatable {
 /// in a fixed order so both platforms draw the same card from the same seed.
 public enum ModeCatalogue {
     public static let cards: [Card] = (SeedCards.all + ExtraCards.all).sorted { $0.id < $1.id }
+    /// 1.7.2 (Yasin 22 Dec): the hint of a word played in this game, shown with the missed answers at the end.
+    public static func hint(for word: String, used: [String]) -> String? {
+        let ids = Set(used)
+        return cards.first { ids.contains($0.id) && $0.wordFull == word }?.hint
+    }
 }
 
 public enum ModePicker {

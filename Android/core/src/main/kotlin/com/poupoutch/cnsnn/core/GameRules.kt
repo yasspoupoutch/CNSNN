@@ -145,6 +145,20 @@ object CardPicker {
         if (fresh.isNotEmpty()) return fresh
         return listOfNotNull(eligible.minByOrNull { recent.indexOf(it.id) })
     }
+
+    /**
+     * 1.7.2 (Yasin 22 Dec): a new player's first Classique words are easy ones, unless a level was chosen,
+     * because the new players who miss their first words almost never come back (21 % against 42 %).
+     */
+    const val BEGINNER_WORDS = 5
+    fun classicWordsFound(progress: Progress): Int = progress.attempts.count { it.correct && it.mode == GameMode.CLASSIC }
+    fun deal(cards: List<Card>, category: Category?, difficulty: Difficulty?, progress: Progress): List<Card> {
+        if (difficulty == null && classicWordsFound(progress) < BEGINNER_WORDS) {
+            val easy = candidates(cards, category, Difficulty.EASY, progress.recentCards)
+            if (easy.isNotEmpty()) return easy
+        }
+        return candidates(cards, category, difficulty, progress.recentCards)
+    }
 }
 
 /** Secret daily words: the card id names the day ("secret-2026-10-14"). */
@@ -229,6 +243,10 @@ object CommunityRules {
 /** The Mot du jour allows 20 guesses, each counted by the server before it is checked. */
 object Guesses {
     const val MAX = 20
+    /** The rules accept a win only 1.5 s after the server start (`finishes`); a little margin for the trip. */
+    const val EARLIEST_WIN_MS = 1_800
+    /** A refused win this early may only be the phone's clock running behind the server's: try once more. */
+    const val EARLY_WIN_RETRY_MS = 6_000
     /** "Plus que 3 essais" once 5 or fewer remain, null before. */
     fun remainingText(used: Int): String? {
         val left = MAX - used

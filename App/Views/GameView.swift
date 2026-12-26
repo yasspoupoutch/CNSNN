@@ -483,10 +483,13 @@ private struct ResultSheet: View {
                     }.buttonStyle(GlassPillStyle(height: 54))
                 }
                 // 1.7.1 (Yasin 13 Dec): today's word leads straight into the Phrase, else the Grille, while one is left.
-                let defiNext = mode == .daily && !catchUp ? Self.defiLeft(state.progress, day: result.dailyKey ?? state.defiToday) : nil
-                Button(defiNext == .phrase ? "Jouer la Phrase" : defiNext == .grid ? "Jouer la Grille" : mode == .daily ? "Terminer" : "Mot suivant") {
+                // 1.7.2 (Yasin 22 Dec): a new player (fewer than 5 Classique words) just continues into Classique.
+                let beginner: Bool = Self.continuesToClassic(daily: mode == .daily, catchUp: catchUp, beginner: state.isClassicBeginner)
+                let defiNext: DefiKind? = Self.defiAfter(daily: mode == .daily, catchUp: catchUp, beginner: beginner, progress: state.progress, day: result.dailyKey ?? state.defiToday)
+                Button(Self.nextTitle(beginner: beginner, defiNext: defiNext, daily: mode == .daily)) {
                     Haptics.selection()
-                    if let defiNext { state.defiAfterDaily = defiNext }
+                    if beginner { state.classicAfterGame = true }
+                    else if let defiNext { state.defiAfterDaily = defiNext }
                     // Today's word: straight to the day's ranking.
                     else if mode == .daily && ranked && !catchUp { state.leaderboardRequest += 1 }
                     if mode == .daily { close() } else { next() }
@@ -520,6 +523,22 @@ private struct ResultSheet: View {
     }
 
     /// The Défi step still to play today, the Phrase first (nil once both are done).
+    static func continuesToClassic(daily: Bool, catchUp: Bool, beginner: Bool) -> Bool {
+        daily && !catchUp && beginner
+    }
+    static func defiAfter(daily: Bool, catchUp: Bool, beginner: Bool, progress: CNSNNCore.Progress, day: String) -> DefiKind? {
+        guard daily, !catchUp, !beginner else { return nil }
+        return defiLeft(progress, day: day)
+    }
+    /// The result's main button (a plain function: the chained conditions were slow to type-check).
+    static func nextTitle(beginner: Bool, defiNext: DefiKind?, daily: Bool) -> String {
+        if beginner { return "Continuer" }
+        switch defiNext {
+        case .phrase: return "Jouer la Phrase"
+        case .grid: return "Jouer la Grille"
+        default: return daily ? "Terminer" : "Mot suivant"
+        }
+    }
     static func defiLeft(_ progress: CNSNNCore.Progress, day: String) -> DefiKind? {
         let steps = DefiProgress.steps(progress, day: day)
         return !steps[2] ? .phrase : !steps[1] ? .grid : nil

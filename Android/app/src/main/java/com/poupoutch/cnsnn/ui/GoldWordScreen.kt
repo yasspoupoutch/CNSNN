@@ -312,6 +312,9 @@ internal fun GoldWordDialog(state: AppViewModel, sunday: String, days: List<Stri
     }
     fun edit(change: (TypedAnswer) -> TypedAnswer) { if (!busy) { typed = change(typed); message = null } }
     fun submit() {
+        // 1 or 2 letters (TU, Yasin 20 Dec): no Mot d'or is that short, refused like a wrong word instead of nothing.
+        val length = WordEngine.normalize(typed.text).length
+        if (!busy && length in 1..2) { haptics.retry(); mistakes++; message = "Ce n’est pas le mot. Essayez encore !"; return }
         if (welcome != null) {
             if (busy || WordEngine.normalize(typed.text).length < 3) return
             if (WordEngine.normalize(typed.text) == WordEngine.normalize(welcome.wordFull)) { haptics.success(); found = true; message = null; onFound() }

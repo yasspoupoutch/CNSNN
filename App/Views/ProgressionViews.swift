@@ -909,7 +909,9 @@ struct GoldGiftWeek<Content: View>: View {
                     GoldWordView(sunday: status.sunday, days: status.week) { sundayFound = true }
                 }
             }
-            .task(id: status.sunday) {
+            // Keyed on unlocked too (Yasin 20 Dec): the home stays mounted under the Mot du jour, so a task keyed
+            // on the Sunday alone never ran again once Sunday's word made the week 7/7 (Android: LaunchedEffect keys).
+            .task(id: status.sunday + (status.unlocked ? "|7" : "")) {
                 guard status.unlocked, let cloud = state.cloud, let uid = state.uid else { return }
                 sundayFound = await cloud.goldFound(uid: uid, sunday: status.sunday)
             }

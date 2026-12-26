@@ -565,7 +565,7 @@ object DefiTestHooks { @Volatile var gridSolved = false; @Volatile var place: Pa
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun GridGameScreen(state: AppViewModel, next: (DefiKind?) -> Unit, catchUpDay: String? = null, close: () -> Unit) {
+fun GridGameScreen(state: AppViewModel, next: (DefiKind?) -> Unit, catchUpDay: String? = null, playClassic: () -> Unit = {}, close: () -> Unit) {
     // A missed day of this week, caught up, or today.
     val day = remember { catchUpDay ?: DailySchedule.key() }
     val grid = remember(day) { DefiSchedule.grid(day) }
@@ -614,7 +614,8 @@ fun GridGameScreen(state: AppViewModel, next: (DefiKind?) -> Unit, catchUpDay: S
                 if (run.found.isEmpty() && run.hints == 0) save(DefiRun(day, System.currentTimeMillis(), catchUp = catchUpDay != null))
             }
             result != null -> DefiResultCard(state, DefiKind.GRID, grid.mystery.uppercase(), grid.clue, result, celebrate = !doneBefore, catchUpDay = catchUpDay) { continueDefi ->
-                next(if (continueDefi && catchUpDay == null && state.defiResult(DefiKind.PHRASE, day) == null) DefiKind.PHRASE else null)
+                if (continueDefi && catchUpDay == null && DefiProgress.done(state.progress, day) == 3) playClassic()
+                else next(if (continueDefi && catchUpDay == null && state.defiResult(DefiKind.PHRASE, day) == null) DefiKind.PHRASE else null)
             }
             else -> Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().readableWidth().padding(horizontal = 16.dp)) {
                 DefiTopBar("Grille du jour", grid.theme, { run.totalMs() }, close)
@@ -773,7 +774,7 @@ private fun GridTutorial(close: () -> Unit, done: () -> Unit) {
 // ---- Phrase du jour
 
 @Composable
-fun PhraseGameScreen(state: AppViewModel, next: (DefiKind?) -> Unit, catchUpDay: String? = null, close: () -> Unit) {
+fun PhraseGameScreen(state: AppViewModel, next: (DefiKind?) -> Unit, catchUpDay: String? = null, playClassic: () -> Unit = {}, close: () -> Unit) {
     // A missed day of this week, caught up, or today.
     val day = remember { catchUpDay ?: DailySchedule.key() }
     val phrase = remember(day) { DefiSchedule.phrase(day) }
@@ -806,7 +807,8 @@ fun PhraseGameScreen(state: AppViewModel, next: (DefiKind?) -> Unit, catchUpDay:
         AmbientBackground(dimmed = finished == null)
         val result = finished
         if (result != null) DefiResultCard(state, DefiKind.PHRASE, phrase.text, phrase.moral, result, celebrate = !doneBefore, catchUpDay = catchUpDay) { continueDefi ->
-            next(if (continueDefi && catchUpDay == null && state.defiResult(DefiKind.GRID, day) == null) DefiKind.GRID else null)
+            if (continueDefi && catchUpDay == null && DefiProgress.done(state.progress, day) == 3) playClassic()
+            else next(if (continueDefi && catchUpDay == null && state.defiResult(DefiKind.GRID, day) == null) DefiKind.GRID else null)
         }
         else Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().readableWidth().padding(horizontal = 16.dp)) {
             DefiTopBar("Phrase du jour", "${phrase.wordCount} mots", { run.totalMs() }, close)
@@ -903,6 +905,15 @@ private fun DefiResultCard(state: AppViewModel, kind: DefiKind, answer: String, 
                 if (left > 0) Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     TonalButton("Plus tard", Modifier.weight(1f)) { next(false) }
                     PrimaryButton("Continuer le défi", Modifier.weight(1.4f).testTag("defi.result.next")) { next(true) }
+                }
+                // 1.7.2 (Yasin 22 Dec): a new player who stops the défi here still gets Classique offered.
+                if (left > 0 && catchUpDay == null && state.isClassicBeginner) TextButton({ state.classicAfterGame = true; next(false) }, Modifier.testTag("defi.result.classic")) {
+                    Text("Jouer un mot en Classique", color = Palette.accent, fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
+                } else if (catchUpDay == null) Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    // 1.7.2 (Yasin 22 Dec): the day's défi done, Classique comes next, so a new player
+                    // doesn't leave after the Mot du jour, the Phrase and the Grille without one Classique word.
+                    TonalButton("Terminer", Modifier.weight(1f)) { next(false) }
+                    PrimaryButton("Jouer en Classique", Modifier.weight(1.4f).testTag("defi.result.next")) { next(true) }
                 } else PrimaryButton("Terminer", Modifier.testTag("defi.result.next")) { next(false) }
             }
         }

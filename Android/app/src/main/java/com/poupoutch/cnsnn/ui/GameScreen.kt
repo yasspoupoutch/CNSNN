@@ -669,11 +669,14 @@ private fun ResultSheet(state: AppViewModel, result: Attempt, card: Card?, mode:
                 }
                 val ends = mode == GameMode.DAILY
                 // 1.7.1 (Yasin 13 Dec): today's word leads straight into the Phrase, else the Grille, while one is left.
-                val defiNext = if (ends && !catchUp) com.poupoutch.cnsnn.core.DefiProgress.steps(state.progress, result.dailyKey ?: com.poupoutch.cnsnn.core.DailySchedule.key())
+                // 1.7.2 (Yasin 22 Dec): a new player (fewer than 5 Classique words) just continues into Classique.
+                val beginner = ends && !catchUp && state.isClassicBeginner
+                val defiNext = if (ends && !catchUp && !beginner) com.poupoutch.cnsnn.core.DefiProgress.steps(state.progress, result.dailyKey ?: com.poupoutch.cnsnn.core.DailySchedule.key())
                     .let { steps -> when { !steps[2] -> com.poupoutch.cnsnn.core.DefiKind.PHRASE; !steps[1] -> com.poupoutch.cnsnn.core.DefiKind.GRID; else -> null } } else null
-                PrimaryButton(when { defiNext == com.poupoutch.cnsnn.core.DefiKind.PHRASE -> "Jouer la Phrase"; defiNext != null -> "Jouer la Grille"; ends -> "Terminer"; else -> "Mot suivant" },
+                PrimaryButton(when { beginner -> "Continuer"; defiNext == com.poupoutch.cnsnn.core.DefiKind.PHRASE -> "Jouer la Phrase"; defiNext != null -> "Jouer la Grille"; ends -> "Terminer"; else -> "Mot suivant" },
                     Modifier.weight(1f).testTag("result.next")) {
-                    if (defiNext != null) state.defiAfterDaily = defiNext
+                    if (beginner) state.classicAfterGame = true
+                    else if (defiNext != null) state.defiAfterDaily = defiNext
                     // Today's word: straight to the day's ranking.
                     else if (ends && ranked && !catchUp) state.leaderboardRequest++
                     if (ends) close() else next()

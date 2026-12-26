@@ -85,6 +85,20 @@ final class GameRulesTests: XCTestCase {
   XCTAssertEqual(CardPicker.candidates(cards:cards,category:nil,difficulty:nil,recent:[cards[0].id]).count,2)
   XCTAssertTrue(CardPicker.candidates(cards:[],category:nil,difficulty:nil,recent:[]).isEmpty)
  }
+ /// 1.7.2: the first 5 Classique words found are easy ones, unless a level was chosen.
+ func testBeginnerGetsEasyWords() {
+  let easy = Card(id: "e", wordFull: "Chat", hint: "Il miaule.", category: .general, difficulty: .easy)
+  let hard = Card(id: "h", wordFull: "Guanaco", hint: "Un cousin du lama.", category: .general, difficulty: .hard)
+  var p = Progress()
+  XCTAssertEqual(CardPicker.deal(cards: [easy, hard], category: nil, difficulty: nil, progress: p).map(\.id), ["e"])
+  XCTAssertEqual(CardPicker.deal(cards: [easy, hard], category: nil, difficulty: .hard, progress: p).map(\.id), ["h"])
+  XCTAssertEqual(CardPicker.deal(cards: [hard], category: nil, difficulty: nil, progress: p).map(\.id), ["h"])
+  // Daily words don't count, Classique ones do.
+  for i in 0..<10 { p.attempts.append(Attempt(cardID: "d\(i)", mode: .daily, correct: true, timeMs: 1000, points: 0, date: Date())) }
+  XCTAssertEqual(CardPicker.deal(cards: [easy, hard], category: nil, difficulty: nil, progress: p).map(\.id), ["e"])
+  for i in 0..<10 { p.attempts.append(Attempt(cardID: "c\(i)", mode: .classic, correct: true, timeMs: 1000, points: 0, date: Date())) }
+  XCTAssertEqual(Set(CardPicker.deal(cards: [easy, hard], category: nil, difficulty: nil, progress: p).map(\.id)), ["e", "h"])
+ }
  func testPersistenceAndStreak() throws {
   let today=try XCTUnwrap(ISO8601DateFormatter().date(from:"2026-10-06T12:00:00Z"))
   var p=Progress();p.username="Alice"

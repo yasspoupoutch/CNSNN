@@ -97,7 +97,8 @@ jobs:
     name: Compiler et tester CNSNN
     if: ${{ !inputs.lancement }}
     runs-on: xcode-27
-    timeout-minutes: 45
+    # 22 Dec 2026: the Debug build of Firebase alone passed 35 min on the xcode-27 runner (cancelled at 45).
+    timeout-minutes: 100
     defaults:
       run:
         shell: bash
@@ -121,11 +122,24 @@ jobs:
         run: Scripts/ci_ios.sh simulator
 
       - name: Télécharger les dépendances Firebase avec Swift Package Manager
-        timeout-minutes: 15
+        timeout-minutes: 30
         run: Scripts/ci_ios.sh resolve
 
       - name: Compiler l'application et tous les tests une seule fois (sans signature Apple)
+        # 23 Dec 2026: the build passed 90 min twice; stop at 55 so the next step can show where it stood.
+        timeout-minutes: 55
         run: Scripts/ci_ios.sh build-for-testing
+
+      - name: Montrer où en était la compilation (si elle a échoué ou dépassé le temps)
+        if: ${{ failure() }}
+        run: |
+          log="$CI_ROOT/logs/build.log"
+          echo "--- Expressions lentes à vérifier (plus de 300 ms) ---"
+          grep -E "took [0-9]+ms to type-check|warning: (instance method|getter|global function|closure|expression)" "$log" | sort -u | head -40 || true
+          echo "--- Derniers fichiers compilés ---"
+          grep -E "^(SwiftCompile|CompileSwift|SwiftDriver|SwiftEmitModule|Ld) " "$log" | tail -25 || true
+          echo "--- Fin du journal ---"
+          tail -40 "$log" || true
 
       - name: Vérifier que le widget s'installe et s'enregistre
         run: |

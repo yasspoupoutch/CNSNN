@@ -816,7 +816,7 @@ private struct ModeResultView: View {
                 Text(nearLine).font(Typo.serifItalic(21)).foregroundStyle(Palette.accent).multilineTextAlignment(.center)
                     .padding(.top, 6).opacity(near || !sprintShow ? 1 : 0)
             }
-            if let missed { Text(missed).scaledFont(13).foregroundStyle(Palette.tertiary).multilineTextAlignment(.center).padding(.top, 8) }
+            missedList
             HStack(spacing: 10) {
                 Button("Accueil", action: close).buttonStyle(GlassPillStyle(height: 54))
                 Button("Rejouer", action: replay).buttonStyle(PrimaryPillStyle(height: 54))
@@ -918,22 +918,48 @@ private struct ModeResultView: View {
     }
 
     /// The answers not found: the words passed, then the one the time or the last life ended on.
-    private var missed: String? {
+    private var missedWords: [String] {
         var words: [String]
         switch session.mode {
         case .sprint:
-            guard let game = session.sprint else { return nil }
+            guard let game = session.sprint else { return [] }
             words = game.missed ?? []
             if let card = game.card, game.remainingMs(elapsed: session.elapsedMs) == 0, words.last != card.wordFull { words.append(card.wordFull) }
         case .survival:
-            guard let game = session.survival else { return nil }
+            guard let game = session.survival else { return [] }
             words = game.missed ?? []
             if game.lives == 0, let card = game.card, words.last != card.wordFull { words.append(card.wordFull) }
-        case .duo: return nil
+        case .duo: return []
         }
-        guard !words.isEmpty else { return nil }
-        return (words.count > 1 ? "Les réponses manquées : " : "La réponse manquée : ") + words.map { "« \($0) »" }.joined(separator: ", ") + "."
+        return words
     }
+    private var usedCards: [String] {
+        if let sprint = session.sprint { return sprint.used }
+        return session.survival?.used ?? []
+    }
+    /// 1.7.2 (Yasin 22 Dec): each missed word with its hint, the last 3 (the card has no room for more).
+    @ViewBuilder private var missedList: some View {
+        let words = missedWords
+        if !words.isEmpty {
+            VStack(spacing: 4) {
+                Text(words.count > 1 ? "Les réponses manquées" : "La réponse manquée").scaledFont(11, .semibold).foregroundStyle(Palette.tertiary)
+                ForEach(Array(words.suffix(3).enumerated()), id: \.offset) { _, word in missedRow(word) }
+                if words.count > 3 { Text(Self.othersText(words.count - 3)).scaledFont(11).foregroundStyle(Palette.tertiary) }
+            }.padding(.top, 8).accessibilityIdentifier("mode.result.missed")
+        }
+    }
+
+    private func missedRow(_ word: String) -> some View {
+        let hint: String? = ModeCatalogue.hint(for: word, used: usedCards)
+        return VStack(spacing: 1) {
+            Text(word.uppercased()).scaledFont(12, .bold).foregroundStyle(Palette.secondary)
+            if let hint {
+                Text("« \(hint) »").font(Typo.serifItalic(12)).foregroundStyle(Palette.tertiary).lineLimit(2).minimumScaleFactor(0.8)
+            }
+        }
+        .multilineTextAlignment(.center).accessibilityElement(children: .combine)
+    }
+    private static func othersText(_ count: Int) -> String { count > 1 ? "et \(count) autres" : "et 1 autre" }
 
     @ViewBuilder private var recordLine: some View {
         if session.improved(mainKey) && sprintShow && !celebrate {

@@ -212,5 +212,15 @@ class DefiSmallScreenTest {
         rule.onNodeWithText("Défi").performClick()
         Thread.sleep(1_200)
         shot("33-defi-fini")
+        // 5. 1.7.2 (Yasin 22 Dec): the whole défi done, its result leads into Classique.
+        rule.onNodeWithTag("defi.done.1").performClick()
+        rule.waitUntil(10_000) { rule.onAllNodes(hasTestTag("defi.result.next")).fetchSemanticsNodes().isNotEmpty() }
+        Thread.sleep(1_500)
+        shot("34-fin-defi-jouer-en-classique")
+        if (has("Jouer en Classique")) {
+            rule.onNodeWithText("Jouer en Classique").performClick()
+            Thread.sleep(2_000)
+            shot("35-classique-apres-defi")
+        }
     }
 }

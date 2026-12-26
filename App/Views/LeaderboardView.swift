@@ -100,7 +100,7 @@ struct LeaderboardView: View {
             if rows.isEmpty {
                 HStack {
                     if loading { ProgressView().tint(Palette.secondary) }
-                    Text(loading ? "Chargement…" : (failed ? (state.isServerFull ? "Classement en pause jusqu’à " + CloudError.quotaResetText() + "." : "Classement indisponible hors connexion.") : emptyText))
+                    Text(loading ? "Chargement…" : (failed ? (state.isServerFull ? "Classement en pause : nouvel essai dans quelques minutes." : "Classement indisponible hors connexion.") : emptyText))
                         .scaledFont(14).foregroundStyle(Palette.tertiary)
                 }.frame(maxWidth: .infinity, alignment: .leading).padding(16)
             }
@@ -365,7 +365,7 @@ struct FriendsBoard: View {
             if rows.count <= 1 {
                 HStack {
                     if loading { ProgressView().tint(Palette.secondary) }
-                    Text(loading ? "Chargement…" : (failed ? (state.isServerFull ? "Classement en pause jusqu’à " + CloudError.quotaResetText() + "." : "Classement indisponible hors connexion.") : "Ajoutez un ami avec son code pour comparer vos temps chaque jour."))
+                    Text(loading ? "Chargement…" : (failed ? (state.isServerFull ? "Classement en pause : nouvel essai dans quelques minutes." : "Classement indisponible hors connexion.") : "Ajoutez un ami avec son code pour comparer vos temps chaque jour."))
                         .scaledFont(14).foregroundStyle(Palette.tertiary)
                 }.frame(maxWidth: .infinity, alignment: .leading).padding(16)
             }

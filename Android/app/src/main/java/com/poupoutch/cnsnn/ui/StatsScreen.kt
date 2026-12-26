@@ -589,7 +589,7 @@ fun FriendCodeCards(state: AppViewModel, added: () -> Unit = {}) {
 }
 
 private fun unavailable(state: AppViewModel): String =
-    if (state.isServerFull) "Classement en pause jusqu’à " + CloudError.quotaResetText() + "." else "Classement indisponible hors connexion."
+    if (state.isServerFull) "Classement en pause : nouvel essai dans quelques minutes." else "Classement indisponible hors connexion."
 
 /** Counts the returns to the app while this screen is shown, so the ranking on screen reads again. */
 @Composable

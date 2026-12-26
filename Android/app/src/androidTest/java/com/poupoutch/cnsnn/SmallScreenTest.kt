@@ -198,6 +198,9 @@ class SmallScreenTest {
         rule.onNodeWithContentDescription("Quitter").performClick()
         rule.onNodeWithText("Arrêter").performClick()
         waitFor("Accueil")
+        // 1.7.2 (Yasin 22 Dec): the missed words with their hint on the end card.
+        Thread.sleep(2_500)
+        shot("07b-sprint-fin-indices")
         rule.onNodeWithText("Accueil").performClick()
         waitFor("Bonjour,")
 
@@ -272,7 +275,8 @@ class SmallScreenTest {
         WRONG.forEach { word ->
             word.forEach { rule.onNodeWithContentDescription(it.toString()).performClick() }
             rule.onNodeWithText("Valider").performClick()
-            rule.waitUntil(10_000) { has(word) }
+            // 1.7.2: a guess in the first seconds waits for the server's 1.5 s minimum (and may be tried twice).
+            rule.waitUntil(15_000) { has(word) && !has("Vérification…") }
             // The server takes one guess per second.
             Thread.sleep(1_500)
         }
@@ -309,6 +313,11 @@ class SmallScreenTest {
         rule.waitUntil(20_000) { has("Voici le mot du jour.") }
         Thread.sleep(2_500)
         shot("16-mot-du-jour-revele")
+        // 1.7.2 (Yasin 22 Dec): a new player (no Classique word found yet) just continues into Classique.
+        rule.waitUntil(20_000) { has("Continuer") && rule.onAllNodes(hasTestTag("result.next")).fetchSemanticsNodes().isNotEmpty() }
+        runCatching { rule.onNodeWithTag("result.next").performScrollTo() }
+        Thread.sleep(800)
+        shot("17-mot-du-jour-fin-jouer-en-classique")
     }
 
     /** The hint sentence (« … ») and the consonants sit above the answer line, with no scrolling. */
