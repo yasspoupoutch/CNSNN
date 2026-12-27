@@ -33,7 +33,9 @@ import CNSNNCore
     var challenges: [Challenge] = []
     /// The weekly tournament (sign-ups, bracket), read when it is on screen.
     let tournament = TournamentStore()
-    /// Asks the home page to open the challenge sheet (from the daily result).
+    /// The live duels: Éclairs, last duels, ranking.
+    let duels = DuelStore()
+    /// Asks the home page to open the Duel screen (from the daily result).
     var challengeRequest = 0
     /// Asks Profil to open "Proposer un mot" (from the daily result).
     var proposeRequest = 0
@@ -43,7 +45,7 @@ import CNSNNCore
     var tutorialRequest = 0
     /// Admin, Profil: shows the weekly result (last week's, or an example) on the home page.
     var weeklyResultPreview = 0
-    /// The code of a challenge link the app was opened with, waiting for the challenge sheet to join it.
+    /// The code of a challenge link the app was opened with, waiting for the Duel screen to join it.
     var inviteCode: String?
     /// The friend code of a friend link (…/a/CODE) the app was opened with, added once signed in.
     var friendInviteCode: String?
@@ -57,6 +59,10 @@ import CNSNNCore
     var dailyRequest = 0
     /// 1.7.1: the Défi game the daily word's result leads into, opened once the daily's screen has closed.
     var defiAfterDaily: DefiKind?
+    /// 1.7.2: "Jouer un mot en Classique" (a new player's Mot du jour or Défi result): a Classique game opens next.
+    var classicAfterGame = false
+    /// 1.7.2: fewer than 5 Classique words found: the results offer Classique, and its words are easy ones.
+    var isClassicBeginner: Bool { CardPicker.classicWordsFound(progress) < CardPicker.beginnerWords }
     /// 1.7.1: modes opened during this launch (their card says "NOUVEAU" until played), by Unlockable raw value.
     var freshlyOpened: Set<String> = []
     /// 1.7.1 (Yasin, build 59): a mode opened during a Classique game is celebrated right there, after the word;
@@ -78,6 +84,11 @@ import CNSNNCore
         if !RuntimeFlags.isTesting, UserDefaults.standard.object(forKey: Self.veteranKey) == nil {
             UserDefaults.standard.set(progress.hasPlayedAFirstGame, forKey: Self.veteranKey)
         }
+        // 1.7.2 news (Duel, Grilles en illimité): taken once, at the first launch of 1.7.2; only a phone that had played.
+        if !RuntimeFlags.isTesting, UserDefaults.standard.object(forKey: Self.whatsNewKey) == nil {
+            UserDefaults.standard.set(progress.hasPlayedAFirstGame, forKey: Self.whatsNewKey)
+        }
+        whatsNewPending = UserDefaults.standard.bool(forKey: Self.whatsNewKey)
     }
 
     // MARK: Saving
@@ -245,6 +256,7 @@ import CNSNNCore
         // A Grille or Phrase started by the account that leaves never goes on to the next one (Yasin, 5 Dec).
         Self.clearDefiRuns()
         uid = nil; isAnonymous = true; email = nil; isAdmin = false; isSuspended = false; official = nil; challenges = []; challengesReadAt = nil; rankings = Rankings()
+        friendRequestsIn = []; friendRequestsSent = []
         ChallengeWatch.setActive(false)
         progress = CNSNNCore.Progress(); cards = SeedCards.all + ExtraCards.all
         local = LocalRepository(); persist()
@@ -300,6 +312,7 @@ import CNSNNCore
         LocalRepository(scope: uid).erase()
         LocalRepository().erase()
         ChallengeCache.clear(uid: uid)
+        DuelCache.clear(uid: uid)
         UserDefaults.standard.removeObject(forKey: CNSNNTheme.avatarKey)
         UserDefaults.standard.removeObject(forKey: CNSNNTheme.signKey)
         resetToGuest()
@@ -324,6 +337,7 @@ import CNSNNCore
         }
         LocalRepository(scope: id).erase()
         ChallengeCache.clear(uid: id)
+        DuelCache.clear(uid: id)
         UserDefaults.standard.removeObject(forKey: CNSNNTheme.avatarKey)
         UserDefaults.standard.removeObject(forKey: CNSNNTheme.signKey)
         resetToGuest()
@@ -385,6 +399,17 @@ import CNSNNCore
         persist()
         if let cloud, let uid { cloud.acceptRules(uid: uid, version: CommunityRules.version) }
     }
+    /// 1.7.2: the player's latest words found (Mot du jour, Classique), in consonants, for the milestone moment.
+    func recentFoundConsonants(limit: Int = 32) -> [String] {
+        var list: [String] = []
+        for attempt in progress.attempts.reversed() where attempt.correct {
+            guard let word = card(id: attempt.cardID)?.wordFull, !word.isEmpty else { continue }
+            let consonants = WordEngine.consonants(word)
+            if (2...8).contains(consonants.count), !list.contains(consonants) { list.append(consonants) }
+            if list.count >= limit { break }
+        }
+        return list
+    }
     func card(id: String) -> Card? {
         if let day = FirebaseRepository.secretDay(cardID: id) { return progress.dailyWords?[day] }
         if let published = publishedDaily, published.card.id == id { return published.card }
@@ -432,13 +457,25 @@ import CNSNNCore
         } catch { note(error) }
     }
 
-    /// Set when Firestore refused a request because the free daily quota is used up: until it starts
-    /// again, the app says so once instead of failing everywhere, and reads nothing more.
+    /// Set when Firestore refused a request as overloaded (RESOURCE_EXHAUSTED): for a few minutes the app
+    /// says so once instead of failing everywhere and reads nothing more, then it tries again by itself.
     var serverFullUntil: Date?
     var isServerFull: Bool { serverFullUntil.map { Date() < $0 } ?? false }
+    @ObservationIgnored private var serverFullRetry: Task<Void, Never>?
+    private func pauseForFullServer() {
+        serverFullUntil = Date().addingTimeInterval(CloudError.serverFullPause)
+        serverFullRetry?.cancel()
+        serverFullRetry = Task { [weak self] in
+            try? await Task.sleep(nanoseconds: UInt64(CloudError.serverFullPause * 1_000_000_000))
+            guard let self, !Task.isCancelled else { return }
+            self.serverFullUntil = nil
+            // A launch refused by the full server connects again; otherwise the next action simply retries.
+            if self.cloud != nil, self.uid == nil, !self.progress.username.isEmpty { await self.connectIfConfigured() }
+        }
+    }
     func note(_ error: Error, file: String = #fileID, line: Int = #line, function: String = #function) {
         Diagnostics.report(error, file: file, line: line, function: function)
-        if CloudError.code(error) == .serverFull { serverFullUntil = CloudError.quotaReset() }
+        if CloudError.code(error) == .serverFull { pauseForFullServer() }
     }
     private var syncedAt: Date?
     /// Back in the app: the progress is merged again after a while (changes made here are saved at once),
@@ -508,6 +545,7 @@ import CNSNNCore
     /// and no sign means the initial.
     func sign(of player: String, color: Int? = nil, published: String? = nil) -> String? {
         if player == uid { return CNSNNTheme.savedSign }
+        if player == YoyoBot.uid { return YoyoBot.sign }
         if color != nil { return published }
         return knownLooks[player]?.sign
     }
@@ -598,6 +636,57 @@ import CNSNNCore
         if let at = championsReadAt, Date().timeIntervalSince(at) < 6 * 3600 { return }
         guard let read = try? await cloud.champions() else { return }
         champions = read; championsReadAt = Date(); read.save()
+    }
+
+    // MARK: Update prompt and message of CNSNN (1.7.2, Yasin 20-21 Dec 2026)
+
+    static let appVersion = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? ""
+    /// `meta/app` as last read, kept on the phone so the notice shows at the next launch at once.
+    var appConfig: AppConfig? = AppState.savedAppConfig
+    private var appConfigReadAt: Date?
+    /// The last soft update offered on this phone, and the messages already shown (by id).
+    var updateSeen: String? = UserDefaults.standard.string(forKey: "cnsnn.update.seen")
+    var messagesSeen = Set(UserDefaults.standard.stringArray(forKey: "cnsnn.messages.seen") ?? [])
+    private static let appConfigKey = "cnsnn.appConfig"
+    private static var savedAppConfig: AppConfig? {
+        UserDefaults.standard.data(forKey: appConfigKey).flatMap { try? JSONDecoder().decode(AppConfig.self, from: $0) }
+    }
+    /// What to say now: a forced update, Yasin's message, or a new version (see Core/AppNotice.swift).
+    var appNotice: AppNotice? {
+        guard !RuntimeFlags.isTesting, !ScreenshotDemo.isActive else { return nil }
+        let news = whatsNewPending ? AppNotice.news(duelOpen: isOpen(.duel), gridsOpen: isOpen(.duo)) : nil
+        return AppNotice.next(config: appConfig, version: Self.appVersion, platform: "ios", uid: uid, today: DailySchedule.key(),
+                              updateSeen: updateSeen, messagesSeen: messagesSeen, whatsNew: news)
+    }
+    /// 1.7.2: true while this phone, which played before 1.7.2, has not seen the news yet (false once seen).
+    static let whatsNewKey = "cnsnn.whatsNew.1.7.2"
+    var whatsNewPending = false
+    /// "Voir" on the news: the home page goes down to "Jouer aussi" (HomeView), the new cards say NOUVEAU.
+    var showModes = false
+    func markSeen(_ notice: AppNotice) {
+        switch notice {
+        case .forced: break
+        case .update(let latest):
+            updateSeen = latest; UserDefaults.standard.set(latest, forKey: "cnsnn.update.seen")
+        case .message(let message):
+            messagesSeen.insert(message.id)
+            UserDefaults.standard.set(Array(messagesSeen.suffix(50)), forKey: "cnsnn.messages.seen")
+        case .whatsNew:
+            whatsNewPending = false; UserDefaults.standard.set(false, forKey: Self.whatsNewKey)
+        }
+    }
+    /// One read of `meta/app`, at most every 6 hours, and the app version written on the profile once per version.
+    func refreshAppConfig() async {
+        guard let cloud, let uid, !isServerFull, !RuntimeFlags.isTesting, !ScreenshotDemo.isActive else { return }
+        let sent = "\(uid)|\(Self.appVersion)"
+        if UserDefaults.standard.string(forKey: "cnsnn.appVersion.sent") != sent, !Self.appVersion.isEmpty,
+           (try? await cloud.reportAppVersion(uid: uid, version: Self.appVersion)) != nil {
+            UserDefaults.standard.set(sent, forKey: "cnsnn.appVersion.sent")
+        }
+        if let at = appConfigReadAt, Date().timeIntervalSince(at) < 6 * 3600 { return }
+        guard let read = try? await cloud.appConfig() else { return }
+        appConfig = read; appConfigReadAt = Date()
+        UserDefaults.standard.set(try? JSONEncoder().encode(read), forKey: Self.appConfigKey)
     }
 
     // MARK: Results
@@ -733,6 +822,40 @@ import CNSNNCore
         if let playing = open.first(where: { $0.1 == .playing }) { return playing }
         return open.first { $0.1 == .waiting }
     }
+    // MARK: Friend requests (1.7.3, from a player card)
+
+    /// Sent to me and sent by me, waiting; read with Profil and Mes amis, at most every 2 minutes.
+    var friendRequestsIn: [FriendRequest] = []
+    var friendRequestsSent: [FriendRequest] = []
+    @ObservationIgnored private var friendRequestsRead: (uid: String, at: Date)?
+    func refreshFriendRequests(force: Bool = false) async {
+        guard let cloud, let uid, !isServerFull else { return }
+        if !force, let read = friendRequestsRead, read.uid == uid, Date().timeIntervalSince(read.at) < 120 { return }
+        guard let found = try? await cloud.friendRequests(uid: uid), self.uid == uid else { return }
+        friendRequestsIn = found.incoming; friendRequestsSent = found.sent
+        friendRequestsRead = (uid, Date())
+    }
+    func sendFriendRequest(to player: String, name: String) async throws {
+        guard let cloud, let uid else { throw CloudError.offline }
+        if isSuspended { throw CloudError.suspended }
+        let mine = FriendRequest(id: uid + "_" + player, from: uid, fromName: progress.username, to: player, toName: name)
+        do { try await cloud.sendFriendRequest(uid: uid, username: progress.username, to: player, toName: name) }
+        catch where CloudError.code(error) == .permissionDenied {
+            // Already sent (from another phone): shown as sent.
+        }
+        if !friendRequestsSent.contains(mine) { friendRequestsSent.append(mine) }
+    }
+    func acceptFriendRequest(_ request: FriendRequest) async throws {
+        guard let cloud, let uid else { throw CloudError.offline }
+        try await cloud.acceptFriendRequest(request, uid: uid, username: progress.username.isEmpty ? "Joueur" : progress.username)
+        friendRequestsIn.removeAll { $0.id == request.id }
+        rankingsVersion += 1
+    }
+    func refuseFriendRequest(_ request: FriendRequest) async throws {
+        guard let cloud else { throw CloudError.offline }
+        try await cloud.dropFriendRequest(request)
+        friendRequestsIn.removeAll { $0.id == request.id }
+    }
     func challengeTally(friend: String? = nil) -> ChallengeTally {
         guard let uid else { return ChallengeTally() }
         return ChallengeTally.of(challenges, me: uid, friend: friend, now: Int(Date().timeIntervalSince1970 * 1000))
@@ -753,6 +876,16 @@ import CNSNNCore
         if isSuspended { throw CloudError.suspended }
         let ids = ChallengeRules.draw(seed: ModeRandom.seed(), recent: progress.recentCards)
         let challenge = try await cloud.createOpenChallenge(uid: uid, username: progress.username, cardIDs: ids)
+        challenges.insert(challenge, at: 0)
+        ChallengeWatch.setActive(true)
+        return challenge
+    }
+    /// "Revanche" after a live duel the other player has left: a 48-hour challenge, friend or not.
+    func sendRevenge(_ last: LiveDuel) async throws -> Challenge {
+        guard let cloud, let uid else { throw CloudError.offline }
+        if isSuspended { throw CloudError.suspended }
+        let ids = ChallengeRules.draw(seed: ModeRandom.seed(), recent: progress.recentCards)
+        let challenge = try await cloud.sendRevenge(last, uid: uid, username: progress.username, cardIDs: ids)
         challenges.insert(challenge, at: 0)
         ChallengeWatch.setActive(true)
         return challenge

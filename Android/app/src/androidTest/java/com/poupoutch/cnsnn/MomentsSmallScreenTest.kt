@@ -57,6 +57,11 @@ class MomentsSmallScreenTest {
         shot("52-badge-doigt")
         Thread.sleep(2_000)
         rule.onNodeWithTag("badge.close").performClick()
+        // 1.7.2: "Vos badges", the gauge climbs and the ladder runs to Légende and back.
+        Thread.sleep(1_800)
+        shot("52b-vos-badges")
+        Thread.sleep(6_000)
+        rule.onNodeWithTag("badge.ladder.close").performClick()
         rule.waitUntil(10_000) { rule.onAllNodes(hasTestTag("moment.play")).fetchSemanticsNodes().isNotEmpty() }
         Thread.sleep(2_500)
         shot("53-survie-debloquee")

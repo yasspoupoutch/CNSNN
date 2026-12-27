@@ -36,11 +36,12 @@ for (const name of names) {
   if ((await db.doc(`admins/${uid}`).get()).exists) { console.error(`  refusé : « ${name} » est administrateur.`); process.exitCode = 1; continue; }
 
   const defi = [...await query('gridResults', 'uid', uid), ...await query('phraseResults', 'uid', uid)];
-  const refs = [...defi.map((d) => d.ref), db.doc(`users/${uid}/private/progress`), db.doc(`leaderboard/${uid}`), db.doc(`sprintRecords/${uid}`), db.doc(`sprintRuns/${uid}`), db.doc(`banned/${uid}`), ...friends.map((d) => d.ref), ...results.map((d) => d.ref)];
+  const refs = [...defi.map((d) => d.ref), db.doc(`users/${uid}/private/progress`), db.doc(`leaderboard/${uid}`), db.doc(`sprintRecords/${uid}`), db.doc(`sprintRuns/${uid}`), db.doc(`duelRanking/${uid}`), db.doc(`banned/${uid}`), ...friends.map((d) => d.ref), ...results.map((d) => d.ref)];
   // Friends lists of other players pointing at this account.
   refs.push(...friends.map((d) => db.doc(`users/${d.id}/friends/${uid}`)));
   for (const [collection, field] of [['friendCodes', 'uid'], ['usernames', 'uid'], ['challengeInvites', 'from'], ['dailySessions', 'userId'],
-    ['reports', 'userId'], ['playerReports', 'userId'], ['playerReports', 'playerId'], ['challenges', 'from'], ['challenges', 'to']]) {
+    ['reports', 'userId'], ['playerReports', 'userId'], ['playerReports', 'playerId'], ['challenges', 'from'], ['challenges', 'to'],
+    ['friendRequests', 'from'], ['friendRequests', 'to']]) {
     refs.push(...(await query(collection, field, uid)).map((d) => d.ref));
   }
   const authored = await query('cards', 'createdBy', uid);

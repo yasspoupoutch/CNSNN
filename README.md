@@ -4,9 +4,9 @@ Retrouver un mot à partir de ses seules consonnes. Un jeu de mots français sur
 
 - **iPhone et iPad** : [CNSNN sur l'App Store](https://apps.apple.com/app/id6823569042), gratuit, iOS 17 ou plus récent.
 - **Android** : [CNSNN sur Google Play](https://play.google.com/store/apps/details?id=com.poupoutch.cnsnn), gratuit, Android 8 ou plus récent.
-- **Site** : https://cnsnn-9ctosy.web.app
+- **Site** : https://jeuconsonne.fr
 
-Version actuelle : **1.7.1**, la même sur iOS et sur Android.
+Version publiée : **1.7.1**, la même sur iOS et sur Android. La **1.7.2** est en test.
 
 ## Captures
 
@@ -16,6 +16,17 @@ Les captures des fiches App Store et Google Play sont prises dans l'app elle-mê
 |---|---|---|
 | ![Une partie](https://github.com/yasspoupoutch/CNSNN/raw/store-screenshots/ios/dark/01-partie.png) | ![Le défi du jour](https://github.com/yasspoupoutch/CNSNN/raw/store-screenshots/ios/dark/02-defi.png) | ![Un duel](https://github.com/yasspoupoutch/CNSNN/raw/store-screenshots/ios/dark/03-duel.png) |
 | ![La grille du jour](https://github.com/yasspoupoutch/CNSNN/raw/store-screenshots/ios/dark/04-grille.png) | ![Le classement](https://github.com/yasspoupoutch/CNSNN/raw/store-screenshots/ios/dark/05-classement.png) | ![L'accueil](https://github.com/yasspoupoutch/CNSNN/raw/store-screenshots/ios/dark/06-accueil.png) |
+
+## Nouveautés de la 1.7.2 (en test)
+
+- **Nouveau Duel** : un écran à lui, des **Éclairs** à gagner (+3 par victoire, un bonus contre plus fort), un classement des duels, la **revanche**, et le **Chrono 1 min** entre amis (le plus de mots en une minute). Des réactions animées de Yoyo pendant la partie. Le Duel est ouvert dès l'installation.
+- **Carte joueur** : toucher un joueur dans un classement ouvre sa carte (badge, Éclairs, duels), avec **demande d'ami** et défi.
+- **Photos de profil Yoyo** : la mascotte en portrait, quatre au départ, les autres gagnées avec les Défis du jour.
+- **Grilles en illimité** : une nouvelle grille à chaque partie, par thème, pour s'entraîner. Elles prennent la place de Double sens sur l'accueil.
+- **Défi du jour terminé** : les trois étapes se cochent une à une, avec une pluie de voyelles dorées et un son à elles. Le mot mystère de la Grille s'envole jusqu'à sa place.
+- **Premiers pas** : les cinq premiers mots en Classique sont des mots simples du quotidien, « Jouer en Classique » après le Défi, et le rappel quotidien proposé dès le premier résultat.
+- **Fenêtre de mise à jour** et messages de CNSNN, et une fenêtre « Du nouveau dans CNSNN ! » une fois après la mise à jour.
+- Catégories des mots corrigées, Mot du jour validé même tapé très vite, et une nouvelle tentative automatique quand le serveur est plein.
 
 ## Nouveautés de la 1.7.1
 
@@ -54,7 +65,7 @@ Les captures des fiches App Store et Google Play sont prises dans l'app elle-mê
 | Extras | widget WidgetKit, Liquid Glass sur iOS 26 | Crashlytics |
 | Mesure (facultative, avec consentement) | Firebase Analytics, sans IDFA | SDK Meta |
 
-- **Serveur** : Firebase sur l'offre gratuite Spark (Auth, Firestore, Hosting). Pas de Cloud Functions, aucun service payant. La sécurité repose sur les règles Firestore, testées avec les émulateurs.
+- **Serveur** : Firebase (Auth, Firestore, Hosting), sans Cloud Functions. La sécurité repose sur les règles Firestore, testées avec les émulateurs.
 - **Contenu partagé** : les cartes et les duos sont écrits une seule fois (`Shared/*.tsv`), puis un script génère le code Swift et Kotlin.
 - **Automatisation** : GitHub Actions et Codemagic compilent, testent et publient : TestFlight, App Store, Google Play, règles Firebase et site.
 
@@ -62,14 +73,15 @@ Les captures des fiches App Store et Google Play sont prises dans l'app elle-mê
 
 - **Mot du jour commun et secret** : le même mot pour tout le monde. L'app ne reçoit que les consonnes, le serveur vérifie chaque réponse et ne révèle le mot qu'à la fin de la partie. La difficulté suit le jour : facile le lundi et le mardi, moyen du mercredi au vendredi, difficile le week-end. Le chrono part et s'arrête sur l'horloge du serveur. Le score est le temps (+1 min avec l'indice, 10 min si raté), recalculé par les règles Firestore, une partie par jour, et une partie interrompue reprend avec son chrono d'origine. Chaque essai est compté par le serveur avant d'être vérifié : 20 essais par jour, un par seconde.
 - **Résultat** : « Vous êtes le numéro 1 ! », ou Top 1 %, 5 %, 10 %, 25 % ou 50 % du jour, avec le rang (« 3e sur 120 aujourd'hui »).
-- **Classements** : aujourd'hui (temps), semaine (les mots du jour manqués se rattrapent), Grille et Phrase du jour, Sprint, et **amis** (ajout par code de 6 caractères depuis Profil, classés sur le mot du jour).
+- **Classements** : aujourd'hui (temps), semaine (les mots du jour manqués se rattrapent), Grille et Phrase du jour, Sprint, Duel (Éclairs), et **amis** (ajout par code de 6 caractères depuis Profil, ou par demande d'ami depuis la carte d'un joueur ; classés sur le mot du jour).
 - **Défi du jour** (onglet Défi) : Mot, Grille et Phrase du jour, les mêmes pour tout le monde.
 - **Classique** : plusieurs milliers de cartes intégrées et les cartes de la communauté approuvées, de nombreuses catégories et trois difficultés, sans répéter les cartes récentes.
 - **Sprint** : 90 secondes, un mot après l'autre. Points selon la difficulté × combo (×1 à ×5) ; une erreur ou un mot passé remet le combo à ×1, passer coûte 5 secondes. Le chrono ne s'arrête jamais (verrouiller le téléphone ne fait pas gagner de temps) ; un Sprint interrompu par la fermeture de l'app est compté tel quel.
 - **Survie** : 3 vies. Une erreur ou un mot passé coûte une vie ; une vie regagnée tous les 10 mots (3 au plus). Un niveau tous les 5 mots, avec de plus en plus de mots difficiles. Partie sauvegardée après chaque mot : on la reprend plus tard ou on l'abandonne.
-- **Double sens** : 5 manches de deux mots aux mêmes consonnes (FRN : FARINE et FREIN), chacun avec son indice. Score selon les réponses, les erreurs et le temps.
+- **Grilles en illimité** : une grille de consonnes 6×6 construite sur le téléphone à partir des cartes d'un thème, avec ses indices et son mot mystère. Pour s'entraîner, sans classement.
+- **Double sens** (plus sur l'accueil depuis la 1.7.2) : 5 manches de deux mots aux mêmes consonnes (FRN : FARINE et FREIN), chacun avec son indice. Score selon les réponses, les erreurs et le temps.
 - **Défis** : défier un ami par lien ou par code sur les mêmes cinq mots ; le plus rapide gagne.
-- **Duel en direct** : contre un ami ou un joueur au hasard, au même moment.
+- **Duel en direct** : contre un ami ou un joueur au hasard, au même moment, sur 5 mots, ou **Chrono 1 min** entre amis. Victoire : +3 Éclairs (+1 contre un joueur mieux classé), défaite : −1 ; trois duels comptés par jour contre la même personne. Revanche et réactions de Yoyo.
 - **Tournoi de la semaine** : inscription, puis le plus rapide passe au tour suivant.
 - **Records personnels** des trois modes dans Stats, synchronisés avec le compte (fusion par appareil : aucune partie perdue ni comptée deux fois). Ils n'entrent dans aucun classement.
 - **Comptes** : invité automatique, puis compte e-mail sans perte de données. Connexion, mot de passe oublié, suppression du compte et de toutes ses données. Progression synchronisée entre appareils et conservée après réinstallation.
@@ -97,7 +109,7 @@ Les versions de test passent par TestFlight (workflow **CNSNN - iPhone TestFligh
 
 ## Site public
 
-https://cnsnn-9ctosy.web.app : présentation (sans APK : le plan gratuit refuse les fichiers exécutables), [règles de la communauté](https://cnsnn-9ctosy.web.app/regles), [politique de confidentialité](https://cnsnn-9ctosy.web.app/confidentialite) et [suppression de compte](https://cnsnn-9ctosy.web.app/suppression). Sources dans `Firebase/hosting`, publiées par le workflow **CNSNN - Firebase** (case `site`). Publication sur l'App Store et Google Play : `Docs/PUBLICATION.md`.
+https://jeuconsonne.fr (aussi https://cnsnn-9ctosy.web.app) : présentation (sans APK : le plan gratuit refuse les fichiers exécutables), [règles de la communauté](https://cnsnn-9ctosy.web.app/regles), [politique de confidentialité](https://cnsnn-9ctosy.web.app/confidentialite) et [suppression de compte](https://cnsnn-9ctosy.web.app/suppression). Sources dans `Firebase/hosting`, publiées par le workflow **CNSNN - Firebase** (case `site`). Publication sur l'App Store et Google Play : `Docs/PUBLICATION.md`.
 
 ## Développer et tester
 

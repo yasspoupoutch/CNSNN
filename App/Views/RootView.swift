@@ -60,8 +60,8 @@ struct GameRoute: Identifiable {
     var play: PlayMode? = nil
     /// A friend challenge.
     var challenge: Challenge? = nil
-    /// A live duel: random opponent, link for a friend, or a friend's code.
-    var live: LiveDuelSession.Start? = nil
+    /// The Duel screen: live duels, 48-hour challenges, the Éclairs.
+    var duel = false
     /// The weekly tournament's screen.
     var tournament = false
     /// Rattrapage: a missed daily word of the week, counted with 5 minutes more.
@@ -70,6 +70,8 @@ struct GameRoute: Identifiable {
     var tutorial = false
     /// The Grille or the Phrase of the Défi du jour (1.7).
     var defi: DefiKind? = nil
+    /// Grilles en illimité: a new grid built on the phone, outside the Défi and its rankings.
+    var endless = false
 }
 
 struct MainShell: View {
@@ -88,6 +90,8 @@ struct MainShell: View {
     /// New players only, once, back on the home page after a game (never at launch, never with another question):
     /// may CNSNN's ads be measured (Google, Meta)? Nothing is sent before "Oui" (audit 6 Dec, Yasin).
     @State private var askAds = false
+    /// 1.7.2: the new version or Yasin's message on screen (Core/AppNotice.swift).
+    @State private var notice: AppNotice?
     /// 1.7: the Défi tab shown once, with a halo, to players who already knew the app.
     @AppStorage(DefiIntroOverlay.seenKey) private var defiIntroSeen = false
     @State private var showDefiIntro = false
@@ -153,18 +157,18 @@ struct MainShell: View {
         }
         .onChange(of: state.tutorialRequest) { _, _ in tab = .play; game = GameRoute(mode: .daily, tutorial: true) }
         .onChange(of: state.leaderboardRequest) { _, _ in tab = .stats }
-        .alert("On vous prévient chaque jour ?", isPresented: $askReminder) {
-            Button("Oui, me le rappeler") { Task { await turnOnReminder() } }
+        .alert(ReminderOffer.title, isPresented: $askReminder) {
+            Button("Oui, me le rappeler") { Task { await ReminderOffer.turnOn(state: state) } }
             Button("Non merci", role: .cancel) {}
         } message: {
-            Text("Un petit rappel vers \(ReminderTime.label(ReminderTime.minutes(playedAt: Date()))) pour le mot du jour (sauf si vous l’avez déjà joué), pour garder votre série et gagner vos badges. Vous pourrez changer l’heure dans Profil.")
+            Text(ReminderOffer.message())
         }
         // "Proposer un mot" on the daily result: the form lives in Profil.
         .onChange(of: state.proposeRequest) { _, _ in tab = .profile }
         .onChange(of: state.renameRequest) { _, _ in tab = .profile }
-        .onChange(of: state.inviteCode) { _, code in if code != nil { tab = .play } }
+        .onChange(of: state.inviteCode) { _, _ in openInvite() }
         // A friend link: added once there is an account, then said in an alert.
-        .task(id: (state.friendInviteCode ?? "") + "|" + (state.uid ?? "")) { await state.acceptFriendInvite() }
+        .task(id: (state.friendInviteCode ?? "") + "|" + (state.uid ?? "")) { openInvite(); await state.acceptFriendInvite() }
         .alert(state.friendInviteResult ?? "", isPresented: Binding(
             get: { state.friendInviteResult != nil }, set: { if !$0 { state.friendInviteResult = nil } })) {
             Button("OK", role: .cancel) {}
@@ -191,6 +195,9 @@ struct MainShell: View {
             if let moment = moments.first {
                 if case .dailyBadge(let level) = moment {
                     DailyBadgeRevealView(level: level, close: nextMoment).id(moments.count).transition(.opacity)
+                } else if case .milestone(let words) = moment {
+                    // 1.7.2: a word milestone has its own moment (the words fly in, the number bursts in gold).
+                    MilestoneRevealView(words: words, ownWords: state.recentFoundConsonants(), close: nextMoment).id(moments.count).transition(.opacity)
                 } else {
                     ProgressionMomentView(moment: moment, wordsFound: state.wordsFound, play: momentPlay(moment), close: nextMoment)
                         .id(moments.count)
@@ -199,6 +206,24 @@ struct MainShell: View {
             }
         }
         .animation(CNSNNTheme.ease, value: moments.count)
+        // 1.7.2: a new version, Yasin's message (once each, as the launch's only question) or a forced update.
+        .overlay {
+            if let shown: AppNotice = state.appNotice == .forced ? AppNotice.forced : notice {
+                AppNoticeView(notice: shown) { notice = nil }.transition(.opacity).zIndex(10)
+            }
+        }
+        // 1.7.2 news, "Voir": back on the Jouer tab, whose page goes down to the new cards.
+        .onChange(of: state.showModes) { _, show in if show { tab = .play } }
+        .onChange(of: state.appNotice, initial: true) { _, next in
+            guard let next, next != .forced, notice == nil, !state.askedThisLaunch else { return }
+            Task {
+                try? await Task.sleep(for: .seconds(1.2))
+                guard notice == nil, !state.askedThisLaunch, game == nil, moments.isEmpty, !showTutorial, state.appNotice == next else { return }
+                state.askedThisLaunch = true
+                state.markSeen(next)
+                notice = next
+            }
+        }
         // --moment-demo (screenshot tests): the first badge's moment then "Survie débloquée", from the start.
         .task {
             if RuntimeFlags.isTesting, ProcessInfo.processInfo.arguments.contains("--moment-demo") {
@@ -223,11 +248,11 @@ struct MainShell: View {
     /// The game behind a route, in its own builder: inline, the chain took the compiler too long (13 Dec 2026).
     @ViewBuilder private func gameScreen(_ route: GameRoute) -> some View {
         if let challenge = route.challenge { ChallengeGameView(challenge: challenge) }
-        else if let live = route.live { LiveDuelView(start: live) }
+        else if route.duel { DuelHubView() }
         else if route.tournament { TournamentView() }
         else if let play = route.play { ModeGameView(mode: play) }
         else if let defi = route.defi {
-            if defi == .grid { GridGameView(catchUpDay: route.catchUpDay) { nextRoute = $0 } } else { PhraseGameView(catchUpDay: route.catchUpDay) { nextRoute = $0 } }
+            if defi == .grid { GridGameView(catchUpDay: route.catchUpDay, endless: route.endless) { nextRoute = $0 } } else { PhraseGameView(catchUpDay: route.catchUpDay) { nextRoute = $0 } }
         }
         else if route.tutorial {
             PlayableTutorialView { play in
@@ -246,8 +271,24 @@ struct MainShell: View {
             }
         }.readableWidth()
     }
+    /// A challenge link opened the app: the Duel screen joins it as soon as the player is connected. Never
+    /// over a game under way: once it has closed.
+    private func openInvite() {
+        guard state.inviteCode != nil else { return }
+        tab = .play
+        if game == nil { game = GameRoute(mode: .classic, duel: true) }
+    }
     /// Back on the home page after a found daily word: the reminder first (once), else the rating prompt.
     private func afterGame() {
+        if state.classicAfterGame {
+            state.classicAfterGame = false
+            Task { try? await Task.sleep(for: .seconds(0.35)); game = GameRoute(mode: .classic) }
+            return
+        }
+        if state.inviteCode != nil {
+            Task { try? await Task.sleep(for: .seconds(0.35)); openInvite() }
+            return
+        }
         if let kind = state.defiAfterDaily {
             state.defiAfterDaily = nil
             Task { try? await Task.sleep(for: .seconds(0.35)); game = GameRoute(mode: .classic, defi: kind) }
@@ -269,12 +310,12 @@ struct MainShell: View {
             progressionBefore = nil
             found = state.progressionMoments(since: before)
             for case .unlocked(let item) in found where !state.unlockedInGame.contains(item.rawValue) {
-                state.freshlyOpened.insert(item.rawValue)
-                if item == .duel { state.freshlyOpened.insert(Unlockable.tournament.rawValue) }
-                if item == .sprint { state.freshlyOpened.insert(Unlockable.duo.rawValue) }
+                state.freshlyOpened.formUnion(Progression.opened(item))
             }
             // Already celebrated inside the Classique game.
             found.removeAll { if case .unlocked(let item) = $0 { return state.unlockedInGame.contains(item.rawValue) }; return false }
+            // 1.7.2: 10 words is the moment Sprint and Grilles open (celebrated on its own, often in the game): no second window.
+            found.removeAll { if case .milestone(let words) = $0 { return words <= 10 }; return false }
         }
         state.unlockedInGame = []
         // A new badge of the Mots du jour found (Bronze I on the first one): full screen, before the rest.
@@ -323,7 +364,7 @@ struct MainShell: View {
             switch item {
             case .survival: game = GameRoute(mode: .classic, play: .survival)
             case .sprint: game = GameRoute(mode: .classic, play: .sprint)
-            case .duo: game = GameRoute(mode: .classic, play: .duo)
+            case .duo: game = GameRoute(mode: .classic, defi: .grid, endless: true)
             case .duel: tab = .play; state.challengeRequest += 1
             case .tournament: game = GameRoute(mode: .classic, tournament: true)
             }
@@ -340,13 +381,6 @@ struct MainShell: View {
             case .unavailable: break
             }
         }
-    }
-    private func turnOnReminder() async {
-        // The hour the player just played, not noon (1.7.1): that is when the habit already is.
-        Reminders.minutes = ReminderTime.minutes(playedAt: Date())
-        guard await Reminders.enable() else { return }
-        state.remindersVersion += 1
-        state.refreshGlance(force: true)
     }
     /// Apple's rating prompt, back on the home page after a found daily word, never during a game.
     private func askReviewIfPending() {
@@ -517,6 +551,36 @@ struct PseudoOfferOnResult: ViewModifier {
 }
 extension View {
     func pseudoOfferOnResult(ready: Bool) -> some View { modifier(PseudoOfferOnResult(ready: ready)) }
+    func reminderOfferOnResult(ready: Bool) -> some View { modifier(ReminderOfferOnResult(ready: ready)) }
+}
+
+/// Yasin 24 Dec (thread "Améliorer le premier jour des nouveaux"): the daily reminder is offered right on the
+/// Mot du jour result, 2 s after it shows, and no longer at the first return home: since 1.7.2 a new player goes
+/// from the Mot du jour straight into Classique, and the one who closes the app from there never saw it.
+/// Once only (ReminderOffer marks it); same words as on the home page.
+struct ReminderOfferOnResult: ViewModifier {
+    var ready: Bool
+    @Environment(AppState.self) private var state
+    @State private var asking = false
+    func body(content: Content) -> some View {
+        content
+            .task(id: ready) {
+                guard ready, ReminderOffer.shouldOffer() else { return }
+                try? await Task.sleep(for: .seconds(2))
+                guard !Task.isCancelled, ready else { return }
+                state.reminderPending = false
+                switch await ReminderOffer.start() {
+                case .systemPrompt, .askInApp: asking = true
+                case .unavailable: break
+                }
+            }
+            .alert(ReminderOffer.title, isPresented: $asking) {
+                Button("Oui, me le rappeler") { Task { await ReminderOffer.turnOn(state: state) } }
+                Button("Non merci", role: .cancel) {}
+            } message: {
+                Text(ReminderOffer.message())
+            }
+    }
 }
 
 /// The automatic pseudo, ready to change. Changing it asks to accept the
@@ -656,14 +720,14 @@ struct SignInSheet: View {
     }
 }
 
-/// The sign in the avatar (1.7): the initial, a CONSONNE letter or pictogram. The ones still locked show
-/// how many Défis du jour open them, and cannot be picked yet.
+/// The picture in the avatar: the initial or Yoyo in a pose, five a row. The ones still locked show how many
+/// Défis du jour open them, and cannot be picked yet.
 struct SignPicker: View {
     var name: String
     var color: Int
     @Binding var selection: String?
     var body: some View {
-        HStack(alignment: .top, spacing: 0) {
+        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 0), count: 5), spacing: 6) {
             chip(id: nil, label: "Initiale", defis: 0)
             ForEach(AvatarSign.all) { choice in chip(id: choice.id, label: choice.label, defis: choice.defis) }
         }.padding(4)
@@ -673,7 +737,7 @@ struct SignPicker: View {
         let selected = AvatarSign.valid(selection) == id
         return Button { Haptics.selection(); if open { selection = id } } label: {
             VStack(spacing: 4) {
-                AvatarView(name: name, colorIndex: color, size: 34, sign: id)
+                AvatarView(name: name, colorIndex: color, size: 40, sign: id)
                     .opacity(open ? 1 : 0.35)
                     .overlay(Circle().strokeBorder(Palette.foreground, lineWidth: selected ? 3 : 0).padding(-4))
                 Text(open ? " " : "\(defis) défis").scaledFont(9, .semibold).foregroundStyle(Palette.accent).lineLimit(1).fixedSize()

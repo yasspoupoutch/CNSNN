@@ -78,6 +78,7 @@ import androidx.compose.material.icons.filled.Group
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
 import com.poupoutch.cnsnn.core.TournamentRules
+import com.poupoutch.cnsnn.core.TournamentFormat
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.Modifier
@@ -207,131 +208,11 @@ private fun tileText(state: AppViewModel, featured: Pair<Challenge, Challenge.St
     }
 }
 
-// ---- Sheet: challenge a friend
-
-@Composable
-fun ChallengeSheet(state: AppViewModel, play: (Challenge) -> Unit, live: (String) -> Unit = { state.liveDuelRequest = it }) {
-    val uid = state.uid
-    var friends by remember { mutableStateOf<List<Pair<String, String>>>(emptyList()) }
-    var loading by remember { mutableStateOf(true) }
-    var sending by remember { mutableStateOf<String?>(null) }
-    var message by remember { mutableStateOf<String?>(null) }
-    var joinCode by remember { mutableStateOf("") }
-    val scope = rememberCoroutineScope()
-    val context = LocalContext.current
-    val haptics = rememberHaptics()
-    val focus = LocalFocusManager.current
-    // A code received from a friend, or the link the app was opened with.
-    fun join(text: String) {
-        val clean = ChallengeInvite.code(text) ?: return
-        if (sending != null) return
-        haptics.selection(); sending = "join"; message = null; focus.clearFocus()
-        scope.launch {
-            try {
-                val (challenge, duel) = state.openInvite(clean)
-                joinCode = ""
-                if (duel != null) live("join:$duel") else if (challenge != null) play(challenge)
-            }
-            catch (e: Exception) { message = CloudError.message(e); haptics.retry() }
-            finally { sending = null }
-        }
-    }
-    LaunchedEffect(uid, state.inviteCode) {
-        val invite = state.inviteCode
-        if (uid != null && invite != null) { state.inviteCode = null; joinCode = invite; join(invite) }
-    }
-    LaunchedEffect(uid) {
-        if (uid == null) { loading = false; return@LaunchedEffect }
-        friends = runCatching { state.cloud.friends(uid) }.getOrDefault(emptyList())
-        loading = false
-        state.refreshChallenges()
-    }
-    val now = nowMs()
-    // One thing at a time: the duel (random or a friend), then a friend's code, then the challenges over 48 h.
-    var page by rememberSaveable { mutableStateOf("main") }
-    BackHandler(page != "main") { page = "main"; message = null }
-    Column(Modifier.verticalScroll(rememberScrollState()).padding(start = 22.dp, end = 22.dp, bottom = 28.dp).animateContentSize(),
-        verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        when (page) {
-            "friend" -> {
-                BackTitle("Avec un ami") { page = "main"; message = null }
-                DuelChoice(Icons.AutoMirrored.Filled.Send, "Envoyer un code", "Le duel démarre dès que votre ami le rejoint.", Modifier.padding(top = 6.dp).testTag("liveLink")) {
-                    haptics.selection(); live("link")
-                }
-                Kicker("J’ai reçu un code", Palette.tertiary, Modifier.padding(top = 10.dp))
-                SectionCard(padding = 0.dp, radius = 22.dp) {
-                    Row(Modifier.fillMaxWidth().padding(start = 4.dp, end = 10.dp, top = 4.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        OutlinedTextField(joinCode, { text -> joinCode = text.uppercase().filter { it in ChallengeInvite.ALPHABET }.take(6) },
-                            Modifier.weight(1f).testTag("joinCode"), singleLine = true,
-                            placeholder = { Text("Code reçu", color = Palette.tertiary) },
-                            keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Characters, autoCorrectEnabled = false, imeAction = ImeAction.Go),
-                            keyboardActions = KeyboardActions(onGo = { join(joinCode) }),
-                            colors = OutlinedTextFieldDefaults.colors(unfocusedBorderColor = Color.Transparent, focusedBorderColor = Color.Transparent))
-                        DuelButton("Rejoindre", enabled = joinCode.length == 6 && sending == null, busy = sending == "join") { join(joinCode) }
-                    }
-                }
-            }
-            "later" -> {
-                BackTitle("Défi en différé") { page = "main"; message = null }
-                Text("Votre chrono démarre dès que vous lancez le défi. Votre ami a 48 h pour jouer ; chaque mot passé ajoute 20 s.",
-                    fontSize = 13.sp, color = Palette.secondary)
-                state.challengeTally().label?.let { Text("Votre bilan : $it", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = Duel.soft) }
-                if (uid != null) LaterChallenges(state, uid, now, friends, loading, sending, { sending = it }, { message = it }, play)
-            }
-            else -> {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    DuelGlyph(40)
-                    Column {
-                        Kicker("Duel", Duel.color)
-                        Text("Mêmes 5 mots. Le plus rapide gagne.", fontSize = 19.sp, fontWeight = FontWeight.Bold)
-                    }
-                }
-                if (uid == null) {
-                    SectionCard(radius = 22.dp, padding = 16.dp) { Text("Connectez-vous à Internet pour défier vos amis.", color = Palette.secondary) }
-                } else {
-                    DuelChoice(Icons.Filled.Shuffle, "Au hasard", "Contre le premier joueur qui cherche aussi un duel.", Modifier.padding(top = 6.dp).testTag("liveRandom")) {
-                        haptics.selection(); live("random")
-                    }
-                    DuelChoice(Icons.Filled.Group, "Avec un ami", "Envoyez-lui un code, ou entrez celui qu’il vous a envoyé.", Modifier.testTag("liveFriend")) {
-                        haptics.selection(); page = "friend"
-                    }
-                    val open = state.challenges.filter { it.state(uid, now) !is Challenge.State.Over }
-                    if (open.isNotEmpty()) {
-                        Kicker("En cours", Palette.tertiary, Modifier.padding(top = 6.dp))
-                        SectionCard(padding = 0.dp, radius = 22.dp) {
-                            open.forEachIndexed { index, c ->
-                                if (index > 0) Divider()
-                                val other = c.theirs(uid)
-                                val status = c.state(uid, now)
-                                val code = c.code
-                                PersonRow(c.opponentName(uid), state.avatarOf(other.uid), state.signOf(other.uid), openLine(c, status, uid, now), link = c.isOpen) {
-                                    if (status == Challenge.State.YourTurn || status == Challenge.State.Playing)
-                                        DuelButton(if (status == Challenge.State.Playing) "Reprendre" else "Jouer") { play(c) }
-                                    else if (c.isOpen && code != null) DuelButton("Partager") { Share.plain(context, ChallengeInvite.shareText(code)) }
-                                }
-                            }
-                        }
-                    }
-                    SectionCard(Modifier.padding(top = 10.dp).clickable { haptics.selection(); page = "later" }.testTag("laterChallenges"), padding = 0.dp, radius = 22.dp) {
-                        Row(Modifier.fillMaxWidth().heightIn(min = 60.dp).padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Column(Modifier.weight(1f)) {
-                                Text("Défi en différé (48 h)", fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
-                                Text(state.challengeTally().label ?: "Chacun joue quand il veut, le meilleur chrono gagne.", fontSize = 12.sp, color = Palette.tertiary)
-                            }
-                            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = Palette.tertiary)
-                        }
-                    }
-                }
-            }
-        }
-        message?.let { Text(it, fontSize = 13.sp, color = Palette.red) }
-    }
-}
+// ---- The 48-hour challenges (a page of the Duel screen, DuelHubScreen.kt)
 
 /** The 48-hour challenges: friends to challenge, the link for someone who is not a friend yet, the last results. */
 @Composable
-private fun LaterChallenges(state: AppViewModel, uid: String, now: Long, friends: List<Pair<String, String>>, loading: Boolean, sending: String?,
+internal fun LaterChallenges(state: AppViewModel, uid: String, now: Long, friends: List<Pair<String, String>>, loading: Boolean, sending: String?,
                             setSending: (String?) -> Unit, setMessage: (String?) -> Unit, play: (Challenge) -> Unit) {
     val scope = rememberCoroutineScope()
     val haptics = rememberHaptics()
@@ -351,7 +232,7 @@ private fun LaterChallenges(state: AppViewModel, uid: String, now: Long, friends
                 DuelButton("Défier", Modifier.semantics { contentDescription = "Défier $shown" }, enabled = sending == null, busy = sending == friend) {
                     haptics.selection(); setSending(friend); setMessage(null)
                     scope.launch {
-                        try { play(state.sendChallenge(friend, name)) }
+                        try { val sent = state.sendChallenge(friend, name); kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main.immediate) { play(sent) } }
                         catch (e: Exception) { setMessage(CloudError.message(e)); haptics.retry() }
                         finally { setSending(null) }
                     }
@@ -367,8 +248,8 @@ private fun LaterChallenges(state: AppViewModel, uid: String, now: Long, friends
             DuelButton("Défier par lien", Modifier.fillMaxWidth().testTag("openChallenge"), enabled = sending == null, busy = sending == "link") {
                 haptics.selection(); setSending("link"); setMessage(null)
                 scope.launch {
-                    try { play(state.sendOpenChallenge()) }
-                    catch (e: Exception) { setMessage(CloudError.message(e)); haptics.retry() }
+                    try { val sent = state.sendOpenChallenge(); kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main.immediate) { play(sent) } }
+                    catch (e: Exception) { android.util.Log.w("CNSNN", "Défi par lien", e); setMessage(CloudError.message(e)); haptics.retry() }
                     finally { setSending(null) }
                 }
             }
@@ -393,30 +274,12 @@ private fun LaterChallenges(state: AppViewModel, uid: String, now: Long, friends
 }
 
 @Composable
-private fun BackTitle(title: String, back: () -> Unit) {
+internal fun BackTitle(title: String, back: () -> Unit) {
     Row(Modifier.padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         Box(Modifier.size(40.dp).clip(CircleShape).background(Duel.color.copy(alpha = 0.18f)).clickable(onClick = back), contentAlignment = Alignment.Center) {
             Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, "Retour", tint = Duel.text)
         }
-        Text(title, fontSize = 19.sp, fontWeight = FontWeight.Bold, modifier = Modifier.semantics { heading() })
-    }
-}
-
-/** A big lilac choice: an icon, a title and one line. */
-@Composable
-private fun DuelChoice(icon: ImageVector, title: String, line: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
-    Surface(onClick, modifier.fillMaxWidth(), shape = RoundedCornerShape(22.dp), color = Color.Transparent, border = Duel.border) {
-        Row(Modifier.background(Duel.surface).padding(16.dp).semantics(mergeDescendants = true) {}, verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-            Box(Modifier.size(46.dp).background(Duel.color.copy(alpha = 0.22f), CircleShape), contentAlignment = Alignment.Center) {
-                Icon(icon, null, Modifier.size(22.dp), tint = Duel.text)
-            }
-            Column(Modifier.weight(1f)) {
-                Text(title, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-                Text(line, fontSize = 13.sp, color = Duel.soft, modifier = Modifier.padding(top = 2.dp))
-            }
-            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = Palette.tertiary)
-        }
+        BoltText(title, fontSize = 19.sp, fontWeight = FontWeight.Bold, modifier = Modifier.semantics { heading() })
     }
 }
 
@@ -565,7 +428,7 @@ private fun tournamentStatus(state: AppViewModel): Pair<String, Boolean> {
         }
     } else if (store.currentMine) return "Votre match de la semaine" to false
     val day = TournamentRules.deadlineMs(TournamentRules.nextWeek(now))?.let(TournamentText::day) ?: "lundi 9 h"
-    return (if (store.nextMine) "Inscrit · début $day" else "Inscriptions jusqu’à $day") to false
+    return (if (store.nextMine) TournamentFormat.homeLine(store.nextWaiting, day) else "Inscriptions jusqu’à $day") to false
 }
 
 /** Under instrumentation (the pictures, the tests): no endless animation. */
@@ -584,7 +447,7 @@ internal fun Modifier.goldHalo(level: Float, radius: Dp): Modifier = drawBehind 
 internal fun isTesting(): Boolean = runCatching { Class.forName("androidx.test.espresso.Espresso"); true }.getOrDefault(false)
 
 @Composable
-private fun PersonRow(name: String, color: Int, sign: String?, detail: String, detailColor: Color = Palette.tertiary, link: Boolean = false, action: @Composable () -> Unit) {
+internal fun PersonRow(name: String, color: Int, sign: String?, detail: String, detailColor: Color = Palette.tertiary, link: Boolean = false, action: @Composable () -> Unit) {
     Row(Modifier.fillMaxWidth().heightIn(min = 60.dp).padding(horizontal = 14.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         if (link) DuelGlyph(34) else Avatar(name, color, 34.dp, sign = sign)
@@ -596,7 +459,7 @@ private fun PersonRow(name: String, color: Int, sign: String?, detail: String, d
     }
 }
 
-private fun openLine(c: Challenge, status: Challenge.State, uid: String, now: Long): String = when (status) {
+internal fun openLine(c: Challenge, status: Challenge.State, uid: String, now: Long): String = when (status) {
     Challenge.State.YourTurn -> "Vous a défié · plus que " + ChallengeFormat.left(c.startDeadlineMs - now)
     Challenge.State.Playing -> "Votre chrono tourne"
     else -> if (c.isOpen) "Code ${c.code ?: ""} · personne n’a encore rejoint"

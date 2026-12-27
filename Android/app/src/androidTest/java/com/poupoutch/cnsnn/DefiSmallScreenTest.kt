@@ -3,6 +3,7 @@ package com.poupoutch.cnsnn
 import android.graphics.Bitmap
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -77,6 +78,7 @@ class DefiSmallScreenTest {
         rule.waitUntil(20_000) { has("Défi") }
         rule.onNodeWithText("Défi").performClick()
         rule.waitUntil(10_000) { rule.onAllNodes(hasTestTag("defi.open.$step")).fetchSemanticsNodes().isNotEmpty() }
+        runCatching { rule.onNodeWithTag("defi.open.$step").performScrollTo() }
         rule.onNodeWithTag("defi.open.$step").performClick()
     }
 
@@ -89,14 +91,9 @@ class DefiSmallScreenTest {
         }
     }
 
-    /** The home's top cards: a swipe left to the next one. */
-    private fun swipeTopCard(back: Boolean = false) {
-        val dots = rule.onNodeWithTag("home.topDots").fetchSemanticsNode().boundsInWindow
-        val density = context.resources.displayMetrics.density
-        rule.onRoot().performTouchInput {
-            val y = dots.top - 120 * density
-            if (back) swipe(Offset(width * 0.15f, y), Offset(width * 0.8f, y), 250) else swipe(Offset(width * 0.8f, y), Offset(width * 0.15f, y), 250)
-        }
+    /** The home's top card tabs (0 Mot, 1 Phrase, 2 Grille), tapped like a player would. */
+    private fun showTab(index: Int) {
+        rule.onNodeWithTag("home.tab.$index").performClick()
         Thread.sleep(1_200)
     }
 
@@ -111,10 +108,10 @@ class DefiSmallScreenTest {
 
     private fun run() {
         // 0. The home's Phrase and Grille cards before they are played (the Mot du jour was played by SmallScreenTest).
-        rule.waitUntil(20_000) { rule.onAllNodes(hasTestTag("home.topDots")).fetchSemanticsNodes().isNotEmpty() }
+        rule.waitUntil(20_000) { rule.onAllNodes(hasTestTag("home.tab.0")).fetchSemanticsNodes().isNotEmpty() }
         Thread.sleep(1_000)
-        swipeTopCard(); shot("18-accueil-phrase-avant")
-        swipeTopCard(); shot("19-accueil-grille-avant")
+        showTab(1); shot("18-accueil-phrase-avant")
+        showTab(2); shot("19-accueil-grille-avant")
         val grid = DefiSchedule.grid(DailySchedule.key())
         // 1. The Grille while searching: the grid, the last clue and the hint button, no scrolling.
         openDefi(1)
@@ -198,19 +195,29 @@ class DefiSmallScreenTest {
         val playTab = hasText("Jouer") and SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Tab)
         rule.waitUntil(10_000) { rule.onAllNodes(playTab).fetchSemanticsNodes().isNotEmpty() }
         rule.onNode(playTab).performClick()
-        rule.waitUntil(10_000) { rule.onAllNodes(hasTestTag("home.topDots")).fetchSemanticsNodes().isNotEmpty() }
+        rule.waitUntil(10_000) { rule.onAllNodes(hasTestTag("home.tab.0")).fetchSemanticsNodes().isNotEmpty() }
         Thread.sleep(1_500)
-        // The cards stayed on the Grille (step 0): back to the Mot du jour first.
-        swipeTopCard(back = true); swipeTopCard(back = true)
+        // All three done: the card stays where it was, back to the Mot du jour first.
+        showTab(0)
         shot("30-accueil-mot-du-jour")
         val density = context.resources.displayMetrics.density
-        listOf("31-accueil-phrase", "32-accueil-grille").forEach { name ->
-            swipeTopCard()
-            notes.appendLine("$name : modes à ${((bottom() - rule.onNodeWithTag("home.topDots").fetchSemanticsNode().boundsInWindow.bottom) / density).toInt()} dp du bas sous les points")
+        listOf("31-accueil-phrase" to DefiKind.PHRASE, "32-accueil-grille" to DefiKind.GRID).forEachIndexed { index, (name, kind) ->
+            showTab(index + 1)
+            notes.appendLine("$name : modes à ${((bottom() - rule.onNodeWithTag("home.defi.${kind.key}").fetchSemanticsNode().boundsInWindow.bottom) / density).toInt()} dp du bas sous la carte")
             shot(name)
         }
         rule.onNodeWithText("Défi").performClick()
         Thread.sleep(1_200)
         shot("33-defi-fini")
+        // 5. 1.7.2 (Yasin 22 Dec): the whole défi done, its result leads into Classique.
+        rule.onNodeWithTag("defi.done.1").performClick()
+        rule.waitUntil(10_000) { rule.onAllNodes(hasTestTag("defi.result.next")).fetchSemanticsNodes().isNotEmpty() }
+        Thread.sleep(1_500)
+        shot("34-fin-defi-jouer-en-classique")
+        if (has("Jouer en Classique")) {
+            rule.onNodeWithText("Jouer en Classique").performClick()
+            Thread.sleep(2_000)
+            shot("35-classique-apres-defi")
+        }
     }
 }

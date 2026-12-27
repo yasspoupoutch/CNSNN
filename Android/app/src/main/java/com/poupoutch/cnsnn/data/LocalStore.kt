@@ -3,6 +3,7 @@ package com.poupoutch.cnsnn.data
 import android.content.Context
 import com.poupoutch.cnsnn.core.Card
 import com.poupoutch.cnsnn.core.Challenge
+import com.poupoutch.cnsnn.core.LiveDuel
 import com.poupoutch.cnsnn.core.DuoGame
 import com.poupoutch.cnsnn.core.Glance
 import com.poupoutch.cnsnn.core.PlayMode
@@ -23,6 +24,7 @@ import java.util.UUID
  * plus small settings. A file that cannot be read is never overwritten.
  */
 class LocalStore(context: Context) {
+    private companion object { const val ENDLESS_RUN = "defiRun.grille.illimite" }
     private val prefs = context.getSharedPreferences("cnsnn", Context.MODE_PRIVATE)
 
     private fun key(scope: String?) = if (scope == null) "progress" else "progress.$scope"
@@ -33,6 +35,13 @@ class LocalStore(context: Context) {
     }
     fun save(progress: Progress, scope: String? = null) { prefs.edit().putString(key(scope), progress.toJson()).apply() }
     fun erase(scope: String? = null) { prefs.edit().remove(key(scope)).apply() }
+    /** Yoyo's level in the duel against him, on this phone only (null: never played him). */
+    var yoyoLevel: com.poupoutch.cnsnn.core.YoyoBot.Level?
+        get() = prefs.getLong("yoyo.wordMs", 0L).takeIf { it > 0 }?.let { com.poupoutch.cnsnn.core.YoyoBot.Level(it, prefs.getInt("yoyo.played", 0)) }
+        set(value) {
+            if (value == null) prefs.edit().remove("yoyo.wordMs").remove("yoyo.played").apply()
+            else prefs.edit().putLong("yoyo.wordMs", value.wordMs).putInt("yoyo.played", value.played).apply()
+        }
     /** Mot d'or hints taken on this phone, per Sunday (they come back when the screen reopens). */
     /** 1.7.1 progression: this phone had already played before 1.7.1 (taken once, at its first launch; null before). */
     var progressionVeteran: Boolean?
@@ -104,6 +113,24 @@ class LocalStore(context: Context) {
         }
         return DefiRun(day, System.currentTimeMillis(), catchUp = catchUp).also { saveDefiRun(kind, it) }
     }
+    /** Grilles en illimité: the grid in progress (its seed in `day`), so leaving brings the same grid back; else a new one. */
+    fun loadEndlessRun(): DefiRun {
+        val parts = prefs.getString(ENDLESS_RUN, null)?.split("|")
+        if (parts != null && parts.size >= 4 && parts[0].toULongOrNull() != null) {
+            return DefiRun(parts[0], parts[1].toLongOrNull() ?: System.currentTimeMillis(), parts[2].toIntOrNull() ?: 0,
+                parts[3].split(",").mapNotNull { it.toIntOrNull() })
+        }
+        return DefiRun(kotlin.random.Random.nextLong().toULong().toString(), System.currentTimeMillis()).also { saveEndlessRun(it) }
+    }
+    fun saveEndlessRun(run: DefiRun) {
+        prefs.edit().putString(ENDLESS_RUN, "${run.day}|${run.startedAt}|${run.hints}|${run.found.joinToString(",")}").apply()
+    }
+    /** Finished: the next unlimited grid will be a new one. */
+    fun clearEndlessRun() { prefs.edit().remove(ENDLESS_RUN).apply() }
+    /** How many unlimited grids this phone has finished (practice only: kept on the phone, never sent). */
+    var endlessGrids: Int
+        get() = prefs.getInt("endlessGrids", 0)
+        set(value) { prefs.edit().putInt("endlessGrids", value).apply() }
     /** A catch-up run has its own key: it never replaces today's run in progress. */
     private fun defiRunKey(kind: com.poupoutch.cnsnn.core.DefiKind, catchUp: Boolean) = "defiRun.${kind.key}" + if (catchUp) ".rattrapage" else ""
     fun saveDefiRun(kind: com.poupoutch.cnsnn.core.DefiKind, run: DefiRun) {
@@ -164,6 +191,24 @@ class LocalStore(context: Context) {
         get() = prefs.getString("review.askedVersion", null)
         set(value) { prefs.edit().putString("review.askedVersion", value).apply() }
 
+    // 1.7.2: `meta/app` as last read, the last soft update offered, the messages shown, the version written on the profile.
+    var appConfig: com.poupoutch.cnsnn.core.AppConfig?
+        get() = prefs.getString("appConfig", null)?.let { runCatching { ProgressJson.decodeFromString(com.poupoutch.cnsnn.core.AppConfig.serializer(), it) }.getOrNull() }
+        set(value) { prefs.edit().putString("appConfig", value?.let { ProgressJson.encodeToString(com.poupoutch.cnsnn.core.AppConfig.serializer(), it) }).apply() }
+    /** 1.7.2 news (Duel, Grilles en illimité): true while this phone, which played before 1.7.2, has not seen them; null before. */
+    var whatsNew172: Boolean?
+        get() = if (prefs.contains("whatsNew.1.7.2")) prefs.getBoolean("whatsNew.1.7.2", false) else null
+        set(value) { if (value == null) prefs.edit().remove("whatsNew.1.7.2").apply() else prefs.edit().putBoolean("whatsNew.1.7.2", value).apply() }
+    var updateSeen: String?
+        get() = prefs.getString("update.seen", null)
+        set(value) { prefs.edit().putString("update.seen", value).apply() }
+    var messagesSeen: Set<String>
+        get() = prefs.getStringSet("messages.seen", null)?.toSet() ?: emptySet()
+        set(value) { prefs.edit().putStringSet("messages.seen", value).apply() }
+    var appVersionSent: String?
+        get() = prefs.getString("appVersion.sent", null)
+        set(value) { prefs.edit().putString("appVersion.sent", value).apply() }
+
     var glance: Glance?
         get() = Glance.fromJson(prefs.getString("glance", null))
         set(value) { prefs.edit().putString("glance", value?.toJson()).apply() }
@@ -199,6 +244,7 @@ class LocalStore(context: Context) {
     /** A Grille or Phrase started by one player never goes on under another (Yasin, 5 and 7 Dec). */
     fun clearDefiRuns() {
         com.poupoutch.cnsnn.core.DefiKind.entries.forEach { prefs.edit().remove("defiRun.${it.key}").remove("defiRun.${it.key}.rattrapage").apply() }
+        clearEndlessRun()
     }
 
     /** An unfinished friend challenge: "index,found,skips,errors", the play time and when it was saved. */
@@ -224,6 +270,16 @@ class LocalStore(context: Context) {
             .putLong("challenges.cache.$uid.full", fullAtMs).apply()
     }
     fun clearChallenges(uid: String) { prefs.edit().remove("challenges.cache.$uid").remove("challenges.cache.$uid.full").apply() }
+    /** The player's last live duels (core DuelLog), so only the new ones are read. */
+    fun loadDuels(uid: String): List<LiveDuel> = prefs.getString("duels.cache.$uid", null)?.let { json ->
+        runCatching { ProgressJson.decodeFromString(ListSerializer(LiveDuel.serializer()), json) }.getOrNull() } ?: emptyList()
+    fun saveDuels(uid: String, list: List<LiveDuel>) {
+        prefs.edit().putString("duels.cache.$uid", ProgressJson.encodeToString(ListSerializer(LiveDuel.serializer()), list)).apply()
+    }
+    /** Duels a 48-hour rematch was already sent for (one each). */
+    fun revenged(uid: String): Set<String> = prefs.getStringSet("duels.revenged.$uid", emptySet())!!.toSet()
+    fun setRevenged(uid: String, ids: Set<String>) { prefs.edit().putStringSet("duels.revenged.$uid", ids).apply() }
+    fun clearDuels(uid: String) { prefs.edit().remove("duels.cache.$uid").remove("duels.revenged.$uid").apply() }
     /** When the app last read the challenges itself: the background check then has nothing new to find. */
     var challengesReadAt: Long
         get() = prefs.getLong("challenges.readAt", 0)

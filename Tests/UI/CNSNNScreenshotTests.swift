@@ -73,8 +73,8 @@ final class CNSNNScreenshotTests: XCTestCase {
         capture("06-profil")
     }
 
-    /// The live duel's pictures (`--duel-demo`, App/State/LiveDuelSession.swift): the sheet, the search,
-    /// the 3-2-1, both players moving forward, the result, and the link for a friend.
+    /// The live duel's pictures (`--duel-demo`, App/State/LiveDuelSession.swift): the Duel screen and its ranking,
+    /// the search, the 3-2-1, both players moving forward, the result, and the link for a friend.
     @MainActor func testDuelScreenshots() {
         continueAfterFailure = false
         let app = XCUIApplication()
@@ -104,30 +104,60 @@ final class CNSNNScreenshotTests: XCTestCase {
         tile.tap()
         let random = app.buttons["liveRandom"]
         XCTAssertTrue(random.waitForExistence(timeout: 5))
-        capture("duel-01-feuille")
+        capture("duel-01-ecran")
+        app.buttons["duelRanking"].tap()
+        XCTAssertTrue(app.descendants(matching: .any)["duelMyLine"].firstMatch.waitForExistence(timeout: 5))
+        capture("duel-12-classement")
+        app.buttons["Retour"].tap()
+        XCTAssertTrue(random.waitForExistence(timeout: 5))
         random.tap()
         XCTAssertTrue(app.staticTexts["Recherche d’un adversaire…"].waitForExistence(timeout: 10))
         capture("duel-02-recherche", settle: 1)
-        XCTAssertTrue(app.staticTexts["Duel contre"].waitForExistence(timeout: 10))
+        let emote = app.buttons["emote-facile"]
+        XCTAssertTrue(emote.waitForExistence(timeout: 10))
+        // Not before the lightning is over.
+        expectation(for: NSPredicate(format: "isHittable == true"), evaluatedWith: emote)
+        waitForExpectations(timeout: 5)
+        emote.tap()
         capture("duel-03-compte-a-rebours", settle: 0.8)
         XCTAssertTrue(app.buttons["Valider"].waitForExistence(timeout: 10))
         capture("duel-04-partie", settle: 6)
         capture("duel-05-partie-suite", settle: 6)
-        XCTAssertTrue(app.buttons["Terminer"].waitForExistence(timeout: 20))
+        XCTAssertTrue(app.buttons["rematch"].waitForExistence(timeout: 20))
         capture("duel-06-resultat")
-        app.buttons["Terminer"].tap()
+        app.buttons["Quitter"].tap()
 
-        XCTAssertTrue(tile.waitForExistence(timeout: 10))
-        tile.tap()
         let friend = app.buttons["liveFriend"]
         XCTAssertTrue(friend.waitForExistence(timeout: 5))
         friend.tap()
         let link = app.buttons["liveLink"]
         XCTAssertTrue(link.waitForExistence(timeout: 5))
+        app.buttons["modeChrono"].tap()
         capture("duel-07-ami")
         link.tap()
         XCTAssertTrue(app.staticTexts["Envoyez ce code à un ami"].waitForExistence(timeout: 10))
         capture("duel-08-lien")
+    }
+
+    /// The minute's duel (`--duel-chrono`): the last 20 seconds, then its result.
+    @MainActor func testDuelChronoScreenshots() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["--uitesting", "--screenshots", "--duel-demo", "--duel-chrono", "--mode-seed=7", "--pseudo", "Camille"]
+        app.launch()
+        XCTAssertTrue(app.buttons["Classement"].waitForExistence(timeout: 10))
+        dismissKeyboardIfNeeded(app)
+        let tile = app.buttons["duelCard"]
+        XCTAssertTrue(tile.waitForExistence(timeout: 10))
+        app.swipeUp()
+        tile.tap()
+        let random = app.buttons["liveRandom"]
+        XCTAssertTrue(random.waitForExistence(timeout: 5))
+        random.tap()
+        XCTAssertTrue(app.buttons["duelSkip"].waitForExistence(timeout: 10))
+        capture("duel-13-chrono", settle: 6)
+        XCTAssertTrue(app.buttons["rematch"].waitForExistence(timeout: 40))
+        capture("duel-14-chrono-resultat")
     }
 
     /// The App Store preview video: the workflow films the simulator during this test and keeps the
@@ -241,12 +271,16 @@ final class CNSNNScreenshotTests: XCTestCase {
         XCTAssertTrue(app.buttons["Valider"].waitForExistence(timeout: 10))
         assertKeyboardOnScreen(app)
         capture("04-sprint", settle: 2)
+        // 1.7.2 (Yasin 22 Dec): 3 words passed, then the end card shows each one with its hint.
+        let pass = app.buttons["Passer ce mot, 5 secondes de pénalité"]
+        for _ in 0..<3 where pass.waitForExistence(timeout: 5) { pass.tap(); sleep(1) }
         app.buttons["Quitter"].tap()
         let stop = app.buttons["Arrêter le sprint"]
         XCTAssertTrue(stop.waitForExistence(timeout: 5))
         stop.tap()
         let home = app.buttons["Accueil"]
         XCTAssertTrue(home.waitForExistence(timeout: 10))
+        capture("04b-sprint-fin-indices", settle: 3)
         home.tap()
 
         // 5. Profil.
@@ -309,11 +343,11 @@ final class CNSNNScreenshotTests: XCTestCase {
         app.launchArguments = base + ["--grid-solved"]
         app.launch()
         if UIDevice.current.userInterfaceIdiom == .pad { XCUIDevice.shared.orientation = .portrait }
-        let dots = app.descendants(matching: .any)["home.topDots"]
-        XCTAssertTrue(dots.waitForExistence(timeout: 10))
+        let tabs = app.buttons["home.tab.0"]
+        XCTAssertTrue(tabs.waitForExistence(timeout: 10))
         sleep(1)
-        swipeTopCard(dots); capture("18-accueil-phrase-avant")
-        swipeTopCard(dots); capture("19-accueil-grille-avant")
+        showTopTab(app, 1); capture("18-accueil-phrase-avant")
+        showTopTab(app, 2); capture("19-accueil-grille-avant")
         openDefi(app, step: 1)
         XCTAssertTrue(app.buttons["Valider"].waitForExistence(timeout: 10))
         typeIfPresent(app, "ABCDEFGHIJKLMNOP")
@@ -328,16 +362,27 @@ final class CNSNNScreenshotTests: XCTestCase {
         // 2. Done: the 3 home cards, then the Défi tab.
         app.launchArguments = base + ["--defi-done"]
         app.launch()
-        XCTAssertTrue(dots.waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["home.tab.0"].waitForExistence(timeout: 10))
         sleep(1)
         capture("30-accueil-mot-du-jour")
-        swipeTopCard(dots); capture("31-accueil-phrase")
-        swipeTopCard(dots); capture("32-accueil-grille")
+        showTopTab(app, 1); capture("31-accueil-phrase")
+        showTopTab(app, 2); capture("32-accueil-grille")
         let tab = app.buttons["Défi"].firstMatch
         XCTAssertTrue(tab.waitForExistence(timeout: 10))
         tab.tap()
         sleep(1)
         capture("33-defi-fini")
+        // 3. 1.7.2 (Yasin 22 Dec): the whole défi done, its result leads into Classique.
+        let gridRow = app.descendants(matching: .any)["defi.done.1"]
+        XCTAssertTrue(gridRow.waitForExistence(timeout: 10))
+        gridRow.tap()
+        let next = app.buttons["defi.result.next"]
+        XCTAssertTrue(next.waitForExistence(timeout: 10))
+        XCTAssertEqual(next.label, "Jouer en Classique")
+        capture("34-fin-defi-jouer-en-classique")
+        next.tap()
+        sleep(2)
+        capture("35-classique-apres-defi")
     }
 
     /// The end of a Grille: the place counted up in the middle of the screen, the result card blurred behind
@@ -353,10 +398,11 @@ final class CNSNNScreenshotTests: XCTestCase {
         capture("28-grille-classement")
     }
 
-    /// The home's top cards: a swipe left to the next one, above the dots.
-    @MainActor private func swipeTopCard(_ dots: XCUIElement) {
-        let card = dots.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0)).withOffset(CGVector(dx: 120, dy: -120))
-        card.press(forDuration: 0.05, thenDragTo: card.withOffset(CGVector(dx: -260, dy: 0)))
+    /// The top card's tab (0 Mot, 1 Phrase, 2 Grille), tapped like a player would.
+    @MainActor private func showTopTab(_ app: XCUIApplication, _ index: Int) {
+        let tab = app.buttons["home.tab.\(index)"]
+        XCTAssertTrue(tab.waitForExistence(timeout: 10))
+        tab.tap()
         sleep(1)
     }
 
@@ -522,6 +568,10 @@ final class CNSNNScreenshotTests: XCTestCase {
         capture("52-badge-doigt", settle: 0.15)
         let close = app.buttons["badge.close"]
         if close.waitForExistence(timeout: 8) { close.tap() }
+        // 1.7.2: "Vos badges", the gauge climbs, the ladder runs to Légende and back.
+        capture("52b-vos-badges", settle: 1.8)
+        let ladderClose = app.buttons["badge.ladder.close"]
+        if ladderClose.waitForExistence(timeout: 10) { sleep(6); ladderClose.tap() }
         XCTAssertTrue(app.buttons["moment.play"].waitForExistence(timeout: 8))
         capture("53-survie-debloquee", settle: 2.5)
         app.terminate()

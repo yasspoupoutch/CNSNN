@@ -46,6 +46,21 @@ class DefiTest {
         assertEquals(DefiContent.grids.last(), DefiSchedule.grid("2026-12-06"))
     }
 
+    /** Jamais la même grille ni la même phrase deux jours de suite (Yasin, 25 déc. 2026 : Noël les avait répétées).
+     *  Seuls les jours de fête déjà livrés en 1.7.1 restent tolérés, pour garder un seul classement ces jours-là. */
+    @Test fun noGridNorPhraseTwoDaysInARow() {
+        val shipped = setOf("2026-12-25", "2027-01-01")
+        var previous = DefiSchedule.START
+        for (offset in 1L..800L) {
+            val day = DailySchedule.shift(DefiSchedule.START, offset)
+            if (day !in shipped) {
+                assertTrue(DefiSchedule.grid(day).mystery != DefiSchedule.grid(previous).mystery, "grille répétée le $day")
+                assertTrue(DefiSchedule.phrase(day).text != DefiSchedule.phrase(previous).text, "phrase répétée le $day")
+            }
+            previous = day
+        }
+    }
+
     @Test fun phraseBoardAndAnswer() {
         val phrase = DefiPhrase("Petit à petit, l'oiseau fait son nid", "Avec de la patience, on finit par y arriver")
         assertEquals("PTT – PTT LS FT SN ND", phrase.shown)

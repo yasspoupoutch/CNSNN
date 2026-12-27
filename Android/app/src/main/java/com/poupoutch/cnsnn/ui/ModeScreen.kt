@@ -58,6 +58,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.draw.alpha
@@ -244,7 +245,7 @@ private fun Hearts(lives: Int, lost: Int, gained: Int) {
 }
 
 /** The answers not found: the words passed, then the one the time or the last life ended on. */
-private fun missedText(game: ModeViewModel): String? {
+private fun missedWords(game: ModeViewModel): List<String> {
     val words = mutableListOf<String>()
     game.sprint?.let { sprint ->
         words += sprint.missed
@@ -254,7 +255,27 @@ private fun missedText(game: ModeViewModel): String? {
         words += survival.missed
         survival.card?.let { if (survival.lives == 0 && words.lastOrNull() != it.wordFull) words += it.wordFull }
     }
-    return missedSentence(words)
+    return words
+}
+
+/** 1.7.2 (Yasin 22 Dec): each missed word with its hint, the last 3 (the card has no room for more). */
+@Composable
+private fun MissedList(game: ModeViewModel) {
+    val words = missedWords(game)
+    if (words.isEmpty()) return
+    val used = game.sprint?.used ?: game.survival?.used ?: emptyList<String>()
+    Column(Modifier.padding(top = 8.dp).testTag("mode.result.missed"), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text(if (words.size > 1) "Les réponses manquées" else "La réponse manquée", fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = Palette.tertiary)
+        words.takeLast(3).forEach { word ->
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(word.uppercase(), fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Palette.secondary, textAlign = TextAlign.Center)
+                com.poupoutch.cnsnn.core.ModeCatalogue.hint(word, used)?.let {
+                    Text("« $it »", style = Type.serifItalic(12), color = Palette.tertiary, textAlign = TextAlign.Center, maxLines = 2)
+                }
+            }
+        }
+        if (words.size > 3) Text("et ${words.size - 3} autre${if (words.size > 4) "s" else ""}", fontSize = 11.sp, color = Palette.tertiary)
+    }
 }
 
 internal fun missedSentence(words: List<String>): String? =
@@ -414,7 +435,8 @@ private fun ClueText(card: Card) {
                     BoardLetters(consonants, size, modifier = Modifier.semantics { contentDescription = "Consonnes : " + WordEngine.spoken(consonants) })
                 }
                 Text("${shown.category.label} · ${shown.difficulty.label}", fontSize = 12.sp, color = Palette.tertiary, modifier = Modifier.padding(top = 4.dp))
-                Text("« ${shown.hint} »", style = Type.serifItalic(if (tight) 20 else 22), textAlign = TextAlign.Center,
+                // A three-line expression keeps room for its letters (Galaxy S9: Le Fabuleux Destin d’Amélie Poulain): a smaller clue.
+                Text("« ${shown.hint} »", style = Type.serifItalic(if (lines >= 3) 17 else if (tight) 20 else 22), textAlign = TextAlign.Center,
                     modifier = Modifier.padding(top = if (tight) 6.dp else 12.dp, bottom = 6.dp, start = 10.dp, end = 10.dp))
             }
         }
@@ -550,9 +572,7 @@ private fun ModeResult(state: AppViewModel, game: ModeViewModel, replay: () -> U
                 Text("Plus que $missing mot${if (missing > 1) "s" else ""} pour battre ${leader.username}", style = Type.serifItalic(21), color = Palette.accent,
                     textAlign = TextAlign.Center, modifier = Modifier.padding(top = 6.dp).alpha(nearAlpha))
             }
-            missedText(game)?.let {
-                Text(it, fontSize = 13.sp, color = Palette.tertiary, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 8.dp))
-            }
+            MissedList(game)
             Row(Modifier.padding(top = 20.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 TonalButton("Accueil", Modifier.weight(1f), onClick = close)
                 val pulse = if (glowing) {

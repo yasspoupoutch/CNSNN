@@ -12,7 +12,9 @@ final class FriendsAndStandingTests: XCTestCase {
         XCTAssertEqual(CloudError.quotaReset(after: try XCTUnwrap(iso.date(from: "2026-11-10T12:00:00Z"))), iso.date(from: "2026-11-11T08:00:00Z"))
         XCTAssertEqual(CloudError.code(CloudError.serverFull), .serverFull)
         XCTAssertEqual(CloudError.code(NSError(domain: "FIRFirestoreErrorDomain", code: 8)), .serverFull)
-        XCTAssertTrue(CloudError.message(NSError(domain: "FIRFirestoreErrorDomain", code: 8)).hasPrefix("Beaucoup de joueurs aujourd’hui"))
+        XCTAssertTrue(CloudError.message(NSError(domain: "FIRFirestoreErrorDomain", code: 8)).hasPrefix("Beaucoup de joueurs en ce moment"))
+        XCTAssertTrue(CloudError.message(NSError(domain: "FIRFirestoreErrorDomain", code: 8)).contains("dans quelques minutes"))
+        XCTAssertEqual(CloudError.serverFullPause, 180)
     }
     func testTopPercentBadges() {
         func top(_ rank: Int, of players: Int) -> Int? { DailyStanding(rank: rank, players: players, beatenPercent: nil).topPercent }

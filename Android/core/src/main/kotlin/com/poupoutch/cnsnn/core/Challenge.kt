@@ -17,12 +17,18 @@ object ChallengeRules {
     /** 2 easy, 2 medium and 1 hard word, in that order. */
     val LEVELS = listOf(listOf(100, 0, 0), listOf(100, 0, 0), listOf(0, 100, 0), listOf(0, 100, 0), listOf(0, 0, 100))
 
+    /**
+     * The cards both players are sure to have: a card unknown to the other phone's version would leave
+     * its screen empty (Shared/cartes-duel.txt).
+     */
+    val pool: List<Card> by lazy { ModeCatalogue.cards.filter { it.id in DuelCards.ids } }
+
     /** The words of a new challenge, drawn from the public catalogue (never the secret daily words). */
     fun draw(seed: ULong, recent: List<String> = emptyList()): List<String> {
         val random = ModeRandom(seed)
         val used = mutableListOf<String>()
         for (weights in LEVELS) {
-            val card = ModePicker.next(ModeCatalogue.cards, weights, used.toSet(), recent.toSet(), random) ?: break
+            val card = ModePicker.next(pool, weights, used.toSet(), recent.toSet(), random) ?: break
             used += card.id
         }
         return used
@@ -64,9 +70,10 @@ object ChallengeRules {
         return lastReadMs == null || nowMs - lastReadMs >= CHECK_EVERY_MS / 2
     }
 
-    fun cards(ids: List<String>): List<Card>? {
+    /** Null when this version misses one of them, or when there are not [count] words. */
+    fun cards(ids: List<String>, count: Int = WORDS): List<Card>? {
         val found = ids.mapNotNull { id -> ModeCatalogue.cards.firstOrNull { it.id == id } }
-        return if (found.size == ids.size && found.size == WORDS) found else null
+        return if (found.size == ids.size && found.size == count) found else null
     }
 }
 

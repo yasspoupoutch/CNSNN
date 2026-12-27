@@ -99,7 +99,7 @@ extension Unlockable {
         switch self {
         case .survival: .survival
         case .sprint: .sprint
-        case .duo: .duo
+        case .duo: .defi
         case .duel: .duel
         case .tournament: .tournament
         }
@@ -108,10 +108,27 @@ extension Unlockable {
         switch self {
         case .survival: PlayMode.survival.tint
         case .sprint: PlayMode.sprint.tint
-        case .duo: PlayMode.duo.tint
+        case .duo: Palette.accent
         case .duel: Palette.duelText
         case .tournament: Palette.foreground
         }
+    }
+}
+
+/// 1.7.2 (Yasin 25 Dec, "H2 chœur"): the whole Défi done (App/Resources/defi-complete.m4a, Android res/raw/defi_complete.m4a;
+/// FluidR3, CC BY 3.0): a kalimba note per tick at `ticks`, then choir, strings and timpani at `boom`, when the vowels rain.
+@MainActor enum DefiSound {
+    private static var player: AVAudioPlayer?
+    static let ticks: [Double] = [0.43, 0.73, 1.03]
+    static let boom = 1.38
+    static func play() {
+        guard !RuntimeFlags.isTesting else { return }
+        if player == nil, let url = Bundle.main.url(forResource: "defi-complete", withExtension: "m4a") {
+            try? AVAudioSession.sharedInstance().setCategory(.ambient, options: .mixWithOthers)
+            player = try? AVAudioPlayer(contentsOf: url)
+        }
+        player?.currentTime = 0
+        player?.play()
     }
 }
 
@@ -174,9 +191,7 @@ struct InGameUnlocks: ViewModifier {
                     return nil
                 }
                 guard let item = opened.first else { return }
-                for i in opened { state.unlockedInGame.insert(i.rawValue); state.freshlyOpened.insert(i.rawValue) }
-                if opened.contains(.duel) { state.freshlyOpened.insert(Unlockable.tournament.rawValue) }
-                if opened.contains(.sprint) { state.freshlyOpened.insert(Unlockable.duo.rawValue) }
+                for i in opened { state.unlockedInGame.insert(i.rawValue); state.freshlyOpened.formUnion(Progression.opened(i)) }
                 Task {
                     try? await Task.sleep(for: .seconds(reduceMotion ? 0.4 : 1.8))
                     withAnimation(CNSNNTheme.ease) { shown = item }
@@ -189,7 +204,7 @@ struct InGameUnlocks: ViewModifier {
                         switch item {
                         case .survival: next?(GameRoute(mode: .classic, play: .survival))
                         case .sprint: next?(GameRoute(mode: .classic, play: .sprint))
-                        case .duo: next?(GameRoute(mode: .classic, play: .duo))
+                        case .duo: next?(GameRoute(mode: .classic, defi: .grid, endless: true))
                         case .duel: state.challengeRequest += 1
                         case .tournament: next?(GameRoute(mode: .classic, tournament: true))
                         }
@@ -279,9 +294,9 @@ struct ProgressionMomentView: View {
     }
     private var title: String {
         switch moment {
-        case .unlocked(.duel), .unlocked(.tournament): "Duel et Tournoi débloqués"
-        case .unlocked(.sprint), .unlocked(.duo): "Sprint et Double sens débloqués"
-        case .unlocked(let item): "\(item.title) débloquée"
+        case .unlocked(.survival): "Survie débloquée"
+        case .unlocked(.sprint), .unlocked(.duo): "Sprint et Grilles en illimité débloqués"
+        case .unlocked(let item): "\(item.title) débloqué"
         case .milestone(let words): "\(Format.number(words)) mots trouvés"
         case .badge(let badge): "Badge " + GoldWord.badgeNames[min(max(badge, 1), 6) - 1]
         case .dailyBadge(let level): "Badge " + DailyBadge.name(level)
@@ -297,7 +312,9 @@ struct ProgressionMomentView: View {
     }
     private var playLabel: String {
         switch moment {
-        case .unlocked(.duel), .unlocked(.tournament): "Lancer un duel"
+        case .unlocked(.duel): "Lancer un duel"
+        case .unlocked(.tournament): "Voir le tournoi"
+        case .unlocked(.duo): "Jouer une grille"
         case .unlocked(let item): "Jouer en \(item.title)"
         case .milestone, .badge, .dailyBadge: "Continuer"
         }
@@ -691,9 +708,6 @@ struct DailyBadgeImage: View {
     }
 }
 
-/// 1.7.1 (Yasin 13 Dec, notes/modes-a-debloquer/bronze-complet.html): a badge of the Mots du jour reached, over
-/// the whole screen. The medal spins in, slowing down, and faces front on the sound's hit with a gold flash;
-/// then its name, what it took, and the next one. Android: DailyBadgeReveal in ui/Progression.kt.
 /// The badge as a thick coin turning on itself (Yasin 13 Dec mockup v7; build 59: "il n'est pas épais"): the metal
 /// edge is a stack of darkened layers set behind the face along the coin's axis, so it shows as the coin turns; the
 /// face is never mirrored (same face on both sides).
@@ -721,19 +735,151 @@ struct ThickCoin: View, Animatable {
     }
 }
 
+/// 1.7.2 (Yasin 26 Dec: "on avait choisi une animation bcp plus éclatante !"): the badge moment as approved on 13 Dec
+/// (notes/modes-a-debloquer/bronze-complet.html): white flash, full-screen beam in the badge's metal with streaks while
+/// the coin rises and spins, flash on the sound's hit, the beam opens into a dark world (ray, halo, rising dust, a
+/// light ring), the name; then "Vos badges" (BadgeClimbView): the ladder rises, the gauge on the side climbs to the
+/// new badge, which lights, the ladder runs up to Légende and back. Android: DailyBadgeReveal in ui/BadgeReveal.kt.
+struct BadgeMetal {
+    let r: Double, g: Double, b: Double
+    func color(_ a: Double = 1) -> Color { Color(red: r, green: g, blue: b).opacity(a) }
+    func mix(_ o: BadgeMetal, _ k: Double) -> BadgeMetal { BadgeMetal(r: r + (o.r - r) * k, g: g + (o.g - g) * k, b: b + (o.b - b) * k) }
+    static let white = BadgeMetal(r: 1, g: 1, b: 1)
+    static let black = BadgeMetal(r: 0.03, g: 0.02, b: 0.01)
+    /// The light of each metal (Bronze, Argent, Or, Platine, Diamant, Légende), taken from the coins' rims.
+    static func of(_ level: Int) -> BadgeMetal {
+        switch (min(max(level, 1), DailyBadge.tiers.count) - 1) / 3 {
+        case 0: return BadgeMetal(r: 0.91, g: 0.63, b: 0.44)
+        case 1: return BadgeMetal(r: 0.83, g: 0.87, b: 0.90)
+        case 2: return BadgeMetal(r: 0.97, g: 0.76, b: 0.29)
+        case 3: return BadgeMetal(r: 0.75, g: 0.90, b: 0.92)
+        case 4: return BadgeMetal(r: 0.66, g: 0.85, b: 1.0)
+        default: return BadgeMetal(r: 0.94, g: 0.78, b: 0.47)
+        }
+    }
+}
+
+enum BadgeEase {
+    static func clamp(_ x: Double) -> Double { min(1, max(0, x)) }
+    static func out(_ x: Double) -> Double { 1 - pow(1 - clamp(x), 3) }
+    static func inOut(_ x: Double) -> Double { let v = clamp(x); return v < 0.5 ? 4 * v * v * v : 1 - pow(-2 * v + 2, 3) / 2 }
+    /// cubic-bezier(0.15, 0.6, 0.3, 1), the spin's slowing down.
+    static func spin(_ x: Double) -> Double {
+        let p = clamp(x)
+        var u = p
+        for _ in 0..<8 {
+            let bx = 3 * (1 - u) * (1 - u) * u * 0.15 + 3 * (1 - u) * u * u * 0.3 + u * u * u
+            let dx = 3 * (1 - u) * (1 - u) * 0.15 + 6 * (1 - u) * u * (0.3 - 0.15) + 3 * u * u * (1 - 0.3)
+            if abs(dx) < 1e-6 { break }
+            u = min(1, max(0, u - (bx - p) / dx))
+        }
+        return 3 * (1 - u) * (1 - u) * u * 0.6 + 3 * (1 - u) * u * u * 1 + u * u * u
+    }
+    /// A fixed pseudo-random number in 0..<1 for each index.
+    static func rand(_ i: Int, _ salt: Double) -> Double { let v = sin(Double(i) * 12.9898 + salt * 78.233) * 43758.5453; return v - floor(v) }
+}
+
+/// Everything around the coin, drawn at time `t` (beam and streaks, world, ring, twinkles, flashes).
+enum BadgeLight {
+    static func draw(_ ctx: inout GraphicsContext, size: CGSize, t: Double, hit: Double, metal: BadgeMetal, coinY: CGFloat) {
+        let w = size.width, h = size.height
+        let b = BadgeEase.inOut((t - hit - 0.1) / 0.9)
+        let beam = t < hit ? 1 : BadgeEase.clamp(1 - (t - hit - 0.05) / 0.6)
+        if beam > 0 { drawBeam(&ctx, w: w, h: h, t: t, metal: metal, widen: b, alpha: beam) }
+        let world = BadgeEase.clamp((t - hit - 0.05) / 0.6)
+        if world > 0 { drawWorld(&ctx, w: w, h: h, t: t, metal: metal, coinY: coinY, alpha: world) }
+        if t > hit + 0.1, b < 1 {
+            let r = CGFloat(60 + b * 420)
+            let rect = CGRect(x: w / 2 - r, y: coinY - r, width: 2 * r, height: 2 * r)
+            ctx.stroke(Path(ellipseIn: rect), with: .color(metal.color(0.5 * (1 - b))), lineWidth: 10)
+            ctx.stroke(Path(ellipseIn: rect), with: .color(metal.mix(.white, 0.8).color(1 - b)), lineWidth: 2)
+        }
+        if t > hit + 0.6 { drawTwinkles(&ctx, w: w, t: t, coinY: coinY) }
+    }
+
+    private static func drawBeam(_ ctx: inout GraphicsContext, w: CGFloat, h: CGFloat, t: Double, metal: BadgeMetal, widen: Double, alpha: Double) {
+        var c = ctx
+        c.opacity = alpha
+        c.translateBy(x: w / 2, y: 0)
+        c.scaleBy(x: CGFloat(1 + widen * 2.5), y: 1)
+        c.translateBy(x: -w / 2, y: 0)
+        let deep = BadgeMetal.black.mix(metal, 0.28), mid = BadgeMetal.black.mix(metal, 0.72)
+        let stops: [Gradient.Stop] = [
+            .init(color: BadgeMetal.black.color(), location: 0), .init(color: deep.color(), location: 0.22),
+            .init(color: mid.color(), location: 0.38), .init(color: metal.color(), location: 0.46),
+            .init(color: metal.mix(.white, 0.85).color(), location: 0.5), .init(color: metal.color(), location: 0.54),
+            .init(color: mid.color(), location: 0.62), .init(color: deep.color(), location: 0.78),
+            .init(color: BadgeMetal.black.color(), location: 1)]
+        c.fill(Path(CGRect(x: 0, y: 0, width: w, height: h)),
+               with: .linearGradient(Gradient(stops: stops), startPoint: .zero, endPoint: CGPoint(x: w, y: 0)))
+        var s = ctx
+        s.opacity = alpha
+        for i in 0..<26 {
+            let x = CGFloat(BadgeEase.rand(i, 1)) * w
+            let len = CGFloat(0.08 + BadgeEase.rand(i, 2) * 0.18) * h
+            let speed = 1.2 + BadgeEase.rand(i, 3) * 1.2
+            let phase = BadgeEase.rand(i, 4)
+            let y = CGFloat((t * speed + phase).truncatingRemainder(dividingBy: 1.3) - 0.3) * h
+            let g = Gradient(colors: [Color(red: 1, green: 0.94, blue: 0.88).opacity(0), Color(red: 1, green: 0.94, blue: 0.88).opacity(0.9 * (0.35 + 0.65 * BadgeEase.rand(i, 5))), Color(red: 1, green: 0.94, blue: 0.88).opacity(0)])
+            s.fill(Path(roundedRect: CGRect(x: x - 1, y: y, width: 2, height: len), cornerRadius: 1),
+                   with: .linearGradient(g, startPoint: CGPoint(x: x, y: y), endPoint: CGPoint(x: x, y: y + len)))
+        }
+    }
+
+    private static func drawWorld(_ ctx: inout GraphicsContext, w: CGFloat, h: CGFloat, t: Double, metal: BadgeMetal, coinY: CGFloat, alpha: Double) {
+        var c = ctx
+        c.opacity = alpha
+        let center = CGPoint(x: w / 2, y: coinY)
+        let bg = Gradient(colors: [BadgeMetal.black.mix(metal, 0.26).color(), BadgeMetal.black.mix(metal, 0.1).color(), BadgeMetal.black.color()])
+        c.fill(Path(CGRect(x: 0, y: 0, width: w, height: h)), with: .radialGradient(bg, center: center, startRadius: 0, endRadius: max(w, h) * 0.62))
+        let rw: CGFloat = 120
+        let ray = Gradient(colors: [metal.color(0), metal.color(0.16), metal.mix(.white, 0.7).color(0.36), metal.color(0.16), metal.color(0)])
+        c.fill(Path(CGRect(x: w / 2 - rw / 2, y: 0, width: rw, height: h)),
+               with: .linearGradient(ray, startPoint: CGPoint(x: w / 2 - rw / 2, y: 0), endPoint: CGPoint(x: w / 2 + rw / 2, y: 0)))
+        let r = CGFloat(190 * (1 + 0.05 * sin(t * 2.2)))
+        c.fill(Path(ellipseIn: CGRect(x: center.x - r, y: center.y - r, width: 2 * r, height: 2 * r)),
+               with: .radialGradient(Gradient(colors: [metal.color(0.3), metal.color(0)]), center: center, startRadius: 0, endRadius: r))
+        for i in 0..<40 {
+            let speed = 0.03 + BadgeEase.rand(i, 6) * 0.05
+            let phase = BadgeEase.rand(i, 7)
+            let y = h - CGFloat((t * speed + phase).truncatingRemainder(dividingBy: 1)) * h
+            let x = CGFloat(0.15 + BadgeEase.rand(i, 8) * 0.7) * w + CGFloat(sin(t * 0.8 + phase * 10)) * 6
+            let a = 0.3 + 0.7 * max(0, sin(t * 2 + phase * 10))
+            c.fill(Path(ellipseIn: CGRect(x: x - 4, y: y - 4, width: 8, height: 8)), with: .color(metal.color(0.35 * a)))
+            c.fill(Path(ellipseIn: CGRect(x: x - 1.3, y: y - 1.3, width: 2.6, height: 2.6)), with: .color(metal.mix(.white, 0.6).color(a)))
+        }
+    }
+
+    private static func drawTwinkles(_ ctx: inout GraphicsContext, w: CGFloat, t: Double, coinY: CGFloat) {
+        let spots: [(CGFloat, CGFloat)] = [(-92, -70), (88, -96), (104, 40), (-100, 60), (0, -128), (60, 92), (-58, -112)]
+        for (i, spot) in spots.enumerated() {
+            let v = max(0, sin(t * 2.6 + Double(i) * 1.3))
+            let cx = w / 2 + spot.0 * 1.2, cy = coinY + spot.1 * 1.2
+            let r = CGFloat(4 + 6 * v)
+            var p = Path()
+            p.move(to: CGPoint(x: cx, y: cy - r))
+            p.addQuadCurve(to: CGPoint(x: cx + r, y: cy), control: CGPoint(x: cx + r * 0.12, y: cy - r * 0.12))
+            p.addQuadCurve(to: CGPoint(x: cx, y: cy + r), control: CGPoint(x: cx + r * 0.12, y: cy + r * 0.12))
+            p.addQuadCurve(to: CGPoint(x: cx - r, y: cy), control: CGPoint(x: cx - r * 0.12, y: cy + r * 0.12))
+            p.addQuadCurve(to: CGPoint(x: cx, y: cy - r), control: CGPoint(x: cx - r * 0.12, y: cy - r * 0.12))
+            ctx.fill(p, with: .color(Color(red: 1, green: 0.94, blue: 0.87).opacity(v * v)))
+        }
+    }
+}
+
 struct DailyBadgeRevealView: View {
     let level: Int
     var close: () -> Void
     /// The sound's hit (seconds after it starts): the badge faces front.
     static let hit = 2.2
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var spin = 0.0
-    @State private var shown = false
-    @State private var flash = false
-    @State private var textIn = false
-    @State private var ladder = false
+    /// When the sound starts (nil until the moment runs).
+    @State private var start: Date?
+    @State private var finger = 0.0
     /// The angle when a finger took the coin (nil: not held).
     @State private var dragFrom: Double?
+    @State private var ladder = false
+    @State private var climb = false
 
     static func nextText(_ level: Int) -> String {
         guard level < DailyBadge.tiers.count else { return "Le plus haut badge !" }
@@ -741,72 +887,292 @@ struct DailyBadgeRevealView: View {
         return "Prochain : " + DailyBadge.name(level + 1) + " à \(need) mots du jour"
     }
 
+    private func time(_ now: Date) -> Double {
+        if reduceMotion { return Self.hit + 3 }
+        guard let start else { return 0 }
+        return max(0, now.timeIntervalSince(start))
+    }
+
     var body: some View {
-        ZStack {
-            Rectangle().fill(.ultraThinMaterial).overlay(Color(red: 0.03, green: 0.03, blue: 0.06).opacity(0.9)).ignoresSafeArea()
-            RadialGradient(colors: [Palette.accent.opacity(flash ? 0.45 : 0.12), .clear], center: .center, startRadius: 0, endRadius: 260)
-                .offset(y: -60).ignoresSafeArea().allowsHitTesting(false)
-            VStack(spacing: 18) {
-                ThickCoin(level: level, size: 190, angle: spin)
-                    .contentShape(Circle())
-                    // Once revealed, the coin turns under the finger and settles facing front with its momentum
-                    // (Yasin, mockup v7 approved 13 Dec; build 59: "on devait pouvoir le faire tourner").
-                    .gesture(DragGesture(minimumDistance: 2)
-                        .onChanged { drag in
-                            guard textIn else { return }
-                            if dragFrom == nil { dragFrom = spin }
-                            var t = Transaction(); t.disablesAnimations = true
-                            withTransaction(t) { spin = (dragFrom ?? spin) + Double(drag.translation.width) * 0.9 }
-                        }
-                        .onEnded { drag in
-                            guard textIn, dragFrom != nil else { return }
-                            dragFrom = nil
-                            let flung = spin + Double(drag.predictedEndTranslation.width - drag.translation.width) * 0.9
-                            let rest = (flung / 360).rounded() * 360
-                            withAnimation(.spring(response: 0.9, dampingFraction: 0.75)) { spin = rest }
-                            Haptics.selection()
-                        })
-                    .accessibilityHint("Faites tourner le badge du doigt")
-                    .scaleEffect(shown ? (flash ? 1.08 : 1) : 0.3).opacity(shown ? 1 : 0)
-                    .shadow(color: Palette.accent.opacity(flash ? 0.8 : 0.25), radius: flash ? 40 : 18)
-                VStack(spacing: 8) {
-                    Text(level == 1 ? "Votre premier badge" : "Nouveau badge").scaledFont(15, .semibold).foregroundStyle(Palette.secondary)
-                    Text(DailyBadge.name(level).uppercased()).font(Typo.serif(34)).tracking(6).foregroundStyle(Palette.accent)
-                    Text(DailyBadge.tiers[level - 1] == 1 ? "1 mot du jour trouvé" : "\(DailyBadge.tiers[level - 1]) mots du jour trouvés")
-                        .scaledFont(14).foregroundStyle(Palette.foreground)
-                    Text(Self.nextText(level)).scaledFont(13).foregroundStyle(Palette.tertiary)
-                    Button { Haptics.selection(); close() } label: { Text("Continuer") }
-                        .buttonStyle(PrimaryPillStyle(height: 50)).frame(width: 240).padding(.top, 10)
-                        .accessibilityIdentifier("badge.close")
-                    Button { ladder = true } label: { Text("Voir tous les badges").scaledFont(14).foregroundStyle(Palette.secondary).frame(minHeight: 44) }
-                        .buttonStyle(PressStyle())
-                }
-                .multilineTextAlignment(.center)
-                .opacity(textIn ? 1 : 0).offset(y: textIn ? 0 : 12)
-            }
-            .padding(24)
+        TimelineView(.animation) { timeline in
+            stage(time(timeline.date))
         }
+        .ignoresSafeArea()
         .accessibilityElement(children: .contain)
         .sheet(isPresented: $ladder) {
             DailyBadgeLadderSheet(highlight: level).presentationDetents([.large]).presentationDragIndicator(.visible)
                 .presentationBackground { NightSheetBackground() }
         }
+        .overlay { if climb { BadgeClimbView(level: level, close: close) } }
         .task { await run() }
     }
 
+    private func stage(_ t: Double) -> some View {
+        GeometryReader { geo in
+            let w = geo.size.width, h = geo.size.height
+            let coinY = h * 0.36
+            let metal = BadgeMetal.of(level)
+            ZStack(alignment: .topLeading) {
+                Color(red: 0.027, green: 0.024, blue: 0.03)
+                Canvas { ctx, size in
+                    BadgeLight.draw(&ctx, size: size, t: t, hit: Self.hit, metal: metal, coinY: coinY)
+                }
+                coin(t, h: h).position(x: w / 2, y: coinY + coinLift(t, h: h))
+                texts(t, metal: metal).frame(width: w).position(x: w / 2, y: coinY + 245)
+                flash(t, metal: metal, w: w, h: h)
+            }
+        }
+    }
+
+    private func coinLift(_ t: Double, h: CGFloat) -> CGFloat {
+        let rise = BadgeEase.out((t - 0.1) / 1.1)
+        let u = t - Self.hit
+        let float = u > 0.3 ? sin(u * 1.8) * 4 : 0
+        return CGFloat(1 - rise) * h * 0.45 + CGFloat(float)
+    }
+
+    private func textIn(_ t: Double) -> Double { BadgeEase.out((t - Self.hit - 0.6) / 0.4) }
+
+    private func coin(_ t: Double, h: CGFloat) -> some View {
+        let rise = BadgeEase.out((t - 0.1) / 1.1)
+        let u = t - Self.hit
+        let wobble = u > 0 ? 14 * exp(-u * 5) * sin(u * 18) : 0
+        let land = u > 0 ? 1 + 0.12 * max(0, 1 - u / 0.5) : 1
+        let spin = 1440 * BadgeEase.spin(t / Self.hit) + wobble + finger
+        let ready = textIn(t) > 0.99
+        return ThickCoin(level: level, size: 190, angle: spin)
+            .scaleEffect(CGFloat((0.8 + 0.2 * rise) * land))
+            .opacity(BadgeEase.clamp(t / 0.15))
+            .contentShape(Circle())
+            // Once revealed, the coin turns under the finger and settles facing front with its momentum.
+            .gesture(DragGesture(minimumDistance: 2)
+                .onChanged { drag in
+                    guard ready else { return }
+                    if dragFrom == nil { dragFrom = finger }
+                    finger = (dragFrom ?? finger) + Double(drag.translation.width) * 0.9
+                }
+                .onEnded { drag in
+                    guard ready, dragFrom != nil else { return }
+                    dragFrom = nil
+                    let flung = finger + Double(drag.predictedEndTranslation.width - drag.translation.width) * 0.9
+                    settle(to: (flung / 360).rounded() * 360)
+                    Haptics.selection()
+                })
+            .accessibilityHint("Faites tourner le badge du doigt")
+    }
+
+    /// The coin settles facing front after a fling (drawn by the timeline, so moved by hand).
+    private func settle(to rest: Double) {
+        let from = finger
+        Task { @MainActor in
+            let steps = 40
+            for i in 1...steps {
+                try? await Task.sleep(for: .milliseconds(18))
+                let k = BadgeEase.out(Double(i) / Double(steps))
+                finger = from + (rest - from) * k
+            }
+        }
+    }
+
+    private func texts(_ t: Double, metal: BadgeMetal) -> some View {
+        let p = textIn(t)
+        return VStack(spacing: 8) {
+            Text(level == 1 ? "Votre premier badge" : "Nouveau badge").scaledFont(15, .semibold).foregroundStyle(Palette.secondary)
+            Text(DailyBadge.name(level).uppercased()).font(Typo.serif(36)).tracking(8).foregroundStyle(metal.color())
+                .scaleEffect(CGFloat(0.6 + 0.4 * p))
+            Text(DailyBadge.tiers[level - 1] == 1 ? "1 mot du jour trouvé" : "\(DailyBadge.tiers[level - 1]) mots du jour trouvés")
+                .scaledFont(14).foregroundStyle(Palette.foreground)
+            Text(Self.nextText(level)).scaledFont(13).foregroundStyle(Palette.tertiary)
+            Button { Haptics.selection(); climb = true } label: { Text("Continuer") }
+                .buttonStyle(PrimaryPillStyle(height: 50)).frame(width: 240).padding(.top, 10)
+                .accessibilityIdentifier("badge.close")
+            Button { ladder = true } label: { Text("Voir tous les badges").scaledFont(14).foregroundStyle(Palette.secondary).frame(minHeight: 44) }
+                .buttonStyle(PressStyle())
+        }
+        .multilineTextAlignment(.center)
+        .padding(.horizontal, 24)
+        .opacity(p).offset(y: CGFloat(12 * (1 - p)))
+        .allowsHitTesting(p > 0.5)
+    }
+
+    private func flash(_ t: Double, metal: BadgeMetal, w: CGFloat, h: CGFloat) -> some View {
+        let f1 = t < 0.05 ? 1 : BadgeEase.clamp(1 - (t - 0.05) / 0.35)
+        let f2 = t < Self.hit ? 0 : BadgeEase.clamp(1 - (t - Self.hit - 0.05) / 0.35) * 0.7
+        let colors = [Color.white, metal.mix(.white, 0.7).color(), metal.color(0.6), metal.color(0.3)]
+        return RadialGradient(colors: colors, center: UnitPoint(x: 0.5, y: 0.45), startRadius: 0, endRadius: max(w, h) * 0.7)
+            .opacity(max(f1, f2)).allowsHitTesting(false)
+    }
+
     private func run() async {
-        guard !reduceMotion else { shown = true; textIn = true; return }
-        let start = BadgeSound.play()
-        let clock = ContinuousClock()
-        // Four full turns that slow down and stop facing front on the hit (3.5 ended on the mirrored back, build 59).
-        withAnimation(.easeOut(duration: 0.25)) { shown = true }
-        withAnimation(.timingCurve(0.15, 0.6, 0.3, 1, duration: Self.hit)) { spin = 1440 }
-        try? await clock.sleep(until: start + .milliseconds(Int(Self.hit * 1000)))
+        guard !reduceMotion else { return }
+        let begin = BadgeSound.play()
+        let lead = ContinuousClock.now.duration(to: begin)
+        let seconds = Double(lead.components.seconds) + Double(lead.components.attoseconds) / 1e18
+        start = Date().addingTimeInterval(seconds)
+        try? await ContinuousClock().sleep(until: begin + .milliseconds(Int(Self.hit * 1000)))
         Haptics.success()
-        withAnimation(.easeOut(duration: 0.18)) { flash = true }
-        try? await Task.sleep(for: .seconds(0.35))
-        withAnimation(.easeOut(duration: 0.8)) { flash = false }
-        withAnimation(.spring(response: 0.5, dampingFraction: 0.8)) { textIn = true }
+    }
+}
+
+/// "Vos badges" after a new badge: the 18 coins from Légende (top) to Bronze I, the gauge on the side climbs from
+/// the last badge to the new one, which lights up; the ladder runs up to Légende and comes back. A tap skips the tour.
+struct BadgeClimbView: View {
+    let level: Int
+    var close: () -> Void
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var start = Date()
+    @State private var skippedAt: Double?
+    private let rowH: CGFloat = 190
+    private let topPad: CGFloat = 110
+    // Yasin 26 Dec: the gauge must be seen climbing to the new tier (50 -> 75), stop there, then a pause.
+    private let rise = 0.55, climb0 = 0.8, climb1 = 2.6, land = 2.6, up0 = 4.0, up1 = 6.2, down0 = 6.6, down1 = 8.2
+    private var count: Int { DailyBadge.tiers.count }
+
+    private func center(_ l: Int) -> CGFloat { topPad + CGFloat(count - l) * rowH + rowH / 2 }
+    private func home(_ viewH: CGFloat) -> CGFloat { max(0, center(level) - viewH * 0.48) }
+
+    private func scroll(_ t: Double, viewH: CGFloat) -> CGFloat {
+        let home = home(viewH)
+        guard let s = skippedAt else { return tour(t, home: home) }
+        let k = CGFloat(BadgeEase.inOut((t - s) / 0.5))
+        return home * k + tour(s, home: home) * (1 - k)
+    }
+
+    /// Up to Légende and back to the new badge.
+    private func tour(_ t: Double, home: CGFloat) -> CGFloat {
+        if t < up0 { return home }
+        if t < up1 { return home * CGFloat(1 - BadgeEase.inOut((t - up0) / (up1 - up0))) }
+        if t < down0 { return 0 }
+        return home * CGFloat(BadgeEase.inOut((t - down0) / (down1 - down0)))
+    }
+
+    var body: some View {
+        TimelineView(.animation) { timeline in
+            let t = reduceMotion ? 9 : timeline.date.timeIntervalSince(start)
+            GeometryReader { geo in
+                ladder(t, size: geo.size)
+            }
+        }
+        .ignoresSafeArea()
+        .task {
+            try? await Task.sleep(for: .seconds(land))
+            Haptics.success()
+        }
+    }
+
+    private func ladder(_ t: Double, size: CGSize) -> some View {
+        let lift = BadgeEase.inOut(t / rise)
+        let lit = BadgeEase.out((t - land) / 0.5)
+        let done = BadgeEase.out((t - land - 0.6) / 0.4)
+        let total = topPad + rowH * CGFloat(count) + 260
+        return ZStack(alignment: .top) {
+            RadialGradient(colors: [Color(red: 0.11, green: 0.08, blue: 0.05), Color(red: 0.03, green: 0.027, blue: 0.04)],
+                           center: UnitPoint(x: 0.5, y: 0.7), startRadius: 0, endRadius: size.height * 0.7)
+            ZStack(alignment: .top) {
+                Canvas { ctx, _ in gauge(&ctx, t: t, lit: lit) }
+                counter(t).frame(maxWidth: .infinity, alignment: .topLeading)
+                VStack(spacing: 0) {
+                    ForEach((1...count).reversed(), id: \.self) { l in row(l, lit: lit, t: t) }
+                }
+                .padding(.top, topPad)
+            }
+            .frame(width: size.width, height: total, alignment: .top)
+            .offset(y: -scroll(t, viewH: size.height))
+            .frame(width: size.width, height: size.height, alignment: .top)
+            .clipped()
+            Text("VOS BADGES").font(.system(size: 13, weight: .bold)).tracking(2).foregroundStyle(Palette.secondary)
+                .padding(.top, 64).padding(.bottom, 36).frame(maxWidth: .infinity)
+                .background(LinearGradient(colors: [Color(red: 0.03, green: 0.027, blue: 0.04), Color(red: 0.03, green: 0.027, blue: 0.04).opacity(0.95), .clear],
+                                           startPoint: .top, endPoint: .bottom))
+                .opacity(lift)
+            VStack {
+                Spacer()
+                Button { Haptics.selection(); close() } label: { Text("Continuer") }
+                    .buttonStyle(PrimaryPillStyle(height: 50)).frame(width: 240)
+                    .accessibilityIdentifier("badge.ladder.close")
+                    .padding(.top, 40).padding(.bottom, 44)
+                    .frame(maxWidth: .infinity)
+                    .background(LinearGradient(colors: [.clear, Color(red: 0.03, green: 0.027, blue: 0.04).opacity(0.95)], startPoint: .top, endPoint: .bottom))
+                    .opacity(done).allowsHitTesting(done > 0.5)
+            }
+        }
+        .frame(width: size.width, height: size.height)
+        .contentShape(Rectangle())
+        .onTapGesture {
+            if t > 0.6, t < down1, skippedAt == nil { skippedAt = t }
+        }
+        .offset(y: CGFloat(1 - lift) * size.height)
+        .accessibilityIdentifier("badge.ladder")
+    }
+
+    /// The count beside the gauge's tip: the last tier's words, then up to the new one.
+    private func counter(_ t: Double) -> some View {
+        let tiers = DailyBadge.tiers
+        let fromWords = level > 1 ? tiers[level - 2] : 0
+        let k = BadgeEase.inOut((t - climb0) / (climb1 - climb0))
+        let words = Int(Double(fromWords) + Double(tiers[level - 1] - fromWords) * k)
+        let from = level > 1 ? center(level - 1) : center(1) + rowH * 0.5
+        let tipY = from + (center(level) - from) * CGFloat(k)
+        let metal = BadgeMetal.of(level)
+        let pop = t > land ? 1 + 0.3 * exp(-(t - land) * 6) : 1
+        let shown = BadgeEase.clamp((t - climb0 + 0.3) / 0.3) * (1 - BadgeEase.out((t - up0) / 0.4))
+        return VStack(alignment: .leading, spacing: 0) {
+            Text("\(words)").font(Typo.serif(30)).foregroundStyle(t >= land ? metal.color() : metal.mix(.white, 0.5).color())
+                .scaleEffect(CGFloat(pop), anchor: .leading)
+            Text("mots du jour").font(.system(size: 11)).foregroundStyle(Palette.secondary)
+        }
+        .offset(x: 48, y: tipY - 22)
+        .opacity(shown)
+    }
+
+    private func gauge(_ ctx: inout GraphicsContext, t: Double, lit: Double) {
+        let metal = BadgeMetal.of(level)
+        let x: CGFloat = 30
+        let bottom = center(1) + rowH * 0.5
+        let from = level > 1 ? center(level - 1) : bottom
+        let k = CGFloat(BadgeEase.inOut((t - climb0) / (climb1 - climb0)))
+        let fill = from + (center(level) - from) * k
+        var track = Path(); track.move(to: CGPoint(x: x, y: center(count) - rowH * 0.3)); track.addLine(to: CGPoint(x: x, y: bottom))
+        ctx.stroke(track, with: .color(.white.opacity(0.08)), style: StrokeStyle(lineWidth: 4, lineCap: .round))
+        var bar = Path(); bar.move(to: CGPoint(x: x, y: fill)); bar.addLine(to: CGPoint(x: x, y: bottom))
+        let g = Gradient(colors: [metal.mix(.white, 0.4).color(), BadgeMetal.black.mix(metal, 0.6).color()])
+        ctx.stroke(bar, with: .linearGradient(g, startPoint: CGPoint(x: x, y: fill), endPoint: CGPoint(x: x, y: bottom)), style: StrokeStyle(lineWidth: 4, lineCap: .round))
+        let glow = CGFloat(9 * (1 + 0.4 * (1 - lit) * Double(k)))
+        ctx.fill(Path(ellipseIn: CGRect(x: x - glow, y: fill - glow, width: 2 * glow, height: 2 * glow)), with: .color(metal.mix(.white, 0.5).color(0.6)))
+        for l in 1...count {
+            let on = l < level || (l == level && t >= land)
+            let m = BadgeMetal.of(l)
+            let dot = CGRect(x: x - 8, y: center(l) - 8, width: 16, height: 16)
+            ctx.fill(Path(ellipseIn: dot), with: .color(on ? m.color() : Color(red: 0.1, green: 0.094, blue: 0.11)))
+            ctx.stroke(Path(ellipseIn: dot), with: .color(on ? m.mix(.white, 0.6).color() : Color(red: 0.23, green: 0.21, blue: 0.24)), lineWidth: 2)
+        }
+    }
+
+    private func row(_ l: Int, lit: Double, t: Double) -> some View {
+        let reached = l < level
+        let isNew = l == level
+        let pop = isNew && t > land ? 1 + 0.25 * exp(-(t - land) * 6) * cos((t - land) * 14) : 1
+        let shining = reached || (isNew && lit > 0.5)
+        let metal = BadgeMetal.of(l)
+        return VStack(spacing: 4) {
+            ZStack {
+                if isNew {
+                    Circle().fill(RadialGradient(colors: [metal.color(0.45 * lit), metal.color(0)], center: .center, startRadius: 0, endRadius: 100))
+                        .frame(width: 200, height: 200)
+                }
+                DailyBadgeImage(level: l, size: 120, locked: !reached && !isNew)
+                if isNew { DailyBadgeImage(level: l, size: 120, locked: true).opacity(1 - lit) }
+            }
+            .frame(height: 124)
+            .scaleEffect(CGFloat(pop))
+            Text(DailyBadge.name(l).uppercased()).font(Typo.serif(16)).tracking(4)
+                .foregroundStyle(shining ? metal.color() : Color(red: 0.44, green: 0.42, blue: 0.45))
+                .padding(.top, 6)
+            Text(DailyBadge.tiers[l - 1] == 1 ? "1 mot du jour trouvé" : "\(DailyBadge.tiers[l - 1]) mots du jour trouvés")
+                .font(.system(size: 12)).foregroundStyle(reached || isNew ? Palette.secondary : Color(red: 0.42, green: 0.4, blue: 0.44))
+        }
+        .frame(maxWidth: .infinity)
+        .frame(height: rowH)
     }
 }
 
@@ -909,7 +1275,9 @@ struct GoldGiftWeek<Content: View>: View {
                     GoldWordView(sunday: status.sunday, days: status.week) { sundayFound = true }
                 }
             }
-            .task(id: status.sunday) {
+            // Keyed on unlocked too (Yasin 20 Dec): the home stays mounted under the Mot du jour, so a task keyed
+            // on the Sunday alone never ran again once Sunday's word made the week 7/7 (Android: LaunchedEffect keys).
+            .task(id: status.sunday + (status.unlocked ? "|7" : "")) {
                 guard status.unlocked, let cloud = state.cloud, let uid = state.uid else { return }
                 sundayFound = await cloud.goldFound(uid: uid, sunday: status.sunday)
             }
@@ -1082,5 +1450,231 @@ struct RewardTiles: View {
         .buttonStyle(PressStyle(scale: 0.97))
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier(id)
+    }
+}
+
+/// 1.7.2 (Yasin 27 Dec, mockup B "Les mots arrivent", notes/paliers-mots): the word milestone's sound
+/// (App/Resources/milestone.m4a, Android res/raw/milestone.m4a; FluidR3, CC BY 3.0): a marimba note per wave of words
+/// at `ticks`, a harp run, then timpani, horns and strings at `hit`, when the number bursts.
+@MainActor enum MilestoneSound {
+    private static var player: AVAudioPlayer?
+    static let ticks: [Double] = (0..<14).map { 0.25 + 2.05 * pow(Double($0) / 13, 0.75) }
+    static let hit = 2.5
+    static let text = 3.05
+    static func play() -> ContinuousClock.Instant {
+        if player == nil, !RuntimeFlags.isTesting, let url = Bundle.main.url(forResource: "milestone", withExtension: "m4a") {
+            try? AVAudioSession.sharedInstance().setCategory(.ambient, options: .mixWithOthers)
+            player = try? AVAudioPlayer(contentsOf: url)
+            player?.prepareToPlay()
+        }
+        guard let player else { return .now }
+        let lead = 0.12
+        player.currentTime = 0
+        player.play(atTime: player.deviceCurrentTime + lead)
+        return .now + .milliseconds(Int((lead + AVAudioSession.sharedInstance().outputLatency) * 1000))
+    }
+    static func stop() { player?.stop() }
+}
+
+/// 1.7.2 (Yasin 27 Dec, mockup B): a word milestone, every mode counted. The player's own words, in consonants, fly
+/// to the middle on the sound's notes, the counter climbs with each arrival, then the number bursts in gold (ring,
+/// sparks, vowel rain) and the 1.7.1 texts come. The badge keeps its coin and beam: here only the number shines.
+/// Android: MilestoneReveal in ui/MilestoneReveal.kt, same timings.
+struct MilestoneRevealView: View {
+    let words: Int
+    var close: () -> Void
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var start: Date?
+    @State private var skipped = false
+    /// The rain is over: the timeline stops redrawing.
+    @State private var done = false
+    private let flying: [Flying]
+    private let sparks: [Spark]
+    private let rain: [Drop]
+    private let previous: Int
+
+    /// Words shown when the player has fewer of their own (Sprint and Survie words are not kept).
+    static let fallback = ["CHT", "LPN", "MSN", "PLG", "TRTR", "BLN", "FRMG", "CHVL", "PMM", "CRCDL", "STL", "JRDN", "SRS", "LVR", "BTX", "PPLN",
+                           "MNTGN", "FLR", "NG", "VN", "TMT", "CHCLT", "RBR", "PSSN", "CLBR", "DRGN", "CRB", "SL", "PN", "BLLN", "GTX", "CRSSNT"]
+    struct Flying { let text: String; let arrive: Double; let flight: Double; let angle: Double; let bend: Double; let turn: Double }
+    struct Spark { let angle: Double; let speed: Double; let radius: Double; let gold: Bool; let letter: Int }
+    struct Drop { let letter: Int; let x: Double; let delay: Double; let speed: Double; let turn: Double; let size: Double }
+    private struct Seeded: RandomNumberGenerator {
+        var state: UInt64
+        mutating func next() -> UInt64 { state = state &* 6364136223846793005 &+ 1442695040888963407; return state }
+    }
+
+    init(words: Int, ownWords: [String], close: @escaping () -> Void) {
+        self.words = words
+        self.close = close
+        previous = Progression.milestones.last { $0 < words } ?? 0
+        var random = Seeded(state: UInt64(words) &+ 7)
+        var pool: [String] = []
+        for word in ownWords + Self.fallback where !pool.contains(word) { pool.append(word) }
+        var list: [Flying] = []
+        // 1 word on each of the first 4 notes, 2 on the next 4, then 3, then 4: 32 words, the last waves the densest.
+        for (k, at) in MilestoneSound.ticks.enumerated() {
+            for _ in 0..<(1 + k / 4) {
+                list.append(Flying(text: pool[list.count % pool.count], arrive: at, flight: .random(in: 0.7...0.95, using: &random),
+                                   angle: .random(in: 0...(2 * .pi), using: &random), bend: Bool.random(using: &random) ? 1.2 : -1.2,
+                                   turn: .random(in: -0.3...0.3, using: &random)))
+            }
+        }
+        flying = list
+        sparks = (0..<46).map { i in
+            Spark(angle: .random(in: 0...(2 * .pi), using: &random), speed: .random(in: 120...380, using: &random), radius: .random(in: 1.5...4, using: &random),
+                  gold: Bool.random(using: &random), letter: Double.random(in: 0...1, using: &random) < 0.35 ? i % 6 : -1)
+        }
+        rain = (0..<44).map { i in
+            Drop(letter: i % 5, x: .random(in: 0...1, using: &random), delay: .random(in: 0...0.7, using: &random), speed: .random(in: 0.55...1.05, using: &random),
+                 turn: .random(in: -3...3, using: &random), size: .random(in: 0.6...1.4, using: &random))
+        }
+    }
+
+    private func time(_ now: Date) -> Double {
+        if reduceMotion || skipped { return MilestoneSound.text + 1 }
+        guard let start else { return 0 }
+        return max(0, now.timeIntervalSince(start))
+    }
+    private var numberSize: CGFloat { words >= 1000 ? 96 : 120 }
+    private func count(arrived: Int) -> Int { previous + Int(Double(words - previous) * Double(arrived) * 0.98 / Double(flying.count)) }
+
+    var body: some View {
+        TimelineView(.animation(paused: done || reduceMotion || start == nil)) { timeline in
+            let t = time(timeline.date)
+            GeometryReader { geo in
+                let h = geo.size.height
+                ZStack(alignment: .top) {
+                    Rectangle().fill(.ultraThinMaterial).overlay(Color(red: 0.03, green: 0.03, blue: 0.05).opacity(0.86))
+                    Canvas { ctx, size in draw(&ctx, size: size, t: t) } symbols: { symbols }
+                    texts.frame(width: geo.size.width).offset(y: h * 0.58).allowsHitTesting(t >= MilestoneSound.text)
+                        .opacity(BadgeEase.out((t - MilestoneSound.text) / 0.5)).offset(y: 10 * (1 - BadgeEase.out((t - MilestoneSound.text) / 0.5)))
+                }
+                .contentShape(Rectangle())
+                .onTapGesture { if t < MilestoneSound.text { skipped = true; MilestoneSound.stop() } }
+            }
+        }
+        .ignoresSafeArea()
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("milestone.moment")
+        .task { await run() }
+    }
+
+    @ViewBuilder private var symbols: some View {
+        ForEach(Array(Set(flying.map(\.text))), id: \.self) { word in
+            Text(word).font(.system(size: 20, weight: .black)).tracking(2).foregroundStyle(Palette.foreground).tag("w" + word)
+            Text(word).font(.system(size: 20, weight: .black)).tracking(2).foregroundStyle(Palette.accent).tag("g" + word)
+        }
+        ForEach(0..<6, id: \.self) { i in
+            Text(String(flying[i].text.prefix(1))).font(.system(size: 15, weight: .bold)).foregroundStyle(Palette.foreground).tag("l\(i)")
+        }
+        ForEach(Array("AEIOU".enumerated()), id: \.offset) { i, v in
+            Text(String(v)).font(.custom("InstrumentSerif-Regular", fixedSize: 36)).foregroundStyle(Palette.accent).tag("v\(i)")
+        }
+    }
+
+    private var texts: some View {
+        VStack(spacing: 6) {
+            Text("\(Format.number(words)) mots trouvés").scaledFont(26, .heavy).foregroundStyle(Palette.foreground).multilineTextAlignment(.center)
+            Text(Progression.nextMilestone(words: words).map { "Prochain palier : \(Format.number($0)) mots" } ?? "Le dernier palier !")
+                .scaledFont(14).foregroundStyle(Palette.secondary).multilineTextAlignment(.center)
+            Button { Haptics.selection(); close() } label: { Text("Continuer") }
+                .buttonStyle(PrimaryPillStyle(height: 50)).frame(width: 240).padding(.top, 8)
+                .accessibilityIdentifier("moment.close")
+        }
+        .padding(.horizontal, 24)
+    }
+
+    private func draw(_ ctx: inout GraphicsContext, size: CGSize, t: Double) {
+        let u = t - MilestoneSound.hit
+        let center = CGPoint(x: size.width / 2, y: size.height * 0.4)
+        let reach = max(size.width, size.height) * 0.62
+        // 1. The words fly in on a curve, shrink and turn gold as they land; each arrival moves the counter.
+        var arrived = 0
+        for w in flying {
+            let k = (t - (w.arrive - w.flight)) / w.flight
+            if k >= 1 { arrived += 1; continue }
+            if k < 0 { continue }
+            let e = k * k * (3 - 2 * k), a = 1 - e
+            let from = CGPoint(x: center.x + cos(w.angle) * reach * 0.75, y: center.y + sin(w.angle) * reach)
+            let bend = CGPoint(x: center.x + cos(w.angle + w.bend) * size.width * 0.35, y: center.y + sin(w.angle + w.bend) * size.height * 0.25)
+            let x = a * a * from.x + 2 * a * e * bend.x + e * e * center.x
+            let y = a * a * from.y + 2 * a * e * bend.y + e * e * center.y
+            guard let symbol = ctx.resolveSymbol(id: (k > 0.6 ? "g" : "w") + w.text) else { continue }
+            var inner = ctx
+            inner.opacity = min(1, k * 5) * (k > 0.85 ? (1 - k) / 0.15 : 1)
+            inner.translateBy(x: x, y: y)
+            inner.rotate(by: .radians(w.turn * (1 - e)))
+            inner.scaleBy(x: 1.15 - 0.7 * e, y: 1.15 - 0.7 * e)
+            inner.draw(symbol, at: .zero)
+        }
+        let pulse = MilestoneSound.ticks.map { at -> Double in let x = (t - at) / 0.2; return x >= 0 && x <= 1 ? 1 - x : 0 }.max() ?? 0
+        if u < 0 { glow(&ctx, at: center, radius: 90 + pulse * 40 + Double(arrived) * 1.2, alpha: 0.08 + pulse * 0.25) }
+        // 2. The burst on the hit: light, ring, sparks (some are the words' first letters), vowels raining.
+        if u > 0 { burst(&ctx, size: size, center: center, u: u) }
+        // 3. The number: white and growing while it counts, gold with a bounce from the hit.
+        let value = u < 0 ? count(arrived: arrived) : words
+        let grow = u < 0 ? 0.55 + 0.3 * Double(arrived) / Double(flying.count) + pulse * 0.06 : 1 + 0.3 * exp(-u * 7) * cos(u * 16)
+        let number = Text(Format.number(value)).font(.custom("InstrumentSerif-Regular", fixedSize: numberSize))
+            .foregroundStyle(u < 0 ? AnyShapeStyle(Palette.foreground) : AnyShapeStyle(LinearGradient(colors: [Palette.accentTop, Palette.accentBottom], startPoint: .top, endPoint: .bottom)))
+        var inner = ctx
+        inner.opacity = min(1, t / 0.2)
+        inner.translateBy(x: center.x, y: center.y)
+        inner.scaleBy(x: grow, y: grow)
+        inner.draw(inner.resolve(number), at: .zero)
+    }
+
+    private func glow(_ ctx: inout GraphicsContext, at p: CGPoint, radius: Double, alpha: Double) {
+        guard alpha > 0, radius > 0 else { return }
+        let rect = CGRect(x: p.x - radius, y: p.y - radius, width: radius * 2, height: radius * 2)
+        ctx.fill(Path(ellipseIn: rect), with: .radialGradient(Gradient(colors: [Palette.accent.opacity(min(1, alpha)), Palette.accent.opacity(0)]),
+                                                              center: p, startRadius: 0, endRadius: radius))
+    }
+
+    private func burst(_ ctx: inout GraphicsContext, size: CGSize, center: CGPoint, u: Double) {
+        if u < 0.5 { glow(&ctx, at: center, radius: size.width * 0.6, alpha: 0.45 * (1 - u / 0.5)) }
+        if u < 1.1 {
+            let k = u / 1.1, r = 40 + u * size.width * 0.55
+            ctx.stroke(Path(ellipseIn: CGRect(x: center.x - r, y: center.y - r, width: r * 2, height: r * 2)),
+                       with: .color(Palette.accentTop.opacity(0.9 * (1 - k))), lineWidth: 3 * (1 - k) + 0.5)
+        }
+        let k = u / 1.3
+        if k >= 0, k <= 1 {
+            for s in sparks {
+                let d = s.speed * (1 - pow(1 - k, 3))
+                let p = CGPoint(x: center.x + cos(s.angle) * d, y: center.y + sin(s.angle) * d + 60 * k * k)
+                var inner = ctx
+                inner.opacity = 1 - k
+                if s.letter >= 0, let letter = ctx.resolveSymbol(id: "l\(s.letter)") {
+                    inner.draw(letter, at: p)
+                } else {
+                    inner.fill(Path(ellipseIn: CGRect(x: p.x - s.radius, y: p.y - s.radius, width: s.radius * 2, height: s.radius * 2)),
+                               with: .color(s.gold ? Palette.accent : Palette.foreground))
+                }
+            }
+        }
+        for r in rain {
+            let f = u - r.delay
+            guard f > 0 else { continue }
+            let y = -30 + f * r.speed * size.height
+            guard y < size.height + 30, let vowel = ctx.resolveSymbol(id: "v\(r.letter)") else { continue }
+            var inner = ctx
+            inner.opacity = min(1, f * 4) * (y > size.height * 0.8 ? max(0, 1 - (y - size.height * 0.8) / (size.height * 0.2)) : 1)
+            inner.translateBy(x: r.x * size.width, y: y)
+            inner.rotate(by: .radians(r.turn * f))
+            inner.scaleBy(x: r.size, y: r.size)
+            inner.draw(vowel, at: .zero)
+        }
+    }
+
+    private func run() async {
+        guard !reduceMotion else { Haptics.success(); return }
+        let begin = MilestoneSound.play()
+        let lead = ContinuousClock.now.duration(to: begin)
+        start = Date().addingTimeInterval(Double(lead.components.seconds) + Double(lead.components.attoseconds) / 1e18)
+        try? await ContinuousClock().sleep(until: begin + .milliseconds(Int(MilestoneSound.hit * 1000)))
+        if !skipped { Haptics.success() }
+        try? await ContinuousClock().sleep(until: begin + .milliseconds(Int((MilestoneSound.hit + 4.5) * 1000)))
+        done = true
     }
 }

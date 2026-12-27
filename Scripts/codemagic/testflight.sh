@@ -17,14 +17,18 @@ store=$(app-store-connect get-latest-app-store-build-number 6823569042 2>/dev/nu
 build=$(( (latest > store ? latest : store) + 1 ))
 echo "Numéro de build : $build"
 
-xcodebuild archive \
+# Watched (25 Dec 2026, 1.7.2 never compiled on GitHub's Macs): each minute shows what the compiler is
+# busy with, slow expressions are reported (and one stuck over 2 min becomes an error at its line), and
+# the archive stops at 35 min (normally under 10) instead of using the whole 60 min of the build.
+Scripts/ci_watch.sh "${ARCHIVE_LIMIT_MIN:-35}" "$root/logs/archive.log" xcodebuild archive \
   -project CNSNN.xcodeproj -scheme CNSNN -configuration Release \
   -destination 'generic/platform=iOS' \
   -archivePath "$root/CNSNN.xcarchive" \
   -derivedDataPath "$root/DerivedData" \
   CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY='' \
   CURRENT_PROJECT_VERSION="$build" ${VERSION:+MARKETING_VERSION="$VERSION"} \
-  > "$root/logs/archive.log" 2>&1 || { tail -80 "$root/logs/archive.log"; exit 1; }
+  OTHER_SWIFT_FLAGS="\$(inherited) $(Scripts/ci_watch_flags.sh)" \
+  || { tail -80 "$root/logs/archive.log"; exit 1; }
 app="$root/CNSNN.xcarchive/Products/Applications/CNSNN.app"
 test -d "$app/PlugIns/CNSNNWidget.appex" || { echo 'Widget absent de l archive.'; exit 1; }
 if [ -d "$app/Frameworks" ]; then

@@ -129,6 +129,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         if (saved != null) finishInterruptedSprint()
         // 1.7.1 progression: taken once, at the first launch of a version that has it (a phone that had played keeps every mode).
         if (local.progressionVeteran == null && !com.poupoutch.cnsnn.ui.isTesting()) local.progressionVeteran = progress.hasPlayedAFirstGame
+        // 1.7.2 news (Duel, Grilles en illimité): taken once, at the first launch of 1.7.2; only a phone that had played.
+        if (local.whatsNew172 == null && !com.poupoutch.cnsnn.ui.isTesting()) local.whatsNew172 = progress.hasPlayedAFirstGame
         viewModelScope.launch { connect() }
     }
 
@@ -161,14 +163,19 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val inGame = unlockedInGame
         unlockedInGame = emptySet()
         val found = progressionMoments(before).filterNot { it is com.poupoutch.cnsnn.core.Progression.Moment.Unlocked && it.item.key in inGame }
+            // 1.7.2: 10 words is the moment Sprint and Grilles open (celebrated on its own, often in the game): no second window.
+            .filterNot { it is com.poupoutch.cnsnn.core.Progression.Moment.Milestone && it.words <= 10 }
         if (found.isEmpty()) return
-        for (m in found) if (m is com.poupoutch.cnsnn.core.Progression.Moment.Unlocked) {
-            freshlyOpened = freshlyOpened + m.item.key
-            if (m.item == com.poupoutch.cnsnn.core.Unlockable.DUEL) freshlyOpened = freshlyOpened + com.poupoutch.cnsnn.core.Unlockable.TOURNAMENT.key
-            if (m.item == com.poupoutch.cnsnn.core.Unlockable.SPRINT) freshlyOpened = freshlyOpened + com.poupoutch.cnsnn.core.Unlockable.DUO.key
-        }
+        for (m in found) if (m is com.poupoutch.cnsnn.core.Progression.Moment.Unlocked) freshlyOpened = freshlyOpened + com.poupoutch.cnsnn.core.Progression.opened(m.item)
         moments = moments + found
     }
+    /** 1.7.2: the player's latest words found (Mot du jour, Classique), in consonants, for the milestone moment. */
+    fun recentFoundConsonants(limit: Int = 32): List<String> = progress.attempts.asReversed().asSequence()
+        .filter { it.correct }
+        .mapNotNull { card(it.cardID)?.wordFull?.takeIf { w -> w.isNotEmpty() } }
+        .map { com.poupoutch.cnsnn.core.WordEngine.consonants(it) }
+        .filter { it.length in 2..8 }
+        .distinct().take(limit).toList()
     /** What is open and reached now, taken when a game opens: what differs when it closes is celebrated. */
     fun progressionSnapshot(): Pair<Set<String>, Int> = com.poupoutch.cnsnn.core.Progression.initialSeen(progress, veteranHere)
     fun progressionMoments(since: Pair<Set<String>, Int>): List<com.poupoutch.cnsnn.core.Progression.Moment> =
@@ -278,6 +285,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     /** The sign in a player's avatar (null: the initial), like [avatarOf]. A line with a colour and no sign means the initial. */
     fun signOf(player: String, color: Int? = null, published: String? = null): String? {
         if (player == uid) return sign
+        if (player == com.poupoutch.cnsnn.core.YoyoBot.UID) return com.poupoutch.cnsnn.core.YoyoBot.SIGN
         if (color != null) return published
         return knownLooks[player]?.second
     }
@@ -376,6 +384,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     private fun resetToGuest() {
         uid = null; isAnonymous = true; email = null; isAdmin = false; isSuspended = false; official = null; challenges = emptyList()
         challengesReadAt = 0L; rankings = Rankings()
+        friendRequestsIn = emptyList(); friendRequestsSent = emptyList()
         ChallengeWatch.setActive(getApplication(), false)
         progress = Progress(); cards = SeedCards.all + ExtraCards.all
         local.clearRuns()
@@ -413,7 +422,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val user = uid ?: return
         cloudSave?.cancel()
         cloud.deleteAccount(user, password)
-        local.erase(user); local.erase(null); local.clearChallenges(user)
+        local.erase(user); local.erase(null); local.clearChallenges(user); local.clearDuels(user)
         chooseAvatar(0); chooseSign(null)
         resetToGuest()
     }
@@ -437,7 +446,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             cloud.signOut()
             error = "Vos données sont supprimées. Reconnectez-vous une fois avec votre email pour supprimer aussi le compte."
         }
-        local.erase(user); local.clearChallenges(user)
+        local.erase(user); local.clearChallenges(user); local.clearDuels(user)
         resetToGuest()
     }
 
@@ -523,15 +532,26 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /**
-     * Set when Firestore refused a request because the free daily quota is used up: until it starts
-     * again, the app says so once instead of failing everywhere, and reads nothing more.
+     * Set when Firestore refused a request as overloaded (RESOURCE_EXHAUSTED): for a few minutes the app
+     * says so once instead of failing everywhere and reads nothing more, then it tries again by itself.
      */
     var serverFullUntil by mutableStateOf(0L); private set
     val isServerFull: Boolean get() = System.currentTimeMillis() < serverFullUntil
+    private var serverFullRetry: Job? = null
+    private fun pauseForFullServer() {
+        serverFullUntil = System.currentTimeMillis() + CloudError.SERVER_FULL_PAUSE_MS
+        serverFullRetry?.cancel()
+        serverFullRetry = viewModelScope.launch {
+            delay(CloudError.SERVER_FULL_PAUSE_MS)
+            serverFullUntil = 0L
+            // A launch refused by the full server connects again; otherwise the next action simply retries.
+            if (uid == null && progress.username.isNotEmpty() && !isBusy) connect()
+        }
+    }
     fun note(error: Throwable) {
         Diagnostics.report(error)
         val code = CloudError.code(error)
-        if (code == CloudError.Code.SERVER_FULL) serverFullUntil = CloudError.quotaReset().toEpochMilli()
+        if (code == CloudError.Code.SERVER_FULL) pauseForFullServer()
         // Failures the app expects (full quota, a pseudo taken, offline seen by the app) are not a stuck phone.
         else if (error !is CloudError && code != CloudError.Code.TOO_MANY) CloudHealth.failed(getApplication(), error)
     }
@@ -737,6 +757,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     var dailyRequest by mutableStateOf(0)
     /** 1.7.1: the Défi game the daily word's result leads into, opened once back on the main screen. */
     var defiAfterDaily by mutableStateOf<com.poupoutch.cnsnn.core.DefiKind?>(null)
+    /** 1.7.2: "Jouer un mot en Classique" (a new player's Mot du jour or Défi result): a Classique game opens next. */
+    var classicAfterGame by mutableStateOf(false)
+    /** 1.7.2: fewer than 5 Classique words found: the results offer Classique, and its words are easy ones. */
+    val isClassicBeginner: Boolean get() = com.poupoutch.cnsnn.core.CardPicker.classicWordsFound(progress) < com.poupoutch.cnsnn.core.CardPicker.BEGINNER_WORDS
     /** The Grille and Phrase top 25, by "grille-2026-12-07", and the player's place by the same key. */
     var defiTop by mutableStateOf<Map<String, List<com.poupoutch.cnsnn.data.DefiRank>>>(emptyMap()); private set
     var defiPlaces by mutableStateOf<Map<String, Pair<Int, Int>>>(emptyMap()); private set
@@ -792,6 +816,39 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         if (uid == null || isServerFull || System.currentTimeMillis() - championsReadAt < 6 * 3_600_000L) return
         val read = cloudCatching { cloud.champions() }.getOrNull() ?: return
         champions = read; championsReadAt = System.currentTimeMillis(); local.champions = read
+    }
+    // ---- Update prompt and message of CNSNN (1.7.2, Yasin 20-21 Dec 2026, core/AppNotice.kt)
+
+    var appConfig by mutableStateOf(local.appConfig)
+    var updateSeen by mutableStateOf(local.updateSeen)
+    var messagesSeen by mutableStateOf(local.messagesSeen)
+    private var appConfigReadAt = 0L
+    /** 1.7.2: this phone played before 1.7.2 and has not seen the news yet. */
+    var whatsNewPending by mutableStateOf(local.whatsNew172 == true && !com.poupoutch.cnsnn.ui.isTesting())
+    /** "Voir" on the news: the home page goes down to "Jouer aussi" (HomeScreen), the new cards say NOUVEAU. */
+    var showModes by mutableStateOf(false)
+    /** What to say now: a forced update, Yasin's message, or a new version. */
+    val appNotice: com.poupoutch.cnsnn.core.AppNotice?
+        get() = com.poupoutch.cnsnn.core.AppNotice.next(appConfig, com.poupoutch.cnsnn.BuildConfig.VERSION_NAME, "android", uid,
+            DailySchedule.key(), updateSeen, messagesSeen,
+            if (whatsNewPending) com.poupoutch.cnsnn.core.AppNotice.news(isOpen(com.poupoutch.cnsnn.core.Unlockable.DUEL), isOpen(com.poupoutch.cnsnn.core.Unlockable.DUO)) else null)
+    fun markSeen(notice: com.poupoutch.cnsnn.core.AppNotice) {
+        when (notice) {
+            is com.poupoutch.cnsnn.core.AppNotice.Update -> { updateSeen = notice.latest; local.updateSeen = notice.latest }
+            is com.poupoutch.cnsnn.core.AppNotice.Message -> { messagesSeen = (messagesSeen + notice.message.id).toList().takeLast(50).toSet(); local.messagesSeen = messagesSeen }
+            com.poupoutch.cnsnn.core.AppNotice.Forced -> Unit
+            is com.poupoutch.cnsnn.core.AppNotice.WhatsNew -> { whatsNewPending = false; local.whatsNew172 = false }
+        }
+    }
+    /** One read of `meta/app`, at most every 6 hours, and the app version written on the profile once per version. */
+    suspend fun refreshAppConfig() {
+        val me = uid ?: return
+        if (isServerFull) return
+        val version = com.poupoutch.cnsnn.BuildConfig.VERSION_NAME
+        if (local.appVersionSent != "$me|$version" && cloudCatching { cloud.reportAppVersion(me, version) }.isSuccess) local.appVersionSent = "$me|$version"
+        if (System.currentTimeMillis() - appConfigReadAt < 6 * 3_600_000L) return
+        val read = cloudCatching { cloud.appConfig() }.getOrNull() ?: return
+        appConfig = read; appConfigReadAt = System.currentTimeMillis(); local.appConfig = read
     }
     /** Pictures only: the crowns shown without reading them. */
     fun showChampions(value: com.poupoutch.cnsnn.data.Champions) { champions = value; championsReadAt = Long.MAX_VALUE / 2 }
@@ -862,6 +919,38 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             ?: open.firstOrNull { it.second == Challenge.State.Playing }
             ?: open.firstOrNull { it.second == Challenge.State.Waiting }
     }
+    // Friend requests (1.7.3, from a player card). iPhone: AppState.
+    /** Sent to me and sent by me, waiting; read with Profil and Mes amis, at most every 2 minutes. */
+    var friendRequestsIn by mutableStateOf<List<com.poupoutch.cnsnn.data.FriendRequest>>(emptyList()); private set
+    var friendRequestsSent by mutableStateOf<List<com.poupoutch.cnsnn.data.FriendRequest>>(emptyList()); private set
+    private var friendRequestsRead: Pair<String, Long>? = null
+    suspend fun refreshFriendRequests(force: Boolean = false) {
+        val user = uid ?: return
+        if (isServerFull) return
+        val read = friendRequestsRead
+        if (!force && read != null && read.first == user && System.currentTimeMillis() - read.second < 120_000) return
+        val found = runCatching { cloud.friendRequests(user) }.getOrNull() ?: return
+        if (uid != user) return
+        friendRequestsIn = found.first; friendRequestsSent = found.second
+        friendRequestsRead = user to System.currentTimeMillis()
+    }
+    suspend fun sendFriendRequest(player: String, name: String) {
+        val user = uid ?: throw CloudError(CloudError.Kind.OFFLINE)
+        if (isSuspended) throw CloudError(CloudError.Kind.SUSPENDED)
+        try { cloud.sendFriendRequest(user, progress.username, player, name) }
+        catch (e: Exception) { if (CloudError.code(e) != CloudError.Code.PERMISSION_DENIED) throw e /* else: already sent, from another phone */ }
+        val mine = com.poupoutch.cnsnn.data.FriendRequest(user + "_" + player, user, progress.username, player, name)
+        if (friendRequestsSent.none { it.id == mine.id }) friendRequestsSent = friendRequestsSent + mine
+    }
+    suspend fun acceptFriendRequest(request: com.poupoutch.cnsnn.data.FriendRequest) {
+        val user = uid ?: throw CloudError(CloudError.Kind.OFFLINE)
+        cloud.acceptFriendRequest(request, user, progress.username.ifEmpty { "Joueur" })
+        friendRequestsIn = friendRequestsIn.filter { it.id != request.id }
+    }
+    suspend fun refuseFriendRequest(request: com.poupoutch.cnsnn.data.FriendRequest) {
+        cloud.dropFriendRequest(request)
+        friendRequestsIn = friendRequestsIn.filter { it.id != request.id }
+    }
     fun challengeTally(friend: String? = null): ChallengeTally {
         val user = uid ?: return ChallengeTally()
         return ChallengeTally.of(challenges, user, friend, System.currentTimeMillis())
@@ -882,6 +971,15 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         if (isSuspended) throw CloudError(CloudError.Kind.SUSPENDED)
         val ids = ChallengeRules.draw(ModeRandom.seed(), progress.recentCards)
         val challenge = cloud.createOpenChallenge(user, progress.username, ids)
+        challenges = listOf(challenge) + challenges
+        ChallengeWatch.setActive(getApplication(), true)
+        return challenge
+    }
+    /** "Revanche" once the opponent of a live duel has left: they have 48 h to answer, friend or not. */
+    suspend fun sendRevenge(last: com.poupoutch.cnsnn.core.LiveDuel): Challenge {
+        val user = uid ?: throw CloudError(CloudError.Kind.OFFLINE)
+        if (isSuspended) throw CloudError(CloudError.Kind.SUSPENDED)
+        val challenge = cloud.sendRevenge(last, user, progress.username, ChallengeRules.draw(ModeRandom.seed(), progress.recentCards))
         challenges = listOf(challenge) + challenges
         ChallengeWatch.setActive(getApplication(), true)
         return challenge
@@ -908,8 +1006,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             is CloudRepository.InviteTarget.OfChallenge -> joinChallenge(code) to null
         }
     }
-    /** A live duel to open ("random", "link" or "join:ID"), or "tournament": the app's navigation takes it. */
+    /** The Duel screen ("hub"), a live duel to open ("random", "link", "link-chrono" or "join:ID"), or "tournament": the app's navigation takes it. */
     var liveDuelRequest by mutableStateOf<String?>(null)
+    /** The live duels: Éclairs, place, last duels and ranking, read when the Duel screen is open. */
+    val duels = DuelStore()
     /** The weekly tournament (sign-ups, bracket), read when it is on screen. */
     val tournament = TournamentStore().also { store ->
         store.changed = { if (!store.demo) com.poupoutch.cnsnn.reminders.TournamentAlarms.update(getApplication(), store) }

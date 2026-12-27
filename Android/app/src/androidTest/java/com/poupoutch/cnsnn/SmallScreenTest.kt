@@ -3,6 +3,7 @@ package com.poupoutch.cnsnn
 import android.graphics.Bitmap
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.test.SemanticsNodeInteraction
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onLast
@@ -150,40 +151,8 @@ class SmallScreenTest {
         rule.skipTutorial()
         if (has("Non merci")) rule.onNodeWithText("Non merci").performClick()
 
-        // Double sens: both clues above the answer, every round, before and after a word is found.
+        // Double sens left the home page (24 Dec, Grilles en illimité in its place): no longer shot here.
         val store = LocalStore(context)
-        store.clearRun(PlayMode.DUO)
-        // A draw with the longest clue of all (three lines): the hardest case for a small screen.
-        val recent = store.recent(PlayMode.DUO)
-        val longest = (1uL..2_000uL).first { seed -> DuoGame(seed, recent).duos.any { maxOf(it.first.hint.length, it.second.hint.length) >= 70 } }
-        ModeViewModel.testSeed = longest
-        val expected = DuoGame(longest, recent)
-        rule.onNodeWithText("Double sens").performScrollTo().performClick()
-        waitFor("Manche 1 sur 5")
-        expected.duos.forEachIndexed { index, duo ->
-            waitFor("Manche ${index + 1} sur 5")
-            rule.waitForIdle()
-            checkClues("Manche ${index + 1}")
-            if (maxOf(duo.first.hint.length, duo.second.hint.length) >= 70) shot("06-double-sens-indice-long")
-            if (index == 0) {
-                shot("03-double-sens")
-                WordEngine.normalize(duo.first.word).forEach { rule.onNodeWithContentDescription(it.toString()).performClick() }
-                rule.onNodeWithText("Valider").performClick()
-                rule.waitUntil(5_000) { rule.onAllNodes(hasContentDescription("Trouvé :", substring = true)).fetchSemanticsNodes().isNotEmpty() }
-                Thread.sleep(1_500)
-                checkClues("Manche 1, un mot trouvé")
-                shot("04-double-sens-un-mot")
-            }
-            rule.onNodeWithText("Passer la manche").performClick()
-            val next = if (index == expected.duos.lastIndex) "Voir le résultat" else "Manche suivante"
-            waitFor(next)
-            Thread.sleep(800)
-            if (index == 0) shot("05-double-sens-reponses")
-            rule.onNodeWithText(next).performClick()
-        }
-        waitFor("Partie terminée")
-        rule.onNodeWithText("Accueil").performClick()
-        waitFor("Bonjour,")
 
         // Sprint and Survie: the consonants, the theme and the whole hint above the answer, card after card.
         store.clearRun(PlayMode.SPRINT)
@@ -198,6 +167,9 @@ class SmallScreenTest {
         rule.onNodeWithContentDescription("Quitter").performClick()
         rule.onNodeWithText("Arrêter").performClick()
         waitFor("Accueil")
+        // 1.7.2 (Yasin 22 Dec): the missed words with their hint on the end card.
+        Thread.sleep(2_500)
+        shot("07b-sprint-fin-indices")
         rule.onNodeWithText("Accueil").performClick()
         waitFor("Bonjour,")
 
@@ -216,6 +188,9 @@ class SmallScreenTest {
 
         // A challenge by link: the five words, the progress bar and the hint, all above the answer.
         rule.onNodeWithTag("duelCard").performScrollTo().performClick()
+        rule.waitUntil(15_000) { rule.onAllNodes(hasTestTag("liveFriend")).fetchSemanticsNodes().isNotEmpty() }
+        shot("12-duel-ecran")
+        rule.onNodeWithTag("liveFriend").performScrollTo().performClick()
         rule.waitUntil(15_000) { rule.onAllNodes(hasTestTag("laterChallenges")).fetchSemanticsNodes().isNotEmpty() }
         runCatching { rule.onNodeWithTag("laterChallenges").performScrollTo() }
         rule.onNodeWithTag("laterChallenges").performClick()
@@ -232,20 +207,25 @@ class SmallScreenTest {
         waitFor("Terminer", 20_000)
         if (has("Non merci")) rule.onNodeWithText("Non merci").performClick()
         rule.onNodeWithText("Terminer").performClick()
+        // Back on the Duel screen it was opened from.
+        rule.waitUntil(10_000) { rule.onAllNodes(hasContentDescription("Fermer")).fetchSemanticsNodes().isNotEmpty() }
+        rule.onNodeWithContentDescription("Fermer").performClick()
         waitFor("Bonjour,")
 
-        // The live duel (an invented one against Léa, as in DuelScreenshotsTest): both tracks on top.
+        // The live duel (an invented one against Léa, as in DuelScreenshotsTest): both players on top.
         rule.activityRule.scenario.onActivity { ViewModelProvider(it)[AppViewModel::class.java].liveDuelRequest = "demo" }
         // The 3-2-1 counts down (it used to stay on 5 until the words came).
-        waitFor("Duel contre", 20_000)
+        rule.waitUntil(20_000) { rule.onAllNodes(hasTestTag("duelIntro")).fetchSemanticsNodes().isNotEmpty() }
         rule.waitUntil(6_000) { has("3") || has("2") }
         waitFor("Passer · +20 s", 20_000)
         checkHint("Duel, mot 1")
         shot("11-duel")
         Thread.sleep(4_500)
         checkHint("Duel, mot 2")
-        waitFor("Terminer", 30_000)
-        rule.onNodeWithText("Terminer").performClick()
+        rule.waitUntil(30_000) { rule.onAllNodes(hasTestTag("duelResult")).fetchSemanticsNodes().isNotEmpty() }
+        shot("13-duel-resultat")
+        rule.onNodeWithTag("rematch").assertIsDisplayed()
+        rule.onNodeWithContentDescription("Quitter").performClick()
         waitFor("Bonjour,")
 
         // Classique with both hints shown.
@@ -272,7 +252,8 @@ class SmallScreenTest {
         WRONG.forEach { word ->
             word.forEach { rule.onNodeWithContentDescription(it.toString()).performClick() }
             rule.onNodeWithText("Valider").performClick()
-            rule.waitUntil(10_000) { has(word) }
+            // 1.7.2: a guess in the first seconds waits for the server's 1.5 s minimum (and may be tried twice).
+            rule.waitUntil(15_000) { has(word) && !has("Vérification…") }
             // The server takes one guess per second.
             Thread.sleep(1_500)
         }
@@ -309,6 +290,11 @@ class SmallScreenTest {
         rule.waitUntil(20_000) { has("Voici le mot du jour.") }
         Thread.sleep(2_500)
         shot("16-mot-du-jour-revele")
+        // 1.7.2 (Yasin 22 Dec): a new player (no Classique word found yet) just continues into Classique.
+        rule.waitUntil(20_000) { has("Continuer") && rule.onAllNodes(hasTestTag("result.next")).fetchSemanticsNodes().isNotEmpty() }
+        runCatching { rule.onNodeWithTag("result.next").performScrollTo() }
+        Thread.sleep(800)
+        shot("17-mot-du-jour-fin-jouer-en-classique")
     }
 
     /** The hint sentence (« … ») and the consonants sit above the answer line, with no scrolling. */

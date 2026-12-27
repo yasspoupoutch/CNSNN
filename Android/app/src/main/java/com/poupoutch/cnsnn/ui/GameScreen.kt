@@ -195,6 +195,8 @@ private fun GameContent(state: AppViewModel, game: GameViewModel, mode: GameMode
     var celebration by remember { mutableStateOf<Long?>(null) }
     var veiled by remember { mutableStateOf(false) }
     var sheetShown by remember { mutableStateOf(true) }
+    // Gold vowels when this Mot du jour finishes the Défi du jour (ResultSheet asks for them).
+    var defiRain by remember { mutableStateOf(false) }
     LaunchedEffect(result?.id) {
         if (result?.correct == true && game.celebrate && !reduceMotion && !game.tutorial) {
             game.celebrate = false; sheetShown = false; celebration = System.nanoTime()
@@ -245,17 +247,24 @@ private fun GameContent(state: AppViewModel, game: GameViewModel, mode: GameMode
             result?.let {
                 ResultSheet(state, it, game.card, mode, game.finishedHere && game.wrongAnswers == 0 && game.hintsTaken == 0, game.standing,
                     game.pendingOfficial, game.ranked, game.usedHint, game.usedVowels, game.wrongAnswers, game.officialMs(it), catchUp = game.catchUpDay != null,
-                    letters = game.lettersUsed, revealedWord = game.revealedWord,
+                    letters = game.lettersUsed, revealedWord = game.revealedWord, fresh = game.finishedHere, rain = { defiRain = true },
                     next = { game.next(state) }, close = close)
             }
         }
+        if (defiRain) VowelRain(count = 110)
         PseudoOfferOnResult(state, ready = LocalTutorialDemo.current == null && result != null && sheetShown)
+        // Yasin 24 Dec (thread "Améliorer le premier jour des nouveaux"): the reminder is offered right on the
+        // Mot du jour result, 2 s after it shows, no longer at the first return home: since 1.7.2 a new player goes
+        // straight from the Mot du jour into Classique, and the one who closes the app from there never saw it.
+        // Once only; leaving within the 2 s keeps it pending for the home page, as before.
+        ReminderOffer(state, due = mode == GameMode.DAILY && game.catchUpDay == null && LocalTutorialDemo.current == null &&
+            result != null && sheetShown && !isTesting() && state.local.reminderOfferDue, waitMs = 2000)
         val word = game.card?.wordFull?.uppercase()
         celebration?.let { id ->
             if (word != null) androidx.compose.runtime.key(id) {
                 WordCelebration(word, (game.placed ?: game.card?.wordNoVowels ?: "").uppercase(), game.boardBounds, showsRank = mode == GameMode.DAILY && game.ranked && game.catchUpDay == null,
                     standing = { game.standing }, showSheet = { sheetShown = true },
-                    bravo = { Format.clock(game.result?.let { game.officialMs(it) } ?: 0) to state.streak }, started = { if (celebration == id) game.bursting = true }, veiled = { if (celebration == id) veiled = it },
+                    bravo = { Format.time(game.result?.let { game.officialMs(it) } ?: 0) to state.streak }, started = { if (celebration == id) game.bursting = true }, veiled = { if (celebration == id) veiled = it },
                     ended = { if (celebration == id) celebration = null })
             }
         }
@@ -622,8 +631,26 @@ private fun Key(text: String, vowel: Boolean, width: Dp, height: Dp, enabled: Bo
 @Composable
 private fun ResultSheet(state: AppViewModel, result: Attempt, card: Card?, mode: GameMode, firstTry: Boolean, standing: DailyStanding?,
                         pending: Boolean, ranked: Boolean, usedHint: Boolean, usedVowels: Boolean, wrongAnswers: Int, officialMs: Int, catchUp: Boolean,
-                        letters: Int = 0, revealedWord: Boolean = false, next: () -> Unit, close: () -> Unit) {
+                        letters: Int = 0, revealedWord: Boolean = false, fresh: Boolean = false, rain: () -> Unit = {}, next: () -> Unit, close: () -> Unit) {
     val context = LocalContext.current
+    // The Défi du jour finished by this Mot du jour (Yasin 24 Dec, B): after the word's reveal, the 3-vowel sound,
+    // a tick on each of its notes, the rain on its boom.
+    val completesDefi = mode == GameMode.DAILY && !catchUp && fresh &&
+        com.poupoutch.cnsnn.core.DefiProgress.complete(state.progress, result.dailyKey ?: com.poupoutch.cnsnn.core.DailySchedule.key())
+    var ticks by remember { mutableIntStateOf(0) }
+    val haptics = rememberHaptics()
+    val reduceMotion = rememberReduceMotion()
+    LaunchedEffect(completesDefi) {
+        if (!completesDefi || ticks > 0) return@LaunchedEffect
+        if (isTesting() || reduceMotion) { ticks = 3; return@LaunchedEffect }
+        delay(1200)
+        // Its own sound, not the found word's (Yasin 25 Dec): a kalimba note per tick, the choir on the rain.
+        DuelSound.defiComplete(context)
+        var clock = 0f
+        DuelSound.DEFI_TICKS.forEachIndexed { index, note -> delay(((note - clock) * 1000).toLong()); clock = note; ticks = index + 1; haptics.key() }
+        delay(((DuelSound.DEFI_BOOM - clock) * 1000).toLong())
+        haptics.burst(); rain()
+    }
     Surface(Modifier.fillMaxWidth().padding(horizontal = 8.dp).navigationBarsPadding().padding(bottom = 8.dp), shape = RoundedCornerShape(40.dp),
         color = Palette.surfaceHigh, border = androidx.compose.foundation.BorderStroke(1.dp, Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.3f), Palette.border)))) {
         Column(Modifier.padding(horizontal = 22.dp, vertical = 26.dp), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -638,19 +665,19 @@ private fun ResultSheet(state: AppViewModel, result: Attempt, card: Card?, mode:
             Row(Modifier.padding(top = 18.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 if (catchUp) {
                     // Counted: the real time, the hints (30 s each), then 5 minutes more.
-                    ResultTile(Format.clock(DailyScore.catchUpScoreMs(result.timeMs, usedHint, result.correct, usedVowels, letters)), "compté", Modifier.weight(1f))
+                    ResultTile(Format.time(DailyScore.catchUpScoreMs(result.timeMs, usedHint, result.correct, usedVowels, letters)), "compté", Modifier.weight(1f))
                     val penalty = DailyScore.penaltyMs(usedHint, usedVowels, letters)
                     ResultTile(if (penalty == 0) "non" else hintCost(penalty), if ((usedHint && usedVowels) || letters > 0) "indices" else "indice", Modifier.weight(1f))
                     ResultTile("${CatchUp.toPlay(state.catchUpDays())}", "à rattraper", Modifier.weight(1f))
                 } else if (mode == GameMode.DAILY) {
                     // The official time: the hints add 30 s each, a lost day counts ten.
                     // Shown by the last hint: classed after the found words, on its own time.
-                    if (revealedWord) ResultTile(Format.clock(result.timeMs), "mot révélé", Modifier.weight(1f))
-                    else ResultTile(Format.clock(officialMs), when { !result.correct -> "compté"; usedHint && usedVowels -> "avec indices"; usedHint || usedVowels -> "avec indice"; else -> "temps" }, Modifier.weight(1f))
+                    if (revealedWord) ResultTile(Format.time(result.timeMs), "mot révélé", Modifier.weight(1f))
+                    else ResultTile(Format.time(officialMs), when { !result.correct -> "compté"; usedHint && usedVowels -> "avec indices"; usedHint || usedVowels -> "avec indice"; else -> "temps" }, Modifier.weight(1f))
                     ResultTile("$wrongAnswers", if (wrongAnswers > 1) "erreurs" else "erreur", Modifier.weight(1f))
                     ResultTile("${state.streak}", "jours de série", Modifier.weight(1f))
                 } else {
-                    ResultTile(Format.clock(result.timeMs), "temps", Modifier.weight(1f))
+                    ResultTile(Format.time(result.timeMs), "temps", Modifier.weight(1f))
                     ResultTile(Format.number(state.progress.correctAnswers), "mots trouvés", Modifier.weight(1f))
                     ResultTile("${state.progress.level}", "niveau", Modifier.weight(1f))
                 }
@@ -669,11 +696,14 @@ private fun ResultSheet(state: AppViewModel, result: Attempt, card: Card?, mode:
                 }
                 val ends = mode == GameMode.DAILY
                 // 1.7.1 (Yasin 13 Dec): today's word leads straight into the Phrase, else the Grille, while one is left.
-                val defiNext = if (ends && !catchUp) com.poupoutch.cnsnn.core.DefiProgress.steps(state.progress, result.dailyKey ?: com.poupoutch.cnsnn.core.DailySchedule.key())
+                // 1.7.2 (Yasin 22 Dec): a new player (fewer than 5 Classique words) just continues into Classique.
+                val beginner = ends && !catchUp && state.isClassicBeginner
+                val defiNext = if (ends && !catchUp && !beginner) com.poupoutch.cnsnn.core.DefiProgress.steps(state.progress, result.dailyKey ?: com.poupoutch.cnsnn.core.DailySchedule.key())
                     .let { steps -> when { !steps[2] -> com.poupoutch.cnsnn.core.DefiKind.PHRASE; !steps[1] -> com.poupoutch.cnsnn.core.DefiKind.GRID; else -> null } } else null
-                PrimaryButton(when { defiNext == com.poupoutch.cnsnn.core.DefiKind.PHRASE -> "Jouer la Phrase"; defiNext != null -> "Jouer la Grille"; ends -> "Terminer"; else -> "Mot suivant" },
+                PrimaryButton(when { beginner -> "Continuer"; defiNext == com.poupoutch.cnsnn.core.DefiKind.PHRASE -> "Jouer la Phrase"; defiNext != null -> "Jouer la Grille"; ends -> "Terminer"; else -> "Mot suivant" },
                     Modifier.weight(1f).testTag("result.next")) {
-                    if (defiNext != null) state.defiAfterDaily = defiNext
+                    if (beginner) state.classicAfterGame = true
+                    else if (defiNext != null) state.defiAfterDaily = defiNext
                     // Today's word: straight to the day's ranking.
                     else if (ends && ranked && !catchUp) state.leaderboardRequest++
                     if (ends) close() else next()
@@ -687,7 +717,12 @@ private fun ResultSheet(state: AppViewModel, result: Attempt, card: Card?, mode:
                 style = MaterialTheme.typography.bodySmall, color = Palette.tertiary, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 14.dp))
             else if (mode == GameMode.CLASSIC) TextButton(close, Modifier.padding(top = 6.dp)) { Text("Retour à l’accueil", color = Palette.secondary) }
             else {
-                Text(if (pending) "Votre partie est gardée sur ce téléphone et sera validée au retour du réseau." else "Votre défi du jour est enregistré. À demain !",
+                if (completesDefi) {
+                    // In place of the line below: the three steps tick, then "Défi du jour terminé, bravo !".
+                    Box(Modifier.padding(top = 14.dp)) { DefiTicks(ticks) }
+                    Text("Défi du jour terminé, bravo !", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = Palette.mint,
+                        modifier = Modifier.padding(top = 8.dp).alpha(if (ticks < 3) 0f else 1f))
+                } else Text(if (pending) "Votre partie est gardée sur ce téléphone et sera validée au retour du réseau." else "Votre défi du jour est enregistré. À demain !",
                     style = MaterialTheme.typography.bodySmall, color = Palette.tertiary, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 14.dp))
                 // The form lives in Profil: this keeps it in sight once a day.
                 TextButton({ state.proposeRequest++; close() }, Modifier.testTag("result.propose")) { Text("Une idée de mot ? Proposez-la", color = Palette.secondary, fontWeight = FontWeight.SemiBold) }

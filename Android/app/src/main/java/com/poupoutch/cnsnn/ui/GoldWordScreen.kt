@@ -93,7 +93,7 @@ fun GoldBadge(badge: Int, sparkle: Boolean = false, size: Dp = 22.dp, modifier: 
     val metal = badge.coerceIn(1, 6)
     val name = GoldWord.badgeNames[metal - 1]
     Box(modifier.size(size).semantics { contentDescription = "Badge Mot d’or $name" + if (sparkle) ", Mot d’or trouvé" else "" }) {
-        androidx.compose.foundation.Image(androidx.compose.ui.res.painterResource(dailyBadgeImages[(metal - 1) * 3]), null, Modifier.size(size))
+        androidx.compose.foundation.Image(dailyBadgeBitmap((metal - 1) * 3 + 1), null, Modifier.size(size), filterQuality = androidx.compose.ui.graphics.FilterQuality.High)
         if (sparkle) SparklePicto(size * 0.5f, Modifier.align(Alignment.TopEnd).offset(x = size * 0.22f, y = -size * 0.22f))
     }
 }
@@ -312,6 +312,9 @@ internal fun GoldWordDialog(state: AppViewModel, sunday: String, days: List<Stri
     }
     fun edit(change: (TypedAnswer) -> TypedAnswer) { if (!busy) { typed = change(typed); message = null } }
     fun submit() {
+        // 1 or 2 letters (TU, Yasin 20 Dec): no Mot d'or is that short, refused like a wrong word instead of nothing.
+        val length = WordEngine.normalize(typed.text).length
+        if (!busy && length in 1..2) { haptics.retry(); mistakes++; message = "Ce n’est pas le mot. Essayez encore !"; return }
         if (welcome != null) {
             if (busy || WordEngine.normalize(typed.text).length < 3) return
             if (WordEngine.normalize(typed.text) == WordEngine.normalize(welcome.wordFull)) { haptics.success(); found = true; message = null; onFound() }

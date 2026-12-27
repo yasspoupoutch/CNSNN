@@ -116,6 +116,8 @@ enum Typo {
     static func serifItalic(_ size: CGFloat, relativeTo style: Font.TextStyle = .title3) -> Font {
         .custom("InstrumentSerif-Italic", size: size, relativeTo: style)
     }
+    /// For letters that already fill the page: they follow its size, not the text size setting.
+    static func serifFixed(_ size: CGFloat) -> Font { .custom("InstrumentSerif-Regular", fixedSize: size) }
     static let kicker = Font.system(size: 12, weight: .bold)
     /// Fraunces Black (SIL OFL, soft and "wonky" cut), reserved for the game's name.
     static func wordmark(_ size: CGFloat) -> Font { .custom("Fraunces-Black", fixedSize: size) }
@@ -131,7 +133,7 @@ struct ScaledSystemFont: ViewModifier {
     }
     func body(content: Content) -> some View { content.font(.system(size: size, weight: weight)) }
     /// The text style whose default size is closest, so each size grows at the system's pace.
-    private static func style(for size: CGFloat) -> Font.TextStyle {
+    static func style(for size: CGFloat) -> Font.TextStyle {
         switch size {
         case ..<11.5: .caption2
         case ..<12.5: .caption
@@ -185,6 +187,44 @@ extension View {
         guard let player = try? AVAudioPlayer(contentsOf: url) else { return }
         player.play()
         Self.player = player
+    }
+    private static var bolt: AVAudioPlayer?
+    /// The lightning strikes between both players (App/Resources/duel-strike.m4a, Android's res/raw/duel_strike): the
+    /// found word's own boom, deeper.
+    static func strike() {
+        warmWord()
+        guard let bolt else { return }
+        try? AVAudioSession.sharedInstance().setCategory(.ambient, options: .mixWithOthers)
+        bolt.currentTime = 0
+        bolt.play()
+    }
+    private static var word: AVAudioPlayer?
+    /// The opponent found a word: the shortest of the found word's sounds, low. Loaded when the duel opens, with the lightning's.
+    static func warmWord() {
+        if !RuntimeFlags.isTesting, bolt == nil, let url = Bundle.main.url(forResource: "duel-strike", withExtension: "m4a") {
+            bolt = try? AVAudioPlayer(contentsOf: url)
+            bolt?.prepareToPlay()
+        }
+        guard !RuntimeFlags.isTesting, word == nil, let url = Bundle.main.url(forResource: "word-found1", withExtension: "m4a") else { return }
+        word = try? AVAudioPlayer(contentsOf: url)
+        word?.volume = 0.35
+        word?.prepareToPlay()
+    }
+    static func scored() {
+        warmWord()
+        guard let word else { return }
+        try? AVAudioSession.sharedInstance().setCategory(.ambient, options: .mixWithOthers)
+        word.currentTime = 0
+        word.play()
+    }
+    private static var emotePlayer: AVAudioPlayer?
+    /// An emote's own sound (App/Resources/Emotes/<id>.mp3). One at a time: the newest takes over.
+    static func emote(_ emote: DuelEmote, volume: Float) {
+        guard !RuntimeFlags.isTesting, let url = EmoteArt.url(emote, "mp3"), let player = try? AVAudioPlayer(contentsOf: url) else { return }
+        try? AVAudioSession.sharedInstance().setCategory(.ambient, options: .mixWithOthers)
+        player.volume = volume
+        player.play()
+        emotePlayer = player
     }
 }
 
@@ -489,18 +529,31 @@ struct SectionKicker: View {
 
 /// What a player can put in their avatar instead of the pseudo's initial (1.7): a CONSONNE letter or
 /// pictogram. Some unlock with the Défi du jour. Same ids on Android (`AvatarSign.kt`) and in firestore.rules.
+/// What a player can put in their avatar instead of the pseudo's initial: Yoyo in a pose (the duel emotes' drawings,
+/// framed on the face: Resources/Emotes/avatar-<id>.png). Four are free, the others unlock with the Défi du jour.
+/// Same ids on Android; firestore.rules accepts any [A-Za-z]{1,16}. An old sign (C, N, streak…) or one from a newer
+/// app is unknown here and shows the initial.
 enum AvatarSign {
     struct Choice: Identifiable { let id: String; let label: String; let defis: Int }
     static let all: [Choice] = [
-        Choice(id: "C", label: "Lettre C", defis: 0), Choice(id: "N", label: "Lettre N", defis: 0),
-        Choice(id: "streak", label: "Flamme", defis: 0), Choice(id: "tournament", label: "Trophée", defis: 7),
-        Choice(id: "gift", label: "Cadeau", defis: 15), Choice(id: "sprint", label: "Éclair", defis: 30),
+        Choice(id: "facile", label: "Yoyo à lunettes", defis: 0), Choice(id: "mdr", label: "Yoyo mort de rire", defis: 0),
+        Choice(id: "pleure", label: "Yoyo qui pleure", defis: 0), Choice(id: "respect", label: "Yoyo qui salue", defis: 0),
+        Choice(id: "eureka", label: "Yoyo eurêka", defis: 3), Choice(id: "reflexion", label: "Yoyo qui réfléchit", defis: 7),
+        Choice(id: "quoi", label: "Yoyo surpris", defis: 15), Choice(id: "tictac", label: "Yoyo pressé", defis: 30),
+        Choice(id: "rage", label: "Yoyo en rage", defis: 50),
     ]
-    static let pictos: [String: Picto] = ["streak": .streak, "tournament": .tournament, "gift": .gift, "sprint": .sprint]
     /// A sign this app knows how to draw (an unknown one, from a newer app, shows the initial).
     static func valid(_ id: String?) -> String? { id.flatMap { id in all.contains { $0.id == id } ? id : nil } }
     /// Défis du jour completed (the three steps of a day), kept up to date by AppState.
     @MainActor static var defisDone = 0
+    @MainActor private static var pictures: [String: UIImage] = [:]
+    @MainActor static func picture(_ id: String) -> UIImage {
+        if let known = pictures[id] { return known }
+        let read = Bundle.main.url(forResource: "avatar-" + id, withExtension: "png", subdirectory: "Emotes")
+            .flatMap { UIImage(contentsOfFile: $0.path) } ?? UIImage()
+        pictures[id] = read
+        return read
+    }
 }
 
 struct AvatarView: View {
@@ -512,14 +565,13 @@ struct AvatarView: View {
         content
             .frame(width: size, height: size)
             .background(Circle().fill(Palette.avatar(colorIndex)))
+            .clipShape(Circle())
             .overlay(Circle().strokeBorder(LinearGradient(colors: [.white.opacity(0.55), .clear], startPoint: .top, endPoint: .center), lineWidth: 1.5))
             .accessibilityHidden(true)
     }
     @ViewBuilder private var content: some View {
-        if let id = AvatarSign.valid(sign), let picto = AvatarSign.pictos[id] {
-            PictoView(picto: picto, tint: Palette.ink, size: size * 0.58, gold: Palette.ink)
-        } else if let letter = AvatarSign.valid(sign) {
-            Text(letter).font(.system(size: size * 0.5, weight: .semibold, design: .serif)).foregroundStyle(Palette.ink)
+        if let id = AvatarSign.valid(sign) {
+            Image(uiImage: AvatarSign.picture(id)).resizable().scaledToFill()
         } else {
             Text(String(name.trimmingCharacters(in: .whitespaces).first ?? "?").uppercased())
                 .font(.system(size: size * 0.43, weight: .bold))
@@ -646,6 +698,11 @@ enum Format {
         let total = max(0, ms / 1000)
         if total >= 3600 { return "\(total / 3600):" + String(format: "%02d:%02d", total % 3600 / 60, total % 60) }
         return "\(total / 60):" + String(format: "%02d", total % 60)
+    }
+    /// A result: "1,8 s" under 10 seconds (tenths cut, never rounded up to "10,0 s"), then like clock.
+    static func time(_ ms: Int) -> String {
+        let t = max(0, ms)
+        return t < 10_000 ? "\(t / 1000),\(t % 1000 / 100) s" : clock(t)
     }
     static func number(_ value: Int) -> String {
         value.formatted(.number.locale(Locale(identifier: "fr_FR")))

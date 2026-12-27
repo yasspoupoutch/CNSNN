@@ -27,14 +27,14 @@ object Share {
     fun text(attempt: Attempt, card: Card?, mode: GameMode): String {
         val consonants = card?.let { "\n" + it.wordNoVowels } ?: ""
         if (mode != GameMode.DAILY) {
-            val outcome = if (attempt.correct) "trouvé en ${Format.clock(attempt.shownMs)}" else "raté"
+            val outcome = if (attempt.correct) "trouvé en ${Format.time(attempt.shownMs)}" else "raté"
             return "CNSNN · Classique : $outcome" + consonants + "\nJouez aussi : ${Site.APP}"
         }
         // Wordle-like (Yasin, 6 Dec): "CNSNN #54 · Mot du jour", the time with one bulb per hint, the consonants.
         val day = attempt.dailyKey ?: DailySchedule.key(attempt.date)
         val title = "CNSNN " + (DailySchedule.shareNumber(day)?.let { "#$it" } ?: day) + " · Mot du jour" + if (attempt.catchUp == true) " (rattrapé)" else ""
         val hints = DailySchedule.hintsTaken(attempt)
-        val outcome = if (attempt.correct) "⏱ " + Format.clock(attempt.shownMs) + (if (hints > 0) " " + "💡".repeat(minOf(hints, 8)) else " sans indice")
+        val outcome = if (attempt.correct) "⏱ " + Format.time(attempt.shownMs) + (if (hints > 0) " " + "💡".repeat(minOf(hints, 8)) else " sans indice")
             else "❌ pas trouvé"
         return title + "\n" + outcome + consonants + "\nJouez aussi : ${Site.APP}"
     }
@@ -91,7 +91,7 @@ object Share {
         }
         paint.color = gold
         canvas.drawRoundRect(RectF(w / 2f - 66, 760f, w / 2f + 66, 772f), 6f, 6f, paint)
-        val outcome = if (attempt.correct) "Trouvé en ${Format.clock(attempt.shownMs)}" else "Raté cette fois"
+        val outcome = if (attempt.correct) "Trouvé en ${Format.time(attempt.shownMs)}" else "Raté cette fois"
         centered(outcome, 880f, 62f, Typeface.create(Typeface.DEFAULT, Typeface.BOLD), if (attempt.correct) mint else grey)
         centered("Trouverez-vous les voyelles ?", 1200f, 66f, italic, gold)
 

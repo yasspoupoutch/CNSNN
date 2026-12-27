@@ -4,17 +4,21 @@ import java.time.Instant
 
 /**
  * 1.7.1 progression (notes/modes-a-debloquer, Yasin 12 Dec): a new player starts with the Mot du jour and
- * Classique; Survie, Sprint, Duel and Tournoi open with the words found, and the words found climb
+ * Classique; Survie, Sprint and Tournoi open with the words found (Duel: open from the start, 1.7.2), and the words found climb
  * milestones (10, 50, 100…) in place of the old Classique levels. Players from before 1.7.1 keep
  * everything open. A friend's duel or challenge link always opens, whatever is locked. iPhone: Progression.swift.
  */
 enum class Unlockable(val key: String, val words: Int, val title: String, val mode: PlayMode?) {
-    // Yasin 15 Dec (build 60): 30 was too far. Survie 5, Sprint and Double sens 10, Duel and Tournoi 15.
+    // Yasin 15 Dec (build 60): 30 was too far. Survie 5, Sprint and Double sens 10, Tournoi 15.
+    // Yasin 25 Dec (1.7.2): the Duel is open from the install, nothing to find first.
     SURVIVAL("survival", 5, "Survie", PlayMode.SURVIVAL),
     SPRINT("sprint", 10, "Sprint", PlayMode.SPRINT),
     DUO("duo", 10, "Double sens", PlayMode.DUO),
-    DUEL("duel", 15, "Duel", null),
-    TOURNAMENT("tournament", 15, "Tournoi", null),
+    DUEL("duel", 0, "Duel", null),
+    TOURNAMENT("tournament", 15, "Tournoi", null);
+
+    /** Opens at the same number of words as another one: a single moment for both, the other's. */
+    val openedWith: Unlockable? get() = when (this) { DUO -> SPRINT; else -> null }
 }
 
 object Progression {
@@ -64,17 +68,19 @@ object Progression {
     fun pending(progress: Progress, veteranHere: Boolean, seenUnlocks: Set<String>, seenMilestone: Int): List<Moment> {
         val moments = mutableListOf<Moment>()
         for (item in Unlockable.entries) {
-            if (item.key in seenUnlocks || !isOpen(item, progress, veteranHere)) continue
-            // Duel and Tournoi open together: one moment, the duel's.
-            if (item == Unlockable.TOURNAMENT && Moment.Unlocked(Unlockable.DUEL) in moments) continue
-            // Sprint and Double sens too: one moment, the Sprint's.
-            if (item == Unlockable.DUO && Moment.Unlocked(Unlockable.SPRINT) in moments) continue
+            // Open from the install (Duel): nothing to celebrate.
+            if (item.words == 0 || item.key in seenUnlocks || !isOpen(item, progress, veteranHere)) continue
+            // Sprint and Double sens too: the Sprint's.
+            if (item.openedWith?.let { Moment.Unlocked(it) in moments } == true) continue
             moments += Moment.Unlocked(item)
         }
         val reached = milestone(wordsFound(progress))
         if (reached > seenMilestone) moments += Moment.Milestone(reached)
         return moments
     }
+
+    /** What a moment marks as new on the home page: the mode itself and the one opened with it. */
+    fun opened(item: Unlockable): Set<String> = (listOf(item) + Unlockable.entries.filter { it.openedWith == item }).map { it.key }.toSet()
 
     /** The state to record without any celebration (first launch of 1.7.1, veterans, or sign-in to an account). */
     fun initialSeen(progress: Progress, veteranHere: Boolean): Pair<Set<String>, Int> {

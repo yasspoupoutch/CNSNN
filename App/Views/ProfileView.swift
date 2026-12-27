@@ -15,6 +15,7 @@ struct ProfileView: View {
     @AppStorage(Holiday.previewKey) private var holidayPreview = ""
     @State private var friends = false
     @State private var look = false
+    @State private var duel = false
     @State private var help = false
     /// What opens once the community rules are accepted (a player with the automatic pseudo accepts
     /// them the first time they choose a pseudo or propose a word).
@@ -40,35 +41,33 @@ struct ProfileView: View {
                 // 1.7.1 (Yasin 14 Dec, mockup notes/profil/nouveau-profil.html): everything on one screen. A compact
                 // header (touch the avatar for its colour and sign), the rewards as three tiles opening their sheets,
                 // then two short lists; the rare settings wait in "Aide, règles et confidentialité".
-                HStack(spacing: 14) {
-                    Button { Haptics.selection(); look = true } label: {
-                        AvatarView(name: state.progress.username, colorIndex: avatar, size: 64, sign: sign)
-                            .overlay(alignment: .bottomTrailing) {
-                                Image(systemName: "pencil").font(.system(size: 11, weight: .bold)).foregroundStyle(Palette.onAccent)
-                                    .frame(width: 24, height: 24).background(Circle().fill(Palette.accent))
-                                    .overlay(Circle().stroke(Palette.background, lineWidth: 2)).offset(x: 3, y: 3)
-                            }
-                            .shadow(color: Palette.glassShadow, radius: 12, y: 8)
+                // 1.7.3 (Yasin 24 Dec, mockup notes/profil/propositions-2026-12-24.png): my player card, the one the
+                // others see when they touch my pseudo. Touch the avatar for its colour and sign.
+                VStack(spacing: 0) {
+                    PlayerCardFace(info: myCard, badge: state.champions?.badge(state.uid ?? ""), rating: state.duels.rating,
+                                   ready: state.duels.ready || state.uid == nil) {
+                        Haptics.selection(); look = true
                     }
-                    .buttonStyle(PressStyle(scale: 0.95))
-                    .accessibilityLabel("Couleur et signe de l’avatar").accessibilityIdentifier("profile.avatar")
-                    VStack(alignment: .leading, spacing: 3) {
-                        Text(state.progress.username).scaledFont(22, .bold).tracking(-0.4).lineLimit(1).minimumScaleFactor(0.7)
-                        Text(Format.wordsFound(state.wordsFound)).scaledFont(14).foregroundStyle(Palette.secondary)
-                    }
-                    Spacer(minLength: 4)
+                    Text("C’est ta carte, celle que les autres voient").scaledFont(11.5).foregroundStyle(Palette.tertiary).padding(.top, 10)
+                }
+                .overlay(alignment: .topTrailing) {
                     Button(NameFilter.isAutomatic(state.progress.username) ? "Choisir" : "Modifier") { needingRules(.rename) }
-                        .scaledFont(14, .semibold).foregroundStyle(Palette.foreground)
-                        .padding(.horizontal, 14).frame(height: 36).background(Capsule().fill(Palette.fill1))
+                        .scaledFont(13, .semibold).foregroundStyle(Palette.foreground)
+                        .padding(.horizontal, 12).frame(height: 32).background(Capsule().fill(Palette.fill1))
                         .accessibilityLabel(NameFilter.isAutomatic(state.progress.username) ? "Choisir mon pseudo" : "Modifier le pseudo")
                         .accessibilityIdentifier("profile.rename")
                 }
                 .glassCard(radius: 28, padding: 16)
+                .task(id: state.uid) { await state.duels.refresh(state: state); await state.refreshFriendRequests() }
                 SectionKicker(text: "Mes récompenses").padding(.horizontal, 4).padding(.top, 4)
                 RewardTiles()
                 SectionKicker(text: "Jouer ensemble").padding(.horizontal, 4).padding(.top, 4)
                 VStack(spacing: 0) {
-                    Button { friends = true } label: { row("Mes amis", symbol: "person.2") }
+                    if state.wordsLeft(.duel) == 0 {
+                        Button { duel = true } label: { duelRow }.accessibilityIdentifier("profile.duels")
+                        Rectangle().fill(Palette.line).frame(height: 1)
+                    }
+                    Button { friends = true } label: { row("Mes amis", symbol: "person.2", count: state.friendRequestsIn.count) }
                         .accessibilityIdentifier("profile.friends")
                     Rectangle().fill(Palette.line).frame(height: 1)
                     Button { needingRules(.propose) } label: { row("Proposer un mot", symbol: "plus.bubble") }
@@ -105,6 +104,7 @@ struct ProfileView: View {
             }.padding(.horizontal, 20).padding(.top, 8)
         }.tabBarInset().scrollIndicators(.hidden)
             .sheet(isPresented: $account) { AccountView() }
+            .fullScreenCover(isPresented: $duel) { DuelHubView() }
             .sheet(isPresented: $propose) {
                 ProposeView().padding(.top, 12).environment(\.colorScheme, .dark)
                     .presentationDetents([.large]).presentationDragIndicator(.visible)
@@ -162,11 +162,39 @@ struct ProfileView: View {
         case .propose: propose = true
         }
     }
-    private func row(_ title: String, symbol: String) -> some View {
+    private var myCard: PlayerCardInfo {
+        let streak = state.official?.currentStreak() ?? state.progress.streak()
+        return PlayerCardInfo(uid: state.uid ?? "", name: state.progress.username, avatar: avatar, sign: AvatarSign.valid(sign),
+                              place: Format.wordsFound(state.wordsFound), streak: streak)
+    }
+    /// "Mes duels": Éclairs and tally, and the rival met most often; opens the Duel screen (its last duels and Revanche).
+    private var duelRow: some View {
+        let rival = state.uid.flatMap { DuelLog.rival(state.duels.log, uid: $0, now: ChallengeClock.nowMs) }
+        return HStack(spacing: 14) {
+            BoltSign(size: 18).frame(width: 24)
+            VStack(alignment: .leading, spacing: 1) {
+                Text("Mes duels").scaledFont(16, .semibold).foregroundStyle(Palette.foreground)
+                if let rival {
+                    Text("Ton rival : \(rival.name) · \(rival.wins) · \(rival.losses)").scaledFont(12).foregroundStyle(Palette.tertiary).lineLimit(1)
+                }
+            }
+            Spacer()
+            if let line = state.duels.rating {
+                BoltText("⚡ \(line.bolts) · \(line.wins) V · \(line.losses) D", 13, .semibold).monospacedDigit().foregroundStyle(Palette.secondary).lineLimit(1)
+            }
+            Image(systemName: "chevron.right").font(.system(size: 13, weight: .semibold)).foregroundStyle(Palette.tertiary)
+        }.padding(.horizontal, 18).frame(minHeight: 58).contentShape(Rectangle())
+    }
+    private func row(_ title: String, symbol: String, count: Int = 0) -> some View {
         HStack(spacing: 14) {
             Image(systemName: symbol).font(.system(size: 17, weight: .semibold)).foregroundStyle(Palette.secondary).frame(width: 24)
             Text(title).scaledFont(16, .semibold).foregroundStyle(Palette.foreground)
             Spacer()
+            // 1.7.3: friend requests waiting.
+            if count > 0 {
+                Text("\(count)").scaledFont(12, .bold).foregroundStyle(Palette.onAccent).frame(minWidth: 22, minHeight: 22)
+                    .background(Capsule().fill(Palette.accent)).accessibilityLabel(count > 1 ? "\(count) demandes d’ami" : "1 demande d’ami")
+            }
             Image(systemName: "chevron.right").font(.system(size: 13, weight: .semibold)).foregroundStyle(Palette.tertiary)
         }.padding(.horizontal, 18).frame(minHeight: 58).contentShape(Rectangle())
     }

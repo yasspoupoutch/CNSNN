@@ -148,4 +148,16 @@ enum ReminderOffer {
         markOffered()
         return step(for: await UNUserNotificationCenter.current().notificationSettings().authorizationStatus)
     }
+
+    static let title = "On vous prévient chaque jour ?"
+    static func message(playedAt date: Date = Date()) -> String {
+        "Un petit rappel vers \(ReminderTime.label(ReminderTime.minutes(playedAt: date))) pour le mot du jour (sauf si vous l’avez déjà joué), pour garder votre série et gagner vos badges. Vous pourrez changer l’heure dans Profil."
+    }
+    /// "Oui, me le rappeler": at the hour the player just played, not noon (1.7.1), that is when the habit already is.
+    @MainActor static func turnOn(state: AppState) async {
+        Reminders.minutes = ReminderTime.minutes(playedAt: Date())
+        guard await Reminders.enable() else { return }
+        state.remindersVersion += 1
+        state.refreshGlance(force: true)
+    }
 }

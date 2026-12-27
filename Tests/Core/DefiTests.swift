@@ -38,6 +38,21 @@ final class DefiTests: XCTestCase {
         XCTAssertEqual(DefiSchedule.grid(forKey: "2026-12-06"), DefiContent.grids.last)
     }
 
+    /// Jamais la même grille ni la même phrase deux jours de suite (Yasin, 25 déc. 2026 : Noël les avait répétées).
+    /// Seuls les jours de fête déjà livrés en 1.7.1 restent tolérés, pour garder un seul classement ces jours-là.
+    func testNoGridNorPhraseTwoDaysInARow() {
+        let shipped: Set<String> = ["2026-12-25", "2027-01-01"]
+        var previous = DefiSchedule.start
+        for offset in 1...800 {
+            let day = DailySchedule.shift(DefiSchedule.start, by: offset)
+            if !shipped.contains(day) {
+                XCTAssertNotEqual(DefiSchedule.grid(forKey: day).mystery, DefiSchedule.grid(forKey: previous).mystery, "grille répétée le \(day)")
+                XCTAssertNotEqual(DefiSchedule.phrase(forKey: day).text, DefiSchedule.phrase(forKey: previous).text, "phrase répétée le \(day)")
+            }
+            previous = day
+        }
+    }
+
     func testPhraseBoardAndAnswer() {
         let phrase = DefiPhrase(text: "Petit à petit, l'oiseau fait son nid", moral: "Avec de la patience, on finit par y arriver")
         XCTAssertEqual(phrase.shown, "PTT – PTT LS FT SN ND")

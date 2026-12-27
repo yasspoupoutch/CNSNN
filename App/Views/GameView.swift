@@ -32,6 +32,8 @@ struct GameView: View {
     /// The found word bursting into letters (and the Mot du jour place), before the result sheet.
     @State private var celebration: UUID?
     @State private var sheetShown = true
+    /// Gold vowels when this Mot du jour finishes the Défi du jour (ResultSheet asks for them).
+    @State private var defiRain = false
     /// Where the board's letters sit on screen: the vowels land there, then the word bursts from there.
     @State private var boardFrame: CGRect = .zero
     /// The board's letters leave once the celebration has drawn its first image (never a moment with no word).
@@ -57,16 +59,17 @@ struct GameView: View {
                     Spacer()
                     ResultSheet(result: result, card: session.card, mode: mode, firstTry: finishedHere && session.wrongAnswers == 0 && session.hintsTaken == 0,
                                 usedHint: session.usedHint, usedVowels: session.usedVowels, letters: session.lettersUsed, revealedWord: session.revealedWord, standing: session.standing, pending: session.pendingOfficial, ranked: session.ranked,
-                                catchUp: catchUpDay != nil, next: nextCard, close: { dismiss() })
+                                catchUp: catchUpDay != nil, fresh: finishedHere, rain: { defiRain = true }, next: nextCard, close: { dismiss() })
                         .padding(.horizontal, 8)
                 }.readableWidth().transition(.move(edge: .bottom))
                 }
             }
+            if defiRain { VowelRain(count: 110).ignoresSafeArea() }
             if let celebration, let card = session.card {
                 let from = session.placed ?? card.wordNoVowels
                 WordCelebration(word: card.wordFull.uppercased(), from: from.uppercased(), boardSize: from.count > 5 ? 64 : 88, origin: boardFrame, showsRank: mode == .daily && session.ranked && catchUpDay == nil,
                                 standing: { session.standing },
-                                bravo: { (Format.clock(DailyScore.scoreMs(timeMs: session.result?.timeMs ?? 0, usedHint: session.usedHint, usedVowels: session.usedVowels, letters: session.lettersUsed, correct: true)),
+                                bravo: { (Format.time(DailyScore.scoreMs(timeMs: session.result?.timeMs ?? 0, usedHint: session.usedHint, usedVowels: session.usedVowels, letters: session.lettersUsed, correct: true)),
                                           state.official?.currentStreak() ?? state.progress.streak()) },
                                 showSheet: { sheetShown = true },
                                 started: { if self.celebration == celebration { boardHidden = true } },
@@ -83,6 +86,7 @@ struct GameView: View {
             } else { sheetShown = true; if session.result == nil { celebration = nil } }
         }
         .pseudoOfferOnResult(ready: tutorial == nil && session.result != nil && sheetShown)
+        .reminderOfferOnResult(ready: mode == .daily && catchUpDay == nil && tutorial == nil && session.result != nil && sheetShown)
         // The board and keyboard share one screen, so the game caps text growth lower than the rest of the app.
         .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
         .alert("Signaler la carte", isPresented: $reporting) {
@@ -416,8 +420,17 @@ private struct ResultSheet: View {
     var pending: Bool
     var ranked: Bool
     var catchUp = false
+    /// Just played here (not a result reopened): the whole Défi may have been finished by this word.
+    var fresh = false
+    /// Gold vowels over the whole screen (the game's), when this word finishes the Défi du jour.
+    var rain: () -> Void = {}
     var next: () -> Void
     var close: () -> Void
+    /// The Défi du jour finished by this Mot du jour (Yasin 24 Dec, B): its steps tick on the sound, then the rain.
+    @State private var ticks = 0
+    private var completesDefi: Bool {
+        mode == .daily && !catchUp && fresh && DefiProgress.complete(state.progress, day: result.dailyKey ?? state.defiToday)
+    }
 
     /// The hints' price ("+30 s", "+1 min") or "non".
     private var hintsTile: String {
@@ -443,21 +456,21 @@ private struct ResultSheet: View {
             HStack(spacing: 10) {
                 if catchUp {
                     // Counted in the week: the real time, the hints, then 5 minutes more.
-                    tile(Format.clock(DailyScore.catchUpScoreMs(timeMs: result.timeMs, usedHint: usedHint, usedVowels: usedVowels, letters: letters, correct: result.correct)), "compté", Palette.foreground)
+                    tile(Format.time(DailyScore.catchUpScoreMs(timeMs: result.timeMs, usedHint: usedHint, usedVowels: usedVowels, letters: letters, correct: result.correct)), "compté", Palette.foreground)
                     tile(hintsTile, hintsLabel, Palette.foreground)
                     tile("\(CatchUp.toPlay(state.catchUpDays()))", "à rattraper", Palette.foreground)
                 } else if mode == .daily {
                     // The ranked time: the vowels add 30 s, the sentence 30 s more, a lost word counts ten.
                     if revealedWord {
                         // Shown by the last hint: classed after the found words, on its own time.
-                        tile(Format.clock(result.timeMs), "mot révélé", Palette.foreground)
+                        tile(Format.time(result.timeMs), "mot révélé", Palette.foreground)
                     } else {
-                        tile(Format.clock(DailyScore.scoreMs(timeMs: result.timeMs, usedHint: usedHint, usedVowels: usedVowels, letters: letters, correct: result.correct)), result.correct ? "temps" : "compté", Palette.foreground)
+                        tile(Format.time(DailyScore.scoreMs(timeMs: result.timeMs, usedHint: usedHint, usedVowels: usedVowels, letters: letters, correct: result.correct)), result.correct ? "temps" : "compté", Palette.foreground)
                     }
                     tile(hintsTile, hintsLabel, Palette.foreground)
                     tile("\(state.official?.currentStreak() ?? state.progress.streak())", "jours de série", Palette.foreground)
                 } else {
-                    tile(Format.clock(result.timeMs), "temps", Palette.foreground)
+                    tile(Format.time(result.timeMs), "temps", Palette.foreground)
                     tile("\(state.progress.classicStreak)", "de suite", Palette.foreground)
                     tile(Format.number(state.progress.correctAnswers), "mots trouvés", Palette.foreground)
                 }
@@ -483,10 +496,13 @@ private struct ResultSheet: View {
                     }.buttonStyle(GlassPillStyle(height: 54))
                 }
                 // 1.7.1 (Yasin 13 Dec): today's word leads straight into the Phrase, else the Grille, while one is left.
-                let defiNext = mode == .daily && !catchUp ? Self.defiLeft(state.progress, day: result.dailyKey ?? state.defiToday) : nil
-                Button(defiNext == .phrase ? "Jouer la Phrase" : defiNext == .grid ? "Jouer la Grille" : mode == .daily ? "Terminer" : "Mot suivant") {
+                // 1.7.2 (Yasin 22 Dec): a new player (fewer than 5 Classique words) just continues into Classique.
+                let beginner: Bool = Self.continuesToClassic(daily: mode == .daily, catchUp: catchUp, beginner: state.isClassicBeginner)
+                let defiNext: DefiKind? = Self.defiAfter(daily: mode == .daily, catchUp: catchUp, beginner: beginner, progress: state.progress, day: result.dailyKey ?? state.defiToday)
+                Button(Self.nextTitle(beginner: beginner, defiNext: defiNext, daily: mode == .daily)) {
                     Haptics.selection()
-                    if let defiNext { state.defiAfterDaily = defiNext }
+                    if beginner { state.classicAfterGame = true }
+                    else if let defiNext { state.defiAfterDaily = defiNext }
                     // Today's word: straight to the day's ranking.
                     else if mode == .daily && ranked && !catchUp { state.leaderboardRequest += 1 }
                     if mode == .daily { close() } else { next() }
@@ -501,8 +517,15 @@ private struct ResultSheet: View {
             } else if mode == .classic {
                 Button("Retour à l’accueil", action: close).scaledFont(15, .medium).foregroundStyle(Palette.secondary).padding(.top, 14)
             } else {
-                Text(pending ? "Votre partie est gardée sur cet iPhone et sera validée au retour du réseau." : "Votre défi du jour est enregistré. À demain !")
-                    .scaledFont(13).foregroundStyle(Palette.tertiary).multilineTextAlignment(.center).padding(.top, 14)
+                if completesDefi {
+                    // In place of the line below: the three steps tick, then "Défi du jour terminé, bravo !".
+                    DefiTicks(done: ticks).padding(.top, 14)
+                    Text("Défi du jour terminé, bravo !").scaledFont(14, .semibold).foregroundStyle(Palette.mint).padding(.top, 8)
+                        .opacity(ticks < 3 ? 0 : 1)
+                } else {
+                    Text(pending ? "Votre partie est gardée sur cet iPhone et sera validée au retour du réseau." : "Votre défi du jour est enregistré. À demain !")
+                        .scaledFont(13).foregroundStyle(Palette.tertiary).multilineTextAlignment(.center).padding(.top, 14)
+                }
                 // The form lives in Profil: this keeps it in sight once a day.
                 Button("Une idée de mot ? Proposez-la") { Haptics.selection(); state.proposeRequest += 1; close() }
                     .scaledFont(13, .semibold).foregroundStyle(Palette.secondary).hitTarget().padding(.top, 6)
@@ -517,9 +540,44 @@ private struct ResultSheet: View {
                 .shadow(color: Palette.glassShadow, radius: 30, y: -20)
         }
         .onAppear { reveal(card?.wordFull.uppercased() ?? "") }
+        .task { await cheer() }
+    }
+
+    /// After the word's own reveal on this sheet: the 3-vowel sound, a tick on each of its notes, the rain on its boom.
+    @MainActor private func cheer() async {
+        guard completesDefi, ticks == 0 else { return }
+        guard !reduceMotion, !RuntimeFlags.isTesting else { ticks = 3; return }
+        try? await Task.sleep(for: .seconds(1.2))
+        // Its own sound, not the found word's (Yasin 25 Dec): a kalimba note per tick, the choir on the rain.
+        DefiSound.play()
+        var clock = 0.0
+        for (index, note) in DefiSound.ticks.enumerated() {
+            try? await Task.sleep(for: .seconds(note - clock)); clock = note
+            withAnimation(.spring(response: 0.3, dampingFraction: 0.5)) { ticks = index + 1 }
+            Haptics.key()
+        }
+        try? await Task.sleep(for: .seconds(DefiSound.boom - clock))
+        Haptics.burst()
+        rain()
     }
 
     /// The Défi step still to play today, the Phrase first (nil once both are done).
+    static func continuesToClassic(daily: Bool, catchUp: Bool, beginner: Bool) -> Bool {
+        daily && !catchUp && beginner
+    }
+    static func defiAfter(daily: Bool, catchUp: Bool, beginner: Bool, progress: CNSNNCore.Progress, day: String) -> DefiKind? {
+        guard daily, !catchUp, !beginner else { return nil }
+        return defiLeft(progress, day: day)
+    }
+    /// The result's main button (a plain function: the chained conditions were slow to type-check).
+    static func nextTitle(beginner: Bool, defiNext: DefiKind?, daily: Bool) -> String {
+        if beginner { return "Continuer" }
+        switch defiNext {
+        case .phrase: return "Jouer la Phrase"
+        case .grid: return "Jouer la Grille"
+        default: return daily ? "Terminer" : "Mot suivant"
+        }
+    }
     static func defiLeft(_ progress: CNSNNCore.Progress, day: String) -> DefiKind? {
         let steps = DefiProgress.steps(progress, day: day)
         return !steps[2] ? .phrase : !steps[1] ? .grid : nil
@@ -571,7 +629,7 @@ private struct ResultSheet: View {
         if revealedWord { return mode == .daily ? "Voici le mot du jour." : "Voici le mot." }
         guard result.correct else { return "Pas cette fois…" }
         // "Bravo !" first: a far place in the ranking left only the time, nothing kind (Yasin 15 Dec, build 60).
-        return firstTry ? "Du premier coup, sans indice." : "Bravo ! Trouvé en \(Format.clock(result.timeMs))."
+        return firstTry ? "Du premier coup, sans indice." : "Bravo ! Trouvé en \(Format.time(result.timeMs))."
     }
 
     private func tile(_ value: String, _ label: String, _ color: Color) -> some View {
@@ -1006,8 +1064,14 @@ struct WordCelebration: View {
     /// The first image is on screen: the board's own letters may leave.
     var started: () -> Void = {}
     var ended: () -> Void
+    /// The Grille's mot mystère (Yasin 24 Dec, notes/animations-defi/, C): the gold discs of the grid (global centres, in
+    /// the order of the word's consonants) first fly one by one onto the word's consonants, then the celebration plays.
+    var arriving: [CGPoint] = []
+    var discSize: CGFloat = 0
     @State private var start = Date()
     @State private var burst: [LetterBurst.Particle] = []
+    /// How long the discs take to arrive (0 without discs): the celebration's own clock starts after it.
+    private var lead: Double { arriving.isEmpty ? 0 : LetterBurst.flight(arriving.count) }
     @State private var place: (shown: Int, rank: Int, players: Int)?
     @State private var kind: RankReveal.Kind = .place
     @State private var pop = false
@@ -1026,11 +1090,20 @@ struct WordCelebration: View {
                 .frame(width: geo.size.width, height: geo.size.height)
                 .opacity(veil ? 1 : 0)
             TimelineView(.animation) { timeline in
-                let t = timeline.date.timeIntervalSince(start)
+                let t = timeline.date.timeIntervalSince(start) - lead
                 Canvas { context, size in
-                    LetterBurst.draw(in: &context, size: size, t: t, morph: morph, particles: burst)
+                    if t < 0 {
+                        LetterBurst.drawFlight(in: &context, t: t + lead, morph: morph,
+                                               from: arriving.map { CGPoint(x: $0.x - frame.minX, y: $0.y - frame.minY) }, disc: discSize)
+                    } else {
+                        LetterBurst.draw(in: &context, size: size, t: t, morph: morph, particles: burst)
+                    }
                 } symbols: {
                     LetterBurst.symbols(letters: letters, size: morph.size)
+                    ForEach(Array(LetterBurst.discLetters(letters, count: arriving.count).enumerated()), id: \.offset) { index, letter in
+                        Text(String(letter)).font(.system(size: max(discSize * 0.58, 1), weight: .heavy, design: .rounded))
+                            .foregroundStyle(Palette.ink).tag("d\(index)")
+                    }
                 }
             }
             .onAppear {
@@ -1057,6 +1130,16 @@ struct WordCelebration: View {
     @MainActor private func run(_ timing: LetterBurst.Timing) async {
         // A light tap as each vowel lands, a heavy one when the word bursts.
         var clock = 0.0
+        // The discs first, a light tap as each one lands on the word.
+        if lead > 0 {
+            for index in arriving.indices {
+                let landed = Double(index) * LetterBurst.flightStagger + LetterBurst.flightTime
+                try? await Task.sleep(for: .seconds(landed - clock)); clock = landed
+                Haptics.key()
+            }
+            try? await Task.sleep(for: .seconds(max(0, lead - clock)))
+            clock = 0
+        }
         // One sound, made for this number of vowels: they land on its notes, the word bursts on its boom.
         try? await Task.sleep(for: .seconds(LetterBurst.soundAt))
         clock = LetterBurst.soundAt
@@ -1336,6 +1419,38 @@ enum LetterBurst {
             }
         }
         return all
+    }
+
+    /// The mot mystère's discs: each leaves the grid `flightStagger` after the one before, arcs up and lands on its
+    /// consonant in `flightTime`, the gold disc fading into the word's letter as it goes.
+    static let flightTime = 0.45, flightStagger = 0.07
+    static func flight(_ discs: Int) -> Double { Double(max(discs, 1) - 1) * flightStagger + flightTime }
+    /// The letters the discs carry: the word's consonants, in order (the board's letters, like `Morph.shown`).
+    static func discLetters(_ letters: [Character], count: Int) -> [Character] {
+        Array(letters.filter { drawable($0) && !Vowels.contains($0) }.prefix(count))
+    }
+    static func drawFlight(in context: inout GraphicsContext, t: Double, morph: Morph, from: [CGPoint], disc: CGFloat) {
+        let targets = morph.points(at: 0), ratio = morph.startSize / morph.size
+        let shown = morph.letters.indices.filter { morph.shown[$0] && drawable(morph.letters[$0]) }
+        for (order, start) in from.enumerated() where order < shown.count {
+            let index = shown[order], end = targets[index]
+            let p = smooth((t - Double(order) * flightStagger) / flightTime)
+            let x = start.x + (end.x - start.x) * p, y = start.y + (end.y - start.y) * p - sin(p * .pi) * 40
+            if p < 1 {
+                var round = context
+                round.opacity = Double(1 - p)
+                let r = disc / 2 * (1 - 0.35 * p) * (1 + 0.15 * sin(p * .pi))
+                round.fill(Path(ellipseIn: CGRect(x: x - r, y: y - r, width: 2 * r, height: 2 * r)), with: .color(Palette.accent))
+                if let letter = context.resolveSymbol(id: "d\(order)") { round.draw(letter, at: CGPoint(x: x, y: y)) }
+            }
+            if p > 0, let letter = context.resolveSymbol(id: "w\(index)") {
+                var word = context
+                word.opacity = Double(p)
+                word.translateBy(x: x, y: y)
+                word.scaleBy(x: ratio, y: ratio)
+                word.draw(letter, at: .zero)
+            }
+        }
     }
 
     static func draw(in context: inout GraphicsContext, size: CGSize, t: Double, morph: Morph, particles: [Particle]) {

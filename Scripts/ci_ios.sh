@@ -34,8 +34,9 @@ case "${1:-}" in
     ;;
 
   resolve)
+    # Like ios-compare.yml, which fetched the packages in 2 min on 25 Dec when this step, with
+    # -derivedDataPath and the unsigned build settings, hung past its 15 min limit: only the packages folder.
     xcodebuild -resolvePackageDependencies "${project[@]}" \
-      -derivedDataPath "$CI_ROOT/DerivedData" "${unsigned[@]}" \
       2>&1 | tee "$CI_ROOT/logs/packages.log"
     ;;
 
@@ -78,9 +79,12 @@ PY
 
   build-for-testing)
     simulator_debug
-    xcodebuild build-for-testing "${project[@]}" "${sim[@]}" \
+    # Watched: what the compiler is busy with each minute, slow expressions reported, stop at the limit
+    # (Scripts/ci_watch.sh; 25 Dec 2026, the 1.7.2 builds ran 55 to 90 min with nothing to show).
+    Scripts/ci_watch.sh "${CI_BUILD_LIMIT_MIN:-50}" "$CI_ROOT/logs/build.log" \
+      xcodebuild build-for-testing "${project[@]}" "${sim[@]}" \
       -resultBundlePath "$CI_ROOT/build.xcresult" "${unsigned[@]}" \
-      2>&1 | tee "$CI_ROOT/logs/build.log"
+      OTHER_SWIFT_FLAGS="\$(inherited) $(Scripts/ci_watch_flags.sh)"
     ;;
 
   test)
@@ -104,10 +108,11 @@ PY
   release)
     # The IPA is built in Release: compile that configuration too, so a Release-only error
     # (code under #if DEBUG, optimizer) is caught before merging and not when building the IPA.
-    xcodebuild build "${project[@]}" -configuration Release \
+    Scripts/ci_watch.sh "${CI_BUILD_LIMIT_MIN:-50}" "$CI_ROOT/logs/build-release.log" \
+      xcodebuild build "${project[@]}" -configuration Release \
       -sdk iphoneos -destination 'generic/platform=iOS' \
       -derivedDataPath "$CI_ROOT/DerivedDataRelease" -disableAutomaticPackageResolution \
-      "${unsigned[@]}" 2>&1 | tee "$CI_ROOT/logs/build-release.log"
+      "${unsigned[@]}" OTHER_SWIFT_FLAGS="\$(inherited) $(Scripts/ci_watch_flags.sh)"
     ;;
 
   *)

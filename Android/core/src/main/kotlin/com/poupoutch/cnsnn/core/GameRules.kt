@@ -145,6 +145,32 @@ object CardPicker {
         if (fresh.isNotEmpty()) return fresh
         return listOfNotNull(eligible.minByOrNull { recent.indexOf(it.id) })
     }
+
+    /**
+     * 1.7.2 (Yasin 22 Dec): a new player's first Classique words are easy ones, unless a level was chosen,
+     * because the new players who miss their first words almost never come back (21 % against 42 %).
+     */
+    const val BEGINNER_WORDS = 5
+    fun classicWordsFound(progress: Progress): Int = progress.attempts.count { it.correct && it.mode == GameMode.CLASSIC }
+    /**
+     * Yasin 24 Dec (thread "Améliorer le premier jour des nouveaux"): the first words stay a real challenge,
+     * but never an expression, a place, a film or a footballer (DR BNJR, Saint-Christophe-et-Niévès…):
+     * one everyday word. A category chosen on purpose keeps its own cards.
+     */
+    val BEGINNER_LEFT_OUT = setOf(Category.GEOGRAPHY, Category.CINEMA, Category.FOOTBALL)
+    fun isBeginnerWord(card: Card, category: Category?): Boolean {
+        if (card.wordFull.any { it == ' ' || it == '-' || it == '\'' || it == '’' }) return false
+        return category != null || card.category !in BEGINNER_LEFT_OUT
+    }
+    fun deal(cards: List<Card>, category: Category?, difficulty: Difficulty?, progress: Progress): List<Card> {
+        if (difficulty == null && classicWordsFound(progress) < BEGINNER_WORDS) {
+            val first = candidates(cards.filter { isBeginnerWord(it, category) }, category, Difficulty.EASY, progress.recentCards)
+            if (first.isNotEmpty()) return first
+            val easy = candidates(cards, category, Difficulty.EASY, progress.recentCards)
+            if (easy.isNotEmpty()) return easy
+        }
+        return candidates(cards, category, difficulty, progress.recentCards)
+    }
 }
 
 /** Secret daily words: the card id names the day ("secret-2026-10-14"). */
@@ -169,6 +195,8 @@ object Format {
         if (total >= 3600) return "${total / 3600}:" + "%02d:%02d".format(total % 3600 / 60, total % 60)
         return "${total / 60}:" + "%02d".format(total % 60)
     }
+    /** A result: "1,8 s" under 10 seconds (tenths cut, never rounded up to "10,0 s"), then like clock. */
+    fun time(ms: Int): String { val t = maxOf(0, ms); return if (t < 10_000) "${t / 1000},${t % 1000 / 100} s" else clock(t) }
     /** French grouping with a narrow no-break space: 12 345. */
     fun number(value: Int): String = "%,d".format(java.util.Locale.US, value).replace(',', ' ')
     /** "0 mot trouvé", "1 mot trouvé", "459 mots trouvés" (French: plural from 2). */
@@ -229,6 +257,10 @@ object CommunityRules {
 /** The Mot du jour allows 20 guesses, each counted by the server before it is checked. */
 object Guesses {
     const val MAX = 20
+    /** The rules accept a win only 1.5 s after the server start (`finishes`); a little margin for the trip. */
+    const val EARLIEST_WIN_MS = 1_800
+    /** A refused win this early may only be the phone's clock running behind the server's: try once more. */
+    const val EARLY_WIN_RETRY_MS = 6_000
     /** "Plus que 3 essais" once 5 or fewer remain, null before. */
     fun remainingText(used: Int): String? {
         val left = MAX - used

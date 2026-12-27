@@ -1,7 +1,7 @@
 import Foundation
 
 /// 1.7.1 progression (notes/modes-a-debloquer, Yasin 12 Dec): a new player starts with the Mot du jour and
-/// Classique; Survie, Sprint, Duel and Tournoi open with the words found, and the words found climb
+/// Classique; Survie, Sprint and Tournoi open with the words found (Duel: open from the start, 1.7.2), and the words found climb
 /// milestones (10, 50, 100…) in place of the old Classique levels. Players from before 1.7.1 keep
 /// everything open. A friend's duel or challenge link always opens, whatever is locked. Android: Progression.kt.
 public enum Unlockable: String, CaseIterable, Sendable, Identifiable {
@@ -10,10 +10,19 @@ public enum Unlockable: String, CaseIterable, Sendable, Identifiable {
     /// Words found to open it.
     public var words: Int {
         switch self {
-        // Yasin 15 Dec (build 60): 30 was too far. Survie 5, Sprint and Double sens 10, Duel and Tournoi 15.
+        // Yasin 15 Dec (build 60): 30 was too far. Survie 5, Sprint and Double sens 10, Tournoi 15.
+        // Yasin 25 Dec (1.7.2): the Duel is open from the install, nothing to find first.
+        case .duel: 0
         case .survival: 5
         case .sprint, .duo: 10
-        case .duel, .tournament: 15
+        case .tournament: 15
+        }
+    }
+    /// Opens at the same number of words as another one: a single moment for both, the other's.
+    public var openedWith: Unlockable? {
+        switch self {
+        case .duo: .sprint
+        default: nil
         }
     }
     public var title: String {
@@ -88,16 +97,20 @@ public enum Progression {
     /// the present state silently, see `initialSeen`).
     public static func pending(_ progress: Progress, veteranHere: Bool, seenUnlocks: Set<String>, seenMilestone: Int) -> [Moment] {
         var moments: [Moment] = []
-        for item in Unlockable.allCases where !seenUnlocks.contains(item.rawValue) && isOpen(item, progress: progress, veteranHere: veteranHere) {
-            // Duel and Tournoi open together: one moment, the duel's.
-            if item == .tournament && moments.contains(.unlocked(.duel)) { continue }
-            // Sprint and Double sens too: one moment, the Sprint's.
-            if item == .duo && moments.contains(.unlocked(.sprint)) { continue }
+        // Open from the install (Duel): nothing to celebrate.
+        for item in Unlockable.allCases where item.words > 0 && !seenUnlocks.contains(item.rawValue) && isOpen(item, progress: progress, veteranHere: veteranHere) {
+            // Sprint and Double sens too: the Sprint's.
+            if let other = item.openedWith, moments.contains(.unlocked(other)) { continue }
             moments.append(.unlocked(item))
         }
         let reached = milestone(words: wordsFound(progress))
         if reached > seenMilestone { moments.append(.milestone(reached)) }
         return moments
+    }
+
+    /// What a moment marks as new on the home page: the mode itself and the one opened with it.
+    public static func opened(_ item: Unlockable) -> Set<String> {
+        Set(([item] + Unlockable.allCases.filter { $0.openedWith == item }).map(\.rawValue))
     }
 
     /// The state to record without any celebration (first launch of 1.7.1, veterans, or sign-in to an account).

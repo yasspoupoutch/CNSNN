@@ -1,7 +1,7 @@
 import SwiftUI
 import CNSNNCore
 
-// Défi entre amis: the purple tile on the home page, the sheet to challenge a friend, the game and its result.
+// Défi entre amis: the purple tile on the home page, the page to challenge a friend (in DuelHubView), the game and its result.
 
 extension Palette {
     /// The challenge's lilac: only on challenge surfaces, so it never competes with the gold vowels.
@@ -220,7 +220,7 @@ struct DuelTournamentCards: View {
             return ("Votre match de la semaine", false)
         }
         let day = TournamentRules.deadlineMs(week: TournamentRules.nextWeek(nowMs: now)).map(TournamentText.day) ?? "lundi 9 h"
-        if store.nextMine { return ("Inscrit · début \(day)", false) }
+        if store.nextMine { return (TournamentFormat.homeLine(waiting: store.nextWaiting, day: day), false) }
         return ("Inscriptions jusqu’à \(day)", false)
     }
 
@@ -303,179 +303,32 @@ struct DuelTournamentCards: View {
     }
 }
 
-// MARK: - Sheet: challenge a friend
+// MARK: - Challenges over 48 hours (the Duel screen's « Défi en différé » page)
 
-struct ChallengeSheet: View {
+/// A friend to challenge, the challenge by link, and the last results.
+struct LaterChallenges: View {
     @Environment(AppState.self) private var state
-    @Environment(\.dismiss) private var dismiss
+    /// Where an error is said: under the page, like the Duel screen's others.
+    @Binding var message: String?
     var play: (Challenge) -> Void
-    /// A live duel: its own screen, once the sheet has closed.
-    var live: (LiveDuelSession.Start) -> Void = { _ in }
     @State private var friends: [(uid: String, name: String)] = []
     @State private var loading = true
     @State private var sending: String?
-    @State private var message: String?
-    @State private var joinCode = ""
-    @FocusState private var joinFocused: Bool
-
-    /// One thing at a time: the duel (random or a friend), then a friend's code, then the challenges over 48 h.
-    enum Page { case main, friend, later }
-    @State private var page: Page = .main
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 14) {
-                switch page {
-                case .main: mainPage
-                case .friend: friendPage
-                case .later: laterPage
-                }
-                if let message { Text(message).scaledFont(13).foregroundStyle(Palette.red) }
-            }.padding(.horizontal, 22).padding(.vertical, 20)
-            .animation(CNSNNTheme.spring, value: page)
-        }
-        .scrollIndicators(.hidden)
-        .task(id: state.uid) { await load() }
-        .onChange(of: state.inviteCode) { _, code in
-            guard let code else { return }
-            state.inviteCode = nil; joinCode = code; join()
-        }
-        .environment(\.colorScheme, .dark)
-    }
-
-    @ViewBuilder private var mainPage: some View {
-        HStack(spacing: 12) {
-            DuelGlyph(size: 40)
-            VStack(alignment: .leading, spacing: 1) {
-                SectionKicker(text: "Duel", color: Palette.duel)
-                Text("Mêmes 5 mots. Le plus rapide gagne.").scaledFont(19, .bold).fixedSize(horizontal: false, vertical: true)
+        VStack(alignment: .leading, spacing: 14) {
+            Text("Votre chrono démarre dès que vous lancez le défi. Votre ami a 48 h pour jouer ; chaque mot passé ajoute 20 s.")
+                .scaledFont(13).foregroundStyle(Palette.secondary).fixedSize(horizontal: false, vertical: true)
+            if let label = state.challengeTally().label {
+                Text("Votre bilan : " + label).scaledFont(14, .semibold).foregroundStyle(Palette.duelBlueText)
             }
-        }.padding(.top, 8)
-        if state.uid == nil {
-            Text("Connectez-vous à Internet pour défier vos amis.").scaledFont(15).foregroundStyle(Palette.secondary).glassPanel(radius: 22, padding: 16)
-        } else {
-            choice(symbol: "shuffle", title: "Au hasard", line: "Contre le premier joueur qui cherche aussi un duel.", id: "liveRandom") {
-                live(.random); dismiss()
-            }.padding(.top, 6)
-            choice(symbol: "person.2.fill", title: "Avec un ami", line: "Envoyez-lui un code, ou entrez celui qu’il vous a envoyé.", id: "liveFriend") {
-                page = .friend
-            }
-            openList
-            Button { Haptics.selection(); page = .later } label: {
-                HStack(spacing: 10) {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("Défi en différé (48 h)").scaledFont(15, .semibold).foregroundStyle(Palette.foreground)
-                        Text(state.challengeTally().label ?? "Chacun joue quand il veut, le meilleur chrono gagne.")
-                            .scaledFont(12).foregroundStyle(Palette.tertiary).fixedSize(horizontal: false, vertical: true)
-                    }
-                    Spacer(minLength: 6)
-                    Image(systemName: "chevron.right").font(.system(size: 14, weight: .semibold)).foregroundStyle(Palette.tertiary)
-                }
-                .padding(.horizontal, 16).frame(minHeight: 60).glassPanel(radius: 22, padding: 0)
-                .contentShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
-            }
-            .buttonStyle(PressStyle()).padding(.top, 10)
-            .accessibilityIdentifier("laterChallenges")
-        }
-    }
-
-    @ViewBuilder private var friendPage: some View {
-        back(title: "Avec un ami")
-        choice(symbol: "paperplane.fill", title: "Envoyer un code", line: "Le duel démarre dès que votre ami le rejoint.", id: "liveLink") {
-            live(.link); dismiss()
-        }.padding(.top, 6)
-        SectionKicker(text: "J’ai reçu un code").padding(.top, 10)
-        joinBox
-    }
-
-    @ViewBuilder private var laterPage: some View {
-        back(title: "Défi en différé")
-        Text("Votre chrono démarre dès que vous lancez le défi. Votre ami a 48 h pour jouer ; chaque mot passé ajoute 20 s.")
-            .scaledFont(13).foregroundStyle(Palette.secondary).fixedSize(horizontal: false, vertical: true)
-        if let label = state.challengeTally().label {
-            Text("Votre bilan : " + label).scaledFont(14, .semibold).foregroundStyle(Palette.duelSoft)
-        }
-        if state.uid != nil {
             friendList
             linkBox
             finishedList
         }
-    }
-
-    private func back(title: String) -> some View {
-        HStack(spacing: 10) {
-            Button { Haptics.selection(); page = .main; message = nil } label: {
-                Image(systemName: "chevron.left").font(.system(size: 15, weight: .semibold)).foregroundStyle(Palette.duelText)
-                    .frame(width: 40, height: 40).background(Circle().fill(Palette.duel.opacity(0.18)))
-            }
-            .buttonStyle(PressStyle()).accessibilityLabel("Retour")
-            Text(title).scaledFont(19, .bold).accessibilityAddTraits(.isHeader)
-        }.padding(.top, 8)
-    }
-
-    /// A big lilac choice: an icon, a title and one line.
-    private func choice(symbol: String, title: String, line: String, id: String, action: @escaping () -> Void) -> some View {
-        Button { Haptics.selection(); action() } label: {
-            HStack(spacing: 14) {
-                Image(systemName: symbol).font(.system(size: 19, weight: .semibold)).foregroundStyle(Palette.duelText)
-                    .frame(width: 46, height: 46).background(Circle().fill(Palette.duel.opacity(0.22)))
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(title).scaledFont(18, .bold).foregroundStyle(Palette.foreground)
-                    Text(line).scaledFont(13).foregroundStyle(Palette.duelSoft).fixedSize(horizontal: false, vertical: true)
-                }
-                Spacer(minLength: 6)
-                Image(systemName: "chevron.right").font(.system(size: 15, weight: .semibold)).foregroundStyle(Palette.tertiary)
-            }
-            .padding(.horizontal, 16).padding(.vertical, 16)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .modifier(DuelSurface(radius: 22))
-            .contentShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
-        }
-        .buttonStyle(PressStyle())
-        .accessibilityElement(children: .combine).accessibilityAddTraits(.isButton)
-        .accessibilityIdentifier(id)
-    }
-
-    private var openChallenges: [Challenge] {
-        guard let uid = state.uid else { return [] }
-        let now = ChallengeClock.nowMs
-        return state.challenges.filter { if case .over = $0.state(for: uid, now: now) { return false }; return true }
-    }
-
-    @ViewBuilder private var openList: some View {
-        if let uid = state.uid, !openChallenges.isEmpty {
-            SectionKicker(text: "En cours").padding(.top, 6)
-            VStack(spacing: 0) {
-                ForEach(Array(openChallenges.enumerated()), id: \.element.id) { index, c in
-                    if index > 0 { Rectangle().fill(Palette.line).frame(height: 1) }
-                    let other = c.theirs(uid), status = c.state(for: uid, now: ChallengeClock.nowMs)
-                    HStack(spacing: 12) {
-                        if c.isOpen { DuelGlyph(size: 34) } else { AvatarView(name: other.name, colorIndex: state.avatar(of: other.uid), size: 34, sign: state.sign(of: other.uid)) }
-                        VStack(alignment: .leading, spacing: 1) {
-                            Text(c.opponentName(uid)).scaledFont(15, .semibold).lineLimit(1)
-                            Text(openLine(c, status: status, uid: uid)).scaledFont(12).foregroundStyle(Palette.tertiary).lineLimit(2)
-                        }
-                        Spacer(minLength: 8)
-                        if status == .yourTurn || status == .playing {
-                            Button(status == .playing ? "Reprendre" : "Jouer") { start(c) }.buttonStyle(DuelButtonStyle(height: 38))
-                        } else if c.isOpen, let code = c.code {
-                            ShareLink(item: ChallengeInvite.shareText(code: code)) { Text("Partager") }.buttonStyle(DuelButtonStyle(height: 38))
-                        }
-                    }.padding(.horizontal, 14).frame(minHeight: 60)
-                }
-            }.glassPanel(radius: 22, padding: 0)
-        }
-    }
-
-    private func openLine(_ c: Challenge, status: Challenge.State, uid: String) -> String {
-        let now = ChallengeClock.nowMs
-        switch status {
-        case .yourTurn: return "Vous a défié · plus que " + ChallengeFormat.left(c.startDeadlineMs() - now)
-        case .playing: return "Votre chrono tourne"
-        default:
-            if c.isOpen { return "Code " + (c.code ?? "") + " · personne n’a encore rejoint" }
-            return "Votre chrono : " + ChallengeFormat.time(c.mine(uid).scoreMs ?? 0)
-                + (c.theirs(uid).startedMs == nil ? " · pas encore joué" : " · en train de jouer")
+        .task(id: state.uid) {
+            if let cloud = state.cloud, let uid = state.uid { friends = (try? await cloud.friends(uid: uid)) ?? [] }
+            loading = false
         }
     }
 
@@ -511,25 +364,6 @@ struct ChallengeSheet: View {
                 }.padding(.horizontal, 14).frame(minHeight: 60)
             }
         }.glassPanel(radius: 22, padding: 0)
-    }
-
-    /// A code received from a friend (or the link the app was opened with).
-    private var joinBox: some View {
-        HStack(spacing: 10) {
-            TextField("", text: $joinCode, prompt: Text("Code d’un défi reçu").foregroundStyle(Palette.tertiary))
-                .scaledFont(16, .semibold).textInputAutocapitalization(.characters).autocorrectionDisabled()
-                .focused($joinFocused).submitLabel(.join).onSubmit { join() }
-                .onChange(of: joinCode) { _, text in
-                    let cleaned = String(text.uppercased().filter { ChallengeInvite.alphabet.contains($0) }.prefix(6))
-                    if cleaned != text { joinCode = cleaned }
-                }
-                .accessibilityIdentifier("joinCode")
-            Button { join() } label: {
-                if sending == "join" { ProgressView().tint(Palette.duelText) } else { Text("Rejoindre") }
-            }
-            .buttonStyle(DuelButtonStyle(height: 38)).disabled(joinCode.count != 6 || sending != nil)
-        }
-        .padding(.leading, 16).padding(.trailing, 10).frame(minHeight: 60).glassPanel(radius: 22, padding: 0)
     }
 
     /// For someone who is not a friend yet: play first, then send the link with its code.
@@ -579,63 +413,31 @@ struct ChallengeSheet: View {
         return mine + " / " + theirs
     }
 
-    private func load() async {
-        guard let cloud = state.cloud, let uid = state.uid else { loading = false; return }
-        defer { loading = false }
-        if let invite = state.inviteCode { state.inviteCode = nil; joinCode = invite; join() }
-        friends = (try? await cloud.friends(uid: uid)) ?? []
-        loading = false
-        await state.refreshChallenges()
-    }
-
     private func send(_ friend: (uid: String, name: String)) {
+        start(friend.uid) { try await state.sendChallenge(to: friend.uid, name: friend.name) }
+    }
+    private func sendOpen() { start("link") { try await state.sendOpenChallenge() } }
+    private func start(_ key: String, _ make: @escaping () async throws -> Challenge) {
         guard sending == nil else { return }
-        sending = friend.uid; message = nil
+        sending = key; message = nil
         Haptics.selection()
         Task {
             defer { sending = nil }
-            do {
-                let challenge = try await state.sendChallenge(to: friend.uid, name: friend.name)
-                play(challenge)
-                dismiss()
-            } catch { message = CloudError.message(error); Haptics.retry() }
+            do { play(try await make()) } catch { message = CloudError.message(error); Haptics.retry() }
         }
     }
+}
 
-    private func join() {
-        guard sending == nil, let code = ChallengeInvite.code(in: joinCode) else { return }
-        sending = "join"; message = nil; joinFocused = false
-        Haptics.selection()
-        Task {
-            defer { sending = nil }
-            do {
-                switch try await state.openInvite(code: code) {
-                case .challenge(let challenge): play(challenge)
-                case .duel(let id): live(.join(id))
-                }
-                joinCode = ""
-                dismiss()
-            } catch { message = CloudError.message(error); Haptics.retry() }
+extension Challenge {
+    /// Where a challenge under way stands, in one line.
+    func openLine(_ status: State, uid: String, now: Int = ChallengeClock.nowMs) -> String {
+        switch status {
+        case .yourTurn: return "Vous a défié · plus que " + ChallengeFormat.left(startDeadlineMs() - now)
+        case .playing: return "Votre chrono tourne"
+        default:
+            if isOpen { return "Code " + (code ?? "") + " · personne n’a encore rejoint" }
+            return "Votre chrono : " + ChallengeFormat.time(mine(uid).scoreMs ?? 0) + (theirs(uid).startedMs == nil ? " · pas encore joué" : " · en train de jouer")
         }
-    }
-
-    private func sendOpen() {
-        guard sending == nil else { return }
-        sending = "link"; message = nil
-        Haptics.selection()
-        Task {
-            defer { sending = nil }
-            do {
-                let challenge = try await state.sendOpenChallenge()
-                play(challenge)
-                dismiss()
-            } catch { message = CloudError.message(error); Haptics.retry() }
-        }
-    }
-
-    private func start(_ challenge: Challenge) {
-        play(challenge)
-        dismiss()
     }
 }
 

@@ -218,6 +218,34 @@ class TournamentTest {
         assertEquals("Tour 1", TournamentFormat.roundName(1, 6))
     }
 
+    @Test fun places96From18January() {
+        val bigger = TournamentRules.BIGGER_FROM
+        val begin = TournamentRules.deadlineMs(bigger)!!
+        assertEquals(64, TournamentRules.maxPlayers("2027-01-11"))
+        assertEquals(96, TournamentRules.maxPlayers(bigger))
+        // 100 signed up: the first 96 play, 32 matches of 3 on Monday, then 32, 16, 8, 4, 2: still 6 rounds.
+        val bracket = TournamentBracket(bigger, players(100), emptyList(), begin)
+        assertEquals(96, bracket.players.size)
+        assertTrue(bracket.players.none { it.uid in listOf("p97", "p100") })
+        assertEquals(listOf(32, 16, 8, 4, 2, 1), bracket.rounds.map { it.size })
+        assertTrue(bracket.rounds[0].all { it.c != null })
+        assertEquals(6, TournamentRules.rounds(96, bigger))
+        assertEquals(listOf(32, 16, 8, 4, 2, 1), TournamentBracket(bigger, players(80), emptyList(), begin).rounds.map { it.size })
+        assertEquals(64, TournamentBracket("2027-01-11", players(100), emptyList(), begin).players.size)
+    }
+
+    @Test fun waitingListTexts() {
+        assertEquals("Vous êtes 3e sur la liste d’attente. Si un inscrit se désinscrit avant lundi 9 h, le 1er de la liste prend sa place.",
+            TournamentFormat.signUpLine(true, 3, "lundi 9 h"))
+        assertEquals("Vous êtes inscrit. Premier match lundi 9 h.", TournamentFormat.signUpLine(true, null, "lundi 9 h"))
+        assertTrue(TournamentFormat.signUpDetail(100, 96).startsWith("Complet (96 places) · 4 sur la liste d’attente · "))
+        assertTrue(TournamentFormat.signUpDetail(1, 64).startsWith("1 inscrit · 64 places · "))
+        assertEquals("S’inscrire sur la liste d’attente", TournamentFormat.signUpButton(96, 96))
+        assertEquals("S’inscrire", TournamentFormat.signUpButton(95, 96))
+        assertEquals("Liste d’attente (1er) · début lundi 9 h", TournamentFormat.homeLine(1, "lundi 9 h"))
+        assertTrue(TournamentFormat.waitingOut("2026-12-28").startsWith("Le tableau de cette semaine était complet (64 joueurs)"))
+    }
+
     @Test fun weeksToDeleteWithTheAccount() {
         val monday16 = TournamentRules.deadlineMs("2026-11-16")!!
         assertEquals(listOf("2026-11-09", "2026-11-16"), TournamentRules.weeks(monday16 - 1))

@@ -171,11 +171,16 @@ private fun LaunchScreen(loading: Boolean) {
 @Composable
 private fun AppNavigation(state: AppViewModel) {
     val nav = rememberNavController()
-    // "Duel en direct" from the challenge sheet, once it has closed.
+    // The Duel screen, a live duel or the tournament, asked from anywhere.
     LaunchedEffect(state.liveDuelRequest) {
         val start = state.liveDuelRequest ?: return@LaunchedEffect
         state.liveDuelRequest = null
-        nav.navigate(if (start == "tournament") "tournament" else "live/$start")
+        // "challenge:<id>": a 48-hour challenge just sent from a player card (1.7.3).
+        nav.navigate(when {
+            start == "tournament" -> "tournament"; start == "hub" -> "duel"
+            start.startsWith("challenge:") -> "challenge/" + start.removePrefix("challenge:")
+            else -> "live/$start"
+        }) { launchSingleTop = true }
     }
     // 1.7.1 progression: what is open when a game opens, compared once back on the home page (a Défi chain keeps the first).
     DisposableEffect(nav) {
@@ -189,6 +194,12 @@ private fun AppNavigation(state: AppViewModel) {
     }
     // 1.7.1: "Jouer la Phrase" / "Jouer la Grille" on the daily word's result, once the game has closed.
     val current by nav.currentBackStackEntryAsState()
+    LaunchedEffect(current?.destination?.route, state.classicAfterGame) {
+        if (!state.classicAfterGame || current?.destination?.route != "main") return@LaunchedEffect
+        state.classicAfterGame = false
+        delay(350)
+        nav.navigate("game/${GameMode.CLASSIC.name}?category=&difficulty=")
+    }
     LaunchedEffect(current?.destination?.route, state.defiAfterDaily) {
         val kind = state.defiAfterDaily ?: return@LaunchedEffect
         if (current?.destination?.route != "main") return@LaunchedEffect
@@ -203,7 +214,11 @@ private fun AppNavigation(state: AppViewModel) {
             MainShell(state, { mode, category, difficulty ->
                 nav.navigate("game/${mode.name}?category=${category?.name ?: ""}&difficulty=${difficulty?.name ?: ""}")
             }, { mode -> nav.navigate("mode/${mode.key}") }, { id -> nav.navigate("challenge/$id") }, { day -> nav.navigate(if ('/' in day) "defi/$day" else "catchup/$day") },
-                { nav.navigate("tutorial") }, { kind -> nav.navigate("defi/${kind.key}") })
+                { nav.navigate("tutorial") }, { kind -> nav.navigate("defi/${kind.key}") }, { nav.navigate("illimite") })
+        }
+        // Grilles en illimité: "Grille suivante" opens a new one in its place.
+        composable("illimite") {
+            GridGameScreen(state, { following -> nav.popBackStack(); if (following != null) nav.navigate("illimite") }, endless = true) { nav.popBackStack() }
         }
         // The Grille and the Phrase of the Défi du jour (1.7); "Continuer le défi" opens the other one in its place.
         composable("defi/{kind}", arguments = listOf(navArgument("kind") { type = NavType.StringType })) { entry ->
@@ -212,8 +227,10 @@ private fun AppNavigation(state: AppViewModel) {
                 nav.popBackStack()
                 if (following != null) nav.navigate("defi/${following.key}")
             }
-            if (kind == com.poupoutch.cnsnn.core.DefiKind.PHRASE.key) PhraseGameScreen(state, next) { nav.popBackStack() }
-            else GridGameScreen(state, next) { nav.popBackStack() }
+            // 1.7.2: the whole défi done, "Jouer en Classique" opens a Classique game (all themes) in its place.
+            val classic = { nav.popBackStack(); nav.navigate("game/${GameMode.CLASSIC.name}?category=&difficulty=") }
+            if (kind == com.poupoutch.cnsnn.core.DefiKind.PHRASE.key) PhraseGameScreen(state, next, playClassic = classic) { nav.popBackStack() }
+            else GridGameScreen(state, next, playClassic = classic) { nav.popBackStack() }
         }
         // A missed Grille or Phrase of this week ("grille/2026-12-08" from the home card's week), 5 minutes more.
         composable("defi/{kind}/{day}", arguments = listOf(navArgument("kind") { type = NavType.StringType }, navArgument("day") { type = NavType.StringType })) { entry ->
@@ -238,7 +255,10 @@ private fun AppNavigation(state: AppViewModel) {
             ChallengeScreen(state, entry.arguments?.getString("id") ?: "") { nav.popBackStack() }
         }
         composable("live/{start}", arguments = listOf(navArgument("start") { type = NavType.StringType })) { entry ->
-            LiveDuelScreen(state, entry.arguments?.getString("start") ?: "random") { nav.popBackStack() }
+            LiveDuelScreen(state, entry.arguments?.getString("start") ?: "random", playChallenge = { nav.popBackStack(); nav.navigate("challenge/$it") }) { nav.popBackStack() }
+        }
+        composable("duel") {
+            DuelHubScreen(state, live = { nav.navigate("live/$it") }, play = { nav.navigate("challenge/${it.id}") }) { nav.popBackStack() }
         }
         composable("tournament") { TournamentScreen(state, play = { nav.navigate("tournament/$it") }) { nav.popBackStack() } }
         composable("tournament/{round}", arguments = listOf(navArgument("round") { type = NavType.IntType })) { entry ->
@@ -271,7 +291,8 @@ private enum class Tab(val label: String, val picto: Picto) {
 
 @Composable
 private fun MainShell(state: AppViewModel, play: (GameMode, Category?, Difficulty?) -> Unit, playMode: (PlayMode) -> Unit, playChallenge: (String) -> Unit,
-                      playCatchUp: (String) -> Unit, playTutorial: () -> Unit, playDefi: (com.poupoutch.cnsnn.core.DefiKind) -> Unit) {
+                      playCatchUp: (String) -> Unit, playTutorial: () -> Unit, playDefi: (com.poupoutch.cnsnn.core.DefiKind) -> Unit,
+                      playEndless: () -> Unit = {}) {
     var tab by rememberSaveable { mutableStateOf(Tab.PLAY) }
     // The colours and signs unlocked by the Défi du jour follow the progress.
     LaunchedEffect(state.progress) { AvatarSign.defisDone = com.poupoutch.cnsnn.core.DefiProgress.completedDays(state.progress) }
@@ -345,7 +366,7 @@ private fun MainShell(state: AppViewModel, play: (GameMode, Category?, Difficult
                 AnimatedContent(tab, Modifier.padding(padding).readableWidth(), transitionSpec = { fadeIn() togetherWith fadeOut() }, label = "tabs") { page ->
                     holder.SaveableStateProvider(page.name) {
                         when (page) {
-                            Tab.PLAY -> HomeScreen(state, play, playMode, playChallenge, playCatchUp, playDefi)
+                            Tab.PLAY -> HomeScreen(state, play, playMode, playChallenge, playCatchUp, playDefi, playEndless)
                             Tab.STATS -> StatsScreen(state)
                             Tab.DEFI -> DefiScreen(state, { play(GameMode.DAILY, null, null) }, playDefi)
                             Tab.PROFILE -> ProfileScreen(state)
@@ -399,12 +420,38 @@ private fun MainShell(state: AppViewModel, play: (GameMode, Category?, Difficult
     LaunchedEffect(Unit) {
         if (state.local.dailyBadgeSeen < 0) state.local.dailyBadgeSeen = com.poupoutch.cnsnn.core.DailyBadge.level(state.progress.dailyWins)
     }
+    // 1.7.2: a new version, Yasin's message (once each, as the launch's only question) or a forced update (AppNoticeScreen).
+    var notice by remember { mutableStateOf<com.poupoutch.cnsnn.core.AppNotice?>(null) }
+    val nextNotice = state.appNotice
+    LaunchedEffect(nextNotice, state.moments.isEmpty(), tutorial) {
+        if (nextNotice == null || nextNotice is com.poupoutch.cnsnn.core.AppNotice.Forced || notice != null || state.askedThisLaunch) return@LaunchedEffect
+        delay(1200)
+        if (notice != null || state.askedThisLaunch || state.moments.isNotEmpty() || tutorial || state.appNotice != nextNotice) return@LaunchedEffect
+        state.askedThisLaunch = true
+        state.markSeen(nextNotice)
+        notice = nextNotice
+    }
+    (if (nextNotice is com.poupoutch.cnsnn.core.AppNotice.Forced) nextNotice else notice)?.let { shown ->
+        AppNoticeScreen(shown, seeNews = { news ->
+            // 1.7.2 news, "Voir": the Jouer tab goes down to the new cards, which say NOUVEAU until played (this launch).
+            state.freshlyOpened = state.freshlyOpened +
+                listOfNotNull(com.poupoutch.cnsnn.core.Unlockable.DUEL.key.takeIf { news.duel }, com.poupoutch.cnsnn.core.Unlockable.DUO.key.takeIf { news.grids })
+            tab = Tab.PLAY; state.showModes = true
+        }) { notice = null }
+    }
     // 1.7.1: Monday's weekly result, once, or the admin's preview.
     WeeklyResultPresenter(state) { play(GameMode.DAILY, null, null) }
     // 1.7.1: a mode opened, a milestone or a badge reached (notes/modes-a-debloquer), one at a time.
     state.moments.firstOrNull()?.let { moment ->
         if (moment is com.poupoutch.cnsnn.core.Progression.Moment.DailyBadge) {
             DailyBadgeReveal(moment.level) { state.moments = state.moments.drop(1) }
+            return@let
+        }
+        // 1.7.2: a word milestone has its own moment (the words fly in, the number bursts in gold).
+        if (moment is com.poupoutch.cnsnn.core.Progression.Moment.Milestone) {
+            androidx.compose.runtime.key(moment) {
+                MilestoneReveal(moment.words, remember(moment) { state.recentFoundConsonants() }) { state.moments = state.moments.drop(1) }
+            }
             return@let
         }
         val item = (moment as? com.poupoutch.cnsnn.core.Progression.Moment.Unlocked)?.item
@@ -415,7 +462,7 @@ private fun MainShell(state: AppViewModel, play: (GameMode, Category?, Difficult
                 when (unlocked) {
                     com.poupoutch.cnsnn.core.Unlockable.SURVIVAL -> playMode(PlayMode.SURVIVAL)
                     com.poupoutch.cnsnn.core.Unlockable.SPRINT -> playMode(PlayMode.SPRINT)
-                    com.poupoutch.cnsnn.core.Unlockable.DUO -> playMode(PlayMode.DUO)
+                    com.poupoutch.cnsnn.core.Unlockable.DUO -> playEndless()
                     com.poupoutch.cnsnn.core.Unlockable.DUEL -> { tab = Tab.PLAY; state.challengeRequest++ }
                     com.poupoutch.cnsnn.core.Unlockable.TOURNAMENT -> state.liveDuelRequest = "tournament"
                 }
@@ -511,7 +558,7 @@ private fun PseudoOffer(state: AppViewModel, close: () -> Unit) {
  * Accepted or not, it is never asked again; it stays in Profil.
  */
 @Composable
-private fun ReminderOffer(state: AppViewModel, due: Boolean, paused: Boolean = false) {
+internal fun ReminderOffer(state: AppViewModel, due: Boolean, paused: Boolean = false, waitMs: Long = 800) {
     val context = LocalContext.current
     // Kept across rotation and process death: the question is asked only once.
     var asking by rememberSaveable { mutableStateOf(false) }
@@ -521,7 +568,7 @@ private fun ReminderOffer(state: AppViewModel, due: Boolean, paused: Boolean = f
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted -> if (granted) turnOn() }
     LaunchedEffect(due, paused) {
         if (!due || paused) return@LaunchedEffect
-        delay(800)
+        delay(waitMs)
         state.askedThisLaunch = true
         // Cleared only now: clearing the key before the pause cancelled this effect at once, so the
         // offer never showed (and was marked as made). Leaving the home page during the pause keeps it pending.
@@ -669,24 +716,28 @@ fun RulesAcceptance(cancel: (() -> Unit)? = null, accept: () -> Unit) {
 }
 
 /**
- * The sign in the avatar (1.7): the initial, a CONSONNE letter or pictogram. The ones still locked show
- * how many Défis du jour open them, and cannot be picked yet.
+ * The picture in the avatar: the initial or Yoyo in a pose, five a row. The ones still locked show how many
+ * Défis du jour open them, and cannot be picked yet.
  */
 @Composable
 fun SignPicker(name: String, color: Int, selection: String?, select: (String?) -> Unit, modifier: Modifier = Modifier) {
     val haptics = rememberHaptics()
     val chosen = AvatarSign.valid(selection)
-    Row(modifier.fillMaxWidth()) {
-        (listOf(AvatarSign.Choice("", "Initiale", 0)) + AvatarSign.all).forEach { choice ->
-            val id = choice.id.ifEmpty { null }
-            val open = choice.defis <= AvatarSign.defisDone
-            Column(Modifier.weight(1f).clickable(onClickLabel = if (open) choice.label else "${choice.label}, se débloque après ${choice.defis} défis du jour") {
-                haptics.selection(); if (open) select(id)
-            }.padding(vertical = 4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                Avatar(name, color, 34.dp, Modifier.alpha(if (open) 1f else 0.35f)
-                    .then(if (chosen == id) Modifier.border(3.dp, Palette.foreground, CircleShape) else Modifier), sign = id)
-                Text(if (open) " " else "${choice.defis} défis", color = Palette.accent, fontSize = 9.sp, fontWeight = FontWeight.SemiBold, maxLines = 1,
-                    modifier = Modifier.padding(top = 4.dp))
+    Column(modifier.fillMaxWidth()) {
+        (listOf(AvatarSign.Choice("", "Initiale", 0)) + AvatarSign.all).chunked(5).forEach { row ->
+            Row(Modifier.fillMaxWidth()) {
+                row.forEach { choice ->
+                    val id = choice.id.ifEmpty { null }
+                    val open = choice.defis <= AvatarSign.defisDone
+                    Column(Modifier.weight(1f).clickable(onClickLabel = if (open) choice.label else "${choice.label}, se débloque après ${choice.defis} défis du jour") {
+                        haptics.selection(); if (open) select(id)
+                    }.padding(vertical = 4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                        Avatar(name, color, 40.dp, Modifier.alpha(if (open) 1f else 0.35f)
+                            .then(if (chosen == id) Modifier.border(3.dp, Palette.foreground, CircleShape) else Modifier), sign = id)
+                        Text(if (open) " " else "${choice.defis} défis", color = Palette.accent, fontSize = 9.sp, fontWeight = FontWeight.SemiBold, maxLines = 1,
+                            modifier = Modifier.padding(top = 4.dp))
+                    }
+                }
             }
         }
     }

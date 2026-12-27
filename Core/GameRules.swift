@@ -178,6 +178,30 @@ public enum CardPicker {
         guard let oldest = eligible.min(by: { (recent.firstIndex(of: $0.id) ?? -1) < (recent.firstIndex(of: $1.id) ?? -1) }) else { return [] }
         return [oldest]
     }
+
+    /// 1.7.2 (Yasin 22 Dec): a new player's first Classique words are easy ones, unless a level was chosen,
+    /// because the new players who miss their first words almost never come back (21 % against 42 %).
+    public static let beginnerWords = 5
+    public static func classicWordsFound(_ progress: Progress) -> Int {
+        progress.attempts.filter { $0.correct && $0.mode == .classic }.count
+    }
+    /// Yasin 24 Dec (thread "Améliorer le premier jour des nouveaux"): the first words stay a real challenge,
+    /// but never an expression, a place, a film or a footballer (DR BNJR, Saint-Christophe-et-Niévès…):
+    /// one everyday word. A category chosen on purpose keeps its own cards.
+    public static let beginnerLeftOut: Set<Category> = [.geography, .cinema, .football]
+    public static func isBeginnerWord(_ card: Card, category: Category?) -> Bool {
+        guard !card.wordFull.contains(where: { $0 == " " || $0 == "-" || $0 == "'" || $0 == "’" }) else { return false }
+        return category != nil || !beginnerLeftOut.contains(card.category)
+    }
+    public static func deal(cards: [Card], category: Category?, difficulty: Difficulty?, progress: Progress) -> [Card] {
+        if difficulty == nil, classicWordsFound(progress) < beginnerWords {
+            let first = candidates(cards: cards.filter { isBeginnerWord($0, category: category) }, category: category, difficulty: .easy, recent: progress.recentCards)
+            if !first.isEmpty { return first }
+            let easy = candidates(cards: cards, category: category, difficulty: .easy, recent: progress.recentCards)
+            if !easy.isEmpty { return easy }
+        }
+        return candidates(cards: cards, category: category, difficulty: difficulty, recent: progress.recentCards)
+    }
 }
 
 /// Rattrapage: the daily words of the week (Monday to yesterday) a player missed can be played later.

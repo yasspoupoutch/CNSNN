@@ -131,30 +131,30 @@ fun ProfileScreen(state: AppViewModel) {
         // 1.7.1 (Yasin 14 Dec, mockup notes/profil/nouveau-profil.html): everything on one screen. A compact header
         // (touch the avatar for its colour and sign), the rewards as three tiles, then two short lists; the rare
         // settings wait in "Aide, règles et confidentialité". iPhone: ProfileView.
+        // 1.7.3 (Yasin 24 Dec, mockup notes/profil/propositions-2026-12-24.png): my player card, the one the others
+        // see when they touch my pseudo. Touch the avatar for its colour and sign. iPhone: ProfileView.
+        LaunchedEffect(state.uid) { state.duels.refresh(state); state.refreshFriendRequests() }
         SectionCard(radius = 28.dp, padding = 16.dp) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                Box(Modifier.clickable { look = true }.testTag("profile.avatar")) {
-                    Avatar(state.progress.username, state.avatar, 64.dp, sign = state.sign)
-                    Box(Modifier.align(Alignment.BottomEnd).offset(3.dp, 3.dp).size(24.dp)
-                        .background(Palette.accent, CircleShape).border(2.dp, Palette.background, CircleShape), contentAlignment = Alignment.Center) {
-                        Icon(Icons.Outlined.Edit, "Couleur et signe de l’avatar", tint = Palette.onAccent, modifier = Modifier.size(13.dp))
-                    }
-                }
-                Column(Modifier.weight(1f)) {
-                    Text(state.progress.username, fontSize = 22.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text(Format.wordsFound(state.wordsFound), fontSize = 14.sp, color = Palette.secondary)
-                }
-                Box(Modifier.background(Palette.fill1, CircleShape).clickable { needingRules("rename") }
-                    .heightIn(min = 36.dp).padding(horizontal = 14.dp).testTag("profile.rename"), contentAlignment = Alignment.Center) {
-                    Text(if (NameFilter.isAutomatic(state.progress.username)) "Choisir" else "Modifier", fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+            Box(Modifier.fillMaxWidth()) {
+                PlayerCardFace(PlayerCardInfo(state.uid ?: "", state.progress.username, state.avatar, state.sign, Format.wordsFound(state.wordsFound), state.streak),
+                    state.champions?.badge(state.uid ?: ""), state.duels.rating, state.duels.ready || state.uid == null) { look = true }
+                Box(Modifier.align(Alignment.TopEnd).background(Palette.fill1, CircleShape).clickable { needingRules("rename") }
+                    .heightIn(min = 32.dp).padding(horizontal = 12.dp).testTag("profile.rename"), contentAlignment = Alignment.Center) {
+                    Text(if (NameFilter.isAutomatic(state.progress.username)) "Choisir" else "Modifier", fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                 }
             }
+            Text("C’est ta carte, celle que les autres voient", fontSize = 11.5.sp, color = Palette.tertiary,
+                textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(top = 10.dp))
         }
         Kicker("Mes récompenses", Palette.tertiary, Modifier.padding(start = 4.dp, top = 4.dp))
         RewardTiles(state)
         Kicker("Jouer ensemble", Palette.tertiary, Modifier.padding(start = 4.dp, top = 4.dp))
         SectionCard(padding = 0.dp, radius = 24.dp) {
-            NavRow("Mes amis", Icons.Outlined.Group, Modifier.testTag("profile.friends")) { friends = true }
+            if (state.wordsLeft(com.poupoutch.cnsnn.core.Unlockable.DUEL) == 0) {
+                DuelRow(state) { state.liveDuelRequest = "hub" }
+                Divider()
+            }
+            NavRow("Mes amis", Icons.Outlined.Group, Modifier.testTag("profile.friends"), count = state.friendRequestsIn.size) { friends = true }
             Divider()
             NavRow("Proposer un mot", Icons.Outlined.AddComment, Modifier.testTag("profile.propose")) { needingRules("propose") }
             Divider()
@@ -233,11 +233,31 @@ fun ProfileScreen(state: AppViewModel) {
     }
 }
 
+/** "Mes duels": Éclairs and tally, and the rival met most often; opens the Duel screen (its last duels and Revanche). */
 @Composable
-private fun NavRow(title: String, icon: ImageVector, modifier: Modifier = Modifier, onClick: () -> Unit) {
+private fun DuelRow(state: AppViewModel, open: () -> Unit) {
+    val rival = state.uid?.let { com.poupoutch.cnsnn.core.DuelLog.rival(state.duels.log, it, System.currentTimeMillis()) }
+    val line = state.duels.rating
+    Row(Modifier.fillMaxWidth().clickable(onClick = open).heightIn(min = 58.dp).padding(horizontal = 18.dp).testTag("profile.duels"), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.width(24.dp), contentAlignment = Alignment.Center) { BoltSign(18.dp) }
+        Column(Modifier.weight(1f).padding(start = 14.dp)) {
+            Text("Mes duels", fontWeight = FontWeight.SemiBold)
+            if (rival != null) Text("Ton rival : ${rival.name} · ${rival.wins} · ${rival.losses}", fontSize = 12.sp, color = Palette.tertiary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        if (line != null) BoltText("⚡ ${line.bolts} · ${line.wins} V · ${line.losses} D", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = Palette.secondary, maxLines = 1)
+        Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = Palette.tertiary)
+    }
+}
+
+@Composable
+private fun NavRow(title: String, icon: ImageVector, modifier: Modifier = Modifier, count: Int = 0, onClick: () -> Unit) {
     Row(modifier.fillMaxWidth().clickable(onClick = onClick).heightIn(min = 58.dp).padding(horizontal = 18.dp), verticalAlignment = Alignment.CenterVertically) {
         Icon(icon, null, tint = Palette.secondary)
         Text(title, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f).padding(start = 14.dp))
+        // 1.7.3: friend requests waiting.
+        if (count > 0) Box(Modifier.padding(end = 6.dp).heightIn(min = 22.dp).background(Palette.accent, CircleShape).padding(horizontal = 7.dp), contentAlignment = Alignment.Center) {
+            Text("$count", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Palette.onAccent)
+        }
         Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = Palette.tertiary)
     }
 }

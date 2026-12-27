@@ -142,12 +142,12 @@ fun TournamentScreen(state: AppViewModel, play: (Int) -> Unit, close: () -> Unit
                 val deadline = TournamentRules.deadlineMs(store.nextWeek)?.let(TournamentText::day) ?: "lundi 9 h"
                 DuelCard {
                     Kicker("Prochain tournoi", Palette.accent)
-                    Text(if (store.nextMine) "Vous êtes inscrit. Premier match $deadline." else "Inscriptions ouvertes jusqu’à $deadline.",
+                    Text(TournamentFormat.signUpLine(store.nextMine, store.nextWaiting, deadline),
                         fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
-                    Text("${store.nextCount} inscrit${if (store.nextCount > 1) "s" else ""} · 64 places · un match par jour, 24 h pour le jouer. Chaque mot passé ajoute 20 s ; à égalité, le moins d’erreurs passe.",
+                    Text(TournamentFormat.signUpDetail(store.nextCount, store.nextMax),
                         fontSize = 13.sp, color = Palette.secondary)
                     if (store.nextMine) TonalButton("Se désinscrire", Modifier.fillMaxWidth()) { confirmWithdraw = true }
-                    else DuelButton("S’inscrire", Modifier.fillMaxWidth()) { haptics.selection(); scope.launch { store.signUp(state) } }
+                    else DuelButton(TournamentFormat.signUpButton(store.nextCount, store.nextMax), Modifier.fillMaxWidth()) { haptics.selection(); scope.launch { store.signUp(state) } }
                 }
                 Bracket(store, uid)
                 store.message?.let { Text(it, fontSize = 13.sp, color = Palette.red) }
@@ -174,7 +174,7 @@ private fun Mine(state: AppViewModel, store: TournamentStore, uid: String, play:
     val total = bracket.rounds.size
     DuelCard {
         when (val standing = bracket.standing(uid, store.nowMs)) {
-            TournamentBracket.Standing.Out -> Text("Le tableau de cette semaine est complet (64 joueurs).", fontSize = 15.sp)
+            TournamentBracket.Standing.Out -> Text(TournamentFormat.waitingOut(store.currentWeek), fontSize = 15.sp)
             is TournamentBracket.Standing.InMatch -> {
                 val round = standing.round
                 val match = standing.match

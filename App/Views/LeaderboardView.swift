@@ -30,6 +30,8 @@ struct LeaderboardView: View {
     /// Players this iPhone chose to hide, as comma-separated ids.
     @AppStorage("hiddenPlayers") private var hiddenPlayers = ""
     private var hidden: Set<String> { Set(hiddenPlayers.split(separator: ",").map(String.init)) }
+    /// The player card of a touched line (1.7.3).
+    @State private var card: PlayerCardInfo?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
@@ -61,6 +63,7 @@ struct LeaderboardView: View {
         }
         .onAppear { arrival += 1 }
         .task(id: refreshKey + board.rawValue + "-" + String(arrival)) { await refresh() }
+        .playerCard($card)
         .confirmationDialog("Suspendre " + (suspending?.name ?? "") + " ?", isPresented: Binding(get: { suspending != nil }, set: { if !$0 { suspending = nil } }), titleVisibility: .visible) {
             Button("Suspendre", role: .destructive) { if let row = suspending { suspend(row) } }
         } message: {
@@ -100,7 +103,7 @@ struct LeaderboardView: View {
             if rows.isEmpty {
                 HStack {
                     if loading { ProgressView().tint(Palette.secondary) }
-                    Text(loading ? "Chargement…" : (failed ? (state.isServerFull ? "Classement en pause jusqu’à " + CloudError.quotaResetText() + "." : "Classement indisponible hors connexion.") : emptyText))
+                    Text(loading ? "Chargement…" : (failed ? (state.isServerFull ? "Classement en pause : nouvel essai dans quelques minutes." : "Classement indisponible hors connexion.") : emptyText))
                         .scaledFont(14).foregroundStyle(Palette.tertiary)
                 }.frame(maxWidth: .infinity, alignment: .leading).padding(16)
             }
@@ -133,16 +136,20 @@ struct LeaderboardView: View {
                     if mine { Text("vous").scaledFont(11, .semibold).foregroundStyle(Palette.secondary).fixedSize() }
                 }
                 if let detail = row.detail {
-                    Text(detail).scaledFont(12).foregroundStyle(Palette.tertiary).lineLimit(1)
+                    // Long details ("sans faute · indices +2 min 30 s") shrink a little instead of pushing the time.
+                    Text(detail).scaledFont(12).foregroundStyle(Palette.tertiary).lineLimit(1).minimumScaleFactor(0.8)
                 }
             }
             .layoutPriority(1)
             Spacer(minLength: 8)
-            Text(row.value).scaledFont(15, .semibold).monospacedDigit()
+            // The time never wraps: "2:56" was cut into "2:5 / 6" next to a long detail (Yasin 26 Dec).
+            Text(row.value).scaledFont(15, .semibold).monospacedDigit().lineLimit(1).fixedSize()
         }
         .padding(.horizontal, 16).frame(minHeight: 52)
         .background(mine ? Palette.fill1 : .clear)
         .contentShape(Rectangle())
+        .onTapGesture { Haptics.selection(); card = state.card(row.id, name: row.name, avatar: row.avatar, sign: row.sign, place: place(rank), streak: streak(row.id)) }
+        .accessibilityAddTraits(.isButton)
         .contextMenu {
             if !mine {
                 Button { report(row) } label: { Label("Signaler ce pseudo", systemImage: "flag") }
@@ -178,7 +185,7 @@ struct LeaderboardView: View {
                 Text(Format.ordinal(mine.rank)).scaledFont(14, .bold).monospacedDigit().foregroundStyle(Palette.tertiary).frame(minWidth: 34, alignment: .leading)
                 Text("Votre record").scaledFont(15, .bold)
                 Spacer(minLength: 8)
-                Text(Self.words(mine.record.best)).scaledFont(15, .semibold).monospacedDigit()
+                Text(Self.words(mine.record.best)).scaledFont(15, .semibold).monospacedDigit().lineLimit(1).fixedSize()
             }
             .padding(.horizontal, 16).frame(minHeight: 52).glassPanel(radius: 24, padding: 0)
             .accessibilityElement(children: .combine)
@@ -222,6 +229,12 @@ struct LeaderboardView: View {
         var avatar: Int? = nil
         var sign: String? = nil
     }
+    /// "3e du jour" on the player card, from the ranking it was opened in.
+    private func place(_ rank: Int) -> String {
+        Format.ordinal(rank) + " " + (board == .today ? "du jour" : board == .week ? "de la semaine" : board == .sprint ? "au Sprint" : board == .grid ? "à la Grille" : "à la Phrase")
+    }
+    /// The streak, where the week's lines (already read) know it.
+    private func streak(_ uid: String) -> Int { players.first { $0.uid == uid }?.currentStreak() ?? 0 }
     private func weekRow(_ p: LeaderboardEntry) -> Row {
         let week = p.thisWeek() ?? .none
         return Row(id: p.uid, name: p.username, value: Format.clock(week.timeMs), detail: Format.weekDays(week) + " trouvés", avatar: p.avatar, sign: p.sign)
@@ -234,11 +247,11 @@ struct LeaderboardView: View {
         switch board {
         // A day's result keeps the pseudo of when it was played: the current one when known.
         // A word revealed by the last hint comes after every found one, with its own time.
-        case .today: today.map { Row(id: $0.uid, name: names[$0.uid] ?? $0.username, value: Format.clock($0.revealed ? $0.timeMs : $0.scoreMs),
+        case .today: today.map { Row(id: $0.uid, name: names[$0.uid] ?? $0.username, value: Format.time($0.revealed ? $0.timeMs : $0.scoreMs),
                                      detail: $0.revealed ? "mot révélé" : Mistakes.text($0.wrongAnswers) + HintCost.detail(usedHint: $0.usedHint, usedVowels: $0.usedVowels, letters: $0.usedLetters),
                                      avatar: $0.avatar, sign: $0.sign) }
         case .grid, .phrase:
-            (state.rankings.defiTop[defiKey] ?? []).map { Row(id: $0.uid, name: names[$0.uid] ?? $0.username, value: Format.clock($0.timeMs),
+            (state.rankings.defiTop[defiKey] ?? []).map { Row(id: $0.uid, name: names[$0.uid] ?? $0.username, value: Format.time($0.timeMs),
                                                              detail: $0.hints > 0 ? ($0.hints > 1 ? "\($0.hints) indices" : "1 indice") : nil,
                                                              avatar: $0.avatar, sign: $0.sign) }
         case .week: players.map(weekRow)
@@ -350,14 +363,54 @@ struct FriendsBoard: View {
     @State private var loading = false
     @State private var message: String?
     @State private var failed = false
+    @State private var card: PlayerCardInfo?
+    @State private var answering: String?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
+            if !state.friendRequestsIn.isEmpty { requests }
             FriendCodeCards { Task { await refresh(force: true) } }
             if let message { Text(message).scaledFont(13).foregroundStyle(Palette.secondary).padding(.horizontal, 4) }
             board
         }
-        .task(id: (state.uid ?? "") + "-" + String(refreshToken) + "-" + String(state.rankingsVersion)) { await refresh() }
+        .task(id: (state.uid ?? "") + "-" + String(refreshToken) + "-" + String(state.rankingsVersion)) {
+            await state.refreshFriendRequests(force: refreshToken > 0)
+            await refresh()
+        }
+        .playerCard($card)
+    }
+
+    /// 1.7.3: the friend requests sent to me from a player card.
+    private var requests: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            SectionKicker(text: "Demandes d’ami").padding(.horizontal, 4)
+            VStack(spacing: 0) {
+                ForEach(Array(state.friendRequestsIn.enumerated()), id: \.element.id) { index, request in
+                    if index > 0 { Rectangle().fill(Palette.line).frame(height: 1) }
+                    HStack(spacing: 10) {
+                        AvatarView(name: request.fromName, colorIndex: state.avatar(of: request.from), size: 32, sign: state.sign(of: request.from))
+                        Text(request.fromName).scaledFont(15, .semibold).lineLimit(1)
+                        Spacer(minLength: 6)
+                        Button("Refuser") { answer(request, accept: false) }
+                            .scaledFont(13, .semibold).foregroundStyle(Palette.secondary).padding(.horizontal, 10).frame(height: 34)
+                            .accessibilityIdentifier("friendRequest.refuse")
+                        Button("Accepter") { answer(request, accept: true) }
+                            .scaledFont(13, .bold).foregroundStyle(Palette.onAccent).padding(.horizontal, 14).frame(height: 34)
+                            .background(Capsule().fill(Palette.accent)).accessibilityIdentifier("friendRequest.accept")
+                    }
+                    .padding(.horizontal, 14).frame(minHeight: 54).disabled(answering != nil)
+                }
+            }.glassPanel(radius: 22, padding: 0)
+        }
+    }
+    private func answer(_ request: FriendRequest, accept: Bool) {
+        guard answering == nil else { return }
+        Haptics.selection(); answering = request.id; message = nil
+        Task {
+            defer { answering = nil }
+            do { if accept { try await state.acceptFriendRequest(request) } else { try await state.refuseFriendRequest(request) } }
+            catch { message = CloudError.message(error); Haptics.retry() }
+        }
     }
 
     @ViewBuilder private var board: some View {
@@ -365,7 +418,7 @@ struct FriendsBoard: View {
             if rows.count <= 1 {
                 HStack {
                     if loading { ProgressView().tint(Palette.secondary) }
-                    Text(loading ? "Chargement…" : (failed ? (state.isServerFull ? "Classement en pause jusqu’à " + CloudError.quotaResetText() + "." : "Classement indisponible hors connexion.") : "Ajoutez un ami avec son code pour comparer vos temps chaque jour."))
+                    Text(loading ? "Chargement…" : (failed ? (state.isServerFull ? "Classement en pause : nouvel essai dans quelques minutes." : "Classement indisponible hors connexion.") : "Ajoutez un ami avec son code pour comparer vos temps chaque jour."))
                         .scaledFont(14).foregroundStyle(Palette.tertiary)
                 }.frame(maxWidth: .infinity, alignment: .leading).padding(16)
             }
@@ -386,19 +439,20 @@ struct FriendsBoard: View {
                             }
                             Text((row.week.map { "semaine " + Format.weekDays($0) + " · " + Format.clock($0.timeMs) } ?? "pas joué cette semaine") + (row.streak > 0 ? " · série \(row.streak)" : "")
                                  + (row.today?.correct == true ? " · " + Mistakes.text(row.todayWrong ?? 0) + (row.todayHint || row.todayVowels ? " · indice" : "") : ""))
-                                .scaledFont(12).foregroundStyle(Palette.tertiary).lineLimit(1)
+                                .scaledFont(12).foregroundStyle(Palette.tertiary).lineLimit(1).minimumScaleFactor(0.8)
                             // Friend challenges: "2 victoires · 1 défaite" against this friend.
                             if !mine, let tally = state.challengeTally(friend: row.uid).label {
                                 Text(tally).scaledFont(12, .medium).foregroundStyle(Palette.duelSoft).lineLimit(1)
                             }
                         }
                         Spacer(minLength: 8)
-                        Text(todayText(row)).scaledFont(15, .semibold).monospacedDigit()
+                        Text(todayText(row)).scaledFont(15, .semibold).monospacedDigit().lineLimit(1).fixedSize()
                             .foregroundStyle(row.today?.correct == true ? Palette.foreground : Palette.tertiary)
                     }
                     .padding(.horizontal, 16).frame(minHeight: 58)
                     .background(mine ? Palette.fill1 : .clear)
                     .contentShape(Rectangle())
+                    .onTapGesture { Haptics.selection(); card = state.card(row.uid, name: row.username, avatar: row.avatar, sign: row.sign, streak: row.streak) }
                     .contextMenu {
                         if !mine {
                             Button(role: .destructive) { remove(row) } label: { Label("Retirer de mes amis", systemImage: "person.badge.minus") }
@@ -414,7 +468,7 @@ struct FriendsBoard: View {
 
     private func todayText(_ row: FriendStanding) -> String {
         guard let today = row.today else { return "pas joué" }
-        return today.correct ? Format.clock(row.todayScoreMs ?? today.timeMs) : "raté"
+        return today.correct ? Format.time(row.todayScoreMs ?? today.timeMs) : "raté"
     }
 
     /// Two reads per friend: kept a few minutes like the other rankings (see AppState.rankings).

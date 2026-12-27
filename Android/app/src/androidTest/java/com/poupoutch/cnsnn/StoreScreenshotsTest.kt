@@ -6,6 +6,8 @@ import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -95,14 +97,28 @@ class StoreScreenshotsTest {
         Thread.sleep(2_500)
         rule.onNodeWithText("Valider").performClick()
         // 1.7.1: the result leads to the Phrase du jour (« Jouer la Phrase »), then back to the home page.
-        waitFor("Jouer la Phrase")
+        // 1.7.2: a new player (fewer than 5 Classique words, as on this fresh install) gets « Continuer »
+        // towards Classique instead; the picture is taken either way, then the result is closed.
+        rule.waitUntil(20_000) { has("Jouer la Phrase") || has("Continuer") }
         rule.waitUntil(20_000) { !has("Validation du temps officiel…") }
         shot("03-resultat")
-        rule.onNodeWithText("Jouer la Phrase").performClick()
-        Thread.sleep(1_500)
-        scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
-        waitFor("Classement")
-        rule.onNodeWithText("Classement").performClick()
+        if (has("Jouer la Phrase")) {
+            rule.onNodeWithText("Jouer la Phrase").performClick()
+            Thread.sleep(1_500)
+            scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
+        } else {
+            // Never a back press here: on the home page it would close the app.
+            if (has("Non merci")) rule.onNodeWithText("Non merci").performClick()
+            rule.onAllNodes(hasContentDescription("Fermer")).onFirst().performClick()
+        }
+        // The reminder offer can come after a first result: answer it, then the home page.
+        // 45 s: the result sheet closes, the reminder offer comes 2 s after, then the new home page (1.7.2).
+        rule.waitUntil(45_000) {
+            if (has("Non merci")) runCatching { rule.onNodeWithText("Non merci").performClick() }
+            // 1.7.2: « Classement » on the home card is an icon (a description, not a text).
+            has("Bonjour,") && !has("Non merci")
+        }
+        rule.onAllNodes(hasText("Classement") or hasContentDescription("Classement")).onFirst().performClick()
         waitFor("Lina")
         shot("04-classement")
 

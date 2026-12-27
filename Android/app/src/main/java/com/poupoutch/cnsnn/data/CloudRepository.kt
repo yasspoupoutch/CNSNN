@@ -37,6 +37,12 @@ import com.poupoutch.cnsnn.core.Guesses
 import com.poupoutch.cnsnn.core.LeaderboardEntry
 import com.poupoutch.cnsnn.core.LiveDuel
 import com.poupoutch.cnsnn.core.LiveDuelRules
+import com.poupoutch.cnsnn.core.DuelBolts
+import com.poupoutch.cnsnn.core.DuelEmote
+import com.poupoutch.cnsnn.core.DuelMatch
+import com.poupoutch.cnsnn.core.DuelMode
+import com.poupoutch.cnsnn.core.DuelRating
+import com.poupoutch.cnsnn.core.DuelStanding
 import com.poupoutch.cnsnn.core.ServerClock
 import com.poupoutch.cnsnn.core.Progress
 import com.poupoutch.cnsnn.core.ReviewStatus
@@ -60,6 +66,9 @@ data class PlayerReport(val id: String, val playerId: String, val username: Stri
 /** A player a moderator suspended. */
 data class SuspendedPlayer(val id: String, val username: String, val reason: String)
 /** A player's best Sprint (`sprintRecords/{uid}`): words found in 90 s, checked by the server since 1.3.1. */
+/** A friend request waiting (1.7.3): id "from_to". */
+data class FriendRequest(val id: String, val from: String, val fromName: String, val to: String, val toName: String)
+
 data class SprintRecord(val uid: String, val username: String, val best: Int, val avatar: Int? = null, val sign: String? = null)
 /** One line of a Défi ranking (Grille or Phrase du jour): the time with the hints' penalty. */
 data class DefiRank(val uid: String, val username: String, val timeMs: Int, val hints: Int, val avatar: Int? = null, val sign: String? = null)
@@ -166,6 +175,8 @@ class CloudRepository(
         resultRef(uid, DailySchedule.key()).update("username", username)
         // The Sprint ranking too, if the player has a line there (refused otherwise).
         db.collection("sprintRecords").document(uid).update("username", username)
+        // And the duel ranking, the same way.
+        db.collection("duelRanking").document(uid).update("username", username)
         // Today's Grille and Phrase too, so every player sees the new pseudo there (refused if not played).
         for (kind in listOf(DefiKind.GRID, DefiKind.PHRASE)) defiCollection(kind).document(uid + "_" + DailySchedule.key()).update("username", username)
     }
@@ -178,6 +189,7 @@ class CloudRepository(
         db.collection("leaderboard").document(uid).update(look)
         resultRef(uid, DailySchedule.key()).update(look)
         db.collection("sprintRecords").document(uid).update(look)
+        db.collection("duelRanking").document(uid).update(look)
     }
 
     // ---- Unique pseudos: usernames/{pseudo in lower case} names the player holding it, whatever the case.
@@ -222,7 +234,7 @@ class CloudRepository(
         if (password != null && email != null) user.reauthenticate(EmailAuthProvider.getCredential(email, password)).await()
         val users = db.collection("users").document(uid)
         val refs = mutableListOf<DocumentReference>(users.collection("private").document("progress"), db.collection("leaderboard").document(uid),
-            db.collection("sprintRecords").document(uid), db.collection("sprintRuns").document(uid))
+            db.collection("sprintRecords").document(uid), db.collection("sprintRuns").document(uid), db.collection("duelRanking").document(uid))
         refs += users.collection("friends").get(Source.SERVER).await().documents.map { it.reference }
         refs += db.collection("friendCodes").whereEqualTo("uid", uid).get(Source.SERVER).await().documents.map { it.reference }
         refs += db.collection("usernames").whereEqualTo("uid", uid).get(Source.SERVER).await().documents.map { it.reference }
@@ -245,6 +257,8 @@ class CloudRepository(
         // Friend challenges, sent or received: they carry the player's name.
         for (field in listOf("from", "to")) {
             refs += db.collection("challenges").whereEqualTo(field, uid).get(Source.SERVER).await().documents.map { it.reference }
+            // 1.7.3 friend requests, sent or received.
+            refs += db.collection("friendRequests").whereEqualTo(field, uid).get(Source.SERVER).await().documents.map { it.reference }
         }
         // Approved cards stay in the game without the author's name or id; the other proposals go.
         val authored = db.collection("cards").whereEqualTo("createdBy", uid).get(Source.SERVER).await().documents
@@ -705,6 +719,31 @@ class CloudRepository(
         }
         return name
     }
+    // Friend requests (1.7.3, from a player card; firestore.rules friendRequests). iPhone: FirebaseRepository.
+    /** One per pair (id from_to): sent again over itself, the rules refuse it (already sent). */
+    suspend fun sendFriendRequest(uid: String, username: String, to: String, toName: String) {
+        val data = mapOf("from" to uid, "fromName" to username, "to" to to, "toName" to toName, "createdAt" to FieldValue.serverTimestamp())
+        if (!awaitWrite(db.collection("friendRequests").document(uid + "_" + to).set(data))) throw CloudError(CloudError.Kind.OFFLINE)
+    }
+    /** The requests sent to me and those I sent, waiting. */
+    suspend fun friendRequests(uid: String): Pair<List<FriendRequest>, List<FriendRequest>> {
+        suspend fun read(field: String) = db.collection("friendRequests").whereEqualTo(field, uid).limit(30).get(Source.SERVER).await().documents.map {
+            FriendRequest(it.id, it.getString("from") ?: "", it.getString("fromName") ?: "Joueur", it.getString("to") ?: "", it.getString("toName") ?: "Joueur")
+        }
+        return read("to") to read("from")
+    }
+    /** Accepted: each in the other's friends, and the request gone, together. */
+    suspend fun acceptFriendRequest(request: FriendRequest, uid: String, username: String) {
+        val batch = db.batch()
+        batch.set(db.collection("users").document(request.from).collection("friends").document(uid), mapOf("username" to username, "addedAt" to FieldValue.serverTimestamp()))
+        batch.set(db.collection("users").document(uid).collection("friends").document(request.from), mapOf("username" to request.fromName, "addedAt" to FieldValue.serverTimestamp()))
+        batch.delete(db.collection("friendRequests").document(request.id))
+        if (!awaitWrite(batch.commit())) throw CloudError(CloudError.Kind.OFFLINE)
+    }
+    /** Refused (or taken back): only the request goes. */
+    suspend fun dropFriendRequest(request: FriendRequest) {
+        if (!awaitWrite(db.collection("friendRequests").document(request.id).delete())) throw CloudError(CloudError.Kind.OFFLINE)
+    }
     /** One read: how many friends the player has, to notice one added from their phone. */
     suspend fun friendCount(uid: String): Int = count(db.collection("users").document(uid).collection("friends"))
     suspend fun removeFriend(uid: String, friend: String) {
@@ -845,7 +884,7 @@ class CloudRepository(
     sealed interface InviteTarget { data class OfChallenge(val id: String) : InviteTarget; data class OfDuel(val id: String) : InviteTarget }
     suspend fun inviteTarget(code: String): InviteTarget {
         val doc = db.collection("challengeInvites").document(code).get(Source.SERVER).await()
-        doc.getString("duel")?.let { return InviteTarget.OfDuel(it) }
+        (doc.getString("duel") ?: doc.getString("chrono"))?.let { return InviteTarget.OfDuel(it) }
         doc.getString("challenge")?.let { return InviteTarget.OfChallenge(it) }
         throw CloudError(CloudError.Kind.INVITE_NOT_FOUND)
     }
@@ -863,14 +902,16 @@ class CloudRepository(
         return data to clock
     }
     /** A duel by link: a code to share, the words come once a friend opens it (within 15 min). */
-    suspend fun createLinkDuel(uid: String, username: String, cardIds: List<String>): Pair<LiveDuel, ServerClock?> {
+    suspend fun createLinkDuel(uid: String, username: String, cardIds: List<String>, mode: DuelMode, bolts: Int): Pair<LiveDuel, ServerClock?> {
         val ref = newDuelRef()
         for (attempt in 1..3) {
             val code = ChallengeInvite.newCode()
             val batch = db.batch()
             batch.set(ref, mapOf("from" to uid, "fromName" to username, "to" to "", "toName" to "", "code" to code, "cardIds" to cardIds,
-                "createdAt" to FieldValue.serverTimestamp()))
-            batch.set(db.collection("challengeInvites").document(code), mapOf("duel" to ref.id, "from" to uid, "createdAt" to FieldValue.serverTimestamp()))
+                "fromBolts" to bolts, "createdAt" to FieldValue.serverTimestamp()) + modeField(mode))
+            // A Chrono code goes under another key: an older version then says it does not know this code, instead of a wrong duel.
+            batch.set(db.collection("challengeInvites").document(code),
+                mapOf((if (mode == DuelMode.CHRONO) "chrono" else "duel") to ref.id, "from" to uid, "createdAt" to FieldValue.serverTimestamp()))
             val (data, clock) = try { stamped(ref, "createdAt") { batch.commit() } } catch (e: Exception) {
                 if (CloudError.code(e) == CloudError.Code.PERMISSION_DENIED && attempt < 3) continue
                 throw e
@@ -879,7 +920,8 @@ class CloudRepository(
         }
         throw CloudError(CloudError.Kind.OFFLINE)
     }
-    /** Withdraws a link nobody joined (and its code). */
+    private fun modeField(mode: DuelMode): Map<String, Any> = if (mode == DuelMode.WORDS) emptyMap() else mapOf("mode" to mode.key)
+    /** Withdraws a link nobody joined (and its code), or a rematch nobody accepted. */
     suspend fun cancelLinkDuel(duel: LiveDuel) {
         val batch = db.batch()
         batch.delete(db.collection("duels").document(duel.id))
@@ -887,7 +929,7 @@ class CloudRepository(
         runCatching { awaitWrite(batch.commit()) }
     }
     /** Takes the empty place of a duel by link: the words come 5 s later for both. */
-    suspend fun joinDuel(id: String, uid: String, username: String): Pair<LiveDuel, ServerClock?> {
+    suspend fun joinDuel(id: String, uid: String, username: String, bolts: Int): Pair<LiveDuel, ServerClock?> {
         val ref = db.collection("duels").document(id)
         val open = try { duel(id) } catch (e: Exception) {
             if (CloudError.code(e) == CloudError.Code.PERMISSION_DENIED) throw CloudError(CloudError.Kind.INVITE_TAKEN)
@@ -896,7 +938,11 @@ class CloudRepository(
         if (open.to.uid == uid) return open to null
         if (open.from.uid == uid) throw CloudError(CloudError.Kind.INVITE_IS_YOURS)
         if (!open.isOpen) throw CloudError(CloudError.Kind.INVITE_TAKEN)
-        val (data, clock) = stamped(ref, "readyAt") { ref.update(mapOf("to" to uid, "toName" to username, "readyAt" to FieldValue.serverTimestamp())) }
+        // Words or a mode this version does not know: say so before taking the place, the friend's duel stays open.
+        if (ChallengeRules.cards(open.cardIds, LiveDuelRules.words(open.mode)) == null) throw CloudError(CloudError.Kind.DUEL_UPDATE)
+        val (data, clock) = stamped(ref, "readyAt") {
+            ref.update(mapOf("to" to uid, "toName" to username, "toBolts" to bolts, "readyAt" to FieldValue.serverTimestamp()))
+        }
         return (duel(id, data) ?: throw CloudError(CloudError.Kind.OFFLINE)) to clock
     }
     suspend fun duel(id: String): LiveDuel? = db.collection("duels").document(id).get(Source.SERVER).await().data?.let { duel(id, it) }
@@ -910,31 +956,116 @@ class CloudRepository(
      * The 5th is the finish, stamped by the server. Not awaited: Firestore sends them in order.
      */
     fun moveInDuel(duel: LiveDuel, uid: String, done: Int, skips: Int) {
-        val side = if (duel.from.uid == uid) "from" else "to"
+        val side = side(duel, uid)
         val data = mutableMapOf<String, Any>(side + "Done" to done, side + "Skips" to skips)
         if (done >= ChallengeRules.WORDS) data[side + "FinishedAt"] = FieldValue.serverTimestamp()
         db.collection("duels").document(duel.id).update(data)
     }
+    /** Chrono: my totals so far; [finish] once the minute is over (or no word is left). */
+    fun moveInChrono(duel: LiveDuel, uid: String, done: Int, skips: Int, errors: Int, finish: Boolean) {
+        val side = side(duel, uid)
+        val data = mutableMapOf<String, Any>(side + "Done" to done, side + "Skips" to skips, side + "Errors" to errors.coerceAtMost(500))
+        if (finish) data[side + "FinishedAt"] = FieldValue.serverTimestamp()
+        db.collection("duels").document(duel.id).update(data)
+    }
+    private fun side(duel: LiveDuel, uid: String) = if (duel.from.uid == uid) "from" else "to"
     fun quitDuel(duel: LiveDuel, uid: String) {
-        val side = if (duel.from.uid == uid) "from" else "to"
-        db.collection("duels").document(duel.id).update(side + "Quit", true)
+        db.collection("duels").document(duel.id).update(side(duel, uid) + "Quit", true)
+    }
+    /** An emote (its id only) for the other player, stamped by the server. Best effort. */
+    fun sendEmote(duel: LiveDuel, uid: String, emote: DuelEmote) {
+        val side = side(duel, uid)
+        db.collection("duels").document(duel.id).update(mapOf(side + "Emote" to emote.id, side + "EmoteAt" to FieldValue.serverTimestamp()))
+    }
+
+    /**
+     * "Revanche", while both are still on the result: a new duel between the same two, which the last one
+     * names in the same batch, so the other player's screen hears of it. It starts once they accept.
+     */
+    suspend fun askRematch(last: LiveDuel, uid: String, username: String, cardIds: List<String>, bolts: Int): LiveDuel {
+        val ref = newDuelRef()
+        val other = last.theirs(uid)
+        val batch = db.batch()
+        batch.set(ref, mapOf("from" to uid, "fromName" to username, "to" to other.uid, "toName" to other.name, "rematch" to last.id, "cardIds" to cardIds,
+            "fromBolts" to bolts, "createdAt" to FieldValue.serverTimestamp()) + modeField(last.mode))
+        batch.update(db.collection("duels").document(last.id), "again", ref.id)
+        if (!awaitWrite(batch.commit())) throw CloudError(CloudError.Kind.OFFLINE)
+        return duel(ref.id) ?: throw CloudError(CloudError.Kind.OFFLINE)
+    }
+    suspend fun acceptRematch(id: String, bolts: Int): Pair<LiveDuel, ServerClock?> {
+        val ref = db.collection("duels").document(id)
+        val (data, clock) = stamped(ref, "readyAt") { ref.update(mapOf("toBolts" to bolts, "readyAt" to FieldValue.serverTimestamp())) }
+        return (duel(id, data) ?: throw CloudError(CloudError.Kind.OFFLINE)) to clock
+    }
+    /** "Revanche" once the other player has left: a 48-hour challenge, friend or not, once per duel. */
+    suspend fun sendRevenge(last: LiveDuel, uid: String, username: String, cardIds: List<String>): Challenge {
+        val random = java.util.UUID.randomUUID().toString().replace("-", "").take(12)
+        val ref = db.collection("challenges").document(ChallengeRules.newId(System.currentTimeMillis(), random))
+        val other = last.theirs(uid)
+        val batch = db.batch()
+        batch.set(ref, mapOf("from" to uid, "fromName" to username, "to" to other.uid, "toName" to other.name, "duel" to last.id, "cardIds" to cardIds,
+            "createdAt" to FieldValue.serverTimestamp(), "fromStartedAt" to FieldValue.serverTimestamp()))
+        batch.update(db.collection("duels").document(last.id), side(last, uid) + "Defi", ref.id)
+        if (!awaitWrite(batch.commit())) throw CloudError(CloudError.Kind.OFFLINE)
+        return challenge(ref.id) ?: throw CloudError(CloudError.Kind.OFFLINE)
+    }
+
+    // ---- The Éclairs (core/DuelRanking.kt, firestore.rules duelRanking)
+
+    /** A player's line, null before their first duel counted. */
+    suspend fun duelRating(uid: String): DuelRating? =
+        db.collection("duelRanking").document(uid).get(Source.SERVER).await().data?.let { rating(uid, it) }
+    /**
+     * Takes a duel into my Éclairs, once: my line and the mark on the duel go together, and the rules check
+     * the result on the duel itself. A line left as it was (a draw, too many duels today): only the mark.
+     */
+    suspend fun countDuel(duel: LiveDuel, uid: String, username: String, rating: DuelRating?) {
+        val batch = db.batch()
+        if (rating != null) batch.set(db.collection("duelRanking").document(uid), mapOf("username" to username, "bolts" to rating.bolts, "best" to rating.best,
+            "wins" to rating.wins, "losses" to rating.losses, "day" to rating.day, "today" to rating.today, "last" to duel.id,
+            "at" to FieldValue.serverTimestamp(), "avatar" to avatar) + (sign?.let { mapOf("sign" to it) } ?: emptyMap()))
+        batch.update(db.collection("duels").document(duel.id), side(duel, uid) + "Counted", true)
+        if (!awaitWrite(batch.commit())) throw CloudError(CloudError.Kind.OFFLINE)
+    }
+    /** The best in Éclairs, a few more than shown so suspended players can be left out. */
+    suspend fun duelTop(limit: Int = DuelBolts.TOP): List<DuelRating> =
+        visible(db.collection("duelRanking").orderBy("bolts", Query.Direction.DESCENDING), limit).mapNotNull { d -> d.data?.let { rating(d.id, it) } }
+    /** My place, how many are ranked, and the next place up: two counts and at most two more reads. */
+    suspend fun duelStanding(bolts: Int): DuelStanding {
+        val lines = db.collection("duelRanking")
+        val above = count(lines.whereGreaterThan("bolts", bolts))
+        val next = if (above == 0) null else lines.whereGreaterThan("bolts", bolts).orderBy("bolts").limit(1).get().await().documents.firstOrNull()
+            ?.getLong("bolts")?.toInt()?.let { DuelStanding.Next(count(lines.whereGreaterThan("bolts", it)) + 1, it) }
+        return DuelStanding(above + 1, count(lines), next)
+    }
+    /** The lines of these players (those who have one), best first. */
+    suspend fun duelRatings(uids: List<String>): List<DuelRating> = uids.distinct().chunked(30).flatMap { some ->
+        db.collection("duelRanking").whereIn(FieldPath.documentId(), some).get().await().documents
+            .filter { it.getBoolean("suspended") != true }.mapNotNull { d -> d.data?.let { rating(d.id, it) } }
+    }.sortedByDescending { it.bolts }
+    /** My duels made after [cursor] (a duel id starts with its creation time). */
+    suspend fun duelsAfter(uid: String, cursor: String): List<LiveDuel> = listOf("from", "to").flatMap { field ->
+        db.collection("duels").whereEqualTo(field, uid).orderBy(FieldPath.documentId()).startAfter(cursor).limit(50).get(Source.SERVER).await().documents
+            .mapNotNull { doc -> doc.data?.let { duel(doc.id, it) } }
     }
     /**
-     * Random opponent, first: someone already waiting in the line (oldest first), taken in one batch
+     * Random opponent, first: someone already waiting in the line (the closest in Éclairs, see DuelMatch), taken in one batch
      * with my own place gone. Null when nobody is there (or everyone was taken just before).
      */
-    suspend fun takeOpponent(uid: String, username: String, cardIds: List<String>, clock: ServerClock): Pair<LiveDuel, ServerClock?>? {
+    suspend fun takeOpponent(uid: String, username: String, cardIds: List<String>, clock: ServerClock, bolts: Int, waitedMs: Long): Pair<LiveDuel, ServerClock?>? {
         val sinceMs = clock.now() - LiveDuelRules.SEARCH_MS
         val since = Timestamp(sinceMs / 1000, ((sinceMs % 1000) * 1_000_000).toInt())
         val places = db.collection("duelQueue").whereGreaterThan("at", since).orderBy("at").limit(10).get(Source.SERVER).await().documents
-        for (place in places) {
-            if (place.id == uid || place.getString("duel") != "") continue
-            val name = place.getString("name") ?: continue
+        val waiting = places.filter { it.id != uid && it.getString("duel") == "" }.mapNotNull { place ->
+            place.getString("name")?.let { DuelMatch.Place(place.id, it, place.getLong("bolts")?.toInt(), place.getTimestamp("at")?.let(::millis) ?: 0) }
+        }
+        for (place in DuelMatch.order(waiting, bolts, waitedMs)) {
             val ref = newDuelRef()
             val batch = db.batch()
-            batch.set(ref, mapOf("from" to uid, "fromName" to username, "to" to place.id, "toName" to name, "random" to true, "cardIds" to cardIds,
-                "createdAt" to FieldValue.serverTimestamp(), "readyAt" to FieldValue.serverTimestamp()))
-            batch.update(place.reference, "duel", ref.id)
+            batch.set(ref, mapOf("from" to uid, "fromName" to username, "to" to place.uid, "toName" to place.name, "random" to true, "cardIds" to cardIds,
+                "fromBolts" to bolts, "createdAt" to FieldValue.serverTimestamp(), "readyAt" to FieldValue.serverTimestamp()) +
+                (place.bolts?.let { mapOf("toBolts" to it) } ?: emptyMap()))
+            batch.update(db.collection("duelQueue").document(place.uid), "duel", ref.id)
             batch.delete(db.collection("duelQueue").document(uid))
             val (data, learnt) = try { stamped(ref, "readyAt") { batch.commit() } } catch (e: Exception) {
                 if (CloudError.code(e) == CloudError.Code.PERMISSION_DENIED) continue
@@ -945,9 +1076,9 @@ class CloudRepository(
         return null
     }
     /** Then, a place in the line, at the server's time: whoever comes next takes me. */
-    suspend fun enterDuelQueue(uid: String, username: String): ServerClock? {
+    suspend fun enterDuelQueue(uid: String, username: String, bolts: Int): ServerClock? {
         val ref = db.collection("duelQueue").document(uid)
-        return stamped(ref, "at") { ref.set(mapOf("name" to username, "at" to FieldValue.serverTimestamp(), "duel" to "")) }.second
+        return stamped(ref, "at") { ref.set(mapOf("name" to username, "at" to FieldValue.serverTimestamp(), "duel" to "", "bolts" to bolts)) }.second
     }
     /** The duel my place was taken for, as soon as someone takes it. */
     fun listenDuelQueue(uid: String, taken: (String) -> Unit): ListenerRegistration =
@@ -972,6 +1103,26 @@ class CloudRepository(
             d.getString("tournamentWeek") ?: "", d.getString("tournamentUid") ?: "", d.getString("tournamentName") ?: "",
             // 1.7.1: the badge of the Mots du jour (champions.mjs dailyBadges, level * 2 + sparkle), the only badge now.
             (d.get("dailyBadges") as? Map<*, *>)?.mapNotNull { (k, v) -> (k as? String)?.let { key -> (v as? Number)?.let { key to it.toInt() } } }?.toMap() ?: emptyMap())
+    }
+
+    // ---- Update prompt and message of CNSNN (1.7.2, core/AppNotice.kt)
+
+    /** `meta/app`, written by Yasin from the console: Android's latest and minimum versions, and the message. One read. */
+    suspend fun appConfig(): com.poupoutch.cnsnn.core.AppConfig {
+        val d = db.collection("meta").document("app").get().await()
+        val mine = d.get("android") as? Map<*, *> ?: emptyMap<String, Any>()
+        val m = d.get("message") as? Map<*, *>
+        val message = m?.let {
+            com.poupoutch.cnsnn.core.AppMessage(it["id"] as? String ?: "", it["title"] as? String ?: "", it["text"] as? String ?: "",
+                it["signature"] as? String, it["button"] as? String, it["platform"] as? String, it["below"] as? String,
+                (it["uids"] as? List<*>)?.filterIsInstance<String>(), it["until"] as? String)
+        }
+        return com.poupoutch.cnsnn.core.AppConfig(mine["latest"] as? String, mine["minimum"] as? String, message)
+    }
+    /** The app version on this phone, on the profile, so the admin can count who has not updated. Once per version. */
+    suspend fun reportAppVersion(uid: String, version: String) {
+        db.collection("users").document(uid).update(mapOf("appVersion" to version.take(20), "platform" to "android",
+            "appSeenAt" to FieldValue.serverTimestamp())).await()
     }
 
     // ---- Le Mot d'or (core/GoldWord.kt, firestore.rules goldWords / goldResults)
@@ -1009,7 +1160,7 @@ class CloudRepository(
     // ---- Weekly tournament (Core/Tournament.kt, same documents as the iPhone app)
 
     private fun tournament(week: String) = db.collection("tournaments").document(week)
-    /** The players signed up for a week (the draw takes the first 64). */
+    /** The players signed up for a week (the draw takes the first 64, or 96: [TournamentRules.maxPlayers]). */
     suspend fun tournamentPlayers(week: String): List<TournamentPlayer> =
         tournament(week).collection("players").orderBy("at").limit(200).get(Source.SERVER).await().documents.mapNotNull { doc ->
             val at = doc.getTimestamp("at") ?: return@mapNotNull null
@@ -1019,6 +1170,13 @@ class CloudRepository(
     suspend fun tournamentCount(week: String): Int = count(tournament(week).collection("players"))
     suspend fun isSignedUp(week: String, uid: String): Boolean =
         tournament(week).collection("players").document(uid).get(Source.SERVER).await().exists()
+    /** My place in the sign-ups (1 = the first one), null when I am not signed up: past the places of the
+     *  bracket, my place on the waiting list. One read for my sign-up, one for the count before it. */
+    suspend fun signUpPlace(week: String, uid: String): Int? {
+        val players = tournament(week).collection("players")
+        val at = players.document(uid).get(Source.SERVER).await().getTimestamp("at") ?: return null
+        return count(players.whereLessThan("at", at)) + 1
+    }
     suspend fun signUp(week: String, uid: String, username: String) {
         val ref = tournament(week).collection("players").document(uid)
         if (!awaitWrite(ref.set(mapOf("uid" to uid, "name" to username, "at" to FieldValue.serverTimestamp(), "v" to TournamentRules.VERSION)))) throw CloudError(CloudError.Kind.OFFLINE)
@@ -1177,6 +1335,8 @@ class CloudRepository(
         if (board.get(Source.SERVER).await().exists()) refs += board
         val sprint = db.collection("sprintRecords").document(player)
         if (sprint.get(Source.SERVER).await().exists()) refs += sprint
+        val duels = db.collection("duelRanking").document(player)
+        if (duels.get(Source.SERVER).await().exists()) refs += duels
         refs += db.collection("dailyResults").whereEqualTo("userId", player).get(Source.SERVER).await().documents.map { it.reference }
         return refs.map { ref -> updating(ref, value) }
     }
@@ -1312,8 +1472,19 @@ class CloudRepository(
             fun ms(key: String) = (d[key] as? Timestamp)?.let { millis(it) }
             fun int(key: String) = (d[key] as? Number)?.toInt() ?: 0
             fun side(key: String, uid: String) = LiveDuel.Side(uid, d[key + "Name"] as? String ?: "Joueur", int(key + "Done"), int(key + "Skips"),
-                ms(key + "FinishedAt"), d[key + "Quit"] as? Boolean ?: false)
-            return LiveDuel(id, ids, created, ms("readyAt")?.let { it + LiveDuelRules.COUNTDOWN_MS }, side("from", from), side("to", to), d["code"] as? String)
+                ms(key + "FinishedAt"), d[key + "Quit"] as? Boolean ?: false, int(key + "Errors"), (d[key + "Bolts"] as? Number)?.toInt(),
+                d[key + "Counted"] as? Boolean ?: false, d[key + "Emote"] as? String, ms(key + "EmoteAt"))
+            // A mode made by a newer version: no words to show here, the screen asks for an update.
+            val mode = DuelMode.of(d["mode"] as? String)
+            return LiveDuel(id, if (mode == null) emptyList() else ids, created, ms("readyAt")?.let { it + LiveDuelRules.COUNTDOWN_MS },
+                side("from", from), side("to", to), d["code"] as? String, mode ?: DuelMode.WORDS, d["again"] as? String)
+        }
+
+        fun rating(uid: String, d: Map<String, Any?>): DuelRating {
+            fun int(key: String) = (d[key] as? Number)?.toInt() ?: 0
+            val today = (d["today"] as? Map<*, *>)?.mapNotNull { (k, v) -> (k as? String)?.let { key -> (v as? Number)?.let { key to it.toInt() } } }?.toMap() ?: emptyMap()
+            return DuelRating(uid, d["username"] as? String ?: "Joueur", int("bolts"), int("best"), int("wins"), int("losses"),
+                d["day"] as? String ?: "", today, (d["avatar"] as? Number)?.toInt(), d["sign"] as? String)
         }
 
         fun runOf(d: Map<String, Any?>): TournamentRun? {

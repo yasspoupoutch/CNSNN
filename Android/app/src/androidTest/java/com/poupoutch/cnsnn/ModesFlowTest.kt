@@ -67,13 +67,14 @@ class ModesFlowTest {
         rule.waitForIdle()
     }
 
-    /** The DUEL card opens the duel sheet; its 48-hour page lists friends to challenge and the invitation. */
-    @Test fun challengeTileOpensTheSheet() {
+    /** The DUEL card opens the Duel screen; its 48-hour page lists friends to challenge and the invitation. */
+    @Test fun duelCardOpensTheDuelScreen() {
         home()
         rule.onNodeWithTag("duelCard").performScrollTo().performClick()
-        waitFor("Mêmes 5 mots. Le plus rapide gagne.")
-        rule.waitUntil(10_000) { rule.onAllNodes(hasTestTag("laterChallenges")).fetchSemanticsNodes().isNotEmpty() || has("Connectez-vous à Internet", substring = true) }
+        rule.waitUntil(10_000) { rule.onAllNodes(hasTestTag("liveFriend")).fetchSemanticsNodes().isNotEmpty() || has("Connectez-vous à Internet", substring = true) }
         if (has("Connectez-vous à Internet", substring = true)) return
+        rule.onNodeWithTag("liveFriend").performScrollTo().performClick()
+        rule.waitUntil(10_000) { rule.onAllNodes(hasTestTag("laterChallenges")).fetchSemanticsNodes().isNotEmpty() }
         rule.onNodeWithTag("laterChallenges").performScrollTo().performClick()
         waitFor("Défier par lien")
         // The friends list loads (earlier tests may leave a signed-in player who already has friends).
@@ -150,34 +151,12 @@ class ModesFlowTest {
         rule.onNodeWithText("Accueil").performClick()
     }
 
-    @Test fun duoRoundsAndResults() {
+    /** Grilles en illimité, in Double sens's place on the home page (24 Dec): a grid opens with its hidden words, then closes. */
+    @Test fun endlessGridOpensFromHome() {
         home()
-        store.clearRun(PlayMode.DUO)
-        val expected = DuoGame(seed, store.recent(PlayMode.DUO))
-        open("Double sens")
-        waitFor("Manche 1 sur 5")
-        val duo = expected.duos.first()
-        // Each answer fills the clue it matches, whatever the order.
-        type(duo.second.word)
-        type("XQ")
-        // The wrong answer stays on screen; a long press on ⌫ erases it all.
-        waitForDescription("Votre réponse : XQ")
-        rule.onNodeWithContentDescription("Effacer").performTouchInput { longClick() }
-        waitForDescription("Votre réponse : vide")
-        type(duo.first.word)
-        waitFor("Manche suivante")
-        rule.onNodeWithText("Manche suivante").performClick()
-        // The other rounds are skipped: their words are shown, then the next round.
-        repeat(4) { index ->
-            waitFor("Manche ${index + 2} sur 5")
-            rule.onNodeWithText("Passer la manche").performClick()
-            waitFor(if (index == 3) "Voir le résultat" else "Manche suivante")
-            rule.onNodeWithText(if (index == 3) "Voir le résultat" else "Manche suivante").performClick()
-        }
-        waitFor("Partie terminée")
-        rule.onNodeWithText("paire trouvée").assertIsDisplayed()
-        rule.onNodeWithText("2/10").assertIsDisplayed()
-        rule.onNodeWithText("Accueil").performClick()
+        open("Grilles en illimité")
+        waitFor("MOTS CACHÉS")
+        rule.onNodeWithContentDescription("Fermer").performClick()
         waitFor("Bonjour,")
     }
 }
