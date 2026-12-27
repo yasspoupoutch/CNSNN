@@ -115,9 +115,10 @@ class StoreScreenshotsTest {
         // 45 s: the result sheet closes, the reminder offer comes 2 s after, then the new home page (1.7.2).
         rule.waitUntil(45_000) {
             if (has("Non merci")) runCatching { rule.onNodeWithText("Non merci").performClick() }
-            has("Classement") && !has("Non merci")
+            // 1.7.2: « Classement » on the home card is an icon (a description, not a text).
+            has("Bonjour,") && !has("Non merci")
         }
-        rule.onAllNodes(hasText("Classement")).onFirst().performClick()
+        rule.onAllNodes(hasText("Classement") or hasContentDescription("Classement")).onFirst().performClick()
         waitFor("Lina")
         shot("04-classement")
 
